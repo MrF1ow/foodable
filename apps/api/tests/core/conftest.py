@@ -88,6 +88,14 @@ async def migrated_core_template(pg: TempPostgres) -> AsyncIterator[str]:
         await migrate(pools.owner)
     finally:
         await pools.close()
+    from tests.support.off_fixtures import (
+        ConnectionSeed,
+        canned_products,
+        seed_off_products,
+    )
+
+    with psycopg.connect(pg.url_for("postgres", name), autocommit=True) as conn:
+        seed_off_products(ConnectionSeed(conn), canned_products())
     with psycopg.connect(pg.url_for("postgres", name), autocommit=True) as conn:
         conn.execute(cast("LiteralString", FOLLOW_TEST_CLOCK))
     try:

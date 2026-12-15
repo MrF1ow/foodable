@@ -6,8 +6,9 @@ runner adds: the whole-run advisory lock, and the ledger bytes the Bun runner wr
 """
 
 import asyncio
+import re
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 
 import psycopg
@@ -24,7 +25,13 @@ from foodable_api.migrate.runner import (
     migrate,
     with_client_keepalives,
 )
-from tests.migrate.conftest import execute, rows, scalar
+from tests.migrate.conftest import (
+    create_database,
+    drop_database,
+    execute,
+    rows,
+    scalar,
+)
 from tests.support.pg import TempPostgres, find_pg_bin, temp_postgres
 
 LEDGER = "select version, name, statements from foodable_migrations.schema_migrations"
@@ -117,6 +124,51 @@ async def test_a_failing_migration_leaves_earlier_files_recorded_and_rolls_back(
         await migrate(pool, directory=migrations)
     assert [r[0] for r in rows(empty_url, LEDGER)] == ["20260101120000"]
     assert scalar(empty_url, "select to_regclass('public.should_roll_back') is null")
+
+
+async def test_a_file_failing_after_the_batch_columns_keeps_them_and_rolls_itself_back(
+    pool: Pool, empty_url: str, migrations: Path
+) -> None:
+    # The real file that adds meals.log_batch_id, on stand-in tables, then a file that
+    # fails: the deploy stops with the columns recorded and the failing file's own
+    # change undone. Running the same file again changes nothing.
+    batch = next(
+        f for f in list_migration_files() if f.name == "add_meals_log_batch_id"
+    )
+    write(
+        migrations,
+        "20260101120000_stand_ins",
+        "create table public.meals (id uuid primary key, user_id uuid);\n"
+        "create table public.meal_items (id uuid primary key);",
+    )
+    write(migrations, "20260101130000_batch_columns", batch.text())
+    write(
+        migrations,
+        "20260101140000_bad",
+        "create table public.should_roll_back (id int);\n"
+        "select * from table_does_not_exist;",
+    )
+    with pytest.raises(MigrationError, match="20260101140000_bad"):
+        await migrate(pool, directory=migrations)
+    assert [r[0] for r in rows(empty_url, LEDGER)] == [
+        "20260101120000",
+        "20260101130000",
+    ]
+    columns = (
+        "select table_name || '.' || column_name || ':' || data_type "
+        "from information_schema.columns where table_schema = 'public' "
+        "and column_name in ('log_batch_id', 'recipe_version') order by 1"
+    )
+    assert [r[0] for r in rows(empty_url, columns)] == [
+        "meal_items.recipe_version:text",
+        "meals.log_batch_id:uuid",
+    ]
+    assert scalar(empty_url, "select to_regclass('public.should_roll_back') is null")
+    execute(empty_url, batch.text())
+    assert [r[0] for r in rows(empty_url, columns)] == [
+        "meal_items.recipe_version:text",
+        "meals.log_batch_id:uuid",
+    ]
 
 
 async def test_the_ledger_row_is_inside_the_files_transaction(
@@ -690,3 +742,294 @@ def test_keepalives_the_url_already_sets_are_kept() -> None:
     assert info["keepalives_idle"] == "5"
     assert info["keepalives_interval"] == "10"
     assert info["sslmode"] == "require"
+
+
+# ---- 20261213120000_drop_recipe_plans.sql ------------------------------------------
+#
+# The week plan's tables go, with the plans and repeats they still hold, and the
+# week-plan notifications go first. Every case runs on a database at the state the
+# release before this one left: every earlier migration applied, then a household with
+# a plan, a repeat, stored ``week_plan_changes`` notifications and preferences, and a
+# grocery line the plan added.
+
+DROP_FILE = "drop_recipe_plans"
+DROP_LEDGER = "select version from foodable_migrations.schema_migrations order by 1"
+
+SEED = """
+insert into public.users (id, email) values ('00000000-0000-4000-8000-0000000000b1', 'p@example.invalid');
+insert into public.households (id, name) values ('00000000-0000-4000-8000-0000000000a1', 'Home');
+insert into public.household_members (household_id, user_id, role, display_name)
+    values ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1', 'owner', 'Pat');
+insert into public.recipes (id, household_id, creator_id, name, yield_portions, verification)
+    values ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1', 'Pilaf', 4, 'verified');
+insert into public.recipe_plans (household_id, recipe_id, date, slot, created_by)
+    values ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c1', '2026-12-14', 'dinner', '00000000-0000-4000-8000-0000000000b1');
+insert into public.plan_rules (household_id, recipe_id, meal, starts_on, rule, created_by)
+    values ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000c1', 'dinner', '2026-12-14', 'weekly', '00000000-0000-4000-8000-0000000000b1');
+insert into public.notifications
+    (household_id, recipient_user_id, kind, bucket, source, notice_key)
+    values
+    ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1', 'week_plan_changes', 'household', 'event', 'event:plan-1'),
+    ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1', 'week_plan_changes', 'household', 'event', 'event:plan-2'),
+    ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1', 'recipe_changes', 'household', 'event', 'event:recipe-1');
+insert into public.notification_prefs (household_id, user_id, kind, enabled)
+    values
+    ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1', 'week_plan_changes', true),
+    ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1', 'recipe_changes', true);
+insert into public.grocery_stores (id, household_id, name) values ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000a1', 'Main');
+insert into public.grocery_sections (id, household_id, store_id, name)
+    values ('00000000-0000-4000-8000-0000000000d2', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000d1', 'Produce');
+insert into public.foods (id, household_id, kind, name, normalized_name)
+    values ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a1', 'food', 'Rice', 'rice');
+insert into public.grocery_lines
+    (household_id, store_id, section_id, kind, display_name, amount, unit, food_id, source)
+    values ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000d2', 'food', 'Rice', 1, 'kg', '00000000-0000-4000-8000-0000000000e1', 'plan');
+"""
+
+
+@pytest.fixture(scope="module")
+async def before_the_drop(
+    pg: TempPostgres, tmp_path_factory: pytest.TempPathFactory
+) -> AsyncIterator[str]:
+    """A database holding every migration but the drop, with plans and week-plan
+    notifications in it (never connected to by a test: each makes its own copy)."""
+    folder = tmp_path_factory.mktemp("before_the_drop")
+    for file in list_migration_files():
+        if file.name != DROP_FILE:
+            (folder / f"{file.label}.sql").write_text(
+                file.text(), encoding="utf-8", newline=""
+            )
+    name = create_database(pg)
+    pools = await Pools.open(pg.url_for("postgres", name), None)
+    try:
+        await migrate(pools.owner, directory=folder)
+    finally:
+        await pools.close()
+    execute(pg.url_for("postgres", name), SEED)
+    try:
+        yield name
+    finally:
+        drop_database(pg, name)
+
+
+@pytest.fixture
+def plans_url(pg: TempPostgres, before_the_drop: str) -> Iterator[str]:
+    name = create_database(pg, template=before_the_drop)
+    try:
+        yield pg.url_for("postgres", name)
+    finally:
+        drop_database(pg, name)
+
+
+def drop_file_text() -> str:
+    return next(f for f in list_migration_files() if f.name == DROP_FILE).text()
+
+
+async def run(url: str, directory: Path | None = None) -> list[str]:
+    pools = await Pools.open(url, None)
+    try:
+        return await migrate(pools.owner, directory=directory)
+    finally:
+        await pools.close()
+
+
+KINDS = "select kind, count(*) from public.notifications group by 1 order by 1"
+PREFS = "select kind from public.notification_prefs order by 1"
+
+
+async def test_the_drop_takes_the_plan_tables_and_the_week_plan_notifications_only(
+    plans_url: str,
+) -> None:
+    assert scalar(plans_url, "select count(*) from public.recipe_plans") == 1
+    assert scalar(plans_url, "select count(*) from public.plan_rules") == 1
+    assert rows(plans_url, KINDS) == [("recipe_changes", 1), ("week_plan_changes", 2)]
+    assert [r[0] for r in rows(plans_url, PREFS)] == [
+        "recipe_changes",
+        "week_plan_changes",
+    ]
+
+    applied = await run(plans_url)
+
+    assert [label.split("_", 1)[1] for label in applied] == [DROP_FILE]
+    # The two tables are gone, with their plans and repeats.
+    assert scalar(plans_url, "select to_regclass('public.recipe_plans') is null")
+    assert scalar(plans_url, "select to_regclass('public.plan_rules') is null")
+    # Only the week-plan kind left the notifications and preferences.
+    assert rows(plans_url, KINDS) == [("recipe_changes", 1)]
+    assert [r[0] for r in rows(plans_url, PREFS)] == ["recipe_changes"]
+    # A grocery line the plan added keeps its source, and the source still admits it.
+    assert rows(plans_url, "select display_name, source from public.grocery_lines") == [
+        ("Rice", "plan")
+    ]
+    execute(
+        plans_url,
+        "insert into public.grocery_lines (household_id, store_id, section_id, kind, "
+        "display_name, amount, unit, food_id, source) select household_id, store_id, "
+        "section_id, kind, 'Beans', amount, unit, food_id, source "
+        "from public.grocery_lines",
+    )
+    assert scalar(plans_url, "select count(*) from public.grocery_lines") == 2
+    # A second run finds nothing to do.
+    assert await run(plans_url) == []
+
+
+async def test_a_drop_that_fails_stops_the_deploy_and_changes_nothing(
+    plans_url: str,
+) -> None:
+    # Something that depends on a plan table (a view, here) makes the plain drop
+    # refuse. The file is one transaction, so the notifications it deleted first come
+    # back with the tables, and the ledger does not record it.
+    execute(
+        plans_url,
+        "create view public.zz_plan_dates as select date from public.recipe_plans",
+    )
+    ledger_before = rows(plans_url, DROP_LEDGER)
+
+    with pytest.raises(MigrationError, match=f"_{DROP_FILE}"):
+        await run(plans_url)
+
+    assert rows(plans_url, DROP_LEDGER) == ledger_before
+    assert scalar(plans_url, "select count(*) from public.recipe_plans") == 1
+    assert scalar(plans_url, "select count(*) from public.plan_rules") == 1
+    assert rows(plans_url, KINDS) == [("recipe_changes", 1), ("week_plan_changes", 2)]
+    assert [r[0] for r in rows(plans_url, PREFS)] == [
+        "recipe_changes",
+        "week_plan_changes",
+    ]
+
+
+# ---- the forms the file may hold -------------------------------------------------
+
+# The contract step holds exactly these statements, in this order: the notification
+# deletes (each with a WHERE), then the two drops (each marked, none cascading).
+DELETE_FORM = re.compile(
+    r"delete\s+from\s+public\.(notifications|notification_prefs)"
+    r"\s+where\s+kind\s*=\s*'week_plan_changes'",
+    re.IGNORECASE,
+)
+DROP_FORM = re.compile(
+    r"drop\s+table\s+(?:if\s+exists\s+)?public\.(plan_rules|recipe_plans)",
+    re.IGNORECASE,
+)
+MARKER = re.compile(r"--[ \t]*foodable:contract[ \t]+\S")
+
+
+def judge(text: str) -> list[str]:
+    """What is wrong with a contract file, in words (empty when it holds only the
+    listed forms): its statements, each one's marker line and their order."""
+    problems: list[str] = []
+    lines = text.splitlines()
+    statements: list[tuple[int, str]] = []
+    pending: list[str] = []
+    start = 0
+    for number, line in enumerate(lines):
+        code = line.split("--", 1)[0]
+        if code.strip() and not pending:
+            start = number
+        if code.strip():
+            pending.append(code.strip())
+        if code.rstrip().endswith(";"):
+            statements.append((start, " ".join(pending).rstrip(";")))
+            pending = []
+    seen_drop = False
+    for start, statement in statements:
+        if DELETE_FORM.fullmatch(statement):
+            if seen_drop:
+                problems.append(f"delete after a drop: {statement}")
+        elif DROP_FORM.fullmatch(statement):
+            seen_drop = True
+            if not MARKER.search(lines[start - 1] if start else ""):
+                problems.append(f"drop without its marker line: {statement}")
+        else:
+            problems.append(f"a form the file may not hold: {statement}")
+    deleted = [s for _, s in statements if DELETE_FORM.fullmatch(s)]
+    dropped = [s for _, s in statements if DROP_FORM.fullmatch(s)]
+    if len(deleted) != 2:
+        problems.append("it deletes from both notification tables, once each")
+    if len(dropped) != 2:
+        problems.append("it drops both plan tables, once each")
+    return problems
+
+
+DELETES = (
+    "delete from public.notifications where kind = 'week_plan_changes';\n"
+    "delete from public.notification_prefs where kind = 'week_plan_changes';\n"
+)
+DROPS = (
+    "-- foodable:contract retired\ndrop table if exists public.plan_rules;\n"
+    "-- foodable:contract retired\ndrop table if exists public.recipe_plans;\n"
+)
+GOOD = DELETES + DROPS
+
+
+@pytest.mark.parametrize(
+    ("label", "text", "expected"),
+    [
+        pytest.param("the file as written", drop_file_text(), "", id="real-file"),
+        pytest.param("a minimal good file", GOOD, "", id="good"),
+        pytest.param(
+            "other case and spacing, no if exists",
+            GOOD.replace("drop table if exists", "DROP   TABLE").replace(
+                "delete from", "DELETE FROM"
+            ),
+            "",
+            id="equivalent-spelling",
+        ),
+        pytest.param(
+            "a drop without its marker",
+            GOOD.replace("-- foodable:contract retired\n", "", 1),
+            "drop without its marker line",
+            id="no-marker",
+        ),
+        pytest.param(
+            "a marker with no reason",
+            GOOD.replace("foodable:contract retired", "foodable:contract"),
+            "drop without its marker line",
+            id="empty-reason",
+        ),
+        pytest.param(
+            "a cascading drop",
+            GOOD.replace("plan_rules;", "plan_rules cascade;"),
+            "a form the file may not hold",
+            id="cascade",
+        ),
+        pytest.param(
+            "a delete with no where",
+            GOOD.replace(" where kind = 'week_plan_changes'", "", 1),
+            "a form the file may not hold",
+            id="delete-without-where",
+        ),
+        pytest.param(
+            "a delete of another kind",
+            GOOD.replace("'week_plan_changes'", "'recipe_changes'", 1),
+            "a form the file may not hold",
+            id="other-kind",
+        ),
+        pytest.param(
+            "a backfill beside the drop",
+            GOOD + "update public.grocery_lines set source = 'manual';\n",  # noqa: S608 - text the guard must refuse, never run
+            "a form the file may not hold",
+            id="backfill",
+        ),
+        pytest.param(
+            "a delete after a drop",
+            DROPS + DELETES,
+            "delete after a drop",
+            id="late-delete",
+        ),
+        pytest.param(
+            "a third table",
+            GOOD + "-- foodable:contract more\ndrop table if exists public.meals;\n",
+            "a form the file may not hold",
+            id="third-table",
+        ),
+    ],
+)
+def test_the_contract_file_holds_only_the_listed_forms(
+    label: str, text: str, expected: str
+) -> None:
+    problems = judge(text)
+    if expected:
+        assert any(expected in p for p in problems), (label, problems)
+    else:
+        assert problems == [], label

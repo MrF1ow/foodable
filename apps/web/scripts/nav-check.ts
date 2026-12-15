@@ -799,7 +799,7 @@ try {
         };
     })()`);
     record(
-        "v2 today at 1440px: Two columns, the title, week strip, gauge, macros and nutrient line on the left and the meals and This week on the right, side by side, with no rail",
+        "v2 today at 1440px: Two columns, the title, week strip, gauge, macros and nutrient line on the left and the meals on the right, side by side, with no rail",
         todayDesk.layout === "flex" &&
             todayDesk.direction === "row" &&
             todayDesk.columns === 2 &&
@@ -809,7 +809,7 @@ try {
             !todayDesk.rail &&
             todayDesk.left ===
                 "fd-page-header__title|fd-week-strip|fd-calorie-gauge|fd-macro-bar|fd-macro-bar|fd-macro-bar|fd-nutrient-line" &&
-            todayDesk.right === "Breakfast|Lunch|Dinner|Snacks|This week",
+            todayDesk.right === "Breakfast|Lunch|Dinner|Snacks",
         { todayDesk, ex: drain() },
     );
 
@@ -980,27 +980,6 @@ try {
         { deskMenu, ex: drain() },
     );
 
-    // The plan entries under This week: a one-off's ⋯ has Remove alone; a day
-    // of a repeat has This day and The whole series for that one repeat.
-    const planItems = await ev<{
-        oneOff: string[];
-        repeat: string[];
-        rows: number;
-    }>(`(() => {
-        const labels = (row) => [...row.querySelectorAll(".fd-menu__panel > .fd-menu__item .fd-menu__label, .fd-menu__panel > .fd-menu__confirm > .fd-menu__item .fd-menu__label")].map((e) => e.textContent);
-        const rows = [...document.querySelectorAll(".fd-plan-week [data-fd-sheet-row]")];
-        const repeat = rows.find((r) => /The whole series/.test(r.textContent));
-        const oneOff = rows.find((r) => !/The whole series/.test(r.textContent));
-        return { oneOff: oneOff ? labels(oneOff) : [], repeat: repeat ? labels(repeat) : [], rows: rows.length };
-    })()`);
-    record(
-        "v2 today: each plan entry under This week is one row with a ⋯; a one-off offers Remove, and a day of a repeat offers This day and The whole series",
-        planItems.rows >= 2 &&
-            planItems.oneOff.join("|") === "Edit|Remove" &&
-            planItems.repeat.join("|") === "Edit|This day|The whole series",
-        { planItems, ex: drain() },
-    );
-
     // The meal's edit sheet: Time is the meal's own time and a Pick a time
     // chip, which shows the time field; the meal's chip puts the field away.
     const pressEsc = async () => {
@@ -1062,165 +1041,10 @@ try {
         { timeBefore, timePicking, timeKept, ex: drain() },
     );
 
-    // A plan entry's edit sheet: titled with the day and the meal under it;
-    // Recipe, Meal and Repeat are rows with pull-downs (the row's value follows
-    // the choice), Day is a month calendar that opens under its row.
-    await clickSel(".fd-plan-week [data-fd-sheet-row] [data-fd-menu-trigger]");
-    await sleep(150);
-    await clickSel(
-        '.fd-plan-week [data-fd-sheet-row] [commandfor^="fd-plan-edit-"]',
-    );
-    await sleep(300);
-    await clickSel(
-        "dialog[id^='fd-plan-edit-'][open] [data-anchor='row'] [data-fd-menu-trigger]",
-    );
-    await sleep(200);
-    const planSheet = await ev<{
-        open: boolean;
-        side: boolean;
-        title: string | null;
-        subtitle: string | null;
-        rows: string[];
-        values: string[];
-        recipeChoices: number;
-        valueAfter: string | null;
-        fieldAfter: string | null;
-        form: boolean;
-    }>(`(() => {
-        const d = document.querySelector("dialog[id^='fd-plan-edit-'][open]");
-        const rows = [...(d?.querySelectorAll("[data-anchor='row']") ?? [])];
-        const items = [...(rows[0]?.querySelectorAll("[data-fd-menu-value]") ?? [])];
-        const values = rows.map((r) => r.querySelector(".fd-item-row__value")?.textContent ?? "");
-        // Another recipe than the one the entry is on.
-        items.find((i) => i.textContent.trim() !== values[0])?.click();
-        return {
-            open: !!d,
-            side: d?.classList.contains("fd-sheet--side") ?? false,
-            title: d?.querySelector(".fd-sheet__title")?.textContent ?? null,
-            subtitle: d?.querySelector(".fd-sheet__subtitle")?.textContent ?? null,
-            rows: rows.map((r) => r.querySelector(".fd-item-row__title")?.textContent ?? ""),
-            values,
-            recipeChoices: items.length,
-            valueAfter: rows[0]?.querySelector(".fd-item-row__value")?.textContent ?? null,
-            fieldAfter: rows[0]?.querySelector("[data-fd-menu-field]")?.value ?? null,
-            form: !!d?.querySelector("form[data-fd-plan-form]"),
-        };
-    })()`);
-    // Day: its row opens the calendar, a day picked closes it and reads in the row.
-    const planDay = await ev<{
-        rowTitle: string | null;
-        shown: boolean;
-        inside: boolean;
-        want: string | null;
-        field: string | null;
-        value: string | null;
-        closed: boolean;
-    }>(`(() => {
-        const d = document.querySelector("dialog[id^='fd-plan-edit-'][open]");
-        const toggle = d.querySelector("[data-fd-month-toggle]");
-        toggle.click();
-        const p = d.querySelector("[data-fd-month-picker]");
-        const panel = d.querySelector(".fd-sheet-panel").getBoundingClientRect();
-        const shown = !p.hidden && p.getClientRects().length > 0;
-        const days = [...p.querySelectorAll("[data-fd-month-day]")];
-        const inside = days.every((b) => { const r = b.getBoundingClientRect(); return r.left >= panel.left - 1 && r.right <= panel.right + 1; });
-        const open = days.filter((b) => !b.disabled);
-        const pick = open[open.length - 1];
-        const want = pick?.getAttribute("data-fd-month-day") ?? null;
-        pick?.click();
-        return {
-            rowTitle: toggle.querySelector(".fd-item-row__title")?.textContent ?? null,
-            shown,
-            inside,
-            want,
-            field: d.querySelector("[data-fd-month-field]").value,
-            value: toggle.querySelector(".fd-item-row__value")?.textContent ?? null,
-            closed: p.hidden,
-        };
-    })()`);
-    await pressEsc();
-    record(
-        "v2 today: a plan entry's edit sheet is a side sheet titled with the day and the meal under it, with Recipe, Meal and Repeat as pull-down rows whose value follows the choice, Repeat starting on how the entry repeats, and Day opening a month calendar whose pick reads in its row",
-        planSheet.open &&
-            planSheet.side &&
-            planSheet.form &&
-            /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/.test(
-                planSheet.title ?? "",
-            ) &&
-            /^(Breakfast|Lunch|Dinner|Snack)$/.test(planSheet.subtitle ?? "") &&
-            planSheet.rows.join("|") === "Recipe|Meal|Repeat" &&
-            planSheet.values[2] === "Once" &&
-            planSheet.recipeChoices >= 3 &&
-            planSheet.valueAfter != null &&
-            planSheet.valueAfter !== planSheet.values[0] &&
-            (planSheet.fieldAfter ?? "") !== "" &&
-            planDay.rowTitle === "Day" &&
-            planDay.shown &&
-            planDay.inside &&
-            /^\d{4}-\d{2}-\d{2}$/.test(planDay.field ?? "") &&
-            planDay.field === planDay.want &&
-            planDay.closed,
-        { planSheet, planDay, ex: drain() },
-    );
-
-    // A plan edit saved over Turbo morphs the week: the rows are reused under
-    // each other's sheets, and a tap on a row still opens exactly its sheet.
-    await goto("/");
-    await setMarker();
-    const planRowSel = ".fd-plan-week [data-fd-sheet-row]";
-    const sheetIdsBefore = await ev<string[]>(
-        `[...document.querySelectorAll(${JSON.stringify(planRowSel)})].map((r) => r.dataset.sheetId)`,
-    );
-    await clickSel(`${planRowSel} [data-fd-menu-trigger]`);
-    await sleep(150);
-    await clickSel(`${planRowSel} [commandfor^="fd-plan-edit-"]`);
-    await sleep(300);
-    await ev(
-        `[...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent.trim() === "Save").click()`,
-    );
-    await sleep(700);
-    const tapRow = async (index: number) => {
-        await ev(
-            `document.querySelectorAll(${JSON.stringify(planRowSel)})[${index}].querySelector(".fd-item-row__title").click()`,
-        );
-        await sleep(300);
-        const state = await ev<{ open: string[]; want: string }>(`({
-            open: [...document.querySelectorAll("dialog[open]")].map((d) => d.id),
-            want: document.querySelectorAll(${JSON.stringify(planRowSel)})[${index}].dataset.sheetId,
-        })`);
-        await menuEsc();
-        await sleep(100);
-        return state;
-    };
-    const sheetIdsAfter = await ev<string[]>(
-        `[...document.querySelectorAll(${JSON.stringify(planRowSel)})].map((r) => r.dataset.sheetId)`,
-    );
-    const morphDone = await ev<{ done: boolean; marker: string | null }>(
-        `({ done: !!document.getElementById("done"), marker: window.__marker ?? null })`,
-    );
-    const tapSecond = await tapRow(1);
-    const tapFirst = await tapRow(0);
-    record(
-        "v2 today: after a plan edit is saved and the week morphs, a tap on a plan row opens exactly one sheet, the row's own",
-        morphDone.done &&
-            morphDone.marker === "stay" &&
-            sheetIdsBefore.length === 2 &&
-            sheetIdsAfter.join("|") !== sheetIdsBefore.join("|") &&
-            tapSecond.open.join("|") === tapSecond.want &&
-            tapFirst.open.join("|") === tapFirst.want,
-        {
-            sheetIdsBefore,
-            sheetIdsAfter,
-            morphDone,
-            tapSecond,
-            tapFirst,
-            ex: drain(),
-        },
-    );
     await goto("/");
     await setMarker();
 
-    // ---- Recipes: the list, its filters, link import and the plan sheets ----
+    // ---- Recipes: the list, its filters and link import ----
     // Run at both widths: the page is never wider than the screen, the
     // buttons of each sheet measure as buttons, and every pull-down item is
     // the topmost thing at its centre once scrolled to.
@@ -1274,8 +1098,6 @@ try {
             rows: number;
             stars: number;
             rowMenus: number;
-            cards: number;
-            missing: string | null;
             fits: boolean;
             chips: number;
             noticeStrip: number;
@@ -1285,8 +1107,6 @@ try {
             rows: document.querySelectorAll(".fd-recipes-row").length,
             stars: document.querySelectorAll(".fd-recipes-row .fd-star").length,
             rowMenus: document.querySelectorAll(".fd-recipes-row [data-fd-menu-trigger]").length,
-            cards: document.querySelectorAll(".fd-plan-planned .fd-mini-card__entry").length,
-            missing: document.querySelector(".fd-plan-planned > .fd-btn")?.textContent?.trim() ?? null,
             fits: document.documentElement.scrollWidth <= ${width} + 1,
             chips: document.querySelectorAll(".fd-recipes-page .fd-chip").length,
             noticeStrip: document.querySelectorAll(".fd-notice-strip").length,
@@ -1372,166 +1192,6 @@ try {
         const importPosts = (await stats()).posts.filter(
             (p) => p.path === "/recipes/import",
         );
-        // Add to plan from the list: a row's ⋯ has Plan, which opens the
-        // recipe's sheet; its Add to plan posts day, meal and servings.
-        await goto("/recipes");
-        await setMarker();
-        await control("reset=posts");
-        await clickSel(".fd-recipes-row .fd-menu [data-fd-menu-trigger]");
-        await sleep(250);
-        const rowMenu = await reachItems(".fd-recipes-row .fd-menu");
-        await clickSel(
-            '.fd-recipes-row .fd-menu a[href="/recipes/r-alfredo?plan=1"]',
-        );
-        await sleep(600);
-        const planOpen = await ev<{
-            href: string;
-            marker: string | null;
-            sheet: boolean;
-        }>(`({
-            href: location.pathname + location.search,
-            marker: window.__marker ?? null,
-            sheet: !!document.querySelector("#fd-recipe-plan-sheet[open]"),
-        })`);
-        const addButtons = await sheetButtons();
-        await ev(
-            `document.querySelector('#fd-recipe-plan-sheet [type="submit"]').click()`,
-        );
-        await sleep(500);
-        const planPosts = (await stats()).posts.filter(
-            (p) => p.path === "/recipes/r-alfredo/plan",
-        );
-        // Today's This week Plan starts picking a day: the first day with
-        // nothing planned (the fixture plans the 10th and the 11th).
-        await goto("/");
-        await clickSel(".fd-plan-week .fd-section-header__action");
-        await sleep(600);
-        const fromToday = await ev<{ at: string; subtitle: string | null }>(`({
-            at: location.pathname + location.search,
-            subtitle: document.querySelector(".fd-page-header__subtitle")?.textContent ?? null,
-        })`);
-        // Picking a day: each row's plus goes to the recipe's sheet for it.
-        await goto("/recipes?plan_date=2026-11-12");
-        const pick = await ev<{
-            subtitle: string | null;
-            plus: string[];
-            cancel: string | null;
-            stars: number;
-            filterLinks: string[];
-            fits: boolean;
-        }>(`({
-            filterLinks: [...document.querySelectorAll('[data-anchor="filter"] a[href]')].map((a) => a.getAttribute("href")),
-            subtitle: document.querySelector(".fd-page-header__subtitle")?.textContent ?? null,
-            plus: [...document.querySelectorAll(".fd-recipes-row .fd-item-row__add")].map((a) => a.getAttribute("href")),
-            cancel: document.querySelector(".fd-section-header__action")?.getAttribute("href") ?? null,
-            stars: document.querySelectorAll(".fd-star").length,
-            fits: document.documentElement.scrollWidth <= ${width} + 1,
-        })`);
-        await clickSel(".fd-recipes-row .fd-item-row__add");
-        await sleep(600);
-        const pickOpen = await ev<{ href: string; sheet: boolean }>(`({
-            href: location.pathname + location.search,
-            sheet: !!document.querySelector("#fd-recipe-plan-sheet[open]"),
-        })`);
-        // A planned card opens its edit sheet: Day and Meal pull-downs reach
-        // every item, Save posts the move, Remove asks in place and then posts.
-        await goto("/recipes");
-        await setMarker();
-        await control("reset=posts");
-        await clickSel('.fd-plan-planned [commandfor="fd-plan-edit-pl1"]');
-        await sleep(350);
-        const edit = await ev<{
-            title: string | null;
-            subtitle: string | null;
-            side: boolean;
-            gap: number;
-        }>(`(() => {
-            const d = document.querySelector("#fd-plan-edit-pl1[open]");
-            const actions = d?.querySelector(".fd-sheet__actions");
-            return {
-                gap: d && actions ? Math.round(d.getBoundingClientRect().bottom - actions.getBoundingClientRect().bottom) : -1,
-                title: d?.querySelector(".fd-sheet__title")?.textContent ?? null,
-                subtitle: d?.querySelector(".fd-sheet__subtitle")?.textContent ?? null,
-                side: d?.classList.contains("fd-sheet--side") ?? false,
-            };
-        })()`);
-        const editButtons = await sheetButtons();
-        const reach: { recipe: unknown; meal: unknown; repeat: unknown } = {
-            recipe: null,
-            meal: null,
-            repeat: null,
-        };
-        for (const [key, field] of [
-            ["recipe", "recipe_id"],
-            ["meal", "slot"],
-            ["repeat", "repeat"],
-        ] as const) {
-            await clickSel(
-                `#fd-plan-edit-pl1 [data-anchor="row"]:has([data-fd-menu-field][name="${field}"]) [data-fd-menu-trigger]`,
-            );
-            await sleep(250);
-            reach[key] = await reachItems(
-                `#fd-plan-edit-pl1 [data-anchor="row"]:has([data-fd-menu-field][name="${field}"])`,
-            );
-            await menuEsc();
-        }
-        // Day is a calendar inside the sheet: every date in the panel and a
-        // real tap target, earlier days off.
-        await clickSel("#fd-plan-edit-pl1 [data-fd-month-toggle]");
-        await sleep(200);
-        const editCalendar = await ev<{
-            shown: boolean;
-            inside: boolean;
-            tap: boolean;
-            pastDisabled: boolean;
-            gapAbove: number;
-            gapBelow: number;
-        }>(`(() => {
-            const d = document.querySelector("#fd-plan-edit-pl1");
-            const p = d.querySelector("[data-fd-month-picker]");
-            const panel = d.querySelector(".fd-sheet-panel").getBoundingClientRect();
-            const days = [...p.querySelectorAll("[data-fd-month-day]")];
-            const open = days.filter((b) => !b.disabled);
-            const dayGroup = d.querySelector("[data-fd-month-toggle]").closest(".fd-list-group");
-            const mealGroup = d.querySelector('[data-fd-menu-field][name="slot"]').closest(".fd-list-group");
-            return {
-                shown: !p.hidden && p.getClientRects().length > 0,
-                inside: days.every((b) => { const r = b.getBoundingClientRect(); return r.left >= panel.left - 1 && r.right <= panel.right + 1; }),
-                tap: open.every((b) => { const r = b.getBoundingClientRect(); return r.height >= 40 && r.width >= 32; }),
-                pastDisabled: p.querySelector('[data-fd-month-day="2026-11-09"]').disabled && !p.querySelector('[data-fd-month-day="2026-11-10"]').disabled,
-                gapAbove: Math.round(p.getBoundingClientRect().top - dayGroup.getBoundingClientRect().bottom),
-                gapBelow: Math.round(mealGroup.getBoundingClientRect().top - p.getBoundingClientRect().bottom),
-            };
-        })()`);
-        await clickSel("#fd-plan-edit-pl1 [data-fd-month-toggle]");
-        await sleep(100);
-        await ev(
-            `[...document.querySelectorAll("#fd-plan-edit-pl1 .fd-sheet__actions .fd-btn")].find((b) => b.textContent.trim() === "Save").click()`,
-        );
-        await sleep(500);
-        const savePosts = (await stats()).posts.filter(
-            (p) => p.path === "/recipes/plan/pl1/move",
-        );
-        await clickSel('.fd-plan-planned [commandfor="fd-plan-edit-pl1"]');
-        await sleep(350);
-        await ev(
-            `document.querySelector("#fd-plan-edit-pl1 [data-fd-confirm-arm]").click()`,
-        );
-        await sleep(200);
-        const armed = await ev<{ posts: number; labels: string[] }>(`({
-            posts: 0,
-            labels: [...document.querySelectorAll("#fd-plan-edit-pl1 .fd-sheet__actions .fd-btn")].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent.trim()),
-        })`);
-        const beforeRemove = (await stats()).posts.filter(
-            (p) => p.path === "/recipes/plan/pl1/remove",
-        ).length;
-        await ev(
-            `[...document.querySelectorAll("#fd-plan-edit-pl1 .fd-sheet__actions .fd-btn")].filter((b) => b.getClientRects().length > 0).find((b) => b.textContent.trim() === "Remove").click()`,
-        );
-        await sleep(500);
-        const removePosts = (await stats()).posts.filter(
-            (p) => p.path === "/recipes/plan/pl1/remove",
-        );
         // A failed link import from the box (error card, shared form open) still fits.
         await goto("/recipes?failed=box");
         const failed = await ev<{
@@ -1541,13 +1201,13 @@ try {
             sharedOpen: boolean;
         }>(`({
             fits: document.documentElement.scrollWidth <= ${width} + 1,
-            wide: [...document.querySelectorAll(".fd-recipes-page *")].filter((e) => e.getBoundingClientRect().right > ${width} + 1 && !e.closest(".fd-plan-planned__scroll")).slice(0, 6).map((e) => e.tagName + "." + String(e.className).slice(0, 40) + " " + Math.round(e.getBoundingClientRect().right)),
+            wide: [...document.querySelectorAll(".fd-recipes-page *")].filter((e) => e.getBoundingClientRect().right > ${width} + 1).slice(0, 6).map((e) => e.tagName + "." + String(e.className).slice(0, 40) + " " + Math.round(e.getBoundingClientRect().right)),
             errorCard: !!document.querySelector("details.fd-recipes-shared[open] .fd-recipes-import-shared-error"),
             sharedOpen: !!document.querySelector("details.fd-recipes-shared[open]"),
         })`);
         // A share link that failed from the search field answers right under
-        // the field, above the planned week, the box closed (403910); at 1440
-        // the card and the week take the left column, the list the right.
+        // the field, the box closed (403910); at 1440 the card takes the left
+        // column, the list the right.
         await goto("/recipes?failed=1");
         const failedField = await ev<{
             fits: boolean;
@@ -1557,59 +1217,16 @@ try {
         }>(`(() => {
             const card = document.querySelector(".fd-recipes-import-shared-error");
             const field = document.querySelector("#fd-recipes-search-form");
-            const week = document.querySelector(".fd-plan-planned");
             const list = document.querySelector(".fd-recipes-all");
             const r = (e) => e ? e.getBoundingClientRect() : null;
-            const c = r(card), f = r(field), w = r(week), l = r(list);
+            const c = r(card), f = r(field), l = r(list);
             return {
                 fits: document.documentElement.scrollWidth <= ${width} + 1,
-                underField: !!(c && f && w) && !card.closest("details") && c.top >= f.bottom - 1 && c.top - f.bottom <= 40 && c.bottom <= w.top + 1,
+                underField: !!(c && f) && !card.closest("details") && c.top >= f.bottom - 1 && c.top - f.bottom <= 40,
                 boxClosed: !document.querySelector("details.fd-recipes-shared[open]"),
                 twoColumns: !!(c && l) && (${width} < 1024 ? l.top >= c.bottom : l.left >= c.right),
             };
         })()`);
-        // The missing link opens the sheet that adds what the week lacks.
-        await goto("/recipes");
-        await setMarker();
-        await control("reset=posts");
-        await clickSel(
-            '.fd-plan-planned > [commandfor="fd-plan-missing-sheet"]',
-        );
-        await sleep(350);
-        const missingButtons = await sheetButtons();
-        // Every food starts ticked and the button counts them; unticking one
-        // takes one off the count (and off at none), and the ticked ones are
-        // what is posted.
-        const missingState = `(() => {
-            const boxes = [...document.querySelectorAll('#fd-plan-missing-sheet input[name="food_ids[]"]')];
-            const add = [...document.querySelectorAll("#fd-plan-missing-sheet .fd-sheet__actions .fd-btn")].find((b) => /^Add \\d+ to groceries$/.test(b.textContent.trim()));
-            return { boxes: boxes.length, ticked: boxes.filter((b) => b.checked).length, label: add?.textContent.trim() ?? null, disabled: !!add?.disabled };
-        })()`;
-        const missingTicks = await ev<{
-            boxes: number;
-            ticked: number;
-            label: string | null;
-            disabled: boolean;
-        }>(missingState);
-        await ev(
-            `document.querySelector('#fd-plan-missing-sheet input[name="food_ids[]"]').click()`,
-        );
-        const missingUnticked = await ev<{
-            boxes: number;
-            ticked: number;
-            label: string | null;
-            disabled: boolean;
-        }>(missingState);
-        await ev(
-            `document.querySelector('#fd-plan-missing-sheet input[name="food_ids[]"]').click()`,
-        );
-        await ev(
-            `[...document.querySelectorAll("#fd-plan-missing-sheet .fd-sheet__actions .fd-btn")].find((b) => /^Add \\d+ to groceries$/.test(b.textContent.trim())).click()`,
-        );
-        await sleep(500);
-        const missingPosts = (await stats()).posts.filter(
-            (p) => p.path === "/recipes/plan/add-missing",
-        );
         const entry = (
             p: { entries: [string, string][] } | undefined,
             k: string,
@@ -1619,9 +1236,7 @@ try {
             /saved$/.test(page.subtitle ?? "") &&
             page.rows === 3 &&
             page.stars === 3 &&
-            page.rowMenus === 3 &&
-            page.cards === 2 &&
-            /ingredient/.test(page.missing ?? "") &&
+            page.rowMenus === 0 &&
             page.fits &&
             page.chips === 0 &&
             page.noticeStrip === 0 &&
@@ -1650,60 +1265,6 @@ try {
             importPosts.length === 1 &&
             entry(importPosts[0], "url") ===
                 "https://www.instagram.com/reel/C8xYz1AbCdE/" &&
-            rowMenu.n === 1 &&
-            rowMenu.bad.length === 0 &&
-            planOpen.href === "/recipes/r-alfredo?plan=1" &&
-            planOpen.marker === "stay" &&
-            planOpen.sheet &&
-            addButtons.ok &&
-            planPosts.length === 1 &&
-            entry(planPosts[0], "date") != null &&
-            entry(planPosts[0], "slot") != null &&
-            entry(planPosts[0], "servings") != null &&
-            /^Pick one for /.test(pick.subtitle ?? "") &&
-            fromToday.at === "/recipes?plan_date=2026-11-12" &&
-            fromToday.subtitle === "Pick one for Thu 12 Nov" &&
-            pick.plus.length === 3 &&
-            pick.plus.every((h) =>
-                /^\/recipes\/r-[a-z]+\?plan=1&date=2026-11-12$/.test(h ?? ""),
-            ) &&
-            pick.filterLinks.length > 0 &&
-            pick.filterLinks.every((h) =>
-                (h ?? "").includes("plan_date=2026-11-12"),
-            ) &&
-            pick.cancel === "/recipes" &&
-            pick.stars === 0 &&
-            pick.fits &&
-            pickOpen.sheet &&
-            /plan_date|date=2026-11-12/.test(pickOpen.href) &&
-            edit.side &&
-            (edit.title ?? "") !== "" &&
-            // On desktop the side sheet pins Remove and Save to the panel's bottom.
-            (width < 1024 || (edit.gap >= 0 && edit.gap <= 32)) &&
-            editButtons.ok &&
-            editButtons.n === 2 &&
-            (reach.recipe as { n: number }).n >= 3 &&
-            (reach.recipe as { bad: string[] }).bad.length === 0 &&
-            (reach.meal as { n: number }).n === 4 &&
-            (reach.meal as { bad: string[] }).bad.length === 0 &&
-            (reach.repeat as { n: number }).n === 5 &&
-            (reach.repeat as { bad: string[] }).bad.length === 0 &&
-            editCalendar.shown &&
-            editCalendar.inside &&
-            editCalendar.tap &&
-            editCalendar.pastDisabled &&
-            // Day, its calendar and Meal sit evenly apart.
-            editCalendar.gapAbove >= 8 &&
-            Math.abs(editCalendar.gapAbove - editCalendar.gapBelow) <= 1 &&
-            savePosts.length === 1 &&
-            entry(savePosts[0], "back") === "recipes" &&
-            entry(savePosts[0], "date") != null &&
-            entry(savePosts[0], "recipe_id") != null &&
-            entry(savePosts[0], "repeat") === "once" &&
-            armed.labels.join("|") === "Cancel|Remove" &&
-            beforeRemove === 0 &&
-            removePosts.length === 1 &&
-            entry(removePosts[0], "back") === "recipes" &&
             failed.fits &&
             failed.wide.length === 0 &&
             failed.errorCard &&
@@ -1711,21 +1272,7 @@ try {
             failedField.fits &&
             failedField.underField &&
             failedField.boxClosed &&
-            failedField.twoColumns &&
-            missingButtons.ok &&
-            missingTicks.boxes >= 1 &&
-            missingTicks.ticked === missingTicks.boxes &&
-            missingTicks.label === `Add ${missingTicks.boxes} to groceries` &&
-            !missingTicks.disabled &&
-            missingUnticked.ticked === missingTicks.boxes - 1 &&
-            missingUnticked.label ===
-                `Add ${missingTicks.boxes - 1} to groceries` &&
-            missingUnticked.disabled === (missingTicks.boxes === 1) &&
-            missingPosts.length === 1 &&
-            entry(missingPosts[0], "back") === "recipes" &&
-            entry(missingPosts[0], "food_ids_sent") === "1" &&
-            missingPosts[0]!.entries.filter(([key]) => key === "food_ids[]")
-                .length === missingTicks.boxes;
+            failedField.twoColumns;
         recipesRes[String(width)] = {
             page,
             open,
@@ -1736,32 +1283,13 @@ try {
             emptied,
             pasted,
             importPosts,
-            rowMenu,
-            planOpen,
-            addButtons,
-            planPosts,
-            fromToday,
-            pick,
-            pickOpen,
-            edit,
-            editButtons,
-            reach,
-            editCalendar,
-            savePosts,
-            armed,
-            beforeRemove,
-            removePosts,
-            missingButtons,
-            missingTicks,
-            missingUnticked,
-            missingPosts,
             failed,
             failedField,
         };
         recipesOk = recipesOk && ok;
     }
     record(
-        "v2 recipes at 390 and 1440: the list, the filter pull-down (a Turbo visit), a pasted link's Go posting the import, a row's ⋯ Plan into the Add to plan sheet, Today's Plan into picking a day (its filter links keep the day), a planned card's edit sheet (Recipe, Meal and Repeat items reachable, Day's calendar inside the sheet with even spacing, Save posting recipe and repeat, Remove asking first) and the missing link; every sheet button measured and the page never wider than the screen",
+        "v2 recipes at 390 and 1440: the list (a star on each row, no ⋯), the filter pull-down (a Turbo visit), a pasted link's Go posting the import and a failed link answering under the field; the page never wider than the screen",
         recipesOk,
         { ...recipesRes, ex: drain() },
     );
@@ -1781,7 +1309,7 @@ try {
         shareOn === 1 && shareOff.forms === 0 && shareOff.emptyMenus === 0,
         { shareOn, shareOff, ex: drain() },
     );
-    // ---- The recipe page: Detail bar ⋯ (Share), Cook, Plan, the share sheet,
+    // ---- The recipe page: Detail bar ⋯ (Share), Cook, Log, the share sheet,
     // the draft bar's Save ----
     // At both widths: the page is never wider than the screen, every button of
     // an open sheet measures as a button, and every ⋯ item is reachable.
@@ -1908,26 +1436,42 @@ try {
             ticked: number;
             greyed: number;
             greyedTitle: string | null;
-            logChips: string[];
+            sections: string[];
+            people: string[];
+            ticked_people: number;
+            posting: number;
+            buttons: string[];
             fits: boolean;
         }>(`(() => {
             const d = document.querySelector("#fd-recipe-cook-sheet");
-            const boxes = [...d.querySelectorAll('.fd-item-row input[type="checkbox"]')];
+            const region = d.querySelector("[data-fd-cook-region]");
+            const boxes = [...region.querySelectorAll('.fd-item-row input[type="checkbox"]')];
             return {
                 open: d.open,
                 title: d.querySelector(".fd-sheet__title")?.textContent ?? null,
-                rows: d.querySelectorAll(".fd-item-row").length,
-                ticked: d.querySelectorAll(".fd-item-row__done").length,
+                rows: region.querySelectorAll(".fd-item-row").length,
+                ticked: region.querySelectorAll(".fd-item-row__done").length,
                 greyed: boxes.filter((b) => b.disabled && !b.checked).length,
                 greyedTitle: boxes[0]?.closest(".fd-item-row")?.querySelector(".fd-item-row__title")?.textContent ?? null,
-                logChips: [...d.querySelectorAll(".fd-choice-group .fd-chip__label")].map((e) => e.textContent),
+                sections: [...d.querySelectorAll(".fd-sheet__label")].map((e) => e.textContent),
+                people: [...d.querySelectorAll("[data-fd-cook-people] .fd-pill-chip")].map((c) => c.textContent.trim()),
+                ticked_people: d.querySelectorAll('[data-fd-cook-people] .fd-pill-chip[aria-pressed="true"]').length,
+                posting: d.querySelectorAll('input[name="person"]:not(:disabled)').length,
+                buttons: [...d.querySelectorAll(".fd-sheet__actions .fd-btn")].map((b) => b.textContent.trim()),
                 fits: document.documentElement.scrollWidth <= ${width} + 1,
             };
         })()`);
         const cookControls = await dialogControls();
         const cookButtons = await sheetButtons();
+        // A chip decides who the form posts: Sam on adds her, off takes her out.
+        const samOn = await ev<number>(
+            `(() => { document.querySelector('#fd-recipe-cook-sheet [data-fd-cook-people] [data-value="u-sam"]').click(); return document.querySelectorAll('#fd-recipe-cook-sheet input[name="person"]:not(:disabled)').length; })()`,
+        );
+        const samOff = await ev<number>(
+            `(() => { document.querySelector('#fd-recipe-cook-sheet [data-fd-cook-people] [data-value="u-sam"]').click(); return document.querySelectorAll('#fd-recipe-cook-sheet input[name="person"]:not(:disabled)').length; })()`,
+        );
         await ev(
-            `document.querySelector('#fd-recipe-cook-sheet [type="submit"]').click()`,
+            `document.querySelector('#fd-recipe-cook-sheet [name="log_meals"][value="1"]').click()`,
         );
         await sleep(600);
         const cookPosts = (await stats()).posts.filter(
@@ -1935,15 +1479,50 @@ try {
         );
         const cookEntry = (name: string) =>
             cookPosts[0]?.entries.find(([k]) => k === name)?.[1] ?? null;
-        // Plan: the bar's Plan opens the Add to plan sheet.
+        // Log: the bar's Log opens the sheet (Day, Through, Meal, People) and
+        // posts the ticked people to the recipe's log.
         await goto("/recipes/r-alfredo");
         await setMarker();
-        await clickSel('.fd-recipe-bar [commandfor="fd-recipe-plan-sheet"]');
+        await control("reset=posts");
+        await clickSel('.fd-recipe-bar [commandfor="fd-recipe-log-sheet"]');
         await sleep(500);
-        const planOpen = await ev<boolean>(
-            `!!document.querySelector("#fd-recipe-plan-sheet[open]")`,
+        const logSheet = await ev<{
+            open: boolean;
+            title: string | null;
+            fields: string[];
+            people: number;
+            ticked: number;
+            rows: string[];
+            button: string;
+        }>(`(() => {
+            const d = document.querySelector("#fd-recipe-log-sheet");
+            return {
+                open: d.open,
+                title: d.querySelector(".fd-sheet__title")?.textContent ?? null,
+                fields: [...d.querySelectorAll("input[name], [name=meal_type]")].map((e) => e.name).filter((n, i, a) => a.indexOf(n) === i && !n.startsWith("portions_") && n !== "person"),
+                people: d.querySelectorAll('input[name="person"]').length,
+                ticked: d.querySelectorAll('input[name="person"]:checked').length,
+                rows: [...d.querySelectorAll(".fd-recipe-log__day, .fd-item-row:has([name=meal_type])")].map((r) => [".fd-item-row__title", ".fd-item-row__value"].map((q) => r.querySelector(q)?.textContent ?? "").join(" ")),
+                button: d.querySelector("[data-fd-log-submit]")?.textContent.trim() ?? "",
+            };
+        })()`);
+        const logControls = await dialogControls();
+        const logButtons = await sheetButtons();
+        // The button follows who is ticked.
+        const logUntick = await ev<string>(
+            `(() => { const d = document.querySelector("#fd-recipe-log-sheet"); const box = d.querySelector('input[name="person"]:checked'); box.click(); const text = d.querySelector("[data-fd-log-submit]").textContent.trim(); box.click(); return text; })()`,
         );
-        const planButtons = await sheetButtons();
+        await ev(
+            `document.querySelector('#fd-recipe-log-sheet [type="submit"]').click()`,
+        );
+        await sleep(600);
+        const logPosts = (await stats()).posts.filter(
+            (p) => p.path === "/recipes/r-alfredo/log",
+        );
+        const logEntries = (name: string) =>
+            (logPosts[0]?.entries ?? [])
+                .filter(([k]) => k === name)
+                .map(([, v]) => v);
         // `mcp-share-links` off: no Share, and no ⋯ with nothing in it.
         await goto("/recipes/r-alfredo?share=off");
         const shareOff = await ev<{
@@ -1957,7 +1536,7 @@ try {
             emptyMenus: [...document.querySelectorAll(".fd-menu__panel")].filter((p) => p.querySelectorAll(".fd-menu__item").length === 0).length,
             fits: document.documentElement.scrollWidth <= ${width} + 1,
         })`);
-        // A draft: Save and what is left in place of Cook and Plan; Save is
+        // A draft: Save and what is left in place of Cook and Log; Save is
         // refused in place, then saved.
         await goto("/recipes/r-draft");
         await setMarker();
@@ -1968,7 +1547,6 @@ try {
             status: string | null;
             left: string[];
             cook: number;
-            plan: number;
             menu: string[];
             subtitle: string | null;
             barClear: boolean;
@@ -1983,7 +1561,6 @@ try {
                 status: bar?.querySelector(".fd-recipe-bar__status")?.textContent ?? null,
                 left: [...document.querySelectorAll(".fd-recipe-draft__problems li")].map((e) => e.textContent),
                 cook: document.querySelectorAll('[commandfor="fd-recipe-cook-sheet"]').length,
-                plan: document.querySelectorAll('[commandfor="fd-recipe-plan-sheet"]').length,
                 menu: [...document.querySelectorAll(".fd-detail-bar .fd-menu__label")].map((e) => e.textContent),
                 subtitle: document.querySelector(".fd-recipe-head .fd-page-header__subtitle")?.textContent ?? null,
                 barClear: !!r && r.left >= 0 && r.right <= ${width} && (${width} >= 1024 || (!!tabs && r.bottom <= tabs.top)),
@@ -2025,7 +1602,7 @@ try {
             page.subtitle === "4 servings · 30 min · from seriouseats.com" &&
             page.rows === 4 &&
             page.rowMenus === 4 &&
-            page.bar.join() === "Plan,Cook" &&
+            page.bar.join() === "Log,Cook" &&
             page.barHeights.every((h) => h === (width < 1024 ? 48 : 40)) &&
             page.barClear &&
             page.fits &&
@@ -2062,17 +1639,41 @@ try {
             cook.ticked === 3 &&
             cook.greyed === 1 &&
             cook.greyedTitle === "Heavy cream" &&
-            cook.logChips.join() === "Ethan,No one" &&
+            cook.sections.join() ===
+                "Servings,Takes,Ate it logs a portion for" &&
+            cook.people.join() === "Ethan,Mia,Sam" &&
+            cook.ticked_people === 2 &&
+            cook.posting === 2 &&
+            samOn === 3 &&
+            samOff === 2 &&
+            cook.buttons.join() === "Cooked it,Ate it" &&
             cook.fits &&
             cookControls.ok &&
             cookButtons.ok &&
-            cookButtons.n === 1 &&
+            cookButtons.n === 2 &&
             cookPosts.length === 1 &&
             cookEntry("servings") === "4" &&
-            cookEntry("log_serving") === "1" &&
-            cookEntry("meal_type") === "dinner" &&
-            planOpen &&
-            planButtons.ok &&
+            cookEntry("log_meals") === "1" &&
+            cookPosts[0]?.entries
+                .filter(([k]) => k === "person")
+                .map(([, v]) => v)
+                .join() === "u-ethan,u-mia" &&
+            cookEntry("meal_type") === null &&
+            logSheet.open &&
+            logSheet.title === "Log Chicken alfredo" &&
+            logSheet.fields.join() === "date,through,meal_type,submit_key" &&
+            logSheet.people === 2 &&
+            logSheet.ticked === 2 &&
+            logSheet.rows.join("|") ===
+                "Day Today|Through Just that day|Meal Dinner" &&
+            logSheet.button === "Log for 2" &&
+            logUntick === "Log for 1" &&
+            logControls.ok &&
+            logButtons.ok &&
+            logButtons.n === 1 &&
+            logPosts.length === 1 &&
+            logEntries("person").join() === "u-ethan,u-mia" &&
+            logEntries("meal_type").join() === "dinner" &&
             shareOff.labels.join() === "Add to favourites" &&
             !shareOff.sheet &&
             shareOff.emptyMenus === 0 &&
@@ -2081,7 +1682,6 @@ try {
             draft.status === "2 things to fix" &&
             draft.left.join() === "Add the steps." &&
             draft.cook === 0 &&
-            draft.plan === 0 &&
             draft.menu.join() === "Discard draft,Cancel,Discard" &&
             draft.subtitle ===
                 "Draft · 2 servings · 25 min · from slowfoodmama.com" &&
@@ -2095,7 +1695,7 @@ try {
             refused.fits &&
             saved.at === "/recipes/r-draft?saved=1" &&
             !saved.draftBar &&
-            saved.bar.join() === "Plan,Cook" &&
+            saved.bar.join() === "Log,Cook" &&
             saved.marker === "stay" &&
             savePosts.length === 2;
         recipePageRes[String(width)] = {
@@ -2114,8 +1714,10 @@ try {
             cookControls,
             cookButtons,
             cookPosts,
-            planOpen,
-            planButtons,
+            logSheet,
+            logControls,
+            logButtons,
+            logPosts,
             shareOff,
             draft,
             refused,
@@ -2125,7 +1727,7 @@ try {
         recipePageOk = recipePageOk && ok;
     }
     record(
-        "v2 recipe page at 390 and 1440: Plan and Cook in the bar, the Detail bar's ⋯ (Share, the star) opening the share sheet whose Make link posts the expiry and answers a Link ready sheet (Copy, Done back to the recipe), Cook's sheet listing what it takes with the short ingredient greyed and posting servings, who it is logged for and the slot, Plan's sheet, Share gone and no ⋯ empty with mcp-share-links off, and a draft's bar: Save refused in place with what is left, then saved over Turbo; every sheet button measured and the page never wider than the screen",
+        "v2 recipe page at 390 and 1440: Log and Cook in the bar, the Detail bar's ⋯ (Share, the star) opening the share sheet whose Make link posts the expiry and answers a Link ready sheet (Copy, Done back to the recipe), Cook's sheet listing what it takes with the short ingredient greyed, its chips choosing who Ate it logs for, and posting servings and them, Log's sheet, Share gone and no ⋯ empty with mcp-share-links off, and a draft's bar: Save refused in place with what is left, then saved over Turbo; every sheet button measured and the page never wider than the screen",
         recipePageOk,
         { ...recipePageRes, ex: drain() },
     );
@@ -2394,292 +1996,6 @@ try {
         "v2 recipe ingredient editing at 390 and 1440: a draft's rows open their own sheet and Save posts the ingredient's route, the warning icon is its own control that opens what is wrong with a link to the food and to the ingredient's sheet, Add ingredient and Resolve have sheets of their own, Drop posts its line, and no list of warnings is left",
         ingEditOk,
         { ...ingEditRes, ex: drain() },
-    );
-    // ---- Plan sheet: Starts opens a month picker, Meal and Repeat are
-    // pull-downs, Pick days shows the weekday chips; the form posts the same
-    // fields the plan route takes ----
-    const planSheetRes: Record<string, unknown> = {};
-    let planSheetOk = true;
-    const planMenu = (name: string) =>
-        `#fd-recipe-plan-sheet [data-anchor="row"]:has([data-fd-menu-field][name="${name}"])`;
-    const planFacts = (width: number) =>
-        ev<{
-            open: boolean;
-            title: string | null;
-            rows: string[];
-            values: string[];
-            pickerHidden: boolean;
-            daysHidden: boolean;
-            fits: boolean;
-        }>(`(() => {
-            const d = document.querySelector("#fd-recipe-plan-sheet");
-            return {
-                open: !!d?.open,
-                title: d?.querySelector(".fd-sheet__title")?.textContent ?? null,
-                rows: [...(d?.querySelectorAll(".fd-item-row__title") ?? [])].map((e) => e.textContent.trim()),
-                values: [...(d?.querySelectorAll(".fd-item-row__value") ?? [])].map((e) => e.textContent.trim()),
-                pickerHidden: !!d?.querySelector("[data-fd-month-picker]")?.hidden,
-                daysHidden: !!d?.querySelector("[data-fd-plan-days]")?.hidden,
-                fits: document.documentElement.scrollWidth <= ${width} + 1,
-            };
-        })()`);
-    for (const width of [390, 1440]) {
-        await send("Emulation.setDeviceMetricsOverride", {
-            width,
-            height: width < 600 ? 844 : 960,
-            deviceScaleFactor: 1,
-            mobile: false,
-        });
-        await control("reset=posts");
-        await goto("/recipes/r-alfredo?plan=1");
-        await setMarker();
-        await sleep(800);
-        const start = await planFacts(width);
-        const startButtons = await sheetButtons();
-        // Starts: the picker opens inside the sheet, every date in the panel
-        // and a real tap target; before today cannot be picked; next and
-        // previous move a month; a day picked closes it and reads in the row.
-        await clickSel("#fd-recipe-plan-sheet [data-fd-month-toggle]");
-        await sleep(200);
-        const picker = await ev<{
-            shown: boolean;
-            expanded: string | null;
-            label: string | null;
-            days: number;
-            inside: boolean;
-            tap: boolean;
-            pastDisabled: boolean;
-            prevDisabled: boolean;
-            gapAbove: number;
-            gapBelow: number;
-        }>(`(() => {
-            const d = document.querySelector("#fd-recipe-plan-sheet");
-            const p = d.querySelector("[data-fd-month-picker]");
-            const startsGroup = d.querySelector("[data-fd-month-toggle]").closest(".fd-list-group");
-            const mealGroup = d.querySelector('[data-fd-menu-field][name="slot"]').closest(".fd-list-group");
-            const panel = d.querySelector(".fd-sheet-panel").getBoundingClientRect();
-            const days = [...p.querySelectorAll("[data-fd-month-day]")];
-            const open = days.filter((b) => !b.disabled);
-            return {
-                shown: !p.hidden && p.getClientRects().length > 0,
-                expanded: d.querySelector("[data-fd-month-toggle]").getAttribute("aria-expanded"),
-                label: p.querySelector("[data-fd-month-label]").textContent,
-                days: days.length,
-                inside: days.every((b) => { const r = b.getBoundingClientRect(); return r.left >= panel.left - 1 && r.right <= panel.right + 1; }),
-                tap: open.every((b) => { const r = b.getBoundingClientRect(); return r.height >= 40 && r.width >= 32; }),
-                pastDisabled: p.querySelector('[data-fd-month-day="2026-11-09"]').disabled && !p.querySelector('[data-fd-month-day="2026-11-10"]').disabled,
-                prevDisabled: p.querySelector("[data-fd-month-prev]").disabled,
-                gapAbove: Math.round(p.getBoundingClientRect().top - startsGroup.getBoundingClientRect().bottom),
-                gapBelow: Math.round(mealGroup.getBoundingClientRect().top - p.getBoundingClientRect().bottom),
-            };
-        })()`);
-        await clickSel("#fd-recipe-plan-sheet [data-fd-month-next]");
-        await sleep(100);
-        const nextMonth = await ev<{
-            label: string | null;
-            days: number;
-            prevDisabled: boolean;
-        }>(`({
-            label: document.querySelector("#fd-recipe-plan-sheet [data-fd-month-label]").textContent,
-            days: document.querySelectorAll("#fd-recipe-plan-sheet [data-fd-month-day]").length,
-            prevDisabled: document.querySelector("#fd-recipe-plan-sheet [data-fd-month-prev]").disabled,
-        })`);
-        await clickSel("#fd-recipe-plan-sheet [data-fd-month-prev]");
-        await sleep(100);
-        const backMonth = await ev<{
-            label: string | null;
-            prevDisabled: boolean;
-        }>(`({
-            label: document.querySelector("#fd-recipe-plan-sheet [data-fd-month-label]").textContent,
-            prevDisabled: document.querySelector("#fd-recipe-plan-sheet [data-fd-month-prev]").disabled,
-        })`);
-        await clickSel(
-            '#fd-recipe-plan-sheet [data-fd-month-day="2026-11-20"]',
-        );
-        await sleep(100);
-        const picked = await ev<{
-            field: string | null;
-            value: string | null;
-            hidden: boolean;
-            expanded: string | null;
-        }>(`({
-            field: document.querySelector("#fd-recipe-plan-sheet [data-fd-month-field]").value,
-            value: document.querySelector("#fd-recipe-plan-sheet [data-fd-month-toggle] .fd-item-row__value").textContent,
-            hidden: document.querySelector("#fd-recipe-plan-sheet [data-fd-month-picker]").hidden,
-            expanded: document.querySelector("#fd-recipe-plan-sheet [data-fd-month-toggle]").getAttribute("aria-expanded"),
-        })`);
-        // Meal and Repeat: every pull-down item is reachable.
-        await clickSel(`${planMenu("slot")} [data-fd-menu-trigger]`);
-        await sleep(250);
-        const mealReach = await reachItems(planMenu("slot"));
-        await menuEsc();
-        await clickSel(`${planMenu("repeat")} [data-fd-menu-trigger]`);
-        await sleep(250);
-        const repeatReach = await reachItems(planMenu("repeat"));
-        const repeatLabels = await ev<string[]>(
-            `[...document.querySelectorAll(${JSON.stringify(planMenu("repeat") + " .fd-menu__label")})].map((e) => e.textContent)`,
-        );
-        // Pick days: the seven chips show, fit the sheet and toggle; the row
-        // reads the days, Monday first.
-        await clickSel(`${planMenu("repeat")} [data-fd-menu-value="days"]`);
-        await sleep(250);
-        const chipsShown = await ev<{
-            n: number;
-            visible: boolean;
-            inside: boolean;
-            tall: boolean;
-            names: string;
-        }>(`(() => {
-            const d = document.querySelector("#fd-recipe-plan-sheet");
-            const panel = d.querySelector(".fd-sheet-panel").getBoundingClientRect();
-            const chips = [...d.querySelectorAll("[data-fd-plan-days] .fd-pill-chip")];
-            return {
-                n: chips.length,
-                visible: !d.querySelector("[data-fd-plan-days]").hidden && chips.every((c) => c.getClientRects().length > 0),
-                inside: chips.every((c) => { const r = c.getBoundingClientRect(); return r.left >= panel.left && r.right <= panel.right; }),
-                tall: chips.every((c) => c.getBoundingClientRect().height >= 32),
-                names: chips.map((c) => c.getAttribute("aria-label")).join(),
-            };
-        })()`);
-        for (const day of ["1", "3", "5"]) {
-            await clickSel(
-                `#fd-recipe-plan-sheet [data-fd-plan-days] [data-value="${day}"]`,
-            );
-        }
-        await sleep(150);
-        const daysPicked = await ev<{
-            row: string | null;
-            fields: string[];
-            pressed: string[];
-        }>(`({
-            row: document.querySelector(${JSON.stringify(planMenu("repeat"))} + " .fd-item-row__value").textContent,
-            fields: [...document.querySelectorAll('#fd-recipe-plan-sheet input[name="days"]')].map((i) => i.value),
-            pressed: [...document.querySelectorAll('#fd-recipe-plan-sheet [data-fd-plan-days] [aria-pressed="true"]')].map((c) => c.textContent.trim()),
-        })`);
-        const planFit = await ev<boolean>(
-            `document.documentElement.scrollWidth <= ${width} + 1`,
-        );
-        const planSheetButtons = await sheetButtons();
-        await ev(
-            `document.querySelector('#fd-recipe-plan-sheet [type="submit"]').click()`,
-        );
-        await sleep(500);
-        const repeatPosts = (await stats()).posts.filter(
-            (p) => p.path === "/recipes/r-alfredo/plan",
-        );
-        // Another repeat takes the weekdays away: the chips go and no `days` posts.
-        await control("reset=posts");
-        await goto("/recipes/r-alfredo?plan=1");
-        await sleep(600);
-        await clickSel(`${planMenu("repeat")} [data-fd-menu-trigger]`);
-        await sleep(200);
-        await clickSel(`${planMenu("repeat")} [data-fd-menu-value="days"]`);
-        await sleep(200);
-        await clickSel(
-            '#fd-recipe-plan-sheet [data-fd-plan-days] [data-value="2"]',
-        );
-        await clickSel(`${planMenu("repeat")} [data-fd-menu-trigger]`);
-        await sleep(200);
-        await clickSel(`${planMenu("repeat")} [data-fd-menu-value="weekly"]`);
-        await sleep(200);
-        const weekly = await planFacts(width);
-        const weeklyDays = await ev<number>(
-            `document.querySelectorAll('#fd-recipe-plan-sheet input[name="days"]').length`,
-        );
-        await ev(
-            `document.querySelector('#fd-recipe-plan-sheet [type="submit"]').click()`,
-        );
-        await sleep(500);
-        const weeklyPosts = (await stats()).posts.filter(
-            (p) => p.path === "/recipes/r-alfredo/plan",
-        );
-        const field = (
-            p: { entries: [string, string][] } | undefined,
-            k: string,
-        ) => p?.entries.filter(([key]) => key === k).map(([, v]) => v) ?? [];
-        const ok =
-            start.open &&
-            start.title === "Plan Chicken alfredo" &&
-            start.rows.join() === "Starts,Meal,Repeat" &&
-            start.values.join() === "Today,Dinner,Once" &&
-            start.pickerHidden &&
-            start.daysHidden &&
-            start.fits &&
-            startButtons.ok &&
-            startButtons.n === 1 &&
-            picker.shown &&
-            picker.expanded === "true" &&
-            picker.label === "November 2026" &&
-            picker.days === 30 &&
-            picker.inside &&
-            picker.tap &&
-            picker.pastDisabled &&
-            picker.prevDisabled &&
-            // Starts, the open calendar and Meal sit evenly apart.
-            picker.gapAbove >= 8 &&
-            Math.abs(picker.gapAbove - picker.gapBelow) <= 1 &&
-            nextMonth.label === "December 2026" &&
-            nextMonth.days === 31 &&
-            !nextMonth.prevDisabled &&
-            backMonth.label === "November 2026" &&
-            backMonth.prevDisabled &&
-            picked.field === "2026-11-20" &&
-            picked.value === "Fri 20 Nov" &&
-            picked.hidden &&
-            picked.expanded === "false" &&
-            mealReach.n === 4 &&
-            mealReach.bad.length === 0 &&
-            repeatReach.n === 5 &&
-            repeatReach.bad.length === 0 &&
-            repeatLabels.join() ===
-                "Once,Every week,Every day,Weekdays,Pick days" &&
-            chipsShown.n === 7 &&
-            chipsShown.visible &&
-            chipsShown.inside &&
-            chipsShown.tall &&
-            chipsShown.names ===
-                "Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday" &&
-            daysPicked.row === "Pick days" &&
-            daysPicked.fields.join() === "1,3,5" &&
-            daysPicked.pressed.join() === "M,W,F" &&
-            planFit &&
-            planSheetButtons.ok &&
-            repeatPosts.length === 1 &&
-            field(repeatPosts[0], "date").join() === "2026-11-20" &&
-            field(repeatPosts[0], "slot").join() === "dinner" &&
-            field(repeatPosts[0], "repeat").join() === "days" &&
-            field(repeatPosts[0], "days").join() === "1,3,5" &&
-            field(repeatPosts[0], "servings").length === 1 &&
-            weekly.daysHidden &&
-            weeklyDays === 0 &&
-            weeklyPosts.length === 1 &&
-            field(weeklyPosts[0], "repeat").join() === "weekly" &&
-            field(weeklyPosts[0], "days").length === 0;
-        planSheetRes[String(width)] = {
-            start,
-            startButtons,
-            picker,
-            nextMonth,
-            backMonth,
-            picked,
-            mealReach,
-            repeatReach,
-            repeatLabels,
-            chipsShown,
-            daysPicked,
-            planFit,
-            planSheetButtons,
-            repeatPosts,
-            weekly,
-            weeklyDays,
-            weeklyPosts,
-        };
-        planSheetOk = planSheetOk && ok;
-    }
-    record(
-        "v2 plan sheet at 390 and 1440: Plan <recipe> with Starts opening a month picker (dates inside the sheet, evenly spaced between Starts and Meal, earlier days off, months move, a pick reads in the row), Meal and Repeat pull-downs with every item reachable, Pick days showing the weekday chips that post their days, another repeat posting none; its button measured and the page never wider than the screen",
-        planSheetOk,
-        { ...planSheetRes, ex: drain() },
     );
     // ---- The leave guard: the importer's first landing on a draft asks
     // "Discard this recipe?" before a link, a Turbo visit or a form leaves it,
@@ -8767,7 +8083,7 @@ try {
         notifBefore.sections.join("|") ===
             "Base · on unless you turn them off|Extras · off unless you turn them on" &&
             notifBefore.rows.join("|") ===
-                "Food expiring|Running low|Weigh-in due|Recipe changes by others|Week plan changes|New usual products" &&
+                "Food expiring|Running low|Weigh-in due|Recipe changes by others|New usual products" &&
             !notifBefore.allergens &&
             notifBefore.checked["notification-kind-running_low"] === "true" &&
             notifBefore.checked["notification-kind-recipe_changes"] ===

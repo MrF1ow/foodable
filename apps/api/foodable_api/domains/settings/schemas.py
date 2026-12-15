@@ -19,7 +19,6 @@ type Kind = Literal[
     "running_low",
     "weigh_in_due",
     "recipe_changes",
-    "week_plan_changes",
     "new_usuals",
 ]
 
@@ -81,7 +80,6 @@ _GET_NOTIFICATION_SETTINGS_SCHEMAS: dict[str, Any] = {
                                 "running_low",
                                 "weigh_in_due",
                                 "recipe_changes",
-                                "week_plan_changes",
                                 "new_usuals",
                             ],
                         },
@@ -126,7 +124,6 @@ _SET_NOTIFICATION_SETTINGS_SCHEMAS: dict[str, Any] = {
                     "running_low",
                     "weigh_in_due",
                     "recipe_changes",
-                    "week_plan_changes",
                     "new_usuals",
                 ],
             },
@@ -146,7 +143,6 @@ _SET_NOTIFICATION_SETTINGS_SCHEMAS: dict[str, Any] = {
                     "running_low",
                     "weigh_in_due",
                     "recipe_changes",
-                    "week_plan_changes",
                     "new_usuals",
                 ],
             },

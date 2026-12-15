@@ -604,7 +604,7 @@ describeDb(realApiAvailable, "public share page", (getCtx) => {
 // flag is judged for the member who made the link, not for the visitor.
 describeDb(realApiAvailable, "share links under an internal flag", (getCtx) => {
     const web = useRealApi(getCtx, {
-        env: { FOODABLE_FLAGS: "off-lookups:off,mcp-share-links:internal" },
+        env: { FOODABLE_FLAGS: "mcp-share-links:internal" },
     });
     const app = () => new Hono().route("/", createShareLinksRoutes());
 

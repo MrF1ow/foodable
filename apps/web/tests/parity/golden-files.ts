@@ -15,6 +15,16 @@ export function walk(dir: string): string[] {
     return out;
 }
 
+/**
+ * Tools the api has that the TypeScript server never had: the recording, its
+ * goldens and the call list hold none of them. The api's own tests pin them
+ * (`apps/api/tests/support/parity_ported.py`, `API_ONLY_TOOLS`).
+ */
+export const API_ONLY_TOOLS: readonly string[] = [
+    "log_recipe_for_people",
+    "add_missing_to_groceries",
+];
+
 export function json<T = unknown>(path: string): T {
     return JSON.parse(readFileSync(path, "utf8")) as T;
 }

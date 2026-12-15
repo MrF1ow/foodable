@@ -36,7 +36,6 @@ from tests.core.conftest import (
 from tests.support.mcp import ERA_2025, result
 
 FALLBACKS = {
-    "off-lookups": True,
     "recipe-link-reader": True,
     "barcode-camera": True,
     "restock-runner": True,
@@ -53,7 +52,7 @@ def set_value(real: RealDb, household: str, name: str, value: str) -> None:
     )
 
 
-def test_the_registry_is_todays_five_flags_with_their_fallbacks() -> None:
+def test_the_registry_is_todays_flags_with_their_fallbacks() -> None:
     assert {name: flag.fallback for name, flag in FLAGS.items()} == FALLBACKS
 
 
@@ -79,7 +78,7 @@ async def test_no_row_is_the_fallback_and_a_row_wins(real_db: RealDb) -> None:
     CACHE.invalidate()
     values = await flag_values(HOUSEHOLD_ID)
     assert values["mcp-share-links"] is True
-    assert values["off-lookups"] is False
+    assert "off-lookups" not in values
     # another household keeps its fallbacks
     assert await flag_values(OTHER_HOUSEHOLD_ID) == FALLBACKS
     assert await flag_values(None) == FALLBACKS
@@ -102,7 +101,6 @@ async def test_ui_and_api_views_split_by_scope(real_db: RealDb) -> None:
         "mcp-share-links": True,
     }
     assert await enabled_api_flags(HOUSEHOLD_ID) == {
-        "off-lookups",
         "recipe-link-reader",
         "restock-runner",
         "mcp-share-links",

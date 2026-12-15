@@ -228,3 +228,84 @@ return { stored: await p.getUserTimezone(input.userId), today: tz.todayInTz(inpu
         "No water logged today."
     )
     assert "No weight" in await weight.weight_text(OWNER, OWNER_ID, None, None, None)
+
+
+# ---- a meal may be logged on any day up to a year ahead (pre-logging)
+
+_NOW_MS = int(service.to_ms(service.parse_instant("2026-12-12T15:00:00Z")))
+_NEW_YORK = "America/New_York"
+
+
+def _written(raw: str, *, allow_future: bool = False, tz: str = _NEW_YORK) -> str:
+    return service.js_iso(
+        service.resolve_write_logged_at(
+            raw, tz, _NOW_MS, allow_future=allow_future
+        ).instant
+    )
+
+
+def _refusal(raw: str, *, allow_future: bool = False, tz: str = _NEW_YORK) -> str:
+    with pytest.raises(service.LoggedAtError) as caught:
+        service.resolve_write_logged_at(raw, tz, _NOW_MS, allow_future=allow_future)
+    return str(caught.value.detail)
+
+
+def test_a_meal_write_takes_any_past_day_and_any_day_up_to_a_year_ahead() -> None:
+    """With allow_future, a bare date is noon local on any past day and on
+    any future day through the person's today plus 365."""
+    assert _written("2020-02-29", allow_future=True) == "2020-02-29T17:00:00.000Z"
+    assert _written("2026-12-15", allow_future=True) == "2026-12-15T17:00:00.000Z"
+    assert _written("2027-12-12", allow_future=True) == "2027-12-12T17:00:00.000Z"
+    # A clock time on a future day keeps its local wall time.
+    assert _written("2027-06-01T08:30", allow_future=True) == "2027-06-01T12:30:00.000Z"
+
+
+def test_water_and_weight_writes_still_refuse_tomorrow() -> None:
+    """Without allow_future (water, weight) tomorrow is refused as before."""
+    assert _refusal("2026-12-13").startswith("logged_at is in the future (2026-12-13)")
+    assert _refusal("2026-12-13T09:00").startswith("logged_at is in the future")
+    assert _written("2026-12-12") == "2026-12-12T17:00:00.000Z"
+
+
+def test_a_day_more_than_a_year_ahead_is_refused_naming_logged_at() -> None:
+    """Today + 365 is the last day; the day after names the field."""
+    assert _refusal("2027-12-13", allow_future=True).startswith(
+        "logged_at is more than a year ahead (2027-12-13)"
+    )
+    assert _refusal("2027-12-13T00:30", allow_future=True).startswith(
+        "logged_at is more than a year ahead"
+    )
+    # The limit is the person's today, not UTC's: 02:00Z on Dec 13 is still Dec 12
+    # in New York, so the last allowed day is one day behind a UTC reader's.
+    assert _written("2027-12-12T23:59", allow_future=True) == "2027-12-13T04:59:00.000Z"
+
+
+@pytest.mark.parametrize(
+    ("raw", "allowed", "refused"),
+    [
+        ("", None, "logged_at is invalid"),
+        ("2026-1-5", None, "logged_at is invalid"),
+        ("2026-02-30", None, "logged_at is invalid"),
+        ("0002-11-04", None, "logged_at is invalid"),
+        ("1970-01-01", "1970-01-01T17:00:00.000Z", None),
+        ("9999-12-31", None, "logged_at is more than a year ahead (9999-12-31)"),
+        ("2026-12-31T23:59:60Z", None, "logged_at is invalid"),
+        ("2026-03-08T02:30:00-08:00", "2026-03-08T10:30:00.000Z", None),
+    ],
+)
+def test_every_awkward_date_is_placed_or_refused_the_same_way_for_meals(
+    raw: str, allowed: str | None, refused: str | None
+) -> None:
+    """The printed awkward dates, read through the one resolver."""
+    if allowed is not None:
+        assert _written(raw, allow_future=True) == allowed
+    else:
+        assert refused is not None
+        assert _refusal(raw, allow_future=True).startswith(refused)
+
+
+def test_a_clock_time_a_daylight_saving_change_skips_moves_forward() -> None:
+    """02:30 does not exist on 2027-03-14 in New York, so it lands
+    on 03:30 (EDT, 07:30Z); the ambiguous 01:30 on 2027-11-07 takes the first."""
+    assert _written("2027-03-14T02:30", allow_future=True) == "2027-03-14T07:30:00.000Z"
+    assert _written("2027-11-07T01:30", allow_future=True) == "2027-11-07T05:30:00.000Z"

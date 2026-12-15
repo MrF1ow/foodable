@@ -8,10 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from foodable_api.core import food_source
 from tests.core.conftest import forget_built_app
 from tests.support import ts_recorded
-from tests.support.off_fixtures import fixture_source
 from tests.support.pg import (
     TempPostgres,
     find_pg_bin,
@@ -72,17 +70,9 @@ def fresh_built_app() -> Generator[None]:
         forget_built_app()
 
 
-@pytest.fixture(autouse=True)
-def off_fixtures() -> Generator[None]:
-    """Every test reads Open Food Facts from ``tests/fixtures/off``: none calls it."""
-    food_source.install(fixture_source())
-    try:
-        yield
-    finally:
-        food_source.install(None)
-
-
 # What reaches TypeScript's recorded answers (``tests/support/ts_recorded.py``).
+# The canned Open Food Facts products are seeded into the migrated template
+# (``tests/core/conftest.py``), so every test database starts with a ready copy.
 _HARNESS = frozenset(
     {"answered", "run_ts", "bun_eval", "ts_answers", "ts_gate_answers",
      "ts_gate_access_lines"}

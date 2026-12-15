@@ -2,7 +2,7 @@
  * and the MCP go through `can()` rather than reading a role by hand.
  * Pure: no store, no clock, no imports from the rest of the app. */
 
-/** The household roles. Same values as `MemberRole` in `src/household.ts`
+/** The household roles. Same values as `MemberRole` in `src/view/lib/household.ts`
  * (which imports this module, so the union is spelled out here). */
 export type PermissionRole = "member" | "admin" | "owner";
 
@@ -28,6 +28,7 @@ export type Action =
     | "agents.household_switch"
     | "agents.undo_any" // undo an agent change someone else's agent made
     | "flags.view_owner_only"
+    | "flags.manage" // the owner's switches in Settings > Flags
     // Rules and notifications
     | "rules.edit_person" // someone's allergens, dislikes and rules
     | "notification.act" // dismiss, snooze or read a notification of your own
@@ -80,6 +81,7 @@ const OWNER_ONLY: readonly Action[] = [
     "agents.household_switch",
     "agents.undo_any",
     "flags.view_owner_only",
+    "flags.manage",
     "recipe.delete_any",
 ];
 
@@ -187,8 +189,8 @@ export function can(
 }
 
 /** The action a guarded MCP tool takes, keyed by the name its handler passes
- * to `ctx.runDestructive`. Every guarded tool is here; a test scans
- * `src/mcp/tools/` for any that is not. */
+ * to `run_destructive` in the api. A copy of `TOOL_ACTIONS` in the api's
+ * `core/permissions.py`. */
 export const TOOL_ACTIONS = {
     clear_checked_grocery_lines: "grocery.edit",
     clear_grocery_list: "grocery.edit",
@@ -215,8 +217,6 @@ export const TOOL_ACTIONS = {
     set_nutrition_goals: "nutrition.edit",
     set_store_sections: "stores.manage",
     snooze_notice: "notification.snooze_everyone",
-    unplan_recipe: "recipe.edit",
     update_grocery_line: "grocery.edit",
-    update_plan: "recipe.edit",
     update_store: "stores.manage",
 } as const satisfies Record<string, Action>;

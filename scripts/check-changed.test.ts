@@ -53,7 +53,7 @@ const FILES = [
     "scripts/conventions/skills.test.ts",
     "apps/web/tests/parity/goldens.test.ts",
     "apps/web/tests/db/today-view.db.test.ts",
-    "apps/web/tests/db/recipes-plan.db.test.ts",
+    "apps/web/tests/db/recipes-log.db.test.ts",
     "apps/web/tests/support/db.db.test.ts",
     "apps/web/src/flags.test.ts",
     "apps/web/src/web/routes/fridge.test.ts",
@@ -913,6 +913,32 @@ describe("changedChecks: lint rules", () => {
     });
 });
 
+describe("changedChecks: the role table", () => {
+    test("the api's permission module runs the web role-table test", () => {
+        const checks = changedChecks(
+            ["apps/api/foodable_api/core/permissions.py"],
+            { files: ["apps/web/src/view/lib/permissions.test.ts"] },
+        );
+        expect(byId(checks, "test").cmd).toContain(
+            "apps/web/src/view/lib/permissions.test.ts",
+        );
+    });
+});
+
+describe("changedChecks: additive risk tables", () => {
+    test("the api's hand copy runs the generator-path test", () => {
+        const checks = changedChecks(
+            ["apps/api/foodable_api/domains/foods/service.py"],
+            {
+                files: ["apps/web/scripts/gen-additive-risk.test.ts"],
+            },
+        );
+        expect(byId(checks, "test").cmd).toContain(
+            "apps/web/scripts/gen-additive-risk.test.ts",
+        );
+    });
+});
+
 describe("changedChecks: tests that scan or read the web layer", () => {
     const WEB_TESTS = [
         "apps/web/src/web/components/field.test.ts",
@@ -1065,7 +1091,7 @@ describe("changedChecks: the api and its contract", () => {
     });
 
     test("an api source file runs the web's db tests, which render from it", () => {
-        // The web's Today, Log, Trends, notices and plan pages are the api's
+        // The web's Today, Log, Trends and notices pages are the api's
         // views and services now: a change there must be judged by the tests
         // that drive the real api.
         for (const path of [
@@ -1081,7 +1107,7 @@ describe("changedChecks: the api and its contract", () => {
                 "apps/web/tests/db/today-view.db.test.ts",
             );
             expect(tests, path).toContain(
-                "apps/web/tests/db/recipes-plan.db.test.ts",
+                "apps/web/tests/db/recipes-log.db.test.ts",
             );
             expect(tests, path).not.toContain(
                 "apps/web/tests/support/db.db.test.ts",

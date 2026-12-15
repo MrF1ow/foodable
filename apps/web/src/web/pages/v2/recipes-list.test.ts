@@ -10,7 +10,6 @@ import {
     renderRecipesListBody,
     type RecipesListV2View,
 } from "./recipes-list.js";
-import { buildWeekPlanView } from "./recipes-plan.js";
 
 const RECIPE: Recipe = {
     id: "r1",
@@ -74,45 +73,6 @@ const base = (over: Partial<RecipesListV2View> = {}): RecipesListV2View => ({
     totalCount: 0,
     ...over,
 });
-
-/** A week with two planned dinners, the beans of the chili missing. */
-function week() {
-    const plan = (id: string, recipeId: string, date: string) => ({
-        id,
-        householdId: "hh",
-        recipeId,
-        date,
-        slot: "dinner" as const,
-        servings: 2,
-        createdBy: null,
-        createdAt: "2026-11-09T10:00:00.000Z",
-    });
-    const recipe = (id: string, name: string) => ({
-        id,
-        name,
-        yieldPortions: 2,
-        ingredients: [
-            {
-                displayName: "Kidney beans",
-                foodId: "f-beans",
-                quantity: { amount: 400, unit: "g" },
-            },
-        ],
-    });
-    return buildWeekPlanView({
-        today: "2026-11-10",
-        plans: [
-            plan("pl1", "r-salmon", "2026-11-10"),
-            plan("pl2", "r-chili", "2026-11-11"),
-        ],
-        recipes: [
-            recipe("r-salmon", "Salmon, rice & spinach"),
-            recipe("r-chili", "Beef chili"),
-        ],
-        stock: [],
-        foodsById: new Map(),
-    });
-}
 
 /** The items of every menu panel on the page, one array per menu. */
 function menuItems(html: string): string[][] {
@@ -291,7 +251,7 @@ describe("recipes list: header and search", () => {
 });
 
 describe("recipes list: rows", () => {
-    test("a row is a link with a star, its words, macros and a ⋯ with Plan", () => {
+    test("a row is a link with a star, its words and macros, and no ⋯", () => {
         const html = renderRecipesListBody(
             base({ totalCount: 1, cards: [card("r1", "Shakshuka")] }),
         );
@@ -301,9 +261,9 @@ describe("recipes list: rows", () => {
         expect(html).toContain("fd-macros");
         expect(html).toContain('action="/recipes/r1/favourite"');
         expect(html).toContain("Add Shakshuka to favourites");
-        expect(menuItems(html).slice(-1)[0]).toEqual(["Plan"]);
-        expect(html).toContain('href="/recipes/r1?plan=1"');
-        // The star and the ⋯ sit beside the link, not inside it.
+        expect(html).not.toContain("Actions for Shakshuka");
+        expect(html).not.toContain("?plan=1");
+        // The star sits beside the link, not inside it.
         expect(html).toMatch(/<\/form><a class="fd-item-row__anchor"/);
         expect(html).not.toContain("kcal");
     });
@@ -372,7 +332,7 @@ describe("recipes list: rows", () => {
         expect(html).toContain('name="on" value="0"');
     });
 
-    test("the recipe name is escaped in the star label and the ⋯ name", () => {
+    test("the recipe name is escaped in the star label and the row title", () => {
         const html = renderRecipesListBody(
             base({ totalCount: 1, cards: [card("r5", `Mac "n" <cheese>`)] }),
         );
@@ -380,7 +340,9 @@ describe("recipes list: rows", () => {
         expect(html).toContain(
             "Add Mac &quot;n&quot; &lt;cheese&gt; to favourites",
         );
-        expect(html).toContain("Actions for Mac &quot;n&quot; &lt;cheese&gt;");
+        expect(html).toContain(
+            'title="Mac &quot;n&quot; &lt;cheese&gt;">Mac &quot;n&quot; &lt;cheese&gt;</span>',
+        );
     });
 
     test("the star's form carries the search and filter back to the list", () => {
@@ -402,7 +364,6 @@ describe("recipes list: rows", () => {
             base({
                 totalCount: 2,
                 cards: [card("r1", "A"), card("r2", "B")],
-                week: week(),
             }),
         );
         const menus = menuItems(html);
@@ -420,139 +381,6 @@ describe("recipes list: rows", () => {
         );
         expect(fav).toContain("No favourites yet");
         expect(fav).toContain("Tap the star on a recipe to keep it here.");
-    });
-});
-
-describe("recipes list: the plan", () => {
-    test("planned recipes are Mini cards that open their edit sheet, with the missing link under them", () => {
-        const html = renderRecipesListBody(
-            base({ totalCount: 2, cards: [card("r1", "A")], week: week() }),
-        );
-        expect(html).toContain("Planned this week");
-        expect(html).toContain("fd-mini-card");
-        expect(html).toContain('commandfor="fd-plan-edit-pl1"');
-        expect(html).toContain('commandfor="fd-plan-edit-pl2"');
-        expect(html).toContain("Salmon, rice &amp; spinach");
-        expect(html).toContain('commandfor="fd-plan-missing-sheet"');
-        expect(html).toContain("1 ingredient missing");
-        expect(html).toContain('id="fd-plan-missing-sheet"');
-    });
-
-    test("the plan-missing notice strip is gone", () => {
-        const html = renderRecipesListBody(
-            base({ totalCount: 2, cards: [card("r1", "A")], week: week() }),
-        );
-        expect(html).not.toContain("fd-notice-strip");
-        expect(html).not.toContain("Dismiss");
-    });
-
-    test("nothing planned: no planned section and no missing link", () => {
-        const html = renderRecipesListBody(
-            base({
-                totalCount: 1,
-                cards: [card("r1", "A")],
-                week: buildWeekPlanView({
-                    today: "2026-11-10",
-                    plans: [],
-                    recipes: [],
-                    stock: [],
-                    foodsById: new Map(),
-                }),
-            }),
-        );
-        expect(html).not.toContain("Planned this week");
-        expect(html).not.toContain("ingredient");
-    });
-
-    test("picking a day: the subtitle names it, Cancel leaves, each row's plus plans it", () => {
-        const html = renderRecipesListBody(
-            base({
-                totalCount: 1,
-                cards: [card("r1", "Shakshuka")],
-                week: week(),
-                planDate: "2026-11-14",
-            }),
-        );
-        expect(html).toContain("Pick one for Sat 14 Nov");
-        expect(html).toContain('href="/recipes">Cancel</a>');
-        expect(html).toContain('href="/recipes/r1?plan=1&amp;date=2026-11-14"');
-        expect(html).toContain('aria-label="Plan Shakshuka"');
-        expect(html).toContain('name="plan_date" value="2026-11-14"');
-        // No planned cards, star or ⋯ while a day is being picked.
-        expect(html).not.toContain("Planned this week");
-        expect(html).not.toContain("fd-star-form");
-        expect(html).not.toContain("Actions for Shakshuka");
-    });
-
-    test("picking a day: the filter pull-down's links and Clear keep the day", () => {
-        const html = renderRecipesListBody(
-            base({
-                totalCount: 3,
-                cards: [card("r1", "Shakshuka")],
-                planDate: "2026-11-14",
-                filters: ["quick"],
-            }),
-        );
-        const menuHtml = html.match(
-            /data-anchor="filter"[\s\S]*?role="menu"[\s\S]*?<\/div>/,
-        )?.[0];
-        expect(menuHtml).toBeDefined();
-        const hrefs = [...menuHtml!.matchAll(/href="([^"]+)"/g)].map(
-            (m) => m[1]!,
-        );
-        // One link per filter, and Clear while one is in force.
-        expect(hrefs.length).toBeGreaterThan(1);
-        for (const href of hrefs)
-            expect(href).toContain("plan_date=2026-11-14");
-        expect(hrefs.at(-1)).toBe("/recipes?plan_date=2026-11-14");
-        // Out of picking mode the links carry no day.
-        const plain = renderRecipesListBody(
-            base({ totalCount: 3, cards: [card("r1", "Shakshuka")] }),
-        );
-        expect(plain).not.toContain("plan_date");
-    });
-
-    test("picking a day leaves the drafts out, since a draft cannot be planned", () => {
-        const drafts = [{ id: "d1", name: "Imported soup", expiresOn: null }];
-        const html = renderRecipesListBody(
-            base({
-                totalCount: 1,
-                cards: [card("r1", "Shakshuka")],
-                drafts,
-                planDate: "2026-11-14",
-            }),
-        );
-        expect(html).not.toContain("Imported soup");
-        expect(html).not.toContain("fd-recipes-drafts");
-        expect(html).toContain("Shakshuka");
-        // Not picking: the draft is there.
-        expect(
-            renderRecipesListBody(
-                base({
-                    totalCount: 1,
-                    cards: [card("r1", "Shakshuka")],
-                    drafts,
-                }),
-            ),
-        ).toContain("Imported soup");
-        // With only drafts and a day to pick, the list says there is nothing to pick.
-        const none = renderRecipesListBody(
-            base({ totalCount: 0, cards: [], drafts, planDate: "2026-11-14" }),
-        );
-        expect(none).not.toContain("Imported soup");
-        expect(none).toContain("No recipes yet");
-    });
-
-    test("picking a day with no saved recipes still offers Cancel", () => {
-        const html = renderRecipesListBody(
-            base({ totalCount: 0, cards: [], planDate: "2026-11-14" }),
-        );
-        expect(html).toContain('href="/recipes">Cancel</a>');
-        expect(html).toContain("No recipes yet");
-        // Not picking: no Cancel.
-        expect(
-            renderRecipesListBody(base({ totalCount: 0, cards: [] })),
-        ).not.toContain(">Cancel<");
     });
 });
 
@@ -740,12 +568,11 @@ describe("recipes list: mcp-share-links", () => {
         expect(occurrences(html, SHARE)).toBe(1);
     });
 
-    test("a refused link from the search field sits right under the field, above the planned week, the list in the other column (403910, 638135)", () => {
+    test("a refused link from the search field sits right under the field, the list in the other column (403910, 638135)", () => {
         const html = renderRecipesListBody(
             base({
                 totalCount: 1,
                 cards: [card("r1", "Shakshuka")],
-                week: week(),
                 sharedImportEnabled: true,
                 sharedImport: {
                     error: "That share link doesn't work any more",
@@ -757,15 +584,12 @@ describe("recipes list: mcp-share-links", () => {
         expect(html).toContain("fd-page-layout--two-columns");
         const field = html.indexOf('id="fd-recipes-search-form"');
         const card_ = html.indexOf("fd-recipes-import-shared-error");
-        const planned = html.indexOf("fd-plan-planned");
         const list = html.indexOf("fd-recipes-all");
         expect(field).toBeLessThan(card_);
-        expect(card_).toBeLessThan(planned);
-        expect(planned).toBeLessThan(list);
-        // The card and the week share the first column; the list the second.
+        expect(card_).toBeLessThan(list);
+        // The card is in the first column; the list the second.
         const columns = html.split('<div class="fd-page-layout__column">');
         expect(columns[1]).toContain("fd-recipes-import-shared-error");
-        expect(columns[1]).toContain("fd-plan-planned");
         expect(columns[2]).toContain("fd-recipes-all");
     });
 
@@ -785,7 +609,6 @@ describe("recipes list: mcp-share-links", () => {
                 base({
                     totalCount: 1,
                     cards: [card("r1", "A")],
-                    week: week(),
                     sharedImportEnabled,
                 }),
             );
@@ -846,4 +669,26 @@ test("recipes.css: the row's Missing line stays on one line and ends in an ellip
     expect(rule).toMatch(/white-space:\s*nowrap/);
     expect(rule).toMatch(/text-overflow:\s*ellipsis/);
     expect(rule).toMatch(/overflow:\s*hidden/);
+});
+
+test("recipes.css: a ticked person on the Log sheet is the frame's plain green dot, the tick hidden (963774)", () => {
+    const css = readFileSync(
+        join(import.meta.dir, "../../../../public/app/v2/recipes.css"),
+        "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(
+        /\.fd-recipe-person\s+\.fd-item-row__check-input:checked\s+\+\s+\.fd-item-row__check-box\s+\.fd-icon\s*\{\s*opacity: 0;/,
+    );
+});
+
+test("recipes.css: the portions read with fractions only once the script has run (963774)", () => {
+    const css = readFileSync(
+        join(import.meta.dir, "../../../../public/app/v2/recipes.css"),
+        "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    // Off by default, so a page with no script shows the plain number.
+    expect(css).toMatch(/\.fd-recipe-person__shown\s*\{\s*display: none;/);
+    expect(css).toMatch(
+        /\[data-fd-log-ready\] \.fd-recipe-person__shown \{\s*display: inline;/,
+    );
 });

@@ -1,8 +1,7 @@
 /**
  * The Recipes list, built from the design's components: a Page header, the
- * Search field with its filter pull-down (and, for a pasted link, Go), the
- * week's planned recipes as Mini cards, and the recipes as Item rows in a
- * flat List group.
+ * Search field with its filter pull-down (and, for a pasted link, Go), and the
+ * recipes as Item rows in a flat List group.
  *
  * What the search field does depends on what is typed. Text filters the list
  * (a GET of this page); a recipe link shows the link icon and Go, and posts
@@ -19,6 +18,7 @@ import {
     filterParamValue,
     RECIPE_FILTERS,
 } from "../../../view/lib/recipe-filters.js";
+import { shortDayLabel } from "../../../view/lib/day-label.js";
 import { formatLogMacroGrams } from "../../../view/lib/log-macro-format.js";
 import type { RecipeSourceKind } from "../../../view/lib/recipe-import.js";
 import type { AppChromeBase } from "../../attention.js";
@@ -36,13 +36,6 @@ import { searchField } from "../../components/v2/search-field.js";
 import { sectionHeader } from "../../components/v2/section-header.js";
 import { renderAppShell } from "../../shell.js";
 import { favouriteStarForm } from "./recipes-favourite.js";
-import {
-    planDayLabel,
-    renderMissingSheet,
-    renderPlanEditSheets,
-    renderPlannedWeek,
-    type WeekPlanView,
-} from "./recipes-plan.js";
 
 export type V2RecipeCard = {
     recipe: Recipe;
@@ -60,10 +53,6 @@ export type RecipesListV2View = {
     filters?: string[];
     cards: V2RecipeCard[];
     totalCount: number;
-    /** This week's plan: the planned cards, and the sheets they open. */
-    week?: WeekPlanView;
-    /** Picking a recipe for this day (`?plan_date=`): each row's plus goes to it. */
-    planDate?: string;
     /** The headline of the inline import error card. */
     importError?: string;
     /** Under the headline: why, or what to do next. */
@@ -111,11 +100,8 @@ export type RecipesListV2View = {
 export function recipesListV2Href(opts: {
     q?: string;
     filters?: readonly string[];
-    /** Keeps picking a recipe for this day (`?plan_date=`). */
-    planDate?: string;
 }): string {
     const params = new URLSearchParams();
-    if (opts.planDate) params.set("plan_date", opts.planDate);
     const q = opts.q?.trim() ?? "";
     if (q) params.set("q", q);
     const filter = filterParamValue(opts.filters ?? []);
@@ -175,11 +161,6 @@ function rowMacros(macros: RecipeMacros) {
     };
 }
 
-function planHref(recipeId: string, date?: string): string {
-    const day = date ? `&date=${encodeURIComponent(date)}` : "";
-    return `/recipes/${encodeURIComponent(recipeId)}?plan=1${day}`;
-}
-
 function recipeRow(card: V2RecipeCard, view: RecipesListV2View): Html {
     const { recipe, flags, macrosPerPortion, missingNames } = card;
     const missing = missingLabel(flags, missingNames);
@@ -197,17 +178,6 @@ function recipeRow(card: V2RecipeCard, view: RecipesListV2View): Html {
         id: `recipe-${recipe.id}`,
         className: "fd-recipes-row",
     };
-    // Picking a day: the plus plans the recipe for it, nothing else on the row.
-    if (view.planDate) {
-        return itemRow({
-            ...common,
-            add: {
-                kind: "add",
-                label: `Plan ${recipe.name}`,
-                href: planHref(recipe.id, view.planDate),
-            },
-        });
-    }
     const star = favouriteStarForm({
         recipeId: recipe.id,
         recipeName: recipe.name,
@@ -219,21 +189,9 @@ function recipeRow(card: V2RecipeCard, view: RecipesListV2View): Html {
         },
         className: "fd-recipes-row__star",
     });
-    // Every row's ⋯ has Plan, which opens the recipe's Add to plan sheet.
-    const items: MenuItem[] = [
-        { kind: "link", label: "Plan", href: planHref(recipe.id) },
-    ];
     return itemRow({
         ...common,
-        beside: {
-            lead: raw(star),
-            trailing: menu({
-                label: `Actions for ${recipe.name}`,
-                anchor: "more",
-                items,
-                className: "fd-recipes-row__menu",
-            }),
-        },
+        beside: { lead: raw(star) },
     });
 }
 
@@ -247,7 +205,6 @@ function filterMenu(view: RecipesListV2View, filters: string[]): Html {
             checked: on,
             href: recipesListV2Href({
                 q: view.query,
-                planDate: view.planDate,
                 filters: on
                     ? filters.filter((other) => other !== entry.id)
                     : [...filters, entry.id],
@@ -258,10 +215,7 @@ function filterMenu(view: RecipesListV2View, filters: string[]): Html {
         items.push({
             kind: "link",
             label: "Clear",
-            href: recipesListV2Href({
-                q: view.query,
-                planDate: view.planDate,
-            }),
+            href: recipesListV2Href({ q: view.query }),
         });
     }
     return menu({
@@ -299,32 +253,25 @@ function searchFieldValue(view: RecipesListV2View): string {
 function searchBlock(view: RecipesListV2View, filters: string[]): Html {
     const value = searchFieldValue(view);
     const link = looksLikeLink(value);
-    const picking = view.planDate != null;
     const fieldHtml = searchField({
-        label: picking ? "Search recipes" : "Search recipes or paste a link",
-        placeholder: picking
-            ? "Search recipes"
-            : "Search recipes or paste a link",
+        label: "Search recipes or paste a link",
+        placeholder: "Search recipes or paste a link",
         value,
         id: "fd-recipes-q",
         clear: "auto",
         filterMenu: filterMenu(view, filters),
-        leadSwap: !picking,
-        go: picking
-            ? undefined
-            : {
-                  label: "Import recipe",
-                  hidden: !link,
-                  attrs: { "data-fd-recipes-import-go": "" },
-              },
-        linkDetected: link && !picking,
+        leadSwap: true,
+        go: {
+            label: "Import recipe",
+            hidden: !link,
+            attrs: { "data-fd-recipes-import-go": "" },
+        },
+        linkDetected: link,
         data: { "fd-recipes-field": "" },
     });
-    const importForm = picking
-        ? ""
-        : `<form method="post" action="/recipes/import" data-fd-recipes-import data-busy-form hidden>${hiddenInput("url", "")}</form>`;
+    const importForm = `<form method="post" action="/recipes/import" data-fd-recipes-import data-busy-form hidden>${hiddenInput("url", "")}</form>`;
     return raw(
-        `<form class="fd-recipes-search" id="fd-recipes-search-form" method="get" action="/recipes" data-fd-recipes-search>${fieldHtml}${view.planDate ? hiddenInput("plan_date", view.planDate) : ""}${filters.length > 0 ? hiddenInput("filter", filterParamValue(filters)) : ""}<button type="submit" class="fd-sr">Search</button></form>${importForm}`,
+        `<form class="fd-recipes-search" id="fd-recipes-search-form" method="get" action="/recipes" data-fd-recipes-search>${fieldHtml}${filters.length > 0 ? hiddenInput("filter", filterParamValue(filters)) : ""}<button type="submit" class="fd-sr">Search</button></form>${importForm}`,
     );
 }
 
@@ -442,8 +389,7 @@ function importPasteBlock(view: RecipesListV2View): Html {
 
 /** Pasting a recipe from another Foodable (the `mcp-share-links` flag). */
 function sharedImportBlock(view: RecipesListV2View): Html {
-    // Picking a day has nothing to import.
-    if (!view.sharedImportEnabled || view.planDate) return raw("");
+    if (!view.sharedImportEnabled) return raw("");
     // What came through the search field shows there, not here: the box stays
     // closed and empty.
     const shared =
@@ -476,11 +422,6 @@ function sharedImportBlock(view: RecipesListV2View): Html {
     );
 }
 
-/** "Wed 11 Nov", as the app's other days read; anything else as it came. */
-function dayLabel(day: string): string {
-    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? planDayLabel(day) : day;
-}
-
 /** The viewer's drafts: each opens its recipe page, where Save is. */
 function draftsSection(view: RecipesListV2View): Html {
     const drafts = view.drafts ?? [];
@@ -489,7 +430,7 @@ function draftsSection(view: RecipesListV2View): Html {
         itemRow({
             title: draft.name,
             subtitle: draft.expiresOn
-                ? `Draft · deleted ${dayLabel(draft.expiresOn)} unless saved`
+                ? `Draft · deleted ${shortDayLabel(draft.expiresOn)} unless saved`
                 : "Draft",
             href: `/recipes/${draft.id}`,
             trailing: { kind: "chevron" },
@@ -506,19 +447,6 @@ function allRecipes(view: RecipesListV2View, filters: string[]): Html {
     // and so does a pasted link, which imports rather than searches (402324).
     const searching = view.query.trim() !== "" && !looksLikeLink(view.query);
     if (view.totalCount === 0) {
-        // Picking a day with nothing to pick still offers the way out.
-        if (view.planDate) {
-            return raw(
-                `${sectionHeader({
-                    label: "All recipes",
-                    rule: false,
-                    action: { label: "Cancel", href: "/recipes" },
-                })}${emptyState({
-                    title: "No recipes yet",
-                    body: "Import a recipe first, then pick it for a day.",
-                })}`,
-            );
-        }
         // Drafts alone make the page not empty.
         if ((view.drafts ?? []).length > 0) return raw("");
         return emptyState({
@@ -534,9 +462,6 @@ function allRecipes(view: RecipesListV2View, filters: string[]): Html {
         count: searching ? undefined : view.cards.length,
         rule: false,
         id: "fd-recipes-all-heading",
-        action: view.planDate
-            ? { label: "Cancel", href: "/recipes" }
-            : undefined,
     });
     if (view.cards.length === 0) {
         const onlyFavourites =
@@ -600,19 +525,14 @@ export function renderRecipesListBody(view: RecipesListV2View): string {
         sharedError,
         importPasteBlock(view),
     ]);
-    const planned =
-        view.week && !view.planDate ? renderPlannedWeek(view.week) : "";
     const header = pageHeader({
         title: "Recipes",
-        subtitle: view.planDate
-            ? `Pick one for ${planDayLabel(view.planDate)}`
-            : `${view.totalCount} saved`,
+        subtitle: `${view.totalCount} saved`,
         className: "fd-recipes-head",
     });
     const head = raw(`${header}${searchBlock(view, filters)}`);
     const list = join([allRecipes(view, filters)]);
-    // A draft cannot be planned, so picking a day leaves them out.
-    const drafts = view.planDate ? raw("") : draftsSection(view);
+    const drafts = draftsSection(view);
     // An import answer takes a column of its own beside the list (the design's
     // Two columns); otherwise the page is one column.
     const layout =
@@ -620,7 +540,7 @@ export function renderRecipesListBody(view: RecipesListV2View): string {
             ? pageLayout({
                   layout: "two-columns",
                   header: head,
-                  left: raw(`${notices}${planned}`),
+                  left: notices,
                   right: raw(
                       `${drafts}${list}${String(sharedImportBlock(view))}`,
                   ),
@@ -630,16 +550,12 @@ export function renderRecipesListBody(view: RecipesListV2View): string {
                   layout: "single",
                   header: head,
                   content: raw(
-                      `${planned}${drafts}${list}${String(sharedImportBlock(view))}`,
+                      `${drafts}${list}${String(sharedImportBlock(view))}`,
                   ),
                   className: "fd-recipes-layout",
               });
-    const sheets = view.week
-        ? `${renderPlanEditSheets(view.week, "recipes")}\n${renderMissingSheet(view.week, "recipes")}`
-        : "";
-    return `<div class="fd-recipes-page"${view.planDate ? " data-fd-recipes-picking" : ""}>
+    return `<div class="fd-recipes-page">
 ${String(layout)}
-${sheets}
 </div>`;
 }
 

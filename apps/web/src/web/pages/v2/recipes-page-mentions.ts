@@ -6,7 +6,7 @@ import { esc, raw } from "../../components/v2/html.js";
 /**
  * The recipe page's "the steps mention a food the ingredients don't list"
  * cards, and the dotted underline on that food inside its step. Advice only:
- * nothing here blocks cooking, planning or groceries.
+ * nothing here blocks cooking, logging or groceries.
  */
 
 export type MentionWarningView = Pick<

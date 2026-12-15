@@ -13,7 +13,7 @@ from tests.support.app import make_settings
 # The unions in apps/server/src: RecipeImportStatus, RecipeSourceKind,
 # RecipeProblemCode (domain/recipe-import.ts), RecipeVerification, a version
 # line's change (domain/recipes.ts), VariantAction (domain/recipe-variants.ts),
-# PlanRepeat and the meal slots (domain/plan.ts) and ShareLinkKind.
+# and ShareLinkKind.
 _TS_UNIONS: dict[tuple[str, str], list[Any]] = {
     ("ImportOutcomeOut", "status"): [
         "imported", "unverified_needs_review", "paste_needed", "no_recipe_in_text",
@@ -33,8 +33,6 @@ _TS_UNIONS: dict[tuple[str, str], list[Any]] = {
     ("RecipeLineOut", "change"): ["amount", "food", "add"],
     ("VariantChangeOut", "action"): ["remove", "amount", "food", "add"],
     ("AlignKeptOut", "action"): ["remove", "amount", "food", "add"],
-    ("PlanOut", "slot"): ["breakfast", "lunch", "dinner", "snack"],
-    ("PlanUpdated", "repeat"): ["once", "weekly", "daily", "weekdays", "days"],
     ("ShareDocumentOut", "version"): [1],
 }  # fmt: skip
 

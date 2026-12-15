@@ -1,6 +1,6 @@
 """``/api/v1/recipes``: recipes and their ingredients, each person's version and
-portions, cooking, the week plan and share links (what the web's recipe pages read
-and write).
+portions, cooking, the missing foods of the recipe meals and share links (what the
+web's recipe pages read and write).
 
 A person's own writes run outside the agent-action guard, as the TypeScript web
 routes do. An id the viewer's household does not hold (unknown, gone, or another
@@ -9,22 +9,21 @@ household's, which row level security hides) is 404 ``not_found``. Share links a
 """
 
 import math
-import re
 from collections.abc import Sequence
-from typing import Any, Literal, cast
+from typing import Any, cast
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from foodable_api.core import flags as feature_flags
 from foodable_api.core.auth.viewer import Viewer, member_viewer, require_action
 from foodable_api.core.client_ip import client_ip, rate_limit_key_for_ip
 from foodable_api.core.errors import ApiError, Code, problem_responses
 from foodable_api.core.js_text import js_trim
+from foodable_api.core.notify import notifier_for
 from foodable_api.core.origin import base_url
 from foodable_api.core.permissions import Target, can
 from foodable_api.core.rate_limit import RateLimiter
-from foodable_api.core.tool_context import CallerActor
 from foodable_api.core.tz import validate_tz
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.household import service as household
@@ -37,6 +36,7 @@ from foodable_api.domains.recipes.schemas import (
     AlignOut,
     CookCreate,
     CookOut,
+    CookPerson,
     CookShortfallOut,
     CookUnmeasuredOut,
     FavouriteSet,
@@ -60,34 +60,32 @@ from foodable_api.domains.recipes.schemas import (
     MemberOut,
     MemberVersionOut,
     MentionKey,
+    MissingGroceryCreate,
+    MissingLineOut,
+    MissingNeededByOut,
+    MissingOut,
     OverrideRow,
-    PlanCreate,
-    PlanCreated,
     PlanMissingAdded,
-    PlanMissingCreate,
-    PlanOut,
-    PlanRow,
-    PlanRows,
-    PlanRuleRow,
-    PlanUpdate,
-    PlanUpdated,
     PortionOut,
     PortionRow,
     PortionSet,
     QuantityOut,
     RecipeCreate,
     RecipeDetail,
+    RecipeEatenRow,
+    RecipeEatenRows,
     RecipeGroceryAdded,
     RecipeGroceryCreate,
     RecipeLineOut,
     RecipeList,
+    RecipeLogCreate,
+    RecipeLoggedOut,
     RecipeOut,
     RecipeRow,
     RecipeRows,
     RecipeSaved,
     RecipeUpdate,
     RemainderLineOut,
-    Repeat,
     ResetCreate,
     ResetDone,
     ResetPreviewOut,
@@ -99,7 +97,6 @@ from foodable_api.domains.recipes.schemas import (
     ShareLinkList,
     ShareLinkOut,
     ShareViewOut,
-    Slot,
     UnresolvedLineDrop,
     UnresolvedLineResolve,
     VariantAction,
@@ -303,7 +300,7 @@ async def delete_recipe(recipe_id: UUID, found: Viewer = _EDITOR) -> Response:
         str(recipe_id),
         found.user_id,
         can(found.user_id, found.role, "recipe.delete_any").ok,
-        service.notifier_for(found.actor, household_id, found.user_id),
+        notifier_for(found.actor, household_id, found.user_id),
     )
     if not deleted:
         raise ApiError(Code.not_found)
@@ -505,6 +502,10 @@ async def create_variant_change(
         unit=body.unit,
         food_id=None if body.food_id is None else str(body.food_id),
     )
+    # The person's future meals of this recipe follow their changed version.
+    await service.resnapshot_after_write(
+        found.actor, _household(found), [str(recipe_id)]
+    )
     return VariantChangeOut(
         id=row.id,
         recipe_id=row.recipe_id,
@@ -539,6 +540,9 @@ async def clear_variant(
         user_id=found.user_id,
         ingredient_id=ingredient_id,
     )
+    await service.resnapshot_after_write(
+        found.actor, _household(found), [str(recipe_id)]
+    )
     return VariantCleared(cleared=cleared)
 
 
@@ -558,6 +562,40 @@ async def _meal_slot(found: Viewer, sent: str | None) -> str:
     return service.guess_meal_type(zone if validate_tz(zone) else "UTC")
 
 
+def _people_of(people: list[CookPerson]) -> list[service.MemberPortion]:
+    return [service.MemberPortion(str(p.member_id).lower(), p.portions) for p in people]
+
+
+@router.post(
+    "/recipes/{recipe_id}/log",
+    operation_id="recipes_log_recipe_for_people",
+    summary="Log a saved recipe as meals for people, on a day or through a range",
+    status_code=201,
+    responses=problem_responses(
+        *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
+    ),
+)
+async def log_recipe(
+    recipe_id: UUID,
+    body: RecipeLogCreate,
+    found: Viewer = _EDITOR,
+) -> RecipeLoggedOut:
+    logged = await service.log_recipe_for_people(
+        found.actor,
+        _household(found),
+        str(recipe_id),
+        _people_of(body.people),
+        day=body.date,
+        through=body.through,
+        meal_type=body.meal_type,
+        submit_key=body.submit_key,
+    )
+    return RecipeLoggedOut(
+        meal_ids=[UUID(m) for m in logged.meal_ids],
+        log_batch_id=None if logged.log_batch_id is None else UUID(logged.log_batch_id),
+    )
+
+
 @router.post(
     "/recipes/{recipe_id}/cook",
     operation_id="recipes_cook_recipe",
@@ -570,7 +608,8 @@ async def cook_recipe(
     recipe_id: UUID, body: CookCreate, found: Viewer = _EDITOR
 ) -> CookOut:
     await _require(found, recipe_id)
-    # The web's cook sheet (``/recipes/:id/cook/confirm``), its meal switch off.
+    # The web's cook sheet (``/recipes/:id/cook/confirm``): Ate it (``log_meals``)
+    # logs the people, Cooked it only moves the stock.
     if not math.isfinite(body.total_portions) or body.total_portions <= 0:
         raise ApiError(Code.invalid_input, "Enter servings greater than zero.")
     if body.total_portions > COOK_SERVINGS_MAX:
@@ -578,51 +617,55 @@ async def cook_recipe(
             Code.invalid_input,
             f"Keep it to {COOK_SERVINGS_MAX} servings or fewer.",
         )
-    # Whose version comes off the kitchen: a member's, or the base when the sheet
-    # named nobody or someone outside the household (``cookVersionOf``).
+    household_id = _household(found)
+    people = _people_of(body.people)
+    log_meals = body.log_meals
+    if body.log_serving and not people and "log_meals" not in body.model_fields_set:
+        # Legacy, remove after the next release: the old sheet's one serving for the person
+        # cooking is Ate it for them alone at one portion.
+        people = [service.MemberPortion(found.user_id.lower(), 1)]
+        log_meals = True
+    if log_meals:
+        # Before any stock moves: who it is for must be members, each once, at
+        # portions above 0 and at most 999. Cooked it logs nobody, so the people
+        # it posts are not checked.
+        checked = service.check_log_people(people)
+        await service.require_household_people(found.actor, household_id, checked)
+        people = checked
+    # Whose version comes off the kitchen: the one the sheet shows, a member's, or
+    # the base when it named nobody or someone outside the household
+    # (``cookVersionOf``); the people are who the meals are logged for, each from
+    # their own version, and do not change what the sheet previewed.
     members = {
         str(m["user_id"]).lower()
-        for m in await household.list_members(found.actor, _household(found))
+        for m in await household.list_members(found.actor, household_id)
     }
-    version = None if body.version is None else str(body.version).lower()
-    submit_key = re.sub(r"[^A-Za-z0-9_-]", "", body.submit_key or "")[:64] or None
-    if body.log_serving:
-        sheet = await service.cook_from_sheet(
-            found.actor,
-            _household(found),
-            str(recipe_id),
-            body.total_portions,
-            version=version if version in members else None,
-            viewer_id=found.user_id,
-            submit_key=submit_key,
-            log_serving=True,
-            meal_type=await _meal_slot(found, body.meal_type),
-        )
-        if sheet.cooked is None:
-            return CookOut(
-                already_cooked=True,
-                total_portions=body.total_portions,
-                shortfalls=[],
-                unmeasured=[],
-            )
-        done = sheet.cooked
-    else:
-        done = await service.cook_recipe(
-            found.actor,
-            _household(found),
-            str(recipe_id),
-            body.total_portions,
-            members=(
-                [service.MemberPortion(version, body.total_portions)]
-                if version in members
-                else []
-            ),
-            deduct_stock=body.deduct_stock,
-            actor_user_id=found.user_id,
-            submit_key=submit_key,
-        )
+    version = "" if body.version is None else str(body.version).lower()
+    submit_key = service.clean_submit_key(body.submit_key)
+    versions = (
+        [service.MemberPortion(version, body.total_portions)]
+        if version in members
+        else []
+    )
+    done = await service.cook_recipe(
+        found.actor,
+        household_id,
+        str(recipe_id),
+        body.total_portions,
+        members=versions,
+        deduct_stock=body.deduct_stock,
+        actor_user_id=found.user_id,
+        submit_key=submit_key,
+        log=(
+            service.CookLog(people, await _meal_slot(found, body.meal_type))
+            if log_meals
+            else None
+        ),
+        meal_id=None if body.meal_id is None else str(body.meal_id).lower(),
+    )
     return CookOut(
         already_cooked=done.already_cooked,
+        meal_ids=[UUID(m) for m in done.meal_ids],
         total_portions=done.total_portions,
         shortfalls=[
             CookShortfallOut(
@@ -653,96 +696,6 @@ async def _household_members(
     if any(m not in members for m in named):
         raise ApiError(Code.invalid_input, refusal)
     return named
-
-
-# ---- the week plan
-
-
-def _plan(wire: dict[str, Any]) -> PlanOut:
-    return PlanOut(
-        plan_id=wire["plan_id"],
-        recipe_id=wire["recipe_id"],
-        recipe_name=wire["recipe_name"],
-        date=wire["date"],
-        slot=wire["slot"],
-        servings=wire["servings"],
-        repeats=bool(wire.get("repeats")),
-        member_ids=list(wire.get("member_ids") or []),
-    )
-
-
-@router.post(
-    "/plans",
-    operation_id="recipes_create_plan",
-    summary="Put a saved recipe on a day and meal, once or on a repeat",
-    status_code=201,
-    responses=problem_responses(
-        *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
-    ),
-)
-async def create_plan(body: PlanCreate, found: Viewer = _EDITOR) -> PlanCreated:
-    await _require(found, body.recipe_id)
-    # Naming people is a read of their versions: any member may be named, and
-    # only a member (TS's web Add to plan).
-    member_ids = await _household_members(
-        found, body.member_ids, "Pick people who are in the household."
-    )
-    stored: list[float] = []
-    try:
-        _text, out = await service.plan_recipe_as_tool(
-            found.actor,
-            CallerActor(
-                user_id=found.user_id,
-                role=found.role or "member",
-                is_owner=found.role == "owner",
-                household_id=_household(found),
-            ),
-            recipe_id=str(body.recipe_id),
-            day=body.date,
-            slot=body.slot,
-            servings=body.servings,
-            repeat=body.repeat,
-            days=body.days,
-            member_ids=member_ids,
-            stored=stored,
-        )
-    except ValueError as err:
-        raise ApiError(Code.not_found) from err
-    asked = await service.asked_plan_servings(
-        _db(found), _household(found), str(body.recipe_id), member_ids, body.servings
-    )
-    return PlanCreated(
-        plan=_plan(out["plan"]),
-        already_planned=out["already_planned"],
-        planned_servings=stored[0],
-        asked_servings=asked,
-    )
-
-
-@router.delete(
-    "/plans/{plan_id}",
-    operation_id="recipes_delete_plan",
-    summary="Take one day off the plan, or end a repeat from that day",
-    status_code=204,
-    responses=problem_responses(
-        *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
-    ),
-)
-async def delete_plan(
-    plan_id: str,
-    scope: Literal["day", "series"] = "day",
-    found: Viewer = _EDITOR,
-) -> Response:
-    if service.parse_rule_entry_id(plan_id) is None and not service.repo.is_uuid(
-        plan_id
-    ):
-        raise ApiError(Code.not_found)
-    removed = await service.unplan_as_person(
-        found.actor, _household(found), plan_id, found.user_id, scope
-    )
-    if not removed:
-        raise ApiError(Code.not_found)
-    return Response(status_code=204)
 
 
 # ---- share links (``mcp-share-links``)
@@ -942,68 +895,95 @@ async def add_recipe_to_grocery(
     )
 
 
-# ---- the week plan: changing an entry and what it is missing
-
-
-@router.patch(
-    "/plans/{plan_id}",
-    operation_id="recipes_update_plan",
-    summary="Move a planned recipe, or change its recipe, servings or repeat",
-    responses=problem_responses(
-        *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
-    ),
+@router.get(
+    "/recipes/{recipe_id}/eaten",
+    operation_id="recipes_list_recipe_eaten",
+    summary="Who has this recipe in a meal today, and on one other day",
+    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
 )
-async def update_plan(
-    plan_id: str, body: PlanUpdate, found: Viewer = _EDITOR
-) -> PlanUpdated:
-    if service.parse_rule_entry_id(plan_id) is None and not service.repo.is_uuid(
-        plan_id
-    ):
-        raise ApiError(Code.not_found)
-    done = await service.update_plan_as_person(
-        found.actor,
-        _household(found),
-        plan_id,
-        service.PlanPatch(
-            recipe_id=None if body.recipe_id is None else str(body.recipe_id),
-            day=body.date,
-            slot=body.slot,
-            servings=body.servings,
-            repeat=body.repeat,
-            days=body.days if body.repeat == "days" else None,
-        ),
-        found.user_id,
+async def list_recipe_eaten(
+    recipe_id: UUID,
+    date: str | None = None,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> RecipeEatenRows:
+    await _require(found, recipe_id)
+    today_, rows = await service.recipe_eaten(
+        found.actor, _household(found), str(recipe_id), date
     )
-    if done is None:
-        raise ApiError(Code.not_found)
-    out, wire = done
-    return PlanUpdated(
-        plan=_plan(wire),
-        repeat=cast("Repeat", out.repeat),
-        changed=not out.unchanged,
-        already_planned=out.already_planned,
+    return RecipeEatenRows(
+        today=today_,
+        meals=[
+            RecipeEatenRow(
+                meal_id=r.meal_id,
+                user_id=r.owner_id,
+                day=r.day,
+                meal_type=r.meal_type,
+                portions=r.portions,
+            )
+            for r in rows
+        ],
+    )
+
+
+def _missing_out(lines: list[service.MissingLine]) -> MissingOut:
+    wires = [service.missing_wire(line) for line in lines]
+    return MissingOut(
+        missing=[
+            MissingLineOut(
+                food_id=w["food_id"],
+                display_name=w["display_name"],
+                amount=w["amount"],
+                unit=w["unit"],
+                unknown=w["unknown"],
+                unmeasured=w["unmeasured"],
+                needed_by=[
+                    MissingNeededByOut(
+                        meal_id=n["meal_id"],
+                        recipe_id=n["recipe_id"],
+                        recipe_name=n["recipe_name"],
+                        date=n["date"],
+                        slot=n["slot"],
+                    )
+                    for n in w["needed_by"]
+                ],
+            )
+            for w in wires
+        ]
+    )
+
+
+@router.get(
+    "/missing-foods",
+    operation_id="recipes_missing_for_meals",
+    summary="What the recipe meals from one day to another still need beyond the fridge",
+    responses=problem_responses(*_ERRORS, Code.invalid_input),
+)
+async def missing_for_meals(
+    from_: str = Query(alias="from"),
+    to: str = Query(),
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> MissingOut:
+    return _missing_out(
+        await service.missing_for_meals(found.actor, _household(found), from_, to)
     )
 
 
 @router.post(
-    "/plans/missing/grocery",
-    operation_id="recipes_add_plan_missing_to_grocery",
-    summary="What the week's planned recipes are missing, on the grocery list",
+    "/missing-foods/grocery",
+    operation_id="recipes_add_meal_missing_to_grocery",
+    summary="What the recipe meals from one day to another are missing, on the grocery list",
     responses=problem_responses(*_ERRORS, Code.forbidden, Code.invalid_input),
 )
-async def add_plan_missing(
-    body: PlanMissingCreate, found: Viewer = _EDITOR
+async def add_meal_missing(
+    body: MissingGroceryCreate, found: Viewer = _EDITOR
 ) -> PlanMissingAdded:
-    try:
-        _text, out, missing = await service.add_plan_missing_counted(
-            found.actor,
-            _household(found),
-            body.date_from,
-            None if body.food_ids is None else [str(f) for f in body.food_ids],
-        )
-    except ValueError as err:
-        # A grocery rule refused a line (the web's ``GroceryInputError``).
-        raise ApiError(Code.invalid_input, str(err)) from err
+    out, missing = await service.add_meal_missing_counted(
+        found.actor,
+        _household(found),
+        body.from_,
+        body.to,
+        None if body.food_ids is None else [str(f) for f in body.food_ids],
+    )
     return PlanMissingAdded.model_validate({**out, "missing": missing})
 
 
@@ -1206,6 +1186,9 @@ async def align_version_change(
         ref=body.ref,
         row_key=body.row_key,
     )
+    await service.resnapshot_after_write(
+        found.actor, _household(found), [str(recipe_id)]
+    )
     return AlignOut(
         kind=done.kind,
         ingredient_id=done.ingredient_id,
@@ -1262,6 +1245,9 @@ async def reset_version(
         recipe_id=str(recipe_id),
         user_id=str(user_id),
         row_keys=body.row_keys,
+    )
+    await service.resnapshot_after_write(
+        found.actor, _household(found), [str(recipe_id)]
     )
     return ResetDone(reset=reset)
 
@@ -1382,75 +1368,6 @@ async def list_recipe_rows(
         portions=[_portion_row(r) for r in rows.portions],
         imports=[_import_row(r) for r in rows.imports],
         favourite_ids=rows.favourite_ids,
-    )
-
-
-def _plan_row(plan: service.RecipePlan) -> PlanRow:
-    return PlanRow(
-        id=plan.id,
-        household_id=plan.household_id,
-        recipe_id=plan.recipe_id,
-        date=plan.date,
-        slot=cast("Slot", plan.slot),
-        servings=plan.servings,
-        member_ids=list(plan.member_ids),
-        created_by=plan.created_by,
-        created_at=plan.created_at,
-        rule_id=plan.rule_id,
-    )
-
-
-def _rule_row(rule: service.PlanRule) -> PlanRuleRow:
-    return PlanRuleRow(
-        id=rule.id,
-        household_id=rule.household_id,
-        recipe_id=rule.recipe_id,
-        slot=cast("Slot", rule.slot),
-        servings=rule.servings,
-        starts_on=rule.starts_on,
-        repeat=cast("Repeat", rule.repeat),
-        days=list(rule.days),
-        ends_on=rule.ends_on,
-        skipped_on=list(rule.skipped_on),
-        member_ids=list(rule.member_ids),
-        created_by=rule.created_by,
-        created_at=rule.created_at,
-    )
-
-
-# The Recipes page's week, and how far ahead a recipe's page lists its plans.
-_PLAN_ROW_DAYS_MAX = 57
-
-
-@router.get(
-    "/plan-rows",
-    operation_id="recipes_list_plan_rows",
-    summary="The plan entries of the days ahead, their repeats and named versions",
-    responses=problem_responses(*_ERRORS, Code.invalid_input),
-)
-async def list_plan_rows(
-    days: int = 7,
-    versions: bool = True,
-    found: Viewer = Depends(member_viewer),  # noqa: B008
-) -> PlanRows:
-    """``days`` days from the household's today (1 to 57), the repeats they are
-    days of, and with ``versions`` what plans naming people are totalled from."""
-    if not 1 <= days <= _PLAN_ROW_DAYS_MAX:
-        raise ApiError(Code.invalid_input, f"Ask for 1 to {_PLAN_ROW_DAYS_MAX} days.")
-    rows = await service.plan_rows(
-        found.actor, _household(found), days, versions=versions
-    )
-    return _plan_rows(rows)
-
-
-def _plan_rows(rows: service.PlanRowSet) -> PlanRows:
-    return PlanRows(
-        today=rows.today,
-        timezone=rows.timezone,
-        plans=[_plan_row(p) for p in rows.plans],
-        rules=[_rule_row(r) for r in rows.rules],
-        overrides=[_override_row(r) for r in rows.overrides],
-        portions=[_portion_row(r) for r in rows.portions],
     )
 
 

@@ -23,12 +23,17 @@ from foodable_api.domains.goals import routes as goals
 from foodable_api.domains.household import routes as household
 from foodable_api.domains.household.schemas import InviteList
 from foodable_api.domains.kitchen import routes as kitchen
+from foodable_api.domains.kitchen import service as kitchen_service
 from foodable_api.domains.notices import routes as notices
 from foodable_api.domains.profile import routes as profile
 from foodable_api.domains.profile import service as profile_service
 from foodable_api.domains.recipes import routes as recipes
 from foodable_api.domains.recipes import service as recipes_service
-from foodable_api.domains.recipes.schemas import PlanRows, RecipeRows, ShareLinkList
+from foodable_api.domains.recipes.schemas import (
+    RecipeEatenRows,
+    RecipeRows,
+    ShareLinkList,
+)
 from foodable_api.domains.rules import routes as rules
 from foodable_api.domains.views import service
 from foodable_api.domains.views.schemas import (
@@ -50,8 +55,6 @@ from foodable_api.domains.views.schemas import (
     RecipeListView,
     RecipePagePage,
     RecipePageView,
-    RecipeWeekPage,
-    RecipeWeekView,
     SettingsAiConnectionsPage,
     SettingsAiConnectionsView,
     SettingsDuplicatesPage,
@@ -487,19 +490,14 @@ async def get_settings_possible_duplicates(
 # ---- the recipe pages: the rows each page lays out, read at once
 
 
-def _named_foods(
-    recipe_rows: RecipeRows, week: PlanRows | None, *more: str | None
-) -> list[UUID]:
+def _named_foods(recipe_rows: RecipeRows, *more: str | None) -> list[UUID]:
     """Every food the rows name, so the catalog sends the archived ones too (the
     pages read them by id, as ``getFoodsByIds`` does)."""
     ids: dict[str, None] = {}
     for row in recipe_rows.ingredients:
         if row.food_id is not None:
             ids[row.food_id] = None
-    for override in [
-        *recipe_rows.overrides,
-        *(week.overrides if week is not None else []),
-    ]:
+    for override in recipe_rows.overrides:
         if override.food_id is not None:
             ids[override.food_id] = None
     for food_id in more:
@@ -511,7 +509,7 @@ def _named_foods(
 @router.get(
     "/recipe-pages/list",
     operation_id="views_get_recipe_list",
-    summary="Recipes: the viewer, every recipe, the catalog, the fridge and the week",
+    summary="Recipes: the viewer, every recipe, the catalog and the fridge",
     responses=problem_responses(*_ERRORS),
 )
 async def get_recipe_list(
@@ -519,20 +517,24 @@ async def get_recipe_list(
 ) -> RecipeListView:
     if found.household_id is None:
         return RecipeListView(viewer=await me(found), page=None)
-    who, mine, recipe_rows, fridge, week = await asyncio.gather(
+    who, mine, zone, recipe_rows, fridge = await asyncio.gather(
         me(found),
         profile.get_profile(found),
+        kitchen_service.household_timezone(found.actor, found.household_id),
         recipes.list_recipe_rows(None, found=found),
         kitchen.list_fridge_rows(found),
-        recipes.list_plan_rows(found=found),
     )
     catalog = await foods.list_food_rows(
-        _named_foods(recipe_rows, week, *(i.food_id for i in fridge.items)), found
+        _named_foods(recipe_rows, *(i.food_id for i in fridge.items)), found
     )
     return RecipeListView(
         viewer=who,
         page=RecipeListPage(
-            profile=mine, recipes=recipe_rows, foods=catalog, fridge=fridge, week=week
+            profile=mine,
+            timezone=zone,
+            recipes=recipe_rows,
+            foods=catalog,
+            fridge=fridge,
         ),
     )
 
@@ -540,7 +542,7 @@ async def get_recipe_list(
 @router.get(
     "/recipe-pages/recipes/{recipe_id}",
     operation_id="views_get_recipe_page",
-    summary="A recipe's page: the viewer, its rows, members, catalog, fridge, list, plans",
+    summary="A recipe's page: the viewer, its rows, members, catalog, fridge, list and eaten",
     responses=problem_responses(*_ERRORS, Code.invalid_input),
 )
 async def get_recipe_page(
@@ -548,63 +550,43 @@ async def get_recipe_page(
     found: Viewer = Depends(viewer),  # noqa: B008
 ) -> RecipePageView:
     """``recipes`` is empty when the recipe is not the household's (the page is the
-    list with a 404). ``upcoming`` holds every plan of the next 57 days, the
-    household's today on."""
+    list with a 404). ``eaten`` says who has the recipe in a meal today, for the cook
+    sheet's people (a day it started from is ``/recipes/{id}/eaten?date=``)."""
     if found.household_id is None:
         return RecipePageView(viewer=await me(found), page=None)
-    (who, mine, recipe_rows, members, fridge, grocery), upcoming = await asyncio.gather(
-        asyncio.gather(
-            me(found),
-            profile.get_profile(found),
-            recipes.list_recipe_rows(recipe_id, found=found),
-            household.list_members(found),
-            kitchen.list_fridge_rows(found),
-            kitchen.list_grocery_rows(found),
-        ),
-        recipes.list_plan_rows(57, versions=False, found=found),
+    zone = await kitchen_service.household_timezone(found.actor, found.household_id)
+    who, mine, recipe_rows, members, fridge, grocery = await asyncio.gather(
+        me(found),
+        profile.get_profile(found),
+        recipes.list_recipe_rows(recipe_id, found=found),
+        household.list_members(found),
+        kitchen.list_fridge_rows(found),
+        kitchen.list_grocery_rows(found),
+    )
+    eaten = (
+        await recipes.list_recipe_eaten(recipe_id, None, found=found)
+        if recipe_rows.recipes
+        else RecipeEatenRows(
+            today=await kitchen_service.household_today(
+                found.actor, found.household_id
+            ),
+            meals=[],
+        )
     )
     catalog = await foods.list_food_rows(
-        _named_foods(recipe_rows, None, *(i.food_id for i in fridge.items)), found
+        _named_foods(recipe_rows, *(i.food_id for i in fridge.items)), found
     )
     return RecipePageView(
         viewer=who,
         page=RecipePagePage(
             profile=mine,
+            timezone=zone,
             recipes=recipe_rows,
             members=members,
             foods=catalog,
             fridge=fridge,
             grocery=grocery,
-            upcoming=upcoming,
-        ),
-    )
-
-
-@router.get(
-    "/recipe-pages/week",
-    operation_id="views_get_recipe_week",
-    summary="This week as Today shows it: the plans, the recipes, the fridge, the catalog",
-    responses=problem_responses(*_ERRORS),
-)
-async def get_recipe_week(
-    found: Viewer = Depends(viewer),  # noqa: B008
-) -> RecipeWeekView:
-    if found.household_id is None:
-        return RecipeWeekView(viewer=await me(found), page=None)
-    who, mine, week, recipe_rows, fridge = await asyncio.gather(
-        me(found),
-        profile.get_profile(found),
-        recipes.list_plan_rows(found=found),
-        recipes.list_recipe_rows(None, found=found),
-        kitchen.list_fridge_rows(found),
-    )
-    catalog = await foods.list_food_rows(
-        _named_foods(recipe_rows, week, *(i.food_id for i in fridge.items)), found
-    )
-    return RecipeWeekView(
-        viewer=who,
-        page=RecipeWeekPage(
-            profile=mine, week=week, recipes=recipe_rows, fridge=fridge, foods=catalog
+            eaten=eaten,
         ),
     )
 

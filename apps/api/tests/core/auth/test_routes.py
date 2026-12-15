@@ -1417,7 +1417,6 @@ async def test_me_names_the_viewer_household_role_actions_and_ui_flags(
         "ui": {"barcode-camera": True, "mcp-share-links": False},
         # the api-scope values, which the web reads too
         "api": {
-            "off-lookups": True,
             "recipe-link-reader": True,
             "restock-runner": True,
             "mcp-share-links": False,

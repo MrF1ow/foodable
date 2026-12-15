@@ -17,7 +17,7 @@
         "result": {
           "content": [
             {
-              "text": "Allergens [kind: allergens]: on (always on)\nFood expiring [kind: food_expiring]: on\nRunning low [kind: running_low]: on\nWeigh-in due [kind: weigh_in_due]: off\nRecipe changes by others [kind: recipe_changes]: off\nWeek plan changes [kind: week_plan_changes]: off\nNew usual products [kind: new_usuals]: off",
+              "text": "Allergens [kind: allergens]: on (always on)\nFood expiring [kind: food_expiring]: on\nRunning low [kind: running_low]: on\nWeigh-in due [kind: weigh_in_due]: off\nRecipe changes by others [kind: recipe_changes]: off\nNew usual products [kind: new_usuals]: off",
               "type": "text"
             }
           ],
@@ -52,12 +52,6 @@
                 "enabled": false,
                 "kind": "recipe_changes",
                 "label": "Recipe changes by others"
-              },
-              {
-                "can_turn_off": true,
-                "enabled": false,
-                "kind": "week_plan_changes",
-                "label": "Week plan changes"
               },
               {
                 "can_turn_off": true,
@@ -164,7 +158,6 @@
                     "running_low",
                     "weigh_in_due",
                     "recipe_changes",
-                    "week_plan_changes",
                     "new_usuals"
                   ]
                 },
@@ -226,7 +219,6 @@
                     "running_low",
                     "weigh_in_due",
                     "recipe_changes",
-                    "week_plan_changes",
                     "new_usuals"
                   ]
                 },
@@ -288,7 +280,6 @@
                     "running_low",
                     "weigh_in_due",
                     "recipe_changes",
-                    "week_plan_changes",
                     "new_usuals"
                   ]
                 },
@@ -350,7 +341,6 @@
                     "running_low",
                     "weigh_in_due",
                     "recipe_changes",
-                    "week_plan_changes",
                     "new_usuals"
                   ]
                 },
@@ -412,7 +402,6 @@
                     "running_low",
                     "weigh_in_due",
                     "recipe_changes",
-                    "week_plan_changes",
                     "new_usuals"
                   ]
                 },

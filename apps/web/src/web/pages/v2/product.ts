@@ -312,6 +312,13 @@ function productMenu(food: Food): Html {
     });
 }
 
+function offCredit(food: Food): string {
+    const id = food.offSourceId ?? "";
+    if (!/^[0-9]{8,14}$/.test(id)) return "";
+    const href = `https://world.openfoodfacts.org/product/${esc(id)}`;
+    return `<p class="muted"><a href="${href}" target="_blank" rel="noopener noreferrer">Product data from Open Food Facts (ODbL)</a></p>`;
+}
+
 export function renderProductBody(view: ProductPageView): string {
     const detail = detailBar({
         back: { href: view.backHref },
@@ -327,6 +334,7 @@ export function renderProductBody(view: ProductPageView): string {
         productGroup(String(title), stockSection(view.stock)),
         scoreBlock(view),
         productGroup(nutritionSection(view), productActions(view)),
+        offCredit(view.food),
     ].join("");
     return productPage({ detail, content });
 }
@@ -385,7 +393,7 @@ export function renderProductBarcodeUnknownPage(
         heading: formatBarcodeDisplay(view.barcode),
         body: view.lookupFailed
             ? "Could not look up this barcode right now"
-            : "Not in Open Food Facts yet",
+            : "Not in the product database",
         backHref: view.backHref,
         content: `${productError(view.error)}${form}`,
     });

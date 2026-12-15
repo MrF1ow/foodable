@@ -52,7 +52,7 @@ from psycopg import errors as pg_errors
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from foodable_api.core import clock
+from foodable_api.core import clock, recipe_follow
 from foodable_api.core.actor import Actor, HouseholdActor, SystemActor, UserActor
 from foodable_api.core.db import (
     OpenTransactionError,
@@ -91,8 +91,8 @@ class TableSpec:
 # The tables an undo may touch, the columns that identify one of their rows, and whose
 # rows they are. The order is the undo order: a table comes after every table it has a
 # foreign key to (a test checks it against the catalog), so rows are put back parents
-# first and removed children first. The same 29 tables as ``AGENT_TABLES`` in
-# ``domain/agent-actions.ts``.
+# first and removed children first. ``AGENT_TABLES`` in ``domain/agent-actions.ts`` also
+# listed the two plan tables, which are gone.
 AGENT_TABLES: Mapping[str, TableSpec] = MappingProxyType(
     {
         "households": TableSpec(("id",), "household"),
@@ -105,8 +105,6 @@ AGENT_TABLES: Mapping[str, TableSpec] = MappingProxyType(
         "stock_movements": TableSpec(("id",), "household"),
         "recipes": TableSpec(("id",), "household"),
         "recipe_ingredients": TableSpec(("id",), "household"),
-        "recipe_plans": TableSpec(("id",), "household"),
-        "plan_rules": TableSpec(("id",), "household"),
         "recipe_imports": TableSpec(("recipe_id",), "household"),
         "recipe_portions": TableSpec(("recipe_id", "user_id"), "member"),
         "recipe_variant_overrides": TableSpec(("id",), "member"),
@@ -128,6 +126,12 @@ AGENT_TABLES: Mapping[str, TableSpec] = MappingProxyType(
 )
 
 AGENT_SNAPSHOT_TABLES: tuple[str, ...] = tuple(AGENT_TABLES)
+
+# Tables that were once undoable and are dropped. A snapshot stored before the drop can
+# still name them (a recipe delete that cascaded into its plans); reading one skips
+# those changes, so the recipe and its ingredients still come back, without the plans.
+# Any other table off ``AGENT_TABLES`` still makes the snapshot unreadable.
+RETIRED_TABLES: frozenset[str] = frozenset({"recipe_plans", "plan_rules"})
 
 # A column that moves on every edit and says nothing about the data: never compared,
 # never restored, so an unrelated edit since cannot block an undo.
@@ -390,7 +394,10 @@ def _is_number(value: object) -> bool:
 
 def parse_snapshot(raw: object) -> Snapshot | None:
     """A snapshot from storage, or None when it is missing or not one of ours: a row
-    off the table list, an unknown op or a row without its key columns."""
+    off the table list, an unknown op or a row without its key columns. A change on a
+    retired table (``RETIRED_TABLES``) is left out, not refused; a snapshot left with
+    no change at all (an ``unplan_recipe`` from before the drop) has nothing to put
+    back, so it is None too (no snapshot is stored with zero changes)."""
     if not isinstance(raw, dict):
         return None
     value = cast(dict[str, Any], raw)
@@ -398,6 +405,7 @@ def parse_snapshot(raw: object) -> Snapshot | None:
     if value.get("v") != 1 or not isinstance(changes_raw, list):
         return None
     changes: list[Change] = []
+    retired = 0
     for item in cast(list[Any], changes_raw):
         if not isinstance(item, dict):
             return None
@@ -405,6 +413,9 @@ def parse_snapshot(raw: object) -> Snapshot | None:
         table = entry.get("table")
         op = entry.get("op")
         row = entry.get("row")
+        if isinstance(table, str) and table in RETIRED_TABLES:
+            retired += 1
+            continue
         if not is_agent_table(table) or not isinstance(op, str) or op not in _OPS:
             return None
         table = cast(str, table)
@@ -417,6 +428,8 @@ def parse_snapshot(raw: object) -> Snapshot | None:
                 return None
             change.after = cast(Row, after)
         changes.append(change)
+    if retired and not changes:
+        return None
     snapshot = Snapshot(changes)
     if "ledger" in value:
         ledger = _parse_ledger(value["ledger"])
@@ -661,9 +674,7 @@ TABLE_LABELS: Mapping[str, str] = MappingProxyType(
         "fridge_items": "fridge item",
         "recipes": "recipe",
         "recipe_ingredients": "recipe ingredient",
-        "recipe_plans": "planned recipe",
         "recipe_variant_overrides": "recipe version change",
-        "plan_rules": "repeating meal",
         "meals": "meal",
         "meal_items": "meal item",
         "water_log": "water entry",
@@ -2041,6 +2052,9 @@ async def undo_agent_action(
         "transaction would go on as the member the agent acted as.",
     )
     at = now or clock.now()
+    undone: UndoResult
+    foods_put_back: list[str]
+    recipes_put_back: list[str]
     try:
         async with run(UserActor(user_id, household_id)) as tx:
             record = (
@@ -2083,11 +2097,53 @@ async def undo_agent_action(
                 "undone_by = %s where id = %s",
                 (_iso_ms(at), user_id, record.id),
             )
-            return UndoResult("undone", UNDO_TEXTS["undone"] + record.summary)
+            undone = UndoResult("undone", UNDO_TEXTS["undone"] + record.summary)
+            foods_put_back, recipes_put_back = _followed_by_undo(changes)
     except _UndoRefusedError as refused:
         return refused.result
     except AgentUndoConflictError as err:
         return UndoResult("conflict", str(err))
+    # The rows are back and committed: the recipes whose future meals read them
+    # follow, as they follow the write that was undone (a failure is logged there).
+    actor = UserActor(user_id, household_id)
+    await recipe_follow.after_food_write(actor, household_id, foods_put_back)
+    await recipe_follow.after_recipe_write(actor, household_id, recipes_put_back)
+    return undone
+
+
+# The column naming a recipe, on the tables whose rows decide what a recipe makes,
+# and on the meal items that carry one (a meal put back brings its old snapshot).
+_RECIPE_COLUMN = MappingProxyType(
+    {
+        "recipes": "id",
+        "recipe_ingredients": "recipe_id",
+        "recipe_variant_overrides": "recipe_id",
+        "meal_items": "recipe_id",
+    }
+)
+
+
+def _followed_by_undo(changes: Sequence[Change]) -> tuple[list[str], list[str]]:
+    """The foods and the recipes whose rows an undo writes, as the recipes' future
+    meals follow them: a food row put back and the foods the rows it writes name (a
+    line's food, the plain food a product is filed under, a usual product), and the
+    recipe a recipe, line, person's version row or meal item belongs to."""
+    foods: list[object] = []
+    recipes: list[object] = []
+    for change in changes:
+        for row in (change.row, change.after):
+            if not row:
+                continue
+            if change.table == "foods":
+                foods.append(row.get("id"))
+            foods.extend(row.get(column) for column in _FOOD_REFERENCE_COLUMNS)
+            recipe_column = _RECIPE_COLUMN.get(change.table)
+            if recipe_column:
+                recipes.append(row.get(recipe_column))
+    return (
+        [i for i in dict.fromkeys(foods) if isinstance(i, str) and i],
+        [i for i in dict.fromkeys(recipes) if isinstance(i, str) and i],
+    )
 
 
 # Kitchen's one lock order (``domains/kitchen/repository.py``, above ``lock_places``):

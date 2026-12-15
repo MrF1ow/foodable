@@ -197,6 +197,19 @@ def _meal(real: RealDb, meal_id: str, description: str, at: str) -> None:
     )
 
 
+async def test_the_copy_search_answers_products_and_none_while_not_ready(
+    seeded: RealDb,
+) -> None:
+    path = "/api/v1/views/log-pages/search/off?q=cola"
+    (ready,) = await get_all(seeded, OWNER_ID, path)
+    assert ready.status_code == 200, ready.text
+    assert [h["barcode"] for h in ready.json()["hits"]] == ["5449000000996"]
+    seeded.execute("update public.off_sync_state set ready = false where id = 1")
+    (loading,) = await get_all(seeded, OWNER_ID, path)
+    assert loading.status_code == 200, loading.text
+    assert loading.json() == {"hits": [], "barcode_food_ids": {}}
+
+
 SOUP = "00000000-0000-4000-8000-0e0000000001"
 BREAD = "00000000-0000-4000-8000-0e0000000002"
 OLD = "00000000-0000-4000-8000-0e0000000003"
@@ -448,3 +461,20 @@ async def test_only_the_viewer_s_own_today_reads_yesterday_s_meals(
     assert peer_today["yesterday_meals"] == []
     peer_today_as_member = await _page(seeded, f"{TODAY}?member={OWNER_ID}", MEMBER_ID)
     assert peer_today_as_member["yesterday_meals"] == []
+
+
+async def test_the_recipe_pages_carry_no_week_and_the_week_page_is_gone(
+    seeded: RealDb, at_now: None
+) -> None:
+    """The week plan is retired: the recipe list has no ``week``, a recipe's page no
+    ``upcoming``, and ``/recipe-pages/week`` no longer answers."""
+    listing, one, week = await get_all(
+        seeded,
+        OWNER_ID,
+        "/api/v1/views/recipe-pages/list",
+        f"/api/v1/views/recipe-pages/recipes/{SOUP}",
+        "/api/v1/views/recipe-pages/week",
+    )
+    assert (listing.status_code, one.status_code, week.status_code) == (200, 200, 404)
+    assert "week" not in listing.json()["page"]
+    assert "upcoming" not in one.json()["page"]

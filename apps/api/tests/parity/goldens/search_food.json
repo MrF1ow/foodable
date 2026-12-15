@@ -19,7 +19,7 @@
         "result": {
           "content": [
             {
-              "text": "Eggs · 143 kcal · household [food_id: 00000000-0000-4000-8000-060000000001]\nKirkland Large Eggs · Kirkland · 0096619000013 · 143 kcal · product of Eggs [food_id: 00000000-0000-4000-8000-060000000001] · household [food_id: 00000000-0000-4000-8000-06000000000f]\nSparkling Cola · Parity Beverages · 5449000000996 · 42 kcal · off:5449000000996\nHazelnut Spread · Parity Foods · 3017620422003 · 539 kcal · off:3017620422003",
+              "text": "Eggs · 143 kcal · household [food_id: 00000000-0000-4000-8000-060000000001]\nKirkland Large Eggs · Kirkland · 0096619000013 · 143 kcal · product of Eggs [food_id: 00000000-0000-4000-8000-060000000001] · household [food_id: 00000000-0000-4000-8000-06000000000f]",
               "type": "text"
             }
           ],
@@ -58,148 +58,12 @@
                 "serving": "100 g",
                 "source": "household",
                 "sugar_g": 0.4
-              },
-              {
-                "barcode": "5449000000996",
-                "brand": "Parity Beverages",
-                "calories": 42,
-                "carbs_g": 10.6,
-                "default_unit": null,
-                "fat_g": 0,
-                "fiber_g": null,
-                "food_id": null,
-                "generic_food_id": null,
-                "generic_food_name": null,
-                "name": "Sparkling Cola",
-                "protein_g": 0,
-                "serving": "100 g",
-                "source": "off:5449000000996",
-                "sugar_g": 10.6
-              },
-              {
-                "barcode": "3017620422003",
-                "brand": "Parity Foods",
-                "calories": 539,
-                "carbs_g": 57.5,
-                "default_unit": null,
-                "fat_g": 30.9,
-                "fiber_g": null,
-                "food_id": null,
-                "generic_food_id": null,
-                "generic_food_name": null,
-                "name": "Hazelnut Spread",
-                "protein_g": 6.3,
-                "serving": "100 g",
-                "source": "off:3017620422003",
-                "sugar_g": 56.3
               }
             ]
           }
         }
       },
       "rows": {
-        "food_cache": {
-          "inserted": [
-            {
-              "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "payload": {
-                "alcohol_g": null,
-                "barcode": "3017620422003",
-                "brand": "Parity Foods",
-                "calories": 539,
-                "carbs_g": 57.5,
-                "fat_g": 30.9,
-                "fiber_g": null,
-                "name": "Hazelnut Spread",
-                "nova_group": null,
-                "nutrient_levels": null,
-                "nutriscore_grade": "e",
-                "nutrition_basis": "100g",
-                "per_100": {
-                  "alcohol_g": null,
-                  "calories": 539,
-                  "carbs_g": 57.5,
-                  "fat_g": 30.9,
-                  "fiber_g": null,
-                  "protein_g": 6.3,
-                  "saturated_fat_g": null,
-                  "sugar_g": 56.3
-                },
-                "protein_g": 6.3,
-                "quality": {
-                  "additives_tags": null,
-                  "allergens_tags": null,
-                  "ecoscore_grade": null,
-                  "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
-                  "ingredients_analysis_tags": null,
-                  "labels_tags": null,
-                  "nova_group": null,
-                  "nutriscore_grade": "e",
-                  "traces_tags": null
-                },
-                "saturated_fat_g": null,
-                "serving": "100 g",
-                "serving_quantity": null,
-                "serving_quantity_unit": null,
-                "serving_size": null,
-                "source": "off:3017620422003",
-                "source_name": "openfoodfacts",
-                "sugar_g": 56.3
-              },
-              "source": "openfoodfacts",
-              "source_id": "3017620422003"
-            },
-            {
-              "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "payload": {
-                "alcohol_g": null,
-                "barcode": "5449000000996",
-                "brand": "Parity Beverages",
-                "calories": 42,
-                "carbs_g": 10.6,
-                "fat_g": 0,
-                "fiber_g": null,
-                "name": "Sparkling Cola",
-                "nova_group": null,
-                "nutrient_levels": null,
-                "nutriscore_grade": "e",
-                "nutrition_basis": "100g",
-                "per_100": {
-                  "alcohol_g": null,
-                  "calories": 42,
-                  "carbs_g": 10.6,
-                  "fat_g": 0,
-                  "fiber_g": null,
-                  "protein_g": 0,
-                  "saturated_fat_g": null,
-                  "sugar_g": 10.6
-                },
-                "protein_g": 0,
-                "quality": {
-                  "additives_tags": null,
-                  "allergens_tags": null,
-                  "ecoscore_grade": null,
-                  "fetched_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}",
-                  "ingredients_analysis_tags": null,
-                  "labels_tags": null,
-                  "nova_group": null,
-                  "nutriscore_grade": "e",
-                  "traces_tags": null
-                },
-                "saturated_fat_g": null,
-                "serving": "100 g",
-                "serving_quantity": null,
-                "serving_quantity_unit": null,
-                "serving_size": null,
-                "source": "off:5449000000996",
-                "source_name": "openfoodfacts",
-                "sugar_g": 10.6
-              },
-              "source": "openfoodfacts",
-              "source_id": "5449000000996"
-            }
-          ]
-        },
         "tool_analytics": {
           "inserted": [
             {
@@ -256,7 +120,7 @@
     "admin": {
       "name": "search_food",
       "title": "Search Food",
-      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -400,7 +264,7 @@
     "flags-off": {
       "name": "search_food",
       "title": "Search Food",
-      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -544,7 +408,7 @@
     "household": {
       "name": "search_food",
       "title": "Search Food",
-      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -688,7 +552,7 @@
     "member": {
       "name": "search_food",
       "title": "Search Food",
-      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -832,7 +696,7 @@
     "owner": {
       "name": "search_food",
       "title": "Search Food",
-      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+      "description": "Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",

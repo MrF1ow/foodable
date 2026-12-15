@@ -21,7 +21,7 @@ The widgets:
 - the `get_trends` view, and the `get_weight_trends` view (data-scaled weight-over-time chart with the 7/14/30-day toggle);
 - `import-meals`, the bulk-import flow (see `docs/agents/meal-import.md`);
 - the household cards `grocery-list` (`list_grocery_lines`, ticking off) and `fridge` (`get_fridge`);
-- `attention` (`list_notices`), `use-soon` (`list_expiring`), `recipe-card` (`get_recipe`), `product-score` (`rate_product`), `restock-nudge` (`list_usuals`) and `week-plan` (`get_week_plan`).
+- `attention` (`list_notices`), `use-soon` (`list_expiring`), `recipe-card` (`get_recipe`), `product-score` (`rate_product`), and `restock-nudge` (`list_usuals`).
 
 Every widget is a v2 template in `templates/v2/` served at `ui://widget/v2/<file>`; the v1 templates and their `ui://widget/<file>` URIs are retired. `component-gallery` is dev-only: assembled and test-covered via `WIDGET_TEMPLATES`, but no `ui://` resource or tool references it, so no client reaches it. View it with `bun run harness`.
 

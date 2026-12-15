@@ -5,7 +5,7 @@ alike."""
 
 from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -38,6 +38,7 @@ from foodable_api.domains.nutrition.schemas import (
     MealItemIn,
     MealList,
     MealOut,
+    MealsDeleted,
     MealSheetEdit,
     MealUpdate,
     MealWritten,
@@ -117,6 +118,8 @@ def _written(logged: service.Logged) -> MealWritten:
         meal=MealOut.model_validate(logged.meal),
         deduplicated=logged.deduplicated,
         warnings=[n.strip() for n in logged.notes],
+        meal_ids=list(logged.meal_ids) or [str(logged.meal["id"])],
+        log_batch_id=logged.log_batch_id,
     )
 
 
@@ -195,7 +198,7 @@ async def create_meal(
 ) -> MealWritten:
     _storable(description=body.description, notes=body.notes)
     iso, _ = await profile.resolve_write_timestamp(
-        found.actor, found.user_id, body.logged_at
+        found.actor, found.user_id, body.logged_at, allow_future=True
     )
     write = service.MealWrite(
         description=body.description or "",
@@ -222,6 +225,7 @@ async def create_meal(
                 _household_of(found),
                 "create",
                 base_recipe=body.recipe_version == "base",
+                through=body.through,
             )
     except foods.SimilarFoodsError as error:  # pragma: no cover - "create" never asks
         raise ApiError(Code.invalid_input, str(error)) from error
@@ -245,7 +249,7 @@ async def update_meal(
 ) -> MealWritten:
     _storable(description=body.description, notes=body.notes)
     iso, _ = await profile.resolve_write_timestamp(
-        found.actor, found.user_id, body.logged_at
+        found.actor, found.user_id, body.logged_at, allow_future=True
     )
     given: dict[str, Any] = {
         k: getattr(body, k)
@@ -269,17 +273,35 @@ async def update_meal(
 @router.delete(
     "/meals/{meal_id}",
     operation_id="nutrition_delete_meal",
-    summary="Delete one of the signed-in person's meals",
+    summary="Delete one of the signed-in person's meals, or it and the later days of its range",
     status_code=204,
-    responses=problem_responses(*_ERRORS, Code.invalid_input, Code.not_found),
+    responses={
+        200: {
+            "description": (
+                "scope=following: the meal and the later meals of its range went"
+            ),
+            "model": MealsDeleted,
+        },
+        **problem_responses(*_ERRORS, Code.invalid_input, Code.not_found),
+    },
 )
 async def delete_meal(
     meal_id: UUID,
+    scope: Literal["one", "following"] = "one",
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> Response:
-    if not await service.delete_meal(found.actor, found.user_id, str(meal_id)):
+    """``scope=one`` (the default) deletes the meal and answers 204. ``following``
+    deletes the person's meals of the same ``log_batch_id`` on or after the meal's
+    day, edited ones included (just this meal when it has no batch), and answers
+    200 with how many went and their ids."""
+    ids = await service.delete_meal_scoped(
+        found.actor, found.user_id, str(meal_id), scope
+    )
+    if not ids:
         raise ApiError(Code.not_found, f"No meal found with id {meal_id}.")
-    return Response(status_code=204)
+    if scope == "one":
+        return Response(status_code=204)
+    return JSONResponse(MealsDeleted(deleted=len(ids), meal_ids=ids).model_dump())
 
 
 def _inserted(inserted: service.Inserted, response: Response) -> MealWritten:
@@ -383,7 +405,6 @@ async def edit_meal_from_sheet(
             meal,
             service.SheetEdit(
                 meal_type=body.meal_type,
-                date=body.date,
                 logged_time=body.logged_time,
                 item_amounts=body.item_amounts,
                 servings=body.servings,

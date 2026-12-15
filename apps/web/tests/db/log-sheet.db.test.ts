@@ -17,6 +17,8 @@ process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret";
 const { app } = await import("../../src/index.js");
 
 const BARCODE = "1111111111111";
+/** A second product, with per-100 g figures, that the log tests file by barcode. */
+const BARCODE_100G = "2222222222222";
 const ZONE = "America/Los_Angeles";
 
 type Item = Record<string, unknown>;
@@ -373,7 +375,8 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 amount: "150",
                 unit: "g",
                 meal_type: "lunch",
-                logged_at: "2026-11-01T12:00",
+                day: "2026-11-01",
+                time: "12:00",
             });
             expect(res.status).toBe(303);
             const [meal] = await s.meals();
@@ -394,7 +397,8 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 amount: "1",
                 unit: "portion",
                 meal_type: "dinner",
-                logged_at: "2026-11-01T18:00",
+                day: "2026-11-01",
+                time: "18:00",
             });
             expect(res.status).toBe(303);
             expect((await s.items()).map((i) => i.recipe_id)).toEqual([
@@ -409,7 +413,8 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 amount: "1",
                 unit: "each",
                 meal_type: "dinner",
-                logged_at: "2026-11-01T21:00",
+                day: "2026-11-01",
+                time: "21:00",
             });
             expect(res.status).toBe(303);
             expect((await s.meals())[0]!.logged_at.toISOString()).toBe(
@@ -423,7 +428,8 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 amount: "5001",
                 unit: "g",
                 meal_type: "lunch",
-                logged_at: "2026-11-01T12:00",
+                day: "2026-11-01",
+                time: "12:00",
             });
             expect(res.status).toBe(400);
             expect(res.html).toContain("fd-log-amount");
@@ -438,7 +444,8 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 amount: "50",
                 unit: "g",
                 meal_type: "brunch",
-                logged_at: "2026-11-01T12:00",
+                day: "2026-11-01",
+                time: "12:00",
             });
             expect(res.status).toBe(400);
             expect(await s.meals()).toEqual([]);
@@ -451,7 +458,8 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 amount: "30",
                 unit: "ml",
                 meal_type: "breakfast",
-                logged_at: "2026-11-01T08:00",
+                day: "2026-11-01",
+                time: "08:00",
             });
             expect(res.status).toBe(303);
             expect((await s.meals())[0]!.calories).toBe(40);
@@ -480,7 +488,8 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                     amount: portions,
                     unit: "portion",
                     meal_type: "breakfast",
-                    logged_at: "2026-11-01T08:00",
+                    day: "2026-11-01",
+                    time: "08:00",
                 });
                 expect(res.status).toBe(303);
                 expect((await s.meals())[0]!.calories).toBe(kcal);
@@ -496,10 +505,167 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 amount: "1",
                 unit: "portion",
                 meal_type: "lunch",
-                logged_at: "2026-11-01T12:00",
+                day: "2026-11-01",
+                time: "12:00",
             });
             expect(res.status).toBe(400);
             expect(await s.meals()).toEqual([]);
+        });
+    });
+
+    describe("When rows: Day and Through", () => {
+        // LA is UTC-8 in January: noon there is 20:00Z.
+        const noon = (day: string) => `${day}T20:00:00.000Z`;
+
+        const batched = async () =>
+            (
+                (await s.sql()`
+                    select logged_at, log_batch_id::text as batch
+                    from public.meals where user_id = ${s.alice}
+                    order by logged_at
+                `) as { logged_at: Date; batch: string | null }[]
+            ).map((m) => [m.logged_at.toISOString(), m.batch] as const);
+
+        test("Day through Through writes one meal a day, all in one batch", async () => {
+            const res = await s.post("/log", {
+                food_id: s.rice,
+                amount: "100",
+                unit: "g",
+                meal_type: "lunch",
+                day: "2027-01-05",
+                through: "2027-01-09",
+                time: "12:00",
+                submit_key: "range-1",
+            });
+            expect(res.status).toBe(303);
+            const rows = await batched();
+            expect(rows.map(([at]) => at)).toEqual([
+                noon("2027-01-05"),
+                noon("2027-01-06"),
+                noon("2027-01-07"),
+                noon("2027-01-08"),
+                noon("2027-01-09"),
+            ]);
+            expect(new Set(rows.map(([, batch]) => batch)).size).toBe(1);
+            expect(rows[0]![1]).not.toBeNull();
+            expect((await s.items()).map((i) => i.food_id)).toEqual(
+                Array(5).fill(s.rice),
+            );
+        });
+
+        test("the same sheet posted twice writes the range once", async () => {
+            const fields = {
+                food_id: s.rice,
+                amount: "100",
+                unit: "g",
+                meal_type: "lunch",
+                day: "2027-01-05",
+                through: "2027-01-07",
+                time: "12:00",
+                submit_key: "range-2",
+            };
+            expect((await s.post("/log", fields)).status).toBe(303);
+            expect((await s.post("/log", fields)).status).toBe(303);
+            expect(await s.meals()).toHaveLength(3);
+        });
+
+        test("a one-day meal first does not swallow a range starting that day", async () => {
+            const same = {
+                food_id: s.rice,
+                amount: "100",
+                unit: "g",
+                meal_type: "lunch",
+                day: "2027-01-05",
+                time: "12:00",
+            };
+            expect((await s.post("/log", same)).status).toBe(303);
+            expect(await s.meals()).toHaveLength(1);
+            const range = await s.post("/log", {
+                ...same,
+                through: "2027-01-07",
+                submit_key: "range-3",
+            });
+            expect(range.status).toBe(303);
+            expect((await batched()).map(([at]) => at)).toEqual([
+                noon("2027-01-05"),
+                noon("2027-01-05"),
+                noon("2027-01-06"),
+                noon("2027-01-07"),
+            ]);
+        });
+
+        test("quick calories over a range writes a meal a day", async () => {
+            const res = await s.post("/log/quick", {
+                calories: "300",
+                meal_type: "dinner",
+                description: "Soup",
+                day: "2027-01-05",
+                through: "2027-01-06",
+                time: "12:00",
+                submit_key: "quick-1",
+            });
+            expect(res.status).toBe(303);
+            const meals = await s.meals();
+            expect(meals.map((m) => [m.description, m.calories])).toEqual([
+                ["Soup", 300],
+                ["Soup", 300],
+            ]);
+            expect(new Set((await batched()).map(([, b]) => b)).size).toBe(1);
+        });
+
+        test("a range over 62 days is refused in the reopened sheet, nothing written", async () => {
+            const res = await s.post("/log", {
+                food_id: s.rice,
+                amount: "100",
+                unit: "g",
+                meal_type: "lunch",
+                day: "2027-01-05",
+                through: "2027-04-05",
+                time: "12:00",
+                submit_key: "range-4",
+            });
+            expect(res.status).toBe(400);
+            expect(res.html).toContain("through must be within 62 days");
+            // What was typed comes back in the sheet.
+            expect(res.html).toMatch(
+                /name="through" type="date" value="2027-04-05"/,
+            );
+            expect(res.html).toContain('value="range-4"');
+            expect(await s.meals()).toEqual([]);
+        });
+
+        test("a day past a year ahead is refused by name", async () => {
+            const res = await s.post("/log/quick", {
+                calories: "300",
+                meal_type: "dinner",
+                day: "2099-01-01",
+                time: "12:00",
+            });
+            expect(res.status).toBe(400);
+            expect(await s.meals()).toEqual([]);
+        });
+
+        test("Delete this and later removes that day and the rest of its range", async () => {
+            await s.post("/log", {
+                food_id: s.rice,
+                amount: "100",
+                unit: "g",
+                meal_type: "lunch",
+                day: "2027-01-05",
+                through: "2027-01-09",
+                time: "12:00",
+                submit_key: "range-5",
+            });
+            const [, , third] = await s.meals();
+            const res = await s.post(`/meals/${third!.id}/delete`, {
+                return_to: "/?date=2027-01-07",
+                scope: "following",
+            });
+            expect(res.status).toBe(303);
+            expect((await batched()).map(([at]) => at)).toEqual([
+                noon("2027-01-05"),
+                noon("2027-01-06"),
+            ]);
         });
     });
 
@@ -520,7 +686,8 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 fat_g: "14",
                 description: "Coffee",
                 meal_type: "snack",
-                logged_at: "2026-11-01T12:00",
+                day: "2026-11-01",
+                time: "12:00",
             });
             expect(res.status).toBe(303);
             const meals = await s.meals();
@@ -538,7 +705,8 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
             await s.post("/log/quick", {
                 calories: "200",
                 meal_type: "dinner",
-                logged_at: "2026-11-01T21:00",
+                day: "2026-11-01",
+                time: "21:00",
             });
             expect((await s.meals())[0]!.logged_at.toISOString()).toBe(
                 "2026-11-02T05:00:00.000Z",
@@ -634,8 +802,8 @@ describeDb(
     realApiAvailable,
     "the log sheet's Open Food Facts group",
     (getCtx) => {
-        // A canned Open Food Facts: one search hit with per-serving figures only
-        // (no per-100 g), and the same product by barcode.
+        // The copy holds one document per code: a cookie with per-serving figures
+        // only (no per-100 g), and a bar with per-100 g figures to log by barcode.
         const offDir = mkdtempSync(join(tmpdir(), "foodable-off-"));
         const product = {
             code: BARCODE,
@@ -650,35 +818,49 @@ describeDb(
                 fat_serving: 6,
             },
         };
+        const bar = {
+            code: BARCODE_100G,
+            product_name: "Oat bar",
+            brands: "OE",
+            nutriments: {
+                "energy-kcal_100g": 500,
+                proteins_100g: 10,
+                carbohydrates_100g: 66,
+                fat_100g: 20,
+            },
+        };
         writeFileSync(
             join(offDir, "search.json"),
             JSON.stringify({ count: 1, products: [product] }),
         );
         writeFileSync(
-            join(offDir, `product-${BARCODE}.json`),
-            JSON.stringify({
-                code: BARCODE,
-                status: 1,
-                product: {
-                    ...product,
-                    nutriments: {
-                        "energy-kcal_100g": 500,
-                        proteins_100g: 10,
-                        carbohydrates_100g: 66,
-                        fat_100g: 20,
-                    },
-                },
-            }),
+            join(offDir, `product-${BARCODE_100G}.json`),
+            JSON.stringify({ code: BARCODE_100G, status: 1, product: bar }),
         );
         const web = useRealApi(getCtx, {
             env: {
-                FOODABLE_FLAGS: "off-lookups:on",
                 FOODABLE_PARITY_RUN: "1",
                 FOODABLE_PARITY_OFF_DIR: offDir,
                 OFF_USER_AGENT: "Foodable (test@example.invalid)",
             },
         });
         const s = setup(getCtx, web);
+        beforeEach(async () => {
+            // Each test starts from an emptied database, so the copy is put
+            // back here; the api loaded the same products at boot.
+            for (const doc of [product, bar]) {
+                await getCtx().sql`
+                    insert into public.off_products (code, product, last_modified_t)
+                    values (${doc.code}, ${JSON.stringify(doc)}::jsonb, 0)
+                    on conflict (code) do update set product = excluded.product
+                `;
+            }
+            await getCtx().sql`
+                insert into public.off_sync_state (id, region, ready)
+                values (1, 'us', true)
+                on conflict (id) do update set ready = true, region = excluded.region
+            `;
+        });
         const off = offSearchCalls();
         process.on("exit", () =>
             rmSync(offDir, { recursive: true, force: true }),
@@ -743,7 +925,7 @@ describeDb(
             expect(group(await s.search("bean"), "off")).toBeUndefined();
             expect(off.calls).toBe(0);
             expect(
-                group(await s.search("bean", "&online=1"), "off"),
+                group(await s.search("cookie", "&online=1"), "off"),
             ).toBeDefined();
             expect(off.calls).toBe(1);
             await s.search("");
@@ -752,18 +934,19 @@ describeDb(
 
         test("logging a barcode files the product as a household food and logs it", async () => {
             const res = await s.post("/log", {
-                barcode: BARCODE,
+                barcode: BARCODE_100G,
                 amount: "100",
                 unit: "g",
                 meal_type: "snack",
-                logged_at: "2026-11-01T12:00",
+                day: "2026-11-01",
+                time: "12:00",
             });
             expect(res.status).toBe(303);
             const [item] = await s.items();
             expect(item?.food_id).toBeTruthy();
             const [filed] = await s.sql()`
             select food_id::text as food_id from public.food_barcodes
-            where household_id = ${s.householdId} and barcode = ${BARCODE}
+            where household_id = ${s.householdId} and barcode = ${BARCODE_100G}
         `;
             expect(filed.food_id).toBe(item!.food_id);
             expect((await s.meals())[0]!.calories).toBe(500);

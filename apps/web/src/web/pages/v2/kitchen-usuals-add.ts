@@ -79,8 +79,6 @@ export type UsualAddScanView =
           kind: "miss";
           code: string;
           lookupFailed: boolean;
-          /** Online lookups are switched off, so nothing was asked. */
-          paused?: boolean;
       }
     | { kind: "invalid"; code: string };
 
@@ -608,7 +606,7 @@ function typePanel(ctx: UsualAddCtx): string {
               )}"`
             : "";
     const note = miss
-        ? `<p class="fd-usual-add-note">${miss.paused ? "Online food lookups are paused, so this barcode was not looked up." : miss.lookupFailed ? "Could not look this barcode up." : "No product found for this barcode."} Type it in and Foodable will know it by ${e(miss.code)} next time.</p>`
+        ? `<p class="fd-usual-add-note">${miss.lookupFailed ? "Could not look this barcode up." : "No product found for this barcode."} Type it in and Foodable will know it by ${e(miss.code)} next time.</p>`
         : "";
     const macros = MACRO_FIELDS.map((m) =>
         textField({

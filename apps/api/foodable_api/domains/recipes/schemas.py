@@ -4,14 +4,11 @@ The ``*_SPEC`` constants are what the TypeScript server advertised for each tool
 (the recorded goldens), kept verbatim; the parity list check holds them to the recording.
 """
 
-import math
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
-from pydantic import BaseModel, Field, GetCoreSchemaHandler
-from pydantic_core import core_schema
+from pydantic import BaseModel, ConfigDict, Field
 
-from foodable_api.core.js_text import js_trim
 from foodable_api.core.mcp import tool_spec
 from foodable_api.core.tool_context import NutritionWriteArgs, ToolArgs
 from foodable_api.core.zod import Boolean, CoerceNumber, ZodNumber, ZodString
@@ -20,8 +17,6 @@ type Str = Annotated[str, ZodString()]
 type Number = Annotated[float, CoerceNumber()]
 type OnSimilar = Literal["ask", "create"]
 type MealType = Literal["breakfast", "lunch", "dinner", "snack"]
-type Slot = Literal["breakfast", "lunch", "dinner", "snack"]
-type Repeat = Literal["once", "weekly", "daily", "weekdays", "days"]
 type Verification = Literal["verified", "unverified"]
 type FilterId = Literal["cookable", "protein", "quick", "favourites"]
 type VariantAction = Literal["remove", "amount", "food", "add"]
@@ -42,33 +37,6 @@ type ProblemCode = Literal[
     "unresolved_lines", "no_instructions",
 ]  # fmt: skip
 type LineChange = Literal["amount", "food", "add"]
-
-
-class _Weekday:
-    """``z.preprocess`` that reads a blank, null or true/false weekday as NaN, then
-    ``z.coerce.number()``: so it is refused, not read as Sunday or Monday."""
-
-    # What runs after the preprocess, for the argument-kinds gate.
-    ZOD_PIPE_OUT = CoerceNumber()
-
-    @classmethod
-    def check(cls, raw: Any) -> float | int:
-        if (
-            raw is None
-            or isinstance(raw, bool)
-            or (isinstance(raw, str) and js_trim(raw) == "")
-        ):
-            raw = math.nan
-        return CoerceNumber().check(raw)
-
-    @classmethod
-    def __get_pydantic_core_schema__(
-        cls, source: Any, handler: GetCoreSchemaHandler
-    ) -> core_schema.CoreSchema:
-        return core_schema.no_info_plain_validator_function(cls.check)
-
-
-type Weekday = Annotated[float, _Weekday]
 
 
 def widget_meta(key: str) -> dict[str, Any]:
@@ -252,43 +220,27 @@ class LogRecipePortionArgs(NutritionWriteArgs):
     portions: Annotated[float, CoerceNumber(gt=0)]
     meal_type: MealType | None = None
     logged_at: Str | None = None
+    through: Str | None = None
 
 
-# ---- tool arguments: the week plan
-
-
-class GetWeekPlanArgs(ToolArgs):
-    from_: Str | None = Field(default=None, alias="from")
-
-
-class PlanRecipeArgs(ToolArgs):
+class LogRecipeForPeopleArgs(ToolArgs):
     recipe_id: Str
     date: Str
-    slot: Slot
-    servings: Number | None = None
-    repeat: Repeat | None = None
+    through: Str | None = None
+    meal_type: MealType
     member_ids: list[Str] | None = None
-    days: list[Weekday] | None = None
+    portions: Annotated[float, CoerceNumber(gt=0)] | None = None
+    idempotency_key: Str | None = None
 
 
-class UnplanRecipeArgs(ToolArgs):
-    plan_id: Str
-    scope: Literal["day", "series"] | None = None
+# ---- tool arguments: what the recipe meals are missing
 
 
-class UpdatePlanArgs(ToolArgs):
-    plan_id: Str
-    recipe_id: Str | None = None
-    date: Str | None = None
-    slot: Slot | None = None
-    servings: Number | None = None
-    repeat: Repeat | None = None
-    days: list[Weekday] | None = None
-
-
-class AddPlanMissingToGroceriesArgs(ToolArgs):
+class AddMissingToGroceriesArgs(ToolArgs):
     from_: Str | None = Field(default=None, alias="from")
+    to: Str | None = None
     food_ids: list[Str] | None = None
+    preview: bool | None = None
 
 
 # ---- tool arguments: sharing
@@ -315,194 +267,175 @@ class ImportSharedRecipeArgs(ToolArgs):
 
 # ---- the recorded tool specs
 
-ADD_PLAN_MISSING_TO_GROCERIES_SPEC = tool_spec(
-    "add_plan_missing_to_groceries",
-    title="Add Plan Missing To Groceries",
-    description="Put what the week plan still needs, and the kitchen does not hold, on the grocery list: the same lines get_week_plan lists under `missing` for the seven days from `from` (default the household's today; a day before today is refused). A food the list already covers is not added again, so calling it twice adds nothing new; a food whose stock could not be counted is added at the recipe's full amount and listed under `unknown`. Needs at least one store. Pass food_ids to add only those missing foods (the food_id of each `missing` line in get_week_plan); an id that is not missing is ignored, and an empty list adds nothing. Without food_ids every missing line is added. Prefer this to add_grocery_line per missing line, which would skip those checks.",
+
+_ADD_MISSING_INPUT: dict[str, Any] = {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+        "from": {
+            "description": "First day, YYYY-MM-DD, in the household's own timezone. Defaults to the household's today.",
+            "type": "string",
+        },
+        "to": {
+            "description": "Last day, YYYY-MM-DD, both ends included, at most 62 days from `from`. Defaults to six days after `from` (seven days in all).",
+            "type": "string",
+        },
+        "food_ids": {
+            "description": "Only these missing foods (the food_id of a `missing` line). Omit it for every missing line; an empty list adds nothing.",
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "preview": {
+            "description": "True lists what is missing without adding anything. Omit it, or false, to add it to the grocery list.",
+            "type": "boolean",
+        },
+    },
+}
+
+_ADD_MISSING_OUTPUT: dict[str, Any] = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+        "from": {"type": "string"},
+        "to": {"type": "string"},
+        "preview": {"type": "boolean"},
+        "missing": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "food_id": {"type": ["string", "null"]},
+                    "display_name": {"type": "string"},
+                    "amount": {"type": ["number", "null"]},
+                    "unit": {"type": ["string", "null"]},
+                    "unknown": {"type": "boolean"},
+                    "unmeasured": {"type": "boolean"},
+                    "needed_by": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "meal_id": {"type": "string"},
+                                "recipe_id": {"type": "string"},
+                                "recipe_name": {"type": "string"},
+                                "date": {"type": "string"},
+                                "slot": {"type": "string"},
+                            },
+                            "required": [
+                                "meal_id",
+                                "recipe_id",
+                                "recipe_name",
+                                "date",
+                                "slot",
+                            ],
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "required": [
+                    "food_id",
+                    "display_name",
+                    "amount",
+                    "unit",
+                    "unknown",
+                    "unmeasured",
+                    "needed_by",
+                ],
+                "additionalProperties": False,
+            },
+        },
+        "added": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "food_id": {"type": ["string", "null"]},
+                    "display_name": {"type": "string"},
+                    "line_id": {"type": "string"},
+                    "amount": {"type": ["number", "null"]},
+                    "unit": {"type": ["string", "null"]},
+                    "store_id": {"type": ["string", "null"]},
+                    "note": {"type": ["string", "null"]},
+                },
+                "required": [
+                    "food_id",
+                    "display_name",
+                    "line_id",
+                    "amount",
+                    "unit",
+                    "store_id",
+                    "note",
+                ],
+                "additionalProperties": False,
+            },
+        },
+        "on_list": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "food_id": {"type": ["string", "null"]},
+                    "display_name": {"type": "string"},
+                    "existing_line_id": {"type": "string"},
+                },
+                "required": ["food_id", "display_name", "existing_line_id"],
+                "additionalProperties": False,
+            },
+        },
+        "unknown": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "food_id": {"type": ["string", "null"]},
+                    "display_name": {"type": "string"},
+                    "notice": {"type": "string"},
+                },
+                "required": ["food_id", "display_name", "notice"],
+                "additionalProperties": False,
+            },
+        },
+        "skipped": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "food_id": {"type": ["string", "null"]},
+                    "display_name": {"type": "string"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["food_id", "display_name", "reason"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": [
+        "from",
+        "to",
+        "preview",
+        "missing",
+        "added",
+        "on_list",
+        "unknown",
+        "skipped",
+        # ``notices`` joins the properties and this list below ``GET_RECIPE_SPEC``,
+        # whose schema it shares.
+    ],
+    "additionalProperties": False,
+}
+
+ADD_MISSING_TO_GROCERIES_SPEC = tool_spec(
+    "add_missing_to_groceries",
+    title="Add Missing To Groceries",
+    description="Put what the household's recipe meals still need, and the kitchen does not hold, on the grocery list: the foods the saved-recipe meals in the household's logs, from `from` (default the household's today) through `to` (default six days later, at most 62 days), call for beyond the fridge, each at its owner's version and portions. Pre-log a recipe with log_recipe_for_people first; with `preview` true it only lists the missing foods (`missing`) and adds nothing, and lists the household's open missing-food marks (`notices`), each with the `dismiss` fields dismiss_notice takes. A food the list already covers is not added again, so calling it twice adds nothing new; a food whose stock could not be counted is added at the recipe's full amount and listed under `unknown`. Needs at least one store. Pass food_ids to add only those missing foods (the food_id of each `missing` line); an id that is not missing is ignored, and an empty list adds nothing. Without food_ids every missing line is added. Prefer this to add_grocery_line per missing line, which would skip those checks.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
         "idempotentHint": True,
         "openWorldHint": False,
     },
-    household={
-        "inputSchema": {
-            "type": "object",
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "properties": {
-                "from": {
-                    "description": "First day of the seven, YYYY-MM-DD, today or later. Defaults to the household's today.",
-                    "type": "string",
-                },
-                "food_ids": {
-                    "description": "Only these missing foods go on the list (the food_id of a `missing` line). Omit it to add every missing line; an empty list adds nothing.",
-                    "type": "array",
-                    "items": {"type": "string"},
-                },
-            },
-        },
-        "outputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "added": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_id": {"type": ["string", "null"]},
-                            "display_name": {"type": "string"},
-                            "line_id": {"type": "string"},
-                            "amount": {"type": "number"},
-                            "unit": {"type": "string"},
-                            "store_id": {"type": "string"},
-                            "note": {"type": ["string", "null"]},
-                        },
-                        "required": [
-                            "food_id",
-                            "display_name",
-                            "line_id",
-                            "amount",
-                            "unit",
-                            "store_id",
-                            "note",
-                        ],
-                        "additionalProperties": False,
-                    },
-                },
-                "on_list": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_id": {"type": ["string", "null"]},
-                            "display_name": {"type": "string"},
-                            "existing_line_id": {"type": "string"},
-                        },
-                        "required": ["food_id", "display_name", "existing_line_id"],
-                        "additionalProperties": False,
-                    },
-                },
-                "unknown": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_id": {"type": ["string", "null"]},
-                            "display_name": {"type": "string"},
-                            "notice": {"type": "string"},
-                        },
-                        "required": ["food_id", "display_name", "notice"],
-                        "additionalProperties": False,
-                    },
-                },
-                "skipped": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_id": {"type": ["string", "null"]},
-                            "display_name": {"type": "string"},
-                            "reason": {"type": "string"},
-                        },
-                        "required": ["food_id", "display_name", "reason"],
-                        "additionalProperties": False,
-                    },
-                },
-            },
-            "required": ["added", "on_list", "unknown", "skipped"],
-            "additionalProperties": False,
-        },
-    },
-    user={
-        "inputSchema": {
-            "type": "object",
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "properties": {
-                "from": {
-                    "description": "First day of the seven, YYYY-MM-DD, today or later. Defaults to the household's today.",
-                    "type": "string",
-                },
-                "food_ids": {
-                    "description": "Only these missing foods go on the list (the food_id of a `missing` line). Omit it to add every missing line; an empty list adds nothing.",
-                    "type": "array",
-                    "items": {"type": "string"},
-                },
-            },
-        },
-        "outputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "added": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_id": {"type": ["string", "null"]},
-                            "display_name": {"type": "string"},
-                            "line_id": {"type": "string"},
-                            "amount": {"type": "number"},
-                            "unit": {"type": "string"},
-                            "store_id": {"type": "string"},
-                            "note": {"type": ["string", "null"]},
-                        },
-                        "required": [
-                            "food_id",
-                            "display_name",
-                            "line_id",
-                            "amount",
-                            "unit",
-                            "store_id",
-                            "note",
-                        ],
-                        "additionalProperties": False,
-                    },
-                },
-                "on_list": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_id": {"type": ["string", "null"]},
-                            "display_name": {"type": "string"},
-                            "existing_line_id": {"type": "string"},
-                        },
-                        "required": ["food_id", "display_name", "existing_line_id"],
-                        "additionalProperties": False,
-                    },
-                },
-                "unknown": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_id": {"type": ["string", "null"]},
-                            "display_name": {"type": "string"},
-                            "notice": {"type": "string"},
-                        },
-                        "required": ["food_id", "display_name", "notice"],
-                        "additionalProperties": False,
-                    },
-                },
-                "skipped": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_id": {"type": ["string", "null"]},
-                            "display_name": {"type": "string"},
-                            "reason": {"type": "string"},
-                        },
-                        "required": ["food_id", "display_name", "reason"],
-                        "additionalProperties": False,
-                    },
-                },
-            },
-            "required": ["added", "on_list", "unknown", "skipped"],
-            "additionalProperties": False,
-        },
-    },
+    household={"inputSchema": _ADD_MISSING_INPUT, "outputSchema": _ADD_MISSING_OUTPUT},
+    user={"inputSchema": _ADD_MISSING_INPUT, "outputSchema": _ADD_MISSING_OUTPUT},
 )
 
 
@@ -896,7 +829,7 @@ CLEAR_RECIPE_VARIANT_SPEC = tool_spec(
 COOK_RECIPE_SPEC = tool_spec(
     "cook_recipe",
     title="Cook Recipe",
-    description="Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+    description="Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and, with log_meals on (the default), log a recipe-portion meal for each household member named in portions_by_member, in the same transaction as the stock moves. Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A name that is not a household member is refused (nothing is cooked); with log_meals false the portions only size the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
@@ -2290,364 +2223,15 @@ GET_RECIPE_SPEC = tool_spec(
     },
 )
 
-
-GET_WEEK_PLAN_SPEC = tool_spec(
-    "get_week_plan",
-    title="Get Week Plan",
-    description="Read the household's week plan: seven days from `from` (default the household's today), each with the recipes planned on it by meal slot, what the planned recipes still need that the kitchen does not hold (`missing`), and the plan's open `notices` (dismiss_notice takes each one's `dismiss` fields). Each plan has a plan_id for unplan_recipe (`repeats: true` on a repeating plan's day). To put the missing foods on the grocery list call add_plan_missing_to_groceries.",
-    annotations={
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
-    household={
-        "inputSchema": {
-            "type": "object",
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "properties": {
-                "from": {
-                    "description": "First day, YYYY-MM-DD. Defaults to the household's today.",
-                    "type": "string",
-                }
-            },
-        },
-        "outputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "today": {"type": "string"},
-                "from": {"type": "string"},
-                "planned_count": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                },
-                "days": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "date": {"type": "string"},
-                            "weekday": {"type": "string"},
-                            "plans": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {
-                                        "plan_id": {"type": "string"},
-                                        "recipe_id": {"type": "string"},
-                                        "recipe_name": {"type": "string"},
-                                        "slot": {
-                                            "type": "string",
-                                            "enum": [
-                                                "breakfast",
-                                                "lunch",
-                                                "dinner",
-                                                "snack",
-                                            ],
-                                        },
-                                        "servings": {"type": "number"},
-                                        "repeats": {"type": "boolean"},
-                                        "member_ids": {
-                                            "type": "array",
-                                            "items": {"type": "string"},
-                                        },
-                                        "kcal_per_portion": {
-                                            "type": ["number", "null"]
-                                        },
-                                    },
-                                    "required": [
-                                        "plan_id",
-                                        "recipe_id",
-                                        "recipe_name",
-                                        "slot",
-                                        "servings",
-                                        "kcal_per_portion",
-                                    ],
-                                    "additionalProperties": False,
-                                },
-                            },
-                        },
-                        "required": ["date", "weekday", "plans"],
-                        "additionalProperties": False,
-                    },
-                },
-                "missing": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_id": {"type": ["string", "null"]},
-                            "display_name": {"type": "string"},
-                            "amount": {"type": ["number", "null"]},
-                            "unit": {"type": ["string", "null"]},
-                            "unknown": {"type": "boolean"},
-                            "unmeasured": {"type": "boolean"},
-                            "needed_by": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {
-                                        "plan_id": {"type": "string"},
-                                        "recipe_id": {"type": "string"},
-                                        "recipe_name": {"type": "string"},
-                                        "date": {"type": "string"},
-                                        "slot": {
-                                            "type": "string",
-                                            "enum": [
-                                                "breakfast",
-                                                "lunch",
-                                                "dinner",
-                                                "snack",
-                                            ],
-                                        },
-                                    },
-                                    "required": [
-                                        "plan_id",
-                                        "recipe_id",
-                                        "recipe_name",
-                                        "date",
-                                        "slot",
-                                    ],
-                                    "additionalProperties": False,
-                                },
-                            },
-                        },
-                        "required": [
-                            "food_id",
-                            "display_name",
-                            "amount",
-                            "unit",
-                            "unknown",
-                            "unmeasured",
-                            "needed_by",
-                        ],
-                        "additionalProperties": False,
-                    },
-                },
-                "notices": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "code": {"type": "string"},
-                            "message": {"type": "string"},
-                            "dismiss": {
-                                "anyOf": [
-                                    {
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {"type": "string"},
-                                            "subject_kind": {
-                                                "type": "string",
-                                                "const": "food",
-                                            },
-                                            "subject_id": {"type": "string"},
-                                            "related_id": {"type": ["string", "null"]},
-                                        },
-                                        "required": [
-                                            "code",
-                                            "subject_kind",
-                                            "subject_id",
-                                            "related_id",
-                                        ],
-                                        "additionalProperties": False,
-                                    },
-                                    {"type": "null"},
-                                ]
-                            },
-                        },
-                        "required": ["code", "message", "dismiss"],
-                        "additionalProperties": {},
-                    },
-                },
-            },
-            "required": [
-                "today",
-                "from",
-                "planned_count",
-                "days",
-                "missing",
-                "notices",
-            ],
-            "additionalProperties": False,
-        },
-    },
-    user={
-        "inputSchema": {
-            "type": "object",
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "properties": {
-                "from": {
-                    "description": "First day, YYYY-MM-DD. Defaults to the household's today.",
-                    "type": "string",
-                }
-            },
-        },
-        "outputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "today": {"type": "string"},
-                "from": {"type": "string"},
-                "planned_count": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991,
-                },
-                "days": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "date": {"type": "string"},
-                            "weekday": {"type": "string"},
-                            "plans": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {
-                                        "plan_id": {"type": "string"},
-                                        "recipe_id": {"type": "string"},
-                                        "recipe_name": {"type": "string"},
-                                        "slot": {
-                                            "type": "string",
-                                            "enum": [
-                                                "breakfast",
-                                                "lunch",
-                                                "dinner",
-                                                "snack",
-                                            ],
-                                        },
-                                        "servings": {"type": "number"},
-                                        "repeats": {"type": "boolean"},
-                                        "member_ids": {
-                                            "type": "array",
-                                            "items": {"type": "string"},
-                                        },
-                                        "kcal_per_portion": {
-                                            "type": ["number", "null"]
-                                        },
-                                    },
-                                    "required": [
-                                        "plan_id",
-                                        "recipe_id",
-                                        "recipe_name",
-                                        "slot",
-                                        "servings",
-                                        "kcal_per_portion",
-                                    ],
-                                    "additionalProperties": False,
-                                },
-                            },
-                        },
-                        "required": ["date", "weekday", "plans"],
-                        "additionalProperties": False,
-                    },
-                },
-                "missing": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_id": {"type": ["string", "null"]},
-                            "display_name": {"type": "string"},
-                            "amount": {"type": ["number", "null"]},
-                            "unit": {"type": ["string", "null"]},
-                            "unknown": {"type": "boolean"},
-                            "unmeasured": {"type": "boolean"},
-                            "needed_by": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {
-                                        "plan_id": {"type": "string"},
-                                        "recipe_id": {"type": "string"},
-                                        "recipe_name": {"type": "string"},
-                                        "date": {"type": "string"},
-                                        "slot": {
-                                            "type": "string",
-                                            "enum": [
-                                                "breakfast",
-                                                "lunch",
-                                                "dinner",
-                                                "snack",
-                                            ],
-                                        },
-                                    },
-                                    "required": [
-                                        "plan_id",
-                                        "recipe_id",
-                                        "recipe_name",
-                                        "date",
-                                        "slot",
-                                    ],
-                                    "additionalProperties": False,
-                                },
-                            },
-                        },
-                        "required": [
-                            "food_id",
-                            "display_name",
-                            "amount",
-                            "unit",
-                            "unknown",
-                            "unmeasured",
-                            "needed_by",
-                        ],
-                        "additionalProperties": False,
-                    },
-                },
-                "notices": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "code": {"type": "string"},
-                            "message": {"type": "string"},
-                            "dismiss": {
-                                "anyOf": [
-                                    {
-                                        "type": "object",
-                                        "properties": {
-                                            "code": {"type": "string"},
-                                            "subject_kind": {
-                                                "type": "string",
-                                                "const": "food",
-                                            },
-                                            "subject_id": {"type": "string"},
-                                            "related_id": {"type": ["string", "null"]},
-                                        },
-                                        "required": [
-                                            "code",
-                                            "subject_kind",
-                                            "subject_id",
-                                            "related_id",
-                                        ],
-                                        "additionalProperties": False,
-                                    },
-                                    {"type": "null"},
-                                ]
-                            },
-                        },
-                        "required": ["code", "message", "dismiss"],
-                        "additionalProperties": {},
-                    },
-                },
-            },
-            "required": [
-                "today",
-                "from",
-                "planned_count",
-                "days",
-                "missing",
-                "notices",
-            ],
-            "additionalProperties": False,
-        },
-    },
+# A preview of ``add_missing_to_groceries`` carries the household's open missing-food
+# marks in the wire ``get_recipe`` sends its notices in, so it shares that schema.
+_GET_RECIPE_OUTPUT = cast(
+    "dict[str, Any]", GET_RECIPE_SPEC.recorded["household"].output_schema
 )
+_ADD_MISSING_OUTPUT["properties"]["notices"] = _GET_RECIPE_OUTPUT["properties"][
+    "notices"
+]
+_ADD_MISSING_OUTPUT["required"].append("notices")
 
 
 IMPORT_RECIPE_FROM_TEXT_SPEC = tool_spec(
@@ -3845,7 +3429,11 @@ LOG_RECIPE_PORTION_SPEC = tool_spec(
                     "enum": ["breakfast", "lunch", "dinner", "snack"],
                 },
                 "logged_at": {
-                    "description": 'When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don\'t know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user\'s local clock to work that moment out.',
+                    "description": 'When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don\'t know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user\'s local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).',
+                    "type": "string",
+                },
+                "through": {
+                    "description": 'Log the same portion on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that "Delete this and later" removes together. Omit it for a single meal. With no logged_at the range starts today.',
                     "type": "string",
                 },
                 "target_member": {
@@ -4073,7 +3661,11 @@ LOG_RECIPE_PORTION_SPEC = tool_spec(
                     "enum": ["breakfast", "lunch", "dinner", "snack"],
                 },
                 "logged_at": {
-                    "description": 'When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don\'t know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user\'s local clock to work that moment out.',
+                    "description": 'When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don\'t know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user\'s local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).',
+                    "type": "string",
+                },
+                "through": {
+                    "description": 'Log the same portion on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that "Delete this and later" removes together. Omit it for a single meal. With no logged_at the range starts today.',
                     "type": "string",
                 },
                 "target_member": {
@@ -4284,14 +3876,14 @@ LOG_RECIPE_PORTION_SPEC = tool_spec(
 )
 
 
-PLAN_RECIPE_SPEC = tool_spec(
-    "plan_recipe",
-    title="Plan Recipe",
-    description="Put a recipe on the household's week plan for a day and meal slot. `date` is YYYY-MM-DD in the household's calendar and must be today or later; `slot` is breakfast, lunch, dinner or snack; `servings` defaults to the recipe's yield. A recipe already on that day and slot (once or by a repeat) comes back unchanged (already_planned true), whatever servings; servings change in the app. Repeats of one recipe and slot may not overlap. `repeat` (default once) plans it from `date` weekly, daily, on weekdays (Mon-Fri) or on `days` (0 = Sunday to 6); plan_id is its first day. `member_ids`: who eats it; the plan is their saved portions added up (`servings` ignored), and the week's needs use each one's own version.",
+LOG_RECIPE_FOR_PEOPLE_SPEC = tool_spec(
+    "log_recipe_for_people",
+    title="Log Recipe For People",
+    description="Log a saved recipe as meals in the household members' own logs: one meal per person per day, each built from that person's portions of the recipe and the version of it they eat, on `date` (or every day through `through`, at most 62) as `meal_type`. Use it to pre-log what the household will eat, or to log a meal cooked for several people at once; the meals count in each person's day like any other, and a day ahead shows with the meals on Today. Members of the household only; without `member_ids` it logs everyone, at their saved portions. A draft recipe is refused. Pass `idempotency_key` so a repeat writes nothing more. Two or more days share one batch that `delete_meal` with scope following removes together.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
-        "idempotentHint": True,
+        "idempotentHint": False,
         "openWorldHint": False,
     },
     household={
@@ -4299,54 +3891,45 @@ PLAN_RECIPE_SPEC = tool_spec(
             "type": "object",
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
-                "recipe_id": {"type": "string"},
-                "date": {"type": "string", "description": "The day, YYYY-MM-DD."},
-                "slot": {
+                "recipe_id": {"type": "string", "description": "Saved recipe to log."},
+                "date": {
+                    "type": "string",
+                    "description": "The day, YYYY-MM-DD, in each person's own timezone (their meal is logged at local noon). Any past day, or a day up to a year ahead to pre-log it.",
+                },
+                "through": {
+                    "type": "string",
+                    "description": 'Log every day from date through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per person per day, all sharing one batch that "Delete this and later" removes together. Omit it for a single day.',
+                },
+                "meal_type": {
                     "type": "string",
                     "enum": ["breakfast", "lunch", "dinner", "snack"],
+                    "description": "The meal this is logged under.",
                 },
-                "servings": {"type": "number"},
-                "repeat": {
+                "member_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Household members to log it for (each once, at least one). Omit it for every member.",
+                },
+                "portions": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Portions for each person named (at most 999). Omit it to use each person's saved portion of this recipe (one when they have none).",
+                },
+                "idempotency_key": {
                     "type": "string",
-                    "enum": ["once", "weekly", "daily", "weekdays", "days"],
+                    "description": "A key for this log, at most 200 characters: repeating the call with it writes nothing more and answers the first call's meals.",
                 },
-                "member_ids": {"type": "array", "items": {"type": "string"}},
-                "days": {"type": "array", "items": {"type": "number"}},
             },
-            "required": ["recipe_id", "date", "slot"],
+            "required": ["recipe_id", "date", "meal_type"],
         },
         "outputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
             "properties": {
-                "plan": {
-                    "type": "object",
-                    "properties": {
-                        "plan_id": {"type": "string"},
-                        "recipe_id": {"type": "string"},
-                        "recipe_name": {"type": "string"},
-                        "date": {"type": "string"},
-                        "slot": {
-                            "type": "string",
-                            "enum": ["breakfast", "lunch", "dinner", "snack"],
-                        },
-                        "servings": {"type": "number"},
-                        "repeats": {"type": "boolean"},
-                        "member_ids": {"type": "array", "items": {"type": "string"}},
-                    },
-                    "required": [
-                        "plan_id",
-                        "recipe_id",
-                        "recipe_name",
-                        "date",
-                        "slot",
-                        "servings",
-                    ],
-                    "additionalProperties": False,
-                },
-                "already_planned": {"type": "boolean"},
+                "meal_ids": {"type": "array", "items": {"type": "string"}},
+                "log_batch_id": {"type": ["string", "null"]},
             },
-            "required": ["plan", "already_planned"],
+            "required": ["meal_ids", "log_batch_id"],
             "additionalProperties": False,
         },
     },
@@ -4355,54 +3938,45 @@ PLAN_RECIPE_SPEC = tool_spec(
             "type": "object",
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
-                "recipe_id": {"type": "string"},
-                "date": {"type": "string", "description": "The day, YYYY-MM-DD."},
-                "slot": {
+                "recipe_id": {"type": "string", "description": "Saved recipe to log."},
+                "date": {
+                    "type": "string",
+                    "description": "The day, YYYY-MM-DD, in each person's own timezone (their meal is logged at local noon). Any past day, or a day up to a year ahead to pre-log it.",
+                },
+                "through": {
+                    "type": "string",
+                    "description": 'Log every day from date through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per person per day, all sharing one batch that "Delete this and later" removes together. Omit it for a single day.',
+                },
+                "meal_type": {
                     "type": "string",
                     "enum": ["breakfast", "lunch", "dinner", "snack"],
+                    "description": "The meal this is logged under.",
                 },
-                "servings": {"type": "number"},
-                "repeat": {
+                "member_ids": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Household members to log it for (each once, at least one). Omit it for every member.",
+                },
+                "portions": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Portions for each person named (at most 999). Omit it to use each person's saved portion of this recipe (one when they have none).",
+                },
+                "idempotency_key": {
                     "type": "string",
-                    "enum": ["once", "weekly", "daily", "weekdays", "days"],
+                    "description": "A key for this log, at most 200 characters: repeating the call with it writes nothing more and answers the first call's meals.",
                 },
-                "member_ids": {"type": "array", "items": {"type": "string"}},
-                "days": {"type": "array", "items": {"type": "number"}},
             },
-            "required": ["recipe_id", "date", "slot"],
+            "required": ["recipe_id", "date", "meal_type"],
         },
         "outputSchema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "type": "object",
             "properties": {
-                "plan": {
-                    "type": "object",
-                    "properties": {
-                        "plan_id": {"type": "string"},
-                        "recipe_id": {"type": "string"},
-                        "recipe_name": {"type": "string"},
-                        "date": {"type": "string"},
-                        "slot": {
-                            "type": "string",
-                            "enum": ["breakfast", "lunch", "dinner", "snack"],
-                        },
-                        "servings": {"type": "number"},
-                        "repeats": {"type": "boolean"},
-                        "member_ids": {"type": "array", "items": {"type": "string"}},
-                    },
-                    "required": [
-                        "plan_id",
-                        "recipe_id",
-                        "recipe_name",
-                        "date",
-                        "slot",
-                        "servings",
-                    ],
-                    "additionalProperties": False,
-                },
-                "already_planned": {"type": "boolean"},
+                "meal_ids": {"type": "array", "items": {"type": "string"}},
+                "log_batch_id": {"type": ["string", "null"]},
             },
-            "required": ["plan", "already_planned"],
+            "required": ["meal_ids", "log_batch_id"],
             "additionalProperties": False,
         },
     },
@@ -4685,7 +4259,7 @@ SET_RECIPE_PORTION_SPEC = tool_spec(
 SET_RECIPE_VARIANT_SPEC = tool_spec(
     "set_recipe_variant",
     title="Set Recipe Version",
-    description="Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the week plan and logged meals use each member's version.",
+    description="Change a member's own version of a recipe, one ingredient at a time; the base stays as it is. The member is the person you act for (on a household token, the owner), or anyone when you act for the owner. action: remove, amount (amount and unit; no amount is to taste), food (another food in its place, optionally with an amount), add (food_id, amount and unit). ingredient_id is the base ingredient, except for add. Setting it again replaces the change. Cook, groceries, the missing foods of the recipe meals and logged meals use each member's version.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
@@ -4731,196 +4305,6 @@ SET_RECIPE_VARIANT_SPEC = tool_spec(
             "required": ["recipe_id", "member_id", "action"],
         },
         "outputSchema": None,
-    },
-)
-
-
-UNPLAN_RECIPE_SPEC = tool_spec(
-    "unplan_recipe",
-    title="Unplan Recipe",
-    description="Remove one entry from the household's week plan by its plan_id (from get_week_plan or plan_recipe). A repeating plan's day (`repeats: true`) goes alone (scope day, default) or with its whole series from that day on (scope series): ask the person which, never choose. The recipe is untouched.",
-    annotations={
-        "readOnlyHint": False,
-        "destructiveHint": True,
-        "idempotentHint": False,
-        "openWorldHint": False,
-    },
-    household={
-        "inputSchema": {
-            "type": "object",
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "properties": {
-                "plan_id": {"type": "string"},
-                "scope": {"type": "string", "enum": ["day", "series"]},
-            },
-            "required": ["plan_id"],
-        },
-        "outputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "removed": {"type": "boolean", "const": True},
-                "plan_id": {"type": "string"},
-            },
-            "required": ["removed", "plan_id"],
-            "additionalProperties": False,
-        },
-    },
-    user={
-        "inputSchema": {
-            "type": "object",
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "properties": {
-                "plan_id": {"type": "string"},
-                "scope": {"type": "string", "enum": ["day", "series"]},
-            },
-            "required": ["plan_id"],
-        },
-        "outputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "removed": {"type": "boolean", "const": True},
-                "plan_id": {"type": "string"},
-            },
-            "required": ["removed", "plan_id"],
-            "additionalProperties": False,
-        },
-    },
-)
-
-
-UPDATE_PLAN_SPEC = tool_spec(
-    "update_plan",
-    title="Update Plan",
-    description="Change one week-plan entry by plan_id: `recipe_id`, `date` (YYYY-MM-DD, today or later), `slot`, `servings`, `repeat`, `days` (0 = Sunday). Only fields that differ change. On a repeating plan's day, recipe, date, slot and servings change that day only; `repeat` or `days` change the series from that day on. The plan_id in the answer is the entry's now: it can differ from the one you passed.",
-    annotations={
-        "readOnlyHint": False,
-        "destructiveHint": True,
-        "idempotentHint": False,
-        "openWorldHint": False,
-    },
-    household={
-        "inputSchema": {
-            "type": "object",
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "properties": {
-                "plan_id": {"type": "string"},
-                "recipe_id": {"type": "string"},
-                "date": {"type": "string"},
-                "slot": {
-                    "type": "string",
-                    "enum": ["breakfast", "lunch", "dinner", "snack"],
-                },
-                "servings": {"type": "number"},
-                "repeat": {
-                    "type": "string",
-                    "enum": ["once", "weekly", "daily", "weekdays", "days"],
-                },
-                "days": {"type": "array", "items": {"type": "number"}},
-            },
-            "required": ["plan_id"],
-        },
-        "outputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "plan": {
-                    "type": "object",
-                    "properties": {
-                        "plan_id": {"type": "string"},
-                        "recipe_id": {"type": "string"},
-                        "recipe_name": {"type": "string"},
-                        "date": {"type": "string"},
-                        "slot": {
-                            "type": "string",
-                            "enum": ["breakfast", "lunch", "dinner", "snack"],
-                        },
-                        "servings": {"type": "number"},
-                        "repeats": {"type": "boolean"},
-                        "member_ids": {"type": "array", "items": {"type": "string"}},
-                    },
-                    "required": [
-                        "plan_id",
-                        "recipe_id",
-                        "recipe_name",
-                        "date",
-                        "slot",
-                        "servings",
-                    ],
-                    "additionalProperties": False,
-                },
-                "repeat": {
-                    "type": "string",
-                    "enum": ["once", "weekly", "daily", "weekdays", "days"],
-                },
-                "changed": {"type": "boolean"},
-                "already_planned": {"type": "boolean"},
-            },
-            "required": ["plan", "repeat", "changed", "already_planned"],
-            "additionalProperties": False,
-        },
-    },
-    user={
-        "inputSchema": {
-            "type": "object",
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "properties": {
-                "plan_id": {"type": "string"},
-                "recipe_id": {"type": "string"},
-                "date": {"type": "string"},
-                "slot": {
-                    "type": "string",
-                    "enum": ["breakfast", "lunch", "dinner", "snack"],
-                },
-                "servings": {"type": "number"},
-                "repeat": {
-                    "type": "string",
-                    "enum": ["once", "weekly", "daily", "weekdays", "days"],
-                },
-                "days": {"type": "array", "items": {"type": "number"}},
-            },
-            "required": ["plan_id"],
-        },
-        "outputSchema": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "plan": {
-                    "type": "object",
-                    "properties": {
-                        "plan_id": {"type": "string"},
-                        "recipe_id": {"type": "string"},
-                        "recipe_name": {"type": "string"},
-                        "date": {"type": "string"},
-                        "slot": {
-                            "type": "string",
-                            "enum": ["breakfast", "lunch", "dinner", "snack"],
-                        },
-                        "servings": {"type": "number"},
-                        "repeats": {"type": "boolean"},
-                        "member_ids": {"type": "array", "items": {"type": "string"}},
-                    },
-                    "required": [
-                        "plan_id",
-                        "recipe_id",
-                        "recipe_name",
-                        "date",
-                        "slot",
-                        "servings",
-                    ],
-                    "additionalProperties": False,
-                },
-                "repeat": {
-                    "type": "string",
-                    "enum": ["once", "weekly", "daily", "weekdays", "days"],
-                },
-                "changed": {"type": "boolean"},
-                "already_planned": {"type": "boolean"},
-            },
-            "required": ["plan", "repeat", "changed", "already_planned"],
-            "additionalProperties": False,
-        },
     },
 )
 
@@ -5426,19 +4810,39 @@ class VariantCleared(BaseModel):
     cleared: int
 
 
+class CookPerson(BaseModel):
+    """A household member the cook is for, with the portions they ate (or will):
+    their own version of the recipe is cooked for those portions, and Ate it logs
+    them a meal."""
+
+    member_id: UUID
+    portions: float
+
+
 class CookCreate(BaseModel):
-    """The web's cook sheet: ``total_portions`` (up to 999), whose version
-    (``version``: a member of the household, else the base) and ``submit_key``,
-    one submit of the sheet, so a repeat takes nothing. With ``log_serving`` one
-    portion is logged to the viewer under ``meal_type`` (else the slot of the
-    viewer's clock), in the same transaction as the cook."""
+    """The web's cook sheet: ``total_portions`` (up to 999), whose version comes off
+    the kitchen (``version``: a member of the household, else the base) and
+    ``submit_key``, one submit of the sheet, so a repeat takes nothing. With
+    ``log_meals`` (Ate it) each person in ``people`` is logged a meal now, at their
+    portions of their own version, under ``meal_type`` (else the slot of the
+    viewer's clock), in the same transaction as the cook; without it (Cooked it) the
+    stock moves and nothing is logged. ``meal_id`` is the recipe meal a Cooked it
+    started from (Today's ⋯, a meal on any day): it must be a meal of this household
+    that holds this recipe, and the cook counts as made for that meal. A cook from
+    Recipes sends none, and Ate it logs its own meals."""
 
     total_portions: float
     deduct_stock: bool = True
     version: UUID | None = None
+    people: list[CookPerson] = Field(default_factory=lambda: [])
+    log_meals: bool = False
     submit_key: str | None = None
-    log_serving: bool = False
     meal_type: str | None = None
+    meal_id: UUID | None = None
+    # Legacy, remove after the next release: a cook sheet loaded before the people rows
+    # still posts it. Sent with neither ``people`` nor ``log_meals``, it is Ate it
+    # for the person cooking at one portion, as it was.
+    log_serving: bool | None = None
 
 
 class CookShortfallOut(BaseModel):
@@ -5460,41 +4864,81 @@ class CookOut(BaseModel):
     unmeasured: list[CookUnmeasuredOut]
     # The submit key named a cook that already ran: nothing was taken.
     already_cooked: bool
+    # The meals Ate it logged (none for Cooked it or a repeat).
+    meal_ids: list[UUID] = Field(default_factory=lambda: [])
 
 
-class PlanCreate(BaseModel):
-    """``slot`` and ``repeat`` are checked by the plan rules, so a bad one reads as
-    the web's words ("A repeat must be one of once, weekly, …")."""
+class RecipeLogCreate(BaseModel):
+    """A recipe logged for people: ``date`` (and ``through``, both ``YYYY-MM-DD``)
+    in each person's own zone, the ``meal_type`` and who ate it, at what portions.
+    ``submit_key`` is one submit of the sheet, so a repeat writes nothing."""
 
-    recipe_id: UUID
     date: str
-    slot: str
-    servings: float | None = None
-    repeat: str | None = None
-    days: list[float] | None = None
-    member_ids: list[UUID] = Field(default_factory=list[UUID])
+    through: str | None = None
+    meal_type: str
+    people: list[CookPerson]
+    submit_key: str | None = None
 
 
-class PlanOut(BaseModel):
-    plan_id: str
+class RecipeLoggedOut(BaseModel):
+    """The meals the log wrote (day by day); ``log_batch_id`` is null for one day."""
+
+    meal_ids: list[UUID]
+    log_batch_id: UUID | None
+
+
+class RecipeEatenRow(BaseModel):
+    """One member's meal that holds the recipe."""
+
+    meal_id: str
+    user_id: str
+    day: str
+    meal_type: str | None
+    portions: float
+
+
+class RecipeEatenRows(BaseModel):
+    """Who has the recipe in a meal today and on one other day (the cook sheet's
+    people). ``today`` is the household's."""
+
+    today: str
+    meals: list[RecipeEatenRow]
+
+
+class MissingNeededByOut(BaseModel):
+    """A recipe meal a missing food is needed for."""
+
+    meal_id: str
     recipe_id: str
     recipe_name: str
     date: str
-    slot: Slot
-    servings: float
-    repeats: bool
-    member_ids: list[str]
+    slot: str
 
 
-class PlanCreated(BaseModel):
-    """``planned_servings``: the plan's own servings as stored; ``asked_servings``:
-    what this request would have planned (its servings, or the named people's
-    portions). An ``already_planned`` answer with the two equal is a repeat."""
+class MissingLineOut(BaseModel):
+    food_id: str | None
+    display_name: str
+    amount: float | None
+    unit: str | None
+    unknown: bool
+    unmeasured: bool
+    needed_by: list[MissingNeededByOut]
 
-    plan: PlanOut
-    already_planned: bool
-    planned_servings: float
-    asked_servings: float
+
+class MissingOut(BaseModel):
+    """What the recipe meals in a range still need beyond the fridge."""
+
+    missing: list[MissingLineOut]
+
+
+class MissingGroceryCreate(BaseModel):
+    """Which missing foods go on the list; left out, every one of the range's."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_: str = Field(alias="from")
+    to: str
+    food_ids: list[UUID] | None = None
 
 
 class ShareLinkCreate(BaseModel):
@@ -5531,31 +4975,6 @@ class GroceryLineAdded(BaseModel):
     line_id: str
     store_id: str
     already_on_list: bool
-
-
-class PlanUpdate(BaseModel):
-    """Only the fields sent change. ``days`` goes with ``repeat`` ``days``."""
-
-    recipe_id: str | None = None
-    date: str | None = None
-    slot: str | None = None
-    servings: float | None = None
-    repeat: str | None = None
-    days: list[float] | None = None
-
-
-class PlanUpdated(BaseModel):
-    plan: PlanOut
-    repeat: Repeat
-    changed: bool
-    already_planned: bool
-
-
-class PlanMissingCreate(BaseModel):
-    """Which missing foods go on the list; left out, every one of the week's."""
-
-    food_ids: list[UUID] | None = None
-    date_from: str | None = None
 
 
 class PlanMissingAddedLine(BaseModel):
@@ -5942,51 +5361,6 @@ class RecipeRows(BaseModel):
     portions: list[PortionRow]
     imports: list[ImportRow]
     favourite_ids: list[str]
-
-
-class PlanRow(BaseModel):
-    """A plan entry: a stored one-off, or one day of a repeat (``rule_id``, its id
-    ``rule:<rule>:<day>``)."""
-
-    id: str
-    household_id: str
-    recipe_id: str
-    date: str
-    slot: Slot
-    servings: float
-    member_ids: list[str]
-    created_by: str | None
-    created_at: str
-    rule_id: str | None
-
-
-class PlanRuleRow(BaseModel):
-    id: str
-    household_id: str
-    recipe_id: str
-    slot: Slot
-    servings: float
-    starts_on: str
-    repeat: Repeat
-    days: list[int]
-    ends_on: str | None
-    skipped_on: list[str]
-    member_ids: list[str]
-    created_by: str | None
-    created_at: str
-
-
-class PlanRows(BaseModel):
-    """The plan entries from ``date_from`` to ``date_to``, the repeats they are days
-    of, and what a plan naming people is totalled from (those recipes' versions and
-    the named people's portions). ``today`` and ``timezone`` are the household's."""
-
-    today: str
-    timezone: str
-    plans: list[PlanRow]
-    rules: list[PlanRuleRow]
-    overrides: list[OverrideRow]
-    portions: list[PortionRow]
 
 
 class FavouriteSet(BaseModel):

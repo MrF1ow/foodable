@@ -8,7 +8,6 @@ export type NotificationKind =
     | "running_low"
     | "weigh_in_due"
     | "recipe_changes"
-    | "week_plan_changes"
     | "new_usuals";
 
 /** A condition is computed from the household's data and clears when the data
@@ -70,18 +69,9 @@ export const NOTIFICATION_KINDS: Record<
         canDisable: true,
         noticeCodes: ["nutrition.weigh_in_due"],
     },
-    // Events: written by deleteRecipe, planRecipe / unplanRecipe, and
-    // setUsualProduct / Add a usual.
+    // Events: written by deleteRecipe and setUsualProduct / Add a usual.
     recipe_changes: {
         id: "recipe_changes",
-        source: "event",
-        bucket: "household",
-        defaultOn: false,
-        canDisable: true,
-        noticeCodes: [],
-    },
-    week_plan_changes: {
-        id: "week_plan_changes",
         source: "event",
         bucket: "household",
         defaultOn: false,
@@ -105,7 +95,6 @@ export const NOTIFICATION_KIND_IDS: readonly NotificationKind[] = [
     "running_low",
     "weigh_in_due",
     "recipe_changes",
-    "week_plan_changes",
     "new_usuals",
 ];
 

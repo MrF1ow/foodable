@@ -22,6 +22,9 @@
 // rows (the draft sweep deletes them on its own). A table on neither list is
 // reported, so a new table is checked until someone says otherwise, and
 // db-check-data.test.ts fails until it is put on one of the two lists.
+// A table a migration drops is simply absent from the report taken after it, so
+// the diff of a before and an after names exactly the lines of the dropped tables
+// and every table both databases still have must match.
 //
 // Take both snapshots with the writers stopped: nobody using the app, and no
 // job that writes a household table running in between.
@@ -65,12 +68,10 @@ export const HOUSEHOLD_TABLES: readonly string[] = [
     "nutrition_goal_days",
     "nutrition_goals",
     "person_rules",
-    "plan_rules",
     "profiles",
     "recipe_favourites",
     "recipe_imports",
     "recipe_ingredients",
-    "recipe_plans",
     "recipe_portions",
     "recipe_variant_overrides",
     "recipes",
@@ -115,6 +116,10 @@ export const OPERATIONAL_TABLES: readonly string[] = [
     "flag_snapshot",
     // Open Food Facts answers, a cache.
     "food_cache",
+    // The product copy and its sync. A job fills them; they are not household data.
+    "off_import_seen",
+    "off_products",
+    "off_sync_state",
     // Generated from the household's state, and swept after 30 days.
     "notifications",
     // Per-tool call counters.

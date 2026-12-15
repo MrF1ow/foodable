@@ -14,7 +14,7 @@ for the owner, never an edit by hand.
 
 | file          | what                                                                                                                                               |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `seed.sql`    | one household: owner, admin, member, a person with no household; foods, fridge, groceries, recipes, plan, meals, notices                           |
+| `seed.sql`    | one household: owner, admin, member, a person with no household; foods, fridge, groceries, recipes, meals, notices                                 |
 | `clock.sql`   | the frozen clock for SQL (`now()`, `now_utc()`), deterministic `gen_random_uuid()` defaults and the pinned `TimeZone` (UTC); parity databases only |
 | `calls.ts`    | every call the recorder makes: at least one success and one refusal per tool                                                                       |
 | `domains.ts`  | the api domain of each tool (goldens keep `tool_schemas.json` per domain)                                                                          |
@@ -30,7 +30,7 @@ for the owner, never an edit by hand.
 `calls.ts` is data, so the Python replay reads the same calls from the goldens.
 A call also carries `as` (who: `owner`, `admin`, `member`, `household` the bot's token, `nohome` a person with no household), `expect`, `flags` (`"off"` runs it with every flag at production's default, sharing off) and `switches`, see "The delete switches". A value in an argument is plain JSON or one of four forms:
 
-- `{"$id": ["food", 3]}` the seed id `00000000-0000-4000-8000-<kind><n>`. Kinds, in order: `user household store section location food fridge line recipe ingredient plan meal mealitem notification share rule water weight override rulep client movement dismissal action allergen dislike planrule import`; `<kind>` is the 1-based index as two hex digits, `<n>` ten hex digits.
+- `{"$id": ["food", 3]}` the seed id `00000000-0000-4000-8000-<kind><n>`. Kinds, in order: `user household store section location food fridge line recipe ingredient plan meal mealitem notification share rule water weight override rulep client movement dismissal action allergen dislike planrule import`; `<kind>` is the 1-based index as two hex digits, `<n>` ten hex digits. The list is positional (`pg_temp.u()` in `seed.sql`, `SEED_KINDS` in `apps/web/tests/parity/spec.ts` and in `apps/api/tests/support/parity_replay.py`), so `plan` and `planrule` keep their slots after the week plan's tables were dropped: removing one would renumber every id after it and the goldens name those ids. The seed has no plan rows; `plan` survives only as the prefix of the one goal-day row, and no call names either kind.
 - `{"$date": n}` the household's local date (America/New_York) n days from the frozen day, `YYYY-MM-DD`.
 - `{"$iso": secs}` the frozen instant plus `secs` seconds, as `YYYY-MM-DDTHH:MM:SS.sssZ`.
 - `{"$ref": "name"}` a value an earlier call saved: `save: {name: "path.in.structuredContent"}`.
@@ -64,7 +64,7 @@ update public.households set household_preferences = household_preferences - 'ag
 update public.household_members set agents_can_delete = true where user_id = <her id>;
 ```
 
-Recorded under the household's switch Off (the section "the household's delete switch Off" in `calls.ts`): every one of the 29 guarded tools, called by the owner on a row that is there, answers `AGENT_ACTIONS_OFF_TEXT` as a tool error and writes nothing, not even an `agent_actions` row; `list_notices` shows no notification as dismissable for everyone; and `/settings/ai-connections` is recorded for every signed-in viewer (`settings/ai-connections/household-off.<viewer>.html`). An admin or member who is let through a guarded tool does it with her own switch On (`person: "on"`), since the seed has it Off.
+Recorded under the household's switch Off (the section "the household's delete switch Off" in `calls.ts`): every one of the 27 guarded tools, called by the owner on a row that is there, answers `AGENT_ACTIONS_OFF_TEXT` as a tool error and writes nothing, not even an `agent_actions` row; `list_notices` shows no notification as dismissable for everyone; and `/settings/ai-connections` is recorded for every signed-in viewer (`settings/ai-connections/household-off.<viewer>.html`). An admin or member who is let through a guarded tool does it with her own switch On (`person: "on"`), since the seed has it Off.
 
 ## Who may do what
 
@@ -83,7 +83,7 @@ Only ids and clock values are rewritten, so a real difference is never hidden:
 
 The form stays in the placeholder because it is part of what the app says: `…Z` and `…+00:00` are one instant and two strings, and a client sees the string. Only the clock value is erased, never how it is written, so a Python `isoformat()` with microseconds or a `-05:00` rendering fails the gate instead of passing it.
 
-The text `A plan date must be a day like 2026-11-12.` is a literal in the app's source and stays as it is.
+Text the app's source writes with a date in it stays as written: both normalizers keep a list of such messages (`SOURCE_TEXT` in `apps/web/tests/parity/normalize.ts`, `_SOURCE_TEXT` in `apps/api/tests/support/parity_normalize.py`), for example `with an offset such as "2026-01-05T08:30:00+02:00".` (`apps/api/foodable_api/domains/profile/service.py`).
 
 ## Viewers
 
@@ -97,7 +97,7 @@ What the retired tool recorder wrote (each protocol era ran in its own process),
 
 | path under `apps/api/tests/parity/goldens/` | holds                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<tool>.json` (107)                         | the tool's `tools/list` entry for each of the five viewers (`null` where that viewer does not have the tool), and every call: `as`, `expect`, `flags` and `switches` where it runs under them, the `spec`, the resolved `args`, the `outcome` (`result` or `error`) and the `rows` it changed (`inserted`, `updated` as `{key, changes: {column: [from, to]}}`, `deleted`)  |
+| `<tool>.json` (102)                         | the tool's `tools/list` entry for each of the five viewers (`null` where that viewer does not have the tool), and every call: `as`, `expect`, `flags` and `switches` where it runs under them, the `spec`, the resolved `args`, the `outcome` (`result` or `error`) and the `rows` it changed (`inserted`, `updated` as `{key, changes: {column: [from, to]}}`, `deleted`)  |
 | `lists/<viewer>.json`                       | the viewer's whole tool list (names in order, size in characters), `resources/list`, and every `resources/read` (a widget as its hash and size, a text resource in full)                                                                                                                                                                                                    |
 | `domains/<domain>/tool_schemas.json`        | each tool's advertised `inputSchema` and `outputSchema`, per token kind (`household`, `user`)                                                                                                                                                                                                                                                                               |
 | `oauth/discovery.json`                      | the six discovery documents, `/register` (accepted, a redirect outside the allowlist, a body that is not JSON) and a browser's `OPTIONS /register` preflight, each as `{status, headers, body}`: the body is the raw text the server wrote (key order and all), the headers are `content-type`, `cache-control`, `vary` and `access-control-*`, asked from a browser origin |
@@ -122,7 +122,7 @@ A call's `rows` come from a snapshot of every table before and after it, minus i
 
 **The exception: SQL functions pinned to `search_path = ''`.** `clock.sql` shadows `now()` in the `public` schema, which a `SECURITY DEFINER` function with an empty `search_path` never reads: its `now()` is `pg_catalog.now()`, the real clock. Today that is `rotate_household_mcp_token` (`household_mcp_tokens.issued_at`, `db/migrations/20260919140100_household_mcp_token.sql`) and `sync_auth_user_to_public_users` (`20261101120000_users.sql`). No recorded call reaches either, and the migrations stay untouched; a recording that adds a call to one would carry the real time in that column, so its golden must be made without that column or `clock.sql` must replace the function.
 
-Ids a writer names (rather than the column default) matter wherever a reader orders by `created_at, id`: meals, meal items, goal days, water, weight, share links and the one-off plan a moved repeat day makes now pass `newId()`; every other writer already named its ids.
+Ids a writer names (rather than the column default) matter wherever a reader orders by `created_at, id`: meals, meal items, goal days, water, weight and share links now pass `newId()`; every other writer already named its ids.
 
 ## Checks that guard the recordings
 

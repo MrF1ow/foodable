@@ -1,6 +1,6 @@
 // The one-tap notice routes (`/notices/:code/act`, `/notices/dismiss`) through
 // the web in front of the real api, on a test database: Eggs running low (a
-// usual with nothing in stock), Flour missing for tomorrow's planned
+// usual with nothing in stock), Flour missing for tomorrow's pre-logged
 // pancakes, and a weigh-in ten days old.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { describeDb, realApiAvailable } from "../support/db.js";
@@ -10,7 +10,7 @@ import {
     seedMember,
     seedRecipe,
 } from "../support/fixtures.js";
-import { addPlan, shiftDate, utcToday } from "../support/plans.js";
+import { shiftDate, utcToday } from "../support/days.js";
 import { useRealApi } from "../support/web-db.js";
 import {
     decodeToastFlash,
@@ -128,8 +128,14 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
         return eggsLow(hh);
     }
 
-    /** Pancakes planned for tomorrow, 250 g of Flour that is not in the house. */
-    async function planFlour() {
+    /** The Monday of the week `day` is in: the key a missing-food dismissal is filed under. */
+    const weekOf = (day: string) => {
+        const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+        return `week:${shiftDate(day, -((weekday + 6) % 7))}`;
+    };
+
+    /** Pancakes pre-logged for Alice tomorrow, 250 g of Flour that is not in the house. */
+    async function logFlour() {
         const { sql } = getCtx();
         const recipe = await seedRecipe(sql, householdId, ALICE, {
             name: "Pancakes",
@@ -141,15 +147,22 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
             select food_id::text as id from public.recipe_ingredients
             where recipe_id = ${recipe.id}::uuid
         `;
-        const plan = await addPlan(sql, {
-            householdId,
-            recipeId: recipe.id,
-            date: shiftDate(utcToday(), 1),
-            slot: "dinner",
-            servings: 2,
-            createdBy: ALICE,
-        });
-        return { flour: flour.id as string, plan };
+        const logged = await web.as(
+            ALICE,
+            "POST",
+            `/api/v1/recipes/recipes/${recipe.id}/log`,
+            {
+                date: shiftDate(utcToday(), 1),
+                meal_type: "dinner",
+                people: [{ member_id: ALICE, portions: 2 }],
+                submit_key: "notices-routes",
+            },
+        );
+        return {
+            flour: flour.id as string,
+            week: weekOf(utcToday()),
+            mealIds: logged.meal_ids as string[],
+        };
     }
 
     /** Alice last weighed in ten days ago; the day is the notice's related id. */
@@ -220,7 +233,7 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
 
         test("plan missing: Add puts only that food on the list, never an amount from the form", async () => {
             await seed();
-            const { flour } = await planFlour();
+            const { flour } = await logFlour();
             const res = await post("/notices/plan.missing_ingredient/act", {
                 subject_id: flour,
                 back: "/recipes",
@@ -245,15 +258,16 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
             expect(await lines()).toHaveLength(1);
         });
 
-        test("plan missing: a plan removed since the page was drawn is a stale tap", async () => {
+        test("plan missing: a meal deleted since the page was drawn is a stale tap", async () => {
             await seed();
-            const { flour, plan } = await planFlour();
+            const { flour, mealIds } = await logFlour();
             await getCtx()
-                .sql`delete from public.recipe_plans where id = ${plan.id}::uuid`;
+                .sql`delete from public.meals where id = any(${mealIds}::uuid[])`;
             const res = await post("/notices/plan.missing_ingredient/act", {
                 subject_id: flour,
                 back: "/recipes",
             });
+            expect(res.status).toBe(303);
             expect(toastOf(res)).toBeNull();
             expect(await lines()).toEqual([]);
         });
@@ -316,9 +330,9 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
     });
 
     describe("dismiss", () => {
-        test("what the plan is missing goes away; the inbox's codes are refused here", async () => {
+        test("what the pre-logged meals are missing goes away; the inbox's codes are refused here", async () => {
             const eggs = await seed();
-            const { flour, plan } = await planFlour();
+            const { flour, week } = await logFlour();
             const lastWeighedOn = await weighedLongAgo();
             expect((await open()).map((n) => n.code).sort()).toEqual([
                 "grocery.running_low",
@@ -329,7 +343,7 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
                 code: "plan.missing_ingredient",
                 subject_kind: "food",
                 subject_id: flour,
-                related_id: plan.id,
+                related_id: week,
                 back: "/recipes",
             });
             expect(res.status).toBe(303);
@@ -388,15 +402,15 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
             expect(await inboxRow()).toEqual(before);
         });
 
-        test("a member can't dismiss what the plan is missing for the household, but Add still works", async () => {
-            const { flour, plan } = await planFlour();
+        test("a member can't dismiss what the pre-logged meals are missing for the household, but Add still works", async () => {
+            const { flour, week } = await logFlour();
             const res = await post(
                 "/notices/dismiss",
                 {
                     code: "plan.missing_ingredient",
                     subject_kind: "food",
                     subject_id: flour,
-                    related_id: plan.id,
+                    related_id: week,
                     back: "/recipes",
                 },
                 MIA,
@@ -423,12 +437,12 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
         });
 
         test("a second tap is idempotent, and one that is not open says nothing", async () => {
-            const { flour, plan } = await planFlour();
+            const { flour, week } = await logFlour();
             const fields = {
                 code: "plan.missing_ingredient",
                 subject_kind: "food",
                 subject_id: flour,
-                related_id: plan.id,
+                related_id: week,
                 back: "/",
             };
             await post("/notices/dismiss", fields);
@@ -461,12 +475,12 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
         });
 
         test("from Recipes it dismisses and goes back to Recipes", async () => {
-            const { flour, plan } = await planFlour();
+            const { flour, week } = await logFlour();
             const res = await post("/notices/dismiss", {
                 code: "plan.missing_ingredient",
                 subject_kind: "food",
                 subject_id: flour,
-                related_id: plan.id,
+                related_id: week,
                 back: "/recipes",
             });
             expect(res.status).toBe(303);
@@ -485,12 +499,12 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
                 back: "/?date=2026-11-03",
             });
             expect(res.headers.get("location")).toBe("/?date=2026-11-03");
-            const { flour, plan } = await planFlour();
+            const { flour, week } = await logFlour();
             const dismissed = await post("/notices/dismiss", {
                 code: "plan.missing_ingredient",
                 subject_kind: "food",
                 subject_id: flour,
-                related_id: plan.id,
+                related_id: week,
                 back: "/?date=2026-11-03",
             });
             expect(dismissed.headers.get("location")).toBe("/?date=2026-11-03");
@@ -503,7 +517,7 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
                     code: "plan.missing_ingredient",
                     subject_kind: "food",
                     subject_id: flour,
-                    related_id: plan.id,
+                    related_id: week,
                     back,
                 });
                 expect(bad.headers.get("location")).toBe("/");
@@ -517,12 +531,12 @@ describeDb(realApiAvailable, "one-tap notice routes", (getCtx) => {
                 back: "/needs-attention",
             });
             expect(res.headers.get("location")).toBe("/");
-            const { flour, plan } = await planFlour();
+            const { flour, week } = await logFlour();
             const dismissed = await post("/notices/dismiss", {
                 code: "plan.missing_ingredient",
                 subject_kind: "food",
                 subject_id: flour,
-                related_id: plan.id,
+                related_id: week,
                 back: "/needs-attention",
             });
             expect(dismissed.headers.get("location")).toBe("/");

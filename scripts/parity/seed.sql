@@ -1,6 +1,6 @@
 -- The parity seed: one household, written entirely relative to the frozen
 -- instant (public.now_utc(), see clock.sql), so day-relative values (days left,
--- expiring, plan days, weekday names) are the same on any real day.
+-- expiring, weekday names) are the same on any real day.
 --
 -- Shared by the TS recorder and the Python api's tests: ids are fixed, so a
 -- golden names the same rows in both. Run after clock.sql, as the owner, in
@@ -244,19 +244,11 @@ insert into public.recipe_variant_overrides (id, household_id, recipe_id, user_i
     (pg_temp.u('override',2), pg_temp.u('household',1), pg_temp.u('recipe',1), pg_temp.u('user',3), pg_temp.u('ingredient',1), 'amount', 200, 'g', null, null, pg_temp.at(-3, 9), pg_temp.at(-3, 9));
 insert into public.recipe_favourites (household_id, user_id, recipe_id, created_at) values
     (pg_temp.u('household',1), pg_temp.u('user',1), pg_temp.u('recipe',1), pg_temp.at(-10, 9));
-insert into public.recipe_plans (id, household_id, recipe_id, date, slot, servings, created_by, created_at, member_ids) values
-    (pg_temp.u('plan',1), pg_temp.u('household',1), pg_temp.u('recipe',3), pg_temp.d(0), 'breakfast', 4, pg_temp.u('user',1), pg_temp.at(-3, 9), array[pg_temp.u('user',1), pg_temp.u('user',3)]),
-    (pg_temp.u('plan',2), pg_temp.u('household',1), pg_temp.u('recipe',1), pg_temp.d(1), 'dinner',    4, pg_temp.u('user',1), pg_temp.at(-3, 9), array[pg_temp.u('user',1), pg_temp.u('user',3)]),
-    (pg_temp.u('plan',3), pg_temp.u('household',1), pg_temp.u('recipe',2), pg_temp.d(2), 'dinner',    2, pg_temp.u('user',2), pg_temp.at(-2, 9), array[pg_temp.u('user',2)]),
-    (pg_temp.u('plan',4), pg_temp.u('household',1), pg_temp.u('recipe',2), pg_temp.d(5), 'lunch',     2, pg_temp.u('user',2), pg_temp.at(-2, 9), '{}');
-insert into public.plan_rules (id, household_id, recipe_id, meal, servings, starts_on, rule, days, ends_on, skipped_on, created_by, created_at, updated_at, member_ids) values
-    (pg_temp.u('planrule',1), pg_temp.u('household',1), pg_temp.u('recipe',3), 'breakfast', 4, pg_temp.d(7), 'weekly', '{}', null, '{}', pg_temp.u('user',1), pg_temp.at(-3, 9), pg_temp.at(-3, 9), '{}');
 
 -- ---------- notifications, dismissals, shares ----------
 -- Event rows only: a condition row is re-derived from the data when the inbox is read.
 insert into public.notifications (id, household_id, recipient_user_id, kind, bucket, source, notice_key, subject_kind, subject_id, actor_user_id, payload, created_at, read_at, snoozed_until, snoozed_by, dismissed_at, dismissed_by, resolved_at) values
     (pg_temp.u('notification',1), pg_temp.u('household',1), pg_temp.u('user',1), 'recipe_changes',   'household', 'event', 'event:00000000-0000-4000-8000-0e0000000001', 'recipe', pg_temp.u('recipe',2), pg_temp.u('user',2), '{"recipeName":"Pasta pomodoro","code":"recipe.removed"}'::jsonb, pg_temp.at(-2, 9),  null, null, null, null, null, null),
-    (pg_temp.u('notification',2), pg_temp.u('household',1), pg_temp.u('user',1), 'week_plan_changes','household', 'event', 'event:00000000-0000-4000-8000-0e0000000002', 'recipe', pg_temp.u('recipe',1), pg_temp.u('user',3), '{"recipeName":"Chicken fried rice","change":"moved","date":"2026-12-02","slot":"dinner"}'::jsonb, pg_temp.at(-1, 9),  pg_temp.t(-3600*6), null, null, null, null, null),
     (pg_temp.u('notification',3), pg_temp.u('household',1), pg_temp.u('user',1), 'new_usuals',      'household', 'event', 'event:00000000-0000-4000-8000-0e0000000003', 'food',   pg_temp.u('food',2),   pg_temp.u('user',2), '{"foodName":"Milk"}'::jsonb, pg_temp.t(-3600*20), null, null, null, null, null, null),
     (pg_temp.u('notification',4), pg_temp.u('household',1), pg_temp.u('user',1), 'new_usuals',      'household', 'event', 'event:00000000-0000-4000-8000-0e0000000004', 'food',   pg_temp.u('food',1),   pg_temp.u('user',2), '{"foodName":"Eggs"}'::jsonb, pg_temp.t(-3600*20), null, pg_temp.at(2, 9), pg_temp.u('user',1), null, null, null),
     (pg_temp.u('notification',5), pg_temp.u('household',1), pg_temp.u('user',1), 'recipe_changes',   'household', 'event', 'event:00000000-0000-4000-8000-0e0000000005', 'recipe', pg_temp.u('recipe',3), pg_temp.u('user',3), '{"recipeName":"Pancakes","code":"recipe.removed"}'::jsonb, pg_temp.t(-3600*5), null, null, null, null, null, null),

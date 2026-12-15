@@ -53,7 +53,7 @@ describe("toast flash codec", () => {
     });
 
     test("an action in the cookie is dropped: a toast never carries a button", () => {
-        const key = "plan.missing.none" satisfies ToastKey;
+        const key = "fridge.item.already-on-grocery" satisfies ToastKey;
         const json = Buffer.from(
             JSON.stringify({
                 k: key,
@@ -93,7 +93,9 @@ describe("toast flash codec", () => {
     });
 
     test("readToastCookie parses header", () => {
-        const encoded = encodeToastFlash({ key: "plan.missing.none" });
+        const encoded = encodeToastFlash({
+            key: "fridge.item.already-on-grocery",
+        });
         const header = `other=1; ${TOAST_COOKIE}=${encodeURIComponent(encoded!)}`;
         expect(readToastCookie(header)).toBe(encoded);
     });
@@ -259,15 +261,15 @@ describe("flashToastMiddleware", () => {
     });
 
     test("injects seed and clears cookie on 200 HTML GET", async () => {
-        const flash = encodeToastFlash({ key: "plan.missing.none" })!;
+        const flash = encodeToastFlash({
+            key: "fridge.item.already-on-grocery",
+        })!;
         const req = appWithFlash(flash);
         const res = await req("/page");
         expect(res.status).toBe(200);
         const html = await res.text();
         expect(html).toContain('id="toast-seed"');
-        expect(html).toContain(
-            'data-toast-text="Nothing is missing for the plan"',
-        );
+        expect(html).toContain('data-toast-text="Already on the grocery list"');
         expect(res.headers.get("set-cookie")).toContain(`${TOAST_COOKIE}=`);
         expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
     });
@@ -296,7 +298,9 @@ describe("flashToastMiddleware", () => {
     });
 
     test("does not consume on POST, 4xx, or non-HTML", async () => {
-        const flash = encodeToastFlash({ key: "plan.missing.none" })!;
+        const flash = encodeToastFlash({
+            key: "fridge.item.already-on-grocery",
+        })!;
         const req = appWithFlash(flash);
         const post = await req("/page", { method: "POST" });
         expect(post.status).toBe(303);
@@ -325,7 +329,9 @@ describe("flashToastMiddleware", () => {
         app.get("/login", (c) =>
             c.html("<html><body>login</body></html>", 200),
         );
-        const flash = encodeToastFlash({ key: "plan.missing.none" })!;
+        const flash = encodeToastFlash({
+            key: "fridge.item.already-on-grocery",
+        })!;
         const res = await app.request("http://x/login", {
             headers: {
                 cookie: `${TOAST_COOKIE}=${encodeURIComponent(flash)}`,
@@ -337,7 +343,9 @@ describe("flashToastMiddleware", () => {
 
 test("redirectWithToast sets flash cookie", async () => {
     const app = new Hono();
-    app.post("/go", (c) => redirectWithToast(c, "/done", "plan.missing.none"));
+    app.post("/go", (c) =>
+        redirectWithToast(c, "/done", "fridge.item.already-on-grocery"),
+    );
     const res = await app.request("http://x/go", { method: "POST" });
     expect(res.status).toBe(303);
     const setCookie = res.headers.get("set-cookie") ?? "";

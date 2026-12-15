@@ -10,6 +10,7 @@ import {
     cookRowsOf,
     loadCookPreview,
     recipePageView,
+    type RecipeDetailOpts,
 } from "../loaders-recipes.js";
 import {
     compactFormFields,
@@ -74,16 +75,6 @@ import {
     recipeViewHref,
     resolveSheetId,
 } from "../pages/v2/recipes-page-ingredients.js";
-import {
-    parsePlanBack,
-    PLAN_SHEET_ID,
-    planBackPath,
-    planDayLabel,
-    PLAN_SLOT_LABEL,
-    type PlanEditDraft,
-} from "../pages/v2/recipes-plan.js";
-import { parseRuleEntryId } from "../../view/lib/plan.js";
-import { WEEK_PLAN_DAYS } from "../../view/lib/plan-week.js";
 
 export const recipesRoutes = new Hono();
 
@@ -201,7 +192,7 @@ function refusalOf(err: unknown): { message: string; status: 400 | 403 } {
 
 const COOK_FAILED = "Could not cook that. Try again.";
 
-/** A draft refused where only a saved recipe may go (cook, log, plan, list). */
+/** A draft refused where only a saved recipe may go (cook, log, list). */
 function isDraftRefusal(err: unknown): boolean {
     return (
         err instanceof ApiCallError &&
@@ -232,15 +223,12 @@ async function recipeFormError(
     opts: {
         openModalId?: string;
         servings?: number;
-        plan?: {
-            date?: string;
-            slot?: string;
-            servings?: number;
-            repeat?: string;
-            days?: number[];
-        };
         /** The member whose version the page shows again (a cook that failed). */
         version?: string;
+        /** What a refused cook confirm had on its sheet. */
+        cookForm?: RecipeDetailOpts["cookForm"];
+        /** What a refused log had on its sheet. */
+        log?: RecipeDetailOpts["log"];
         /** A refused Save on the importer's landing keeps the leave guard. */
         imported?: boolean;
     } = {},
@@ -250,7 +238,8 @@ async function recipeFormError(
         error: message,
         openModalId: opts.openModalId,
         cookServings: opts.servings,
-        plan: opts.plan,
+        cookForm: opts.cookForm,
+        log: opts.log,
         member: opts.version,
         imported: opts.imported,
     });
@@ -261,7 +250,6 @@ recipesRoutes.get("/recipes", requireSiteUser, async (c) => {
     const page = await renderRecipesListPage(c, {
         q: c.req.query("q") ?? "",
         filter: c.req.query("filter") ?? "",
-        planDate: c.req.query("plan_date") ?? "",
     });
     return c.html(page.html, page.status);
 });
@@ -497,13 +485,32 @@ recipesRoutes.get("/recipes/:id", requireSiteUser, async (c) => {
     const page = await renderRecipeDetailRoute(c, c.req.param("id"), {
         member: c.req.query("member"),
         openCook: c.req.query("cook") === "1",
+        // Today's ⋯ Cooked it: the meal the cook started from (`log=0`: it is
+        // already logged, so the sheet only cooks).
+        cookMeal:
+            c.req.query("meal_date") !== undefined
+                ? {
+                      date: c.req.query("meal_date") ?? "",
+                      mealType: c.req.query("meal_type"),
+                      logOnly: c.req.query("log") === "0",
+                      mealId: uuidOrUndefined(c.req.query("meal_id")),
+                  }
+                : undefined,
+        // The days a Log just wrote: what they still lack is offered on the page.
+        logged:
+            c.req.query("logged") !== undefined
+                ? {
+                      from: c.req.query("logged") ?? "",
+                      to:
+                          c.req.query("logged_through") ??
+                          c.req.query("logged") ??
+                          "",
+                  }
+                : undefined,
         imported: c.req.query("imported") === "1",
         openIngredient: c.req.query("ingredient"),
         openAdd: c.req.query("add") === "1",
-        plan: {
-            open: c.req.query("plan") === "1",
-            date: c.req.query("date"),
-        },
+        log: { open: c.req.query("log") === "1" },
     });
     return c.html(page.html, page.status);
 });
@@ -580,19 +587,53 @@ recipesRoutes.get("/recipes/:id/cook/preview/:version", requireMember, (c) =>
 );
 
 /**
- * The cook sheet's Cook button: cook the recipe for `servings` portions, then,
- * with the switch on, log one portion of it to the viewer under the sheet's
- * slot. The api does both in one transaction, and `submit_key` (one submit of
- * the sheet) claims it, so of two requests carrying the same sheet only one
- * cooks and the other is answered as a repeat. A failed cook leaves neither a
- * logged serving nor a taken ingredient, and a retry from the re-rendered
- * sheet starts clean.
+ * The ticked people of a sheet: each `person` field with its `portions_<id>`.
+ * A portions box left blank or typed as junk is sent as 0, which the api refuses
+ * in words; the web decides nothing about who may be logged or at what.
+ */
+function peopleOfForm(
+    body: Record<string, string | File | (string | File)[]>,
+): { memberId: string; portions: number }[] {
+    return formTextList(body, "person").map((memberId) => {
+        const portions = formAmount(body, `portions_${memberId}`);
+        return {
+            memberId,
+            portions: Number.isFinite(portions) ? portions : 0,
+        };
+    });
+}
+
+/**
+ * The cook sheet's two buttons. Cooked it (`log_meals=0`) takes the stock for
+ * `servings` portions and logs nothing; Ate it (`log_meals=1`) also logs each
+ * ticked person a meal now, under the sheet's meal. The api does both in one
+ * transaction, and `submit_key` (one submit of the sheet) claims it, so of two
+ * requests carrying the same sheet only one cooks and the other is answered as
+ * a repeat. A failed cook leaves neither a logged meal nor a taken ingredient,
+ * and a retry from the re-rendered sheet starts clean.
  */
 recipesRoutes.post("/recipes/:id/cook/confirm", requireMember, async (c) => {
     const recipeId = c.req.param("id");
-    const body = await c.req.parseBody();
+    const body = await c.req.parseBody({ all: true });
     const servings = formAmount(body, "servings");
-    const logServing = formText(body, "log_serving") === "1";
+    const ticked = peopleOfForm(body);
+    // Legacy, remove after the next release: a sheet loaded before the people rows posts
+    // `log_serving=1` and neither people nor `log_meals`; it is Ate it for the
+    // person cooking at one portion, as it was.
+    const legacyServing =
+        formText(body, "log_serving") === "1" &&
+        ticked.length === 0 &&
+        !("log_meals" in body);
+    const logMeals = legacyServing || formText(body, "log_meals") === "1";
+    const people = legacyServing
+        ? [{ memberId: siteMember(c).userId, portions: 1 }]
+        : ticked;
+    const mealType = formText(body, "meal_type");
+    // The meal Today's Cooked it started from rides in the sheet: only Cooked it
+    // names it, as Ate it logs its own meals.
+    const mealId = logMeals
+        ? undefined
+        : uuidOrUndefined(formText(body, "meal_id"));
     const submitKey = formText(body, "submit_key")
         .trim()
         .replace(/[^A-Za-z0-9_-]/g, "")
@@ -616,7 +657,7 @@ recipesRoutes.post("/recipes/:id/cook/confirm", requireMember, async (c) => {
             );
         }
         // What this cook is about to take, to compare with what the sheet
-        // showed. A recipe it cannot plan fails in the cook below.
+        // showed. A recipe it cannot cook fails in the cook below.
         const { preview } = page
             ? await loadCookPreview(
                   cookRowsOf(siteMember(c).householdId, page),
@@ -639,10 +680,13 @@ recipesRoutes.post("/recipes/:id/cook/confirm", requireMember, async (c) => {
                     deduct_stock: true,
                     version,
                     submit_key: submitKey || undefined,
-                    log_serving: logServing,
-                    meal_type: logServing
-                        ? formText(body, "meal_type")
-                        : undefined,
+                    log_meals: logMeals,
+                    people: people.map((p) => ({
+                        member_id: p.memberId,
+                        portions: p.portions,
+                    })),
+                    meal_type: logMeals ? mealType || undefined : undefined,
+                    meal_id: mealId,
                 },
             }),
         );
@@ -664,7 +708,7 @@ recipesRoutes.post("/recipes/:id/cook/confirm", requireMember, async (c) => {
         const blocked = redirectIfUnverified(c, recipeId, err);
         if (blocked) return blocked;
         // The api's own failure has no words for the person: the cook and its
-        // meal were rolled back together, so the sheet opens again to retry.
+        // meals were rolled back together, so the sheet opens again to retry.
         const failure =
             err instanceof ApiCallError && err.status >= 500
                 ? (console.error("cook failed", err),
@@ -673,6 +717,13 @@ recipesRoutes.post("/recipes/:id/cook/confirm", requireMember, async (c) => {
         const failed = await recipeFormError(c, recipeId, failure, {
             openModalId: COOK_SHEET_ID,
             servings: Number.isFinite(servings) ? servings : undefined,
+            cookForm: {
+                people,
+                mealType: mealType || undefined,
+                logOnly: formText(body, "log_only") === "1",
+                mealDate: formText(body, "meal_date") || undefined,
+                mealId,
+            },
             // The base stays the base: a resubmit cooks what was chosen.
             version: version ?? "base",
         });
@@ -680,8 +731,117 @@ recipesRoutes.post("/recipes/:id/cook/confirm", requireMember, async (c) => {
     }
 });
 
+/**
+ * The Log sheet's Log button: the recipe on `date` (through `through`, blank is
+ * the one day) for the ticked people, each an ordinary meal at their own version.
+ * The api validates the days, the meal and who may be logged, and `submit_key`
+ * makes a double submit write once; a refusal re-renders the page in place with
+ * the sheet open and the api's words. On success the page shows what the logged
+ * days still lack, with the button that puts it on the grocery list.
+ */
+recipesRoutes.post("/recipes/:id/log", requireMember, async (c) => {
+    const recipeId = c.req.param("id");
+    if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
+    const body = await c.req.parseBody({ all: true });
+    const date = formText(body, "date").trim();
+    const through = formText(body, "through").trim();
+    const mealType = formText(body, "meal_type");
+    const people = peopleOfForm(body);
+    const submitKey = formText(body, "submit_key")
+        .trim()
+        .replace(/[^A-Za-z0-9_-]/g, "")
+        .slice(0, 64);
+    try {
+        await unwrap(
+            webApi(c).POST("/api/v1/recipes/recipes/{recipe_id}/log", {
+                params: { path: { recipe_id: rowId(recipeId) } },
+                body: {
+                    date,
+                    through: through || undefined,
+                    meal_type: mealType,
+                    people: people.map((p) => ({
+                        member_id: p.memberId,
+                        portions: p.portions,
+                    })),
+                    submit_key: submitKey || undefined,
+                },
+            }),
+        );
+    } catch (err) {
+        const blocked = redirectIfUnverified(c, recipeId, err);
+        if (blocked) return blocked;
+        const failure =
+            err instanceof ApiCallError && err.status >= 500
+                ? (console.error("recipe log failed", err),
+                  localRefusal(
+                      new RecipeInputError("Could not log that. Try again."),
+                  ))
+                : err;
+        const failed = await recipeFormError(c, recipeId, failure, {
+            log: {
+                open: true,
+                date,
+                through,
+                slot: mealType,
+                people,
+            },
+        });
+        return c.html(failed.html, failed.status);
+    }
+    const days = `logged=${encodeURIComponent(date)}${through ? `&logged_through=${encodeURIComponent(through)}` : ""}`;
+    // toast: none — the page shows the days logged and what they lack
+    return c.redirect(`/recipes/${recipeId}?${days}`, 303);
+});
+
+/**
+ * "Add to groceries" on the Log result: the foods the logged days' meals lack
+ * (the ones the page named), through the api's missing-foods add, which counts
+ * the fridge and the list as it is now. Nothing is added twice.
+ */
+recipesRoutes.post("/recipes/:id/log/add-missing", requireMember, async (c) => {
+    const recipeId = c.req.param("id");
+    if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
+    const body = await c.req.parseBody({ all: true });
+    const back = `/recipes/${recipeId}`;
+    let result: ApiSchemas["PlanMissingAdded"];
+    try {
+        result = await unwrap(
+            webApi(c).POST("/api/v1/recipes/missing-foods/grocery", {
+                body: {
+                    from: formText(body, "from").trim(),
+                    to: formText(body, "to").trim(),
+                    food_ids: formTextList(body, "food_ids[]").filter((id) =>
+                        UUID_SHAPE.test(id),
+                    ),
+                },
+            }),
+        );
+    } catch (err) {
+        const { message } = refusalOf(err);
+        return redirectWithToast(c, back, "missing.notice", { message });
+    }
+    if (result.added.length === 0 && result.on_list.length > 0) {
+        return redirectWithToast(c, back, "fridge.item.already-on-grocery");
+    }
+    if (result.unknown.length > 0) {
+        return redirectWithToast(c, back, "missing.added.unknown", {
+            count: result.added.length,
+            names: truncateToastParam(
+                result.unknown.map((entry) => entry.display_name).join(", "),
+            ),
+        });
+    }
+    // toast: none — the ingredients show they are on the list
+    return c.redirect(back, 303);
+});
+
 const UUID_SHAPE =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** An id as a form or address carries it, or nothing when it is not shaped like one. */
+function uuidOrUndefined(value: string | undefined): string | undefined {
+    return value !== undefined && UUID_SHAPE.test(value) ? value : undefined;
+}
 
 /**
  * The star on a recipe card or page. The form says which state to move to
@@ -1264,234 +1424,15 @@ function formTextList(
         .map((item) => item.trim());
 }
 
-/** A stored plan's id, or one day of a repeat (`rule:<id>:<day>`). */
-function isPlanEntryId(id: string): boolean {
-    return UUID_SHAPE.test(id) || parseRuleEntryId(id) !== null;
-}
-
-/** "Sat 14 Nov · dinner", the toast's words for where a plan landed. */
-function planWhen(date: string, slot: keyof typeof PLAN_SLOT_LABEL): string {
-    return `${planDayLabel(date)} · ${PLAN_SLOT_LABEL[slot].toLowerCase()}`;
-}
-
 /**
  * A form figure as the api takes it. JSON has no NaN: a figure that is not a
- * number goes as 0, which every check it reaches (servings, weekdays, an
- * amount) refuses with the words TS gave the bad figure.
+ * number goes as 0, which every check it reaches (an amount) refuses with the
+ * words TS gave the bad figure.
  */
 function apiFigure(value: number | undefined): number | undefined {
     if (value === undefined) return undefined;
     return Number.isFinite(value) ? value : 0;
 }
-
-/** Weekdays as the api takes them: a value that is not one goes as -1, refused as TS refused it. */
-function apiWeekdays(days: number[]): number[] {
-    return days.map((day) => (Number.isFinite(day) ? day : -1));
-}
-
-/**
- * Add to plan, from the recipe page's sheet. Planning the same recipe on the
- * same day and slot twice is one plan, so a double submit changes nothing more.
- * A bad day, meal or servings re-renders the recipe page with the sheet open.
- */
-recipesRoutes.post("/recipes/:id/plan", requireMember, async (c) => {
-    const recipeId = c.req.param("id");
-    if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
-    const body = await c.req.parseBody({ all: true });
-    const date = formText(body, "date").trim();
-    const slot = formText(body, "slot");
-    const servingsInput = formOptionalNumber(body, "servings");
-    // Once unless the sheet says it repeats; "days" brings its weekdays
-    // (0 = Sunday), one `days` value each.
-    const repeat = formText(body, "repeat") || "once";
-    const days = formNumberList(body, "days");
-    const memberIds = formTextList(body, "member_ids");
-    try {
-        const outcome = await unwrap(
-            webApi(c).POST("/api/v1/recipes/plans", {
-                body: {
-                    recipe_id: recipeId,
-                    date,
-                    slot,
-                    servings: apiFigure(servingsInput),
-                    // The api's plan rules refuse an unknown repeat in TS's words.
-                    repeat,
-                    days: apiWeekdays(days),
-                    // Naming people is a read of their versions: any member of
-                    // the household may be named (the api checks each).
-                    member_ids: memberIds.map(rowId),
-                },
-            }),
-        );
-        if (
-            outcome.already_planned &&
-            outcome.planned_servings !== outcome.asked_servings
-        ) {
-            // Nothing was written and the servings asked for are not the ones
-            // planned: say so, and where it already is. The same servings
-            // again (a double submit) is the plan the page shows.
-            return redirectWithToast(
-                c,
-                `/recipes/${recipeId}`,
-                "plan.already",
-                {
-                    when: planWhen(
-                        outcome.plan.date,
-                        outcome.plan.slot as keyof typeof PLAN_SLOT_LABEL,
-                    ),
-                },
-            );
-        }
-        // toast: none — the recipe page shows the plan ("Planned · day · meal")
-        return c.redirect(`/recipes/${recipeId}`, 303);
-    } catch (err) {
-        if (err instanceof ApiCallError && err.status === 404) {
-            return c.text("Not found", 404);
-        }
-        const page = await recipeFormError(c, recipeId, err, {
-            openModalId: PLAN_SHEET_ID,
-            plan: {
-                date,
-                slot,
-                servings: servingsInput,
-                repeat,
-                days,
-            },
-        });
-        return c.html(page.html, page.status);
-    }
-});
-
-/**
- * Whether a plan entry is one of the week's, so its sheet can open again: only
- * a plan in the week has one; any other (a past day's, still stored) can only
- * be told about by a toast.
- */
-async function planInWeek(c: Context, planId: string): Promise<boolean> {
-    const week = await unwrap(
-        webApi(c).GET("/api/v1/recipes/plan-rows", {
-            params: { query: { days: WEEK_PLAN_DAYS, versions: false } },
-        }),
-    );
-    return week.plans.some((plan) => plan.id === planId);
-}
-
-/**
- * Change a planned entry from the edit sheet on Today or Recipes: its recipe,
- * day, meal, servings and repeat (`updatePlannedRecipe`). Recipe, Day, Meal
- * and Servings change that one day; Repeat changes the series from that day
- * on. Nothing is written until the whole form checks; a form that does not
- * check re-renders the page it came from with that plan's sheet open, the
- * typed values kept and the reason shown.
- */
-recipesRoutes.post("/recipes/plan/:planId/move", requireMember, async (c) => {
-    const body = await c.req.parseBody({ all: true });
-    const backKind = parsePlanBack(formText(body, "back"));
-    const back = planBackPath(backKind);
-    const planId = c.req.param("planId");
-    if (!isPlanEntryId(planId)) {
-        // toast: none
-        return c.redirect(back, 303);
-    }
-    const dateInput = formText(body, "date").trim();
-    const slotInput = formText(body, "slot");
-    const servingsInput = formOptionalNumber(body, "servings");
-    // A form from before the Recipe and Repeat rows posts neither: no change.
-    const recipeInput = formText(body, "recipe_id").trim();
-    const repeatInput = formText(body, "repeat").trim();
-    const daysInput = formNumberList(body, "days");
-    try {
-        // A plan for named people has no servings of its own: the api takes
-        // the number the sheet showed as no edit. The same recipe already on
-        // that day and meal is "already planned": nothing moves.
-        const updated = await unwrap(
-            webApi(c).PATCH("/api/v1/recipes/plans/{plan_id}", {
-                params: { path: { plan_id: planId } },
-                body: {
-                    recipe_id: recipeInput === "" ? undefined : recipeInput,
-                    date: dateInput,
-                    slot: slotInput,
-                    servings: apiFigure(servingsInput),
-                    repeat: repeatInput === "" ? undefined : repeatInput,
-                    // Weekdays go with a repeat of days only.
-                    days:
-                        repeatInput === "days"
-                            ? apiWeekdays(daysInput)
-                            : undefined,
-                },
-            }),
-        );
-        if (updated.already_planned) {
-            return redirectWithToast(c, back, "plan.already", {
-                when: planWhen(
-                    updated.plan.date,
-                    updated.plan.slot as keyof typeof PLAN_SLOT_LABEL,
-                ),
-            });
-        }
-        // toast: none — the week shows where the plan landed (or that it is gone)
-        return c.redirect(back, 303);
-    } catch (err) {
-        if (err instanceof ApiCallError && err.status === 404) {
-            // toast: none (the plan is already gone)
-            return c.redirect(back, 303);
-        }
-        const { message } = refusalOf(err);
-        const draft: PlanEditDraft = {
-            planId,
-            recipeId: recipeInput === "" ? undefined : recipeInput,
-            date: dateInput,
-            slot: slotInput,
-            servings: servingsInput,
-            repeat: repeatInput === "" ? undefined : repeatInput,
-            days: daysInput,
-            error: message,
-        };
-        if (!(await planInWeek(c, planId))) {
-            return redirectWithToast(c, back, "plan.notice", { message });
-        }
-        const page =
-            backKind === "today"
-                ? await renderDashboardPage(
-                      c,
-                      undefined,
-                      undefined,
-                      undefined,
-                      undefined,
-                      { planEdit: draft },
-                  )
-                : await renderRecipesListPage(c, { planEdit: draft });
-        return c.html(page.html, page.status === 200 ? 400 : page.status);
-    }
-});
-
-/**
- * Takes a plan off the week. A day of a repeating plan (`rule:<id>:<day>`)
- * goes alone by default, or with `scope=series` the repeat ends from that
- * day on and the days before it stay.
- */
-recipesRoutes.post("/recipes/plan/:planId/remove", requireMember, async (c) => {
-    const body = await c.req.parseBody();
-    const back = planBackPath(parsePlanBack(formText(body, "back")));
-    const planId = c.req.param("planId");
-    const scope = formText(body, "scope") === "series" ? "series" : "day";
-    try {
-        if (isPlanEntryId(planId)) {
-            await unwrapEmpty(
-                webApi(c).DELETE("/api/v1/recipes/plans/{plan_id}", {
-                    params: { path: { plan_id: planId }, query: { scope } },
-                }),
-            );
-        }
-    } catch (err) {
-        if (!(err instanceof ApiCallError && err.status === 404)) {
-            const { message } = refusalOf(err);
-            return redirectWithToast(c, back, "plan.notice", { message });
-        }
-    }
-    // toast: none — the week shows it gone (a plan already gone is the same)
-    return c.redirect(back, 303);
-});
 
 /**
  * Change the signed-in person's own version of a recipe, one ingredient at a
@@ -1854,63 +1795,6 @@ recipesRoutes.post("/recipes/:id/versions/reset", requireMember, async (c) => {
     }
     // toast: none — the page reloads on the recipe, the person back on the base
     return c.redirect(`/recipes/${recipeId}`, 303);
-});
-
-/**
- * "Missing for the plan · Add to groceries". What is missing is worked out
- * by the api, from the plan and the kitchen as they are now, never from the
- * form. Lines go on the list with source `plan`; a food the list already
- * covers is not doubled, so a second tap adds nothing. A line whose stock
- * could not be counted is added at the recipe's full amount and says so on
- * the list.
- */
-recipesRoutes.post("/recipes/plan/add-missing", requireMember, async (c) => {
-    const body = await c.req.parseBody({ all: true });
-    const back = planBackPath(parsePlanBack(formText(body, "back")));
-    // The sheet posts `food_ids_sent` with its ticked boxes: exactly those
-    // foods (found in what is missing now) go on, and none ticked adds
-    // nothing. A form without the marker (an old page) adds every line. A
-    // ticked id that is no food is in nothing missing, so it is left out.
-    const sent = formText(body, "food_ids_sent") === "1";
-    let result: ApiSchemas["PlanMissingAdded"];
-    try {
-        result = await unwrap(
-            webApi(c).POST("/api/v1/recipes/plans/missing/grocery", {
-                body: {
-                    food_ids: sent
-                        ? formTextList(body, "food_ids[]").filter((id) =>
-                              UUID_SHAPE.test(id),
-                          )
-                        : undefined,
-                },
-            }),
-        );
-    } catch (err) {
-        const { message } = refusalOf(err);
-        return redirectWithToast(c, back, "plan.notice", { message });
-    }
-    if (result.missing === 0) {
-        return redirectWithToast(c, back, "plan.missing.none");
-    }
-    const picked =
-        result.added.length + result.on_list.length + result.skipped.length;
-    if (picked === 0) {
-        // toast: none — nothing was ticked, so nothing changes
-        return c.redirect(back, 303);
-    }
-    if (result.added.length === 0) {
-        return redirectWithToast(c, back, "fridge.item.already-on-grocery");
-    }
-    if (result.unknown.length > 0) {
-        return redirectWithToast(c, back, "plan.missing.added.unknown", {
-            count: result.added.length,
-            names: truncateToastParam(
-                result.unknown.map((entry) => entry.display_name).join(", "),
-            ),
-        });
-    }
-    // toast: none
-    return c.redirect(back, 303);
 });
 
 /**

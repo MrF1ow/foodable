@@ -202,7 +202,7 @@
     },
     {
       "args": {
-        "notification_id": "00000000-0000-4000-8000-0e0000000002",
+        "notification_id": "00000000-0000-4000-8000-0e0000000001",
         "until": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS.fffZ}}"
       },
       "as": "owner",
@@ -247,7 +247,7 @@
         "notification_id": {
           "$id": [
             "notification",
-            2
+            1
           ]
         },
         "until": {
@@ -495,74 +495,6 @@
                       "dismissed_at": null,
                       "dismissed_by": null,
                       "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:list_notices#1/20}}",
-                      "kind": "food_expiring",
-                      "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
-                      "payload": {
-                        "code": "fridge.expiring",
-                        "params": {
-                          "amount": 900,
-                          "daysLeft": 4,
-                          "expiresOn": "{{date:+4}}",
-                          "level": "low",
-                          "name": "Chicken breast",
-                          "onGroceryList": "no",
-                          "unit": "g"
-                        },
-                        "related": []
-                      },
-                      "read_at": null,
-                      "recipient_user_id": "00000000-0000-4000-8000-010000000003",
-                      "resolved_at": null,
-                      "snoozed_by": "00000000-0000-4000-8000-010000000002",
-                      "snoozed_until": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-                      "source": "condition",
-                      "subject_id": "00000000-0000-4000-8000-070000000003",
-                      "subject_kind": "fridge_item"
-                    },
-                    "op": "updated",
-                    "row": {
-                      "actor_user_id": null,
-                      "bucket": "household",
-                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-                      "dismissed_at": null,
-                      "dismissed_by": null,
-                      "household_id": "00000000-0000-4000-8000-020000000001",
-                      "id": "{{id:list_notices#1/20}}",
-                      "kind": "food_expiring",
-                      "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
-                      "payload": {
-                        "code": "fridge.expiring",
-                        "params": {
-                          "amount": 900,
-                          "daysLeft": 4,
-                          "expiresOn": "{{date:+4}}",
-                          "level": "low",
-                          "name": "Chicken breast",
-                          "onGroceryList": "no",
-                          "unit": "g"
-                        },
-                        "related": []
-                      },
-                      "read_at": null,
-                      "recipient_user_id": "00000000-0000-4000-8000-010000000003",
-                      "resolved_at": null,
-                      "snoozed_by": null,
-                      "snoozed_until": null,
-                      "source": "condition",
-                      "subject_id": "00000000-0000-4000-8000-070000000003",
-                      "subject_kind": "fridge_item"
-                    },
-                    "table": "notifications"
-                  },
-                  {
-                    "after": {
-                      "actor_user_id": null,
-                      "bucket": "household",
-                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-                      "dismissed_at": null,
-                      "dismissed_by": null,
-                      "household_id": "00000000-0000-4000-8000-020000000001",
                       "id": "{{id:list_notices#1/19}}",
                       "kind": "food_expiring",
                       "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
@@ -682,6 +614,74 @@
                       },
                       "read_at": null,
                       "recipient_user_id": "00000000-0000-4000-8000-010000000002",
+                      "resolved_at": null,
+                      "snoozed_by": null,
+                      "snoozed_until": null,
+                      "source": "condition",
+                      "subject_id": "00000000-0000-4000-8000-070000000003",
+                      "subject_kind": "fridge_item"
+                    },
+                    "table": "notifications"
+                  },
+                  {
+                    "after": {
+                      "actor_user_id": null,
+                      "bucket": "household",
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "dismissed_at": null,
+                      "dismissed_by": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:list_notices#1/20}}",
+                      "kind": "food_expiring",
+                      "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
+                      "payload": {
+                        "code": "fridge.expiring",
+                        "params": {
+                          "amount": 900,
+                          "daysLeft": 4,
+                          "expiresOn": "{{date:+4}}",
+                          "level": "low",
+                          "name": "Chicken breast",
+                          "onGroceryList": "no",
+                          "unit": "g"
+                        },
+                        "related": []
+                      },
+                      "read_at": null,
+                      "recipient_user_id": "00000000-0000-4000-8000-010000000003",
+                      "resolved_at": null,
+                      "snoozed_by": "00000000-0000-4000-8000-010000000002",
+                      "snoozed_until": "{{ts:+1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "source": "condition",
+                      "subject_id": "00000000-0000-4000-8000-070000000003",
+                      "subject_kind": "fridge_item"
+                    },
+                    "op": "updated",
+                    "row": {
+                      "actor_user_id": null,
+                      "bucket": "household",
+                      "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                      "dismissed_at": null,
+                      "dismissed_by": null,
+                      "household_id": "00000000-0000-4000-8000-020000000001",
+                      "id": "{{id:list_notices#1/20}}",
+                      "kind": "food_expiring",
+                      "notice_key": "fridge.expiring|fridge_item|00000000-0000-4000-8000-070000000003|",
+                      "payload": {
+                        "code": "fridge.expiring",
+                        "params": {
+                          "amount": 900,
+                          "daysLeft": 4,
+                          "expiresOn": "{{date:+4}}",
+                          "level": "low",
+                          "name": "Chicken breast",
+                          "onGroceryList": "no",
+                          "unit": "g"
+                        },
+                        "related": []
+                      },
+                      "read_at": null,
+                      "recipient_user_id": "00000000-0000-4000-8000-010000000003",
                       "resolved_at": null,
                       "snoozed_by": null,
                       "snoozed_until": null,

@@ -144,7 +144,7 @@ def can(
 
 
 # The action a guarded MCP tool takes, keyed by the name its handler passes to
-# ``run_destructive``. Every guarded tool is here (29 tools).
+# ``run_destructive``. Every guarded tool is here (27 tools).
 TOOL_ACTIONS: Mapping[str, str] = MappingProxyType(
     {
         "clear_checked_grocery_lines": "grocery.edit",
@@ -172,9 +172,7 @@ TOOL_ACTIONS: Mapping[str, str] = MappingProxyType(
         "set_nutrition_goals": "nutrition.edit",
         "set_store_sections": "stores.manage",
         "snooze_notice": "notification.snooze_everyone",
-        "unplan_recipe": "recipe.edit",
         "update_grocery_line": "grocery.edit",
-        "update_plan": "recipe.edit",
         "update_store": "stores.manage",
     }
 )

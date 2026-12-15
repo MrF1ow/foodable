@@ -27,7 +27,11 @@ from foodable_api.domains.kitchen.schemas import FridgeRows, GroceryRows
 from foodable_api.domains.notices.schemas import DismissalKeys
 from foodable_api.domains.nutrition.schemas import MealItemOut
 from foodable_api.domains.profile.schemas import ProfileOut
-from foodable_api.domains.recipes.schemas import PlanRows, RecipeRows, ShareLinkList
+from foodable_api.domains.recipes.schemas import (
+    RecipeEatenRows,
+    RecipeRows,
+    ShareLinkList,
+)
 from foodable_api.domains.rules.schemas import AllergenOut, HouseholdRules
 from foodable_api.domains.water.schemas import WaterEntry
 from foodable_api.domains.weight.schemas import WeightEntry
@@ -215,13 +219,13 @@ class SettingsDuplicatesView(BaseModel):
 
 
 class RecipeListPage(BaseModel):
-    """Recipes: every recipe and ingredient, the catalog, the fridge and the week."""
+    """Recipes: every recipe and ingredient, the catalog and the fridge."""
 
     profile: ProfileOut
+    timezone: str
     recipes: RecipeRows
     foods: FoodCatalog
     fridge: FridgeRows
-    week: PlanRows
 
 
 class RecipeListView(BaseModel):
@@ -232,36 +236,21 @@ class RecipeListView(BaseModel):
 class RecipePagePage(BaseModel):
     """One recipe's page (and its compare page and cook sheet): the recipe's rows
     (none when it is not the household's), the members, the catalog, the fridge, the
-    list and the recipe's plans of the weeks ahead."""
+    list, and who has the recipe in a meal today."""
 
     profile: ProfileOut
+    timezone: str
     recipes: RecipeRows
     members: MemberDirectory
     foods: FoodCatalog
     fridge: FridgeRows
     grocery: GroceryRows
-    upcoming: PlanRows
+    eaten: RecipeEatenRows
 
 
 class RecipePageView(BaseModel):
     viewer: Me
     page: RecipePagePage | None
-
-
-class RecipeWeekPage(BaseModel):
-    """This week as Today shows it: the plans, every recipe and ingredient, the
-    fridge and the catalog."""
-
-    profile: ProfileOut
-    week: PlanRows
-    recipes: RecipeRows
-    fridge: FridgeRows
-    foods: FoodCatalog
-
-
-class RecipeWeekView(BaseModel):
-    viewer: Me
-    page: RecipeWeekPage | None
 
 
 class SettingsSharedLinksPage(BaseModel):
@@ -355,6 +344,8 @@ class MealRow(BaseModel):
     servings: float | None
     notes: str | None
     idempotency_key: str | None
+    log_batch_id: str | None = None
+    later_in_batch: int = 0
     items: list[MealItemRow] = Field(default_factory=list[MealItemRow])
 
 
@@ -513,9 +504,9 @@ class LogSearchView(BaseModel):
 
 
 class LogSearchOff(BaseModel):
-    """Open Food Facts' products for the words (cache first; none when lookups are
-    paused or fail) and, for those that carry a barcode the household filed, the
-    household food each barcode names."""
+    """Products from the local copy for the words (none while it is not ready)
+    and, for those that carry a barcode the household filed, the household food
+    each barcode names."""
 
     hits: list[dict[str, Any]]
     barcode_food_ids: dict[str, str]

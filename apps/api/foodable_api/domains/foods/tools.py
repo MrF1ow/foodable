@@ -7,7 +7,7 @@ from fastmcp import FastMCP
 from fastmcp.tools.base import ToolResult
 from mcp_types import TextContent
 
-from foodable_api.core import food_source
+from foodable_api.core import food_source, recipe_follow
 from foodable_api.core.actor import UserActor
 from foodable_api.core.analytics import categorize_error
 from foodable_api.core.db import run
@@ -106,15 +106,15 @@ async def search_food(args: SearchFoodArgs) -> object:
                 *await kitchen.fridge_item_names(tx, household_id),
                 *await recipes.saved_ingredient_names(tx, household_id),
             ]
-        notice = food_source.Notice()
         off_hits: list[dict[str, Any]] = []
-        off_error: str | None = None
+        not_ready = False
+        failed = False
         try:
-            off_hits = await food_source.search_foods_by_name(
-                args.query, names, household_id, notice
-            )
-        except Exception as err:
-            off_error = str(err)
+            off_hits = await food_source.search_foods_by_name(args.query, names)
+        except food_source.OffCopyNotReadyError:
+            not_ready = True
+        except Exception:  # a timeout or database error: household foods only
+            failed = True
         async with run(ctx.actor) as tx:
             foods = await service.search_food_catalog(
                 FoodsStore(tx), household_id, args.query, off_hits
@@ -124,13 +124,18 @@ async def search_food(args: SearchFoodArgs) -> object:
             if not foods
             else "\n".join(service.format_search_hit(hit) for hit in foods)
         )
-        if notice.message:
-            text += f"\n{notice.message}"
-        if off_error:
+        if not_ready:
             text += (
-                f"\nOpen Food Facts is unavailable ({off_error}); these are "
+                "\nThe product database is still loading; these are "
                 "household foods only."
             )
+        elif failed:
+            text += (
+                "\nThe product database could not be read just now; these are "
+                "household foods only."
+            )
+        if any(str(hit.get("source") or "").startswith("off:") for hit in foods):
+            text += "\nProduct data from Open Food Facts (ODbL), openfoodfacts.org"
         return _text(text, {"foods": foods})
 
     return await ctx.analytics("search_food", handle)
@@ -340,6 +345,10 @@ async def upsert_food(args: UpsertFoodArgs) -> object:
             queue.discard()
             raise
         await queue.flush()
+        if args.generic_food_id or service.patch_moves_recipes(_upsert_patch(args)):
+            await recipe_follow.after_food_write(
+                ctx.actor, household_id, [payload["id"]]
+            )
         text = (
             f"Saved {payload['name']}{service.id_tag(payload['id'], 'food_id')}"
             f"{service.food_reference_tags(payload)}"
@@ -460,6 +469,11 @@ async def merge_foods(args: MergeFoodsArgs) -> object:
         if isinstance(done, Refused):
             return done.result
         payload = done.value
+        await recipe_follow.after_food_write(
+            ctx.actor,
+            await ctx.caller_household_id(),
+            [args.keep_id, args.drop_id],
+        )
         text = with_undo(
             f"Merged into {payload['name']}{service.id_tag(payload['id'], 'food_id')}",
             done.undo,
@@ -479,6 +493,9 @@ async def link_product(args: LinkProductArgs) -> object:
         try:
             async with run(ctx.actor) as tx:
                 store = FoodsStore(tx)
+                before = await service.get_food(
+                    store, household_id, args.product_food_id
+                )
                 saved = await service.link_product(
                     store,
                     household_id,
@@ -491,6 +508,15 @@ async def link_product(args: LinkProductArgs) -> object:
             queue.discard()
             raise
         await queue.flush()
+        await recipe_follow.after_food_write(
+            ctx.actor,
+            household_id,
+            [
+                args.product_food_id,
+                args.food_id,
+                None if before is None else before.generic_food_id,
+            ],
+        )
         verb = "Linked" if args.food_id else "Unlinked"
         text = f"{verb} {payload['name']}{service.food_reference_tags(payload)}"
         return _text(text, payload)
@@ -552,6 +578,9 @@ async def set_usual_product(args: SetUsualProductArgs) -> object:
             queue.discard()
             raise
         await queue.flush()
+        await recipe_follow.after_food_write(
+            ctx.actor, household_id, [args.food_id, args.product_food_id]
+        )
         return _text(". ".join(bits), payload)
 
     return await ctx.analytics("set_usual_product", handle)
@@ -572,20 +601,19 @@ async def lookup_barcode(args: LookupBarcodeArgs) -> object:
             )
         household_id = await ctx.caller_household_id()
         unit = await _alcohol_unit(ctx)
-        notice = food_source.Notice()
+        not_ready = False
         try:
-            food = await food_source.lookup_barcode(barcode, household_id, notice)
+            food = await food_source.lookup_barcode(barcode)
+        except food_source.OffCopyNotReadyError:
+            not_ready = True
+            food = None
         except Exception as err:
             category = categorize_error(err)
             off_failure.append(
                 "external_api_error" if category == "unknown" else category
             )
-            return _text(
-                f"Couldn't reach Open Food Facts right now ({err}). Estimate the macros "
-                "from the product description or ask the user, then log the meal."
-            )
-        paused = notice.message
-        if food is None and paused:
+            return _text(food_source.lookup_failure_text(err))
+        if food is None and not_ready:
             try:
                 async with run(ctx.actor) as tx:
                     hit = await service.household_barcode_hit(
@@ -596,11 +624,11 @@ async def lookup_barcode(args: LookupBarcodeArgs) -> object:
                     body = service.format_household_barcode_hit(
                         eff, barcode, _alcohol_line(eff.alcohol_g, unit)
                     )
-                    return _text(
-                        f"{paused}\n\n{body}{service.id_tag(food_id, 'food_id')}"
-                    )
+                    return _text(f"{body}{service.id_tag(food_id, 'food_id')}")
             except Exception:  # noqa: S110 - never blocks a soft answer
                 pass
+            off_failure.append("external_api_error")
+            return _text(food_source.STILL_LOADING)
 
         async def household_tag() -> str:
             try:
@@ -614,29 +642,29 @@ async def lookup_barcode(args: LookupBarcodeArgs) -> object:
 
         if food is None:
             miss = (
-                f"No saved food found for barcode {barcode} in your household catalog. "
-                if paused
-                else f"No product found in Open Food Facts for barcode {barcode}. "
-            ) + (
+                f"No product found in Open Food Facts for barcode {barcode}. "
                 "Ask the user what the product is, or estimate the macros, then log "
                 "the meal."
             )
-            head = f"{paused}\n\n{miss}" if paused else miss
-            return _text(f"{head}{await household_tag()}")
+            return _text(f"{miss}{await household_tag()}")
         # Refresh the cached OFF facts on a household row filed under this barcode;
         # never creates a food or changes what a person entered.
         try:
             async with run(ctx.actor) as tx:
-                await service.refresh_food_quality_by_barcode(
+                refreshed = await service.refresh_food_quality_by_barcode(
                     FoodsStore(tx), household_id, barcode, food
+                )
+            # What Open Food Facts filled (nutrition) moves the recipes that read it.
+            if refreshed is not None:
+                await recipe_follow.after_food_write(
+                    ctx.actor, household_id, [refreshed.id]
                 )
         except Exception:  # noqa: S110 - must not change the lookup's answer
             pass
         body = food_source.format_food_result(
             food, _alcohol_line(food.get("alcohol_g"), unit)
         )
-        head = f"{paused}\n\n{body}" if paused else body
-        return _text(f"{head}{await household_tag()}")
+        return _text(f"{body}{await household_tag()}")
 
     def outcome(_: object) -> tuple[bool, str | None]:
         return (False, off_failure[0]) if off_failure else (True, None)
@@ -708,6 +736,9 @@ async def remove_usual(args: RemoveUsualArgs) -> object:
         if isinstance(done, Refused):
             return done.result
         value = done.value
+        await recipe_follow.after_food_write(
+            ctx.actor, await ctx.caller_household_id(), [args.food_id]
+        )
         if not value["changed"]:
             text = f"{value['name']} is not on the Usuals list; nothing changed."
         else:

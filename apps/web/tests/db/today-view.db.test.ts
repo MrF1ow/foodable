@@ -1,7 +1,7 @@
 // Today's view (`loadTodayView`, what `GET /` renders) through the web in front
 // of the real api, on a test database: the day a meal lands on in the
-// person's time zone, grouped rows, the streak, the copy-yesterday hints, a
-// peer's read-only day, and the recipe ideas for an empty slot.
+// person's time zone, grouped rows, the streak, the copy-yesterday hints and a
+// peer's read-only day.
 import { beforeEach, expect, test } from "bun:test";
 import { Context } from "hono";
 import { describeDb, realApiAvailable } from "../support/db.js";
@@ -11,11 +11,10 @@ import {
     seedFridgeLocation,
     seedHousehold,
     seedMember,
-    seedRecipe,
     upsertNutritionGoals,
     upsertProfile,
 } from "../support/fixtures.js";
-import { shiftDate, utcToday } from "../support/plans.js";
+import { shiftDate, utcToday } from "../support/days.js";
 import { useRealApi } from "../support/web-db.js";
 import { setApiFetchForTests } from "../../src/web/api.js";
 import { loadTodayView, type LoadedToday } from "../../src/web/loaders.js";
@@ -214,160 +213,24 @@ describeDb(realApiAvailable, "Today's view", (getCtx) => {
         expect(todayView.week.dots.some((d) => d.state === "empty")).toBe(true);
     });
 
-    describe_slotSuggestions();
-
-    function describe_slotSuggestions() {
-        // Salmon and rice expiring tomorrow and the day after, spinach in a
-        // month; one recipe uses the two expiring ones, `extra` more use spinach.
-        async function seedKitchen(extra = 0) {
-            const { sql } = getCtx();
-            const today = utcToday();
-            const location = await seedFridgeLocation(sql, householdId);
-            const items: Record<string, string> = {};
-            const foods: Record<string, string> = {};
-            for (const [name, days] of [
-                ["Salmon", 1],
-                ["Rice", 2],
-                ["Spinach", 27],
-            ] as const) {
-                const foodId = await seedFood(sql, householdId, { name });
-                await sql`
-                    update public.foods
-                    set calories = ${150}, protein_g = ${10}, carbs_g = ${10}, fat_g = ${5}
-                    where id = ${foodId}::uuid
-                `;
-                const itemId = await seedFridgeItem(
-                    sql,
-                    householdId,
-                    location,
-                    foodId,
-                    { displayName: name, amount: 1000, unit: "g" },
-                );
-                await sql`
-                    update public.fridge_items set expires_on = ${shiftDate(today, days)}
-                    where id = ${itemId}::uuid
-                `;
-                items[name] = itemId;
-                foods[name] = foodId;
-            }
-            const { id: recipeId } = await seedRecipe(sql, householdId, ALICE, {
-                name: "Salmon & rice",
-                instructions: "Cook.",
-                ingredients: [
-                    {
-                        name: "Salmon",
-                        amount: 200,
-                        unit: "g",
-                        foodId: foods.Salmon,
-                    },
-                    {
-                        name: "Rice",
-                        amount: 200,
-                        unit: "g",
-                        foodId: foods.Rice,
-                    },
-                ],
-            });
-            for (let i = 0; i < extra; i++) {
-                await seedRecipe(sql, householdId, ALICE, {
-                    name: `Extra ${i}`,
-                    instructions: "Cook.",
-                    ingredients: [
-                        {
-                            name: "Spinach",
-                            amount: 200,
-                            unit: "g",
-                            foodId: foods.Spinach,
-                        },
-                    ],
-                });
-            }
-            return { recipeId, items };
+    test("Today reads its own view and the shell, and never the week plan", async () => {
+        const calls: string[] = [];
+        setApiFetchForTests((async (input, init) => {
+            const req =
+                typeof input === "string"
+                    ? new Request(input, init)
+                    : new Request(input as Request, init);
+            calls.push(`${req.method} ${new URL(req.url).pathname}`);
+            return fetch(req);
+        }) as typeof fetch);
+        try {
+            await todayOf(ALICE);
+        } finally {
+            setApiFetchForTests(null);
         }
-
-        test("an empty slot gets a fitting recipe that names the expiring items it uses", async () => {
-            const { recipeId, items } = await seedKitchen();
-            const { todayView } = await todayOf(ALICE);
-            expect(todayView.slotSuggestions.dinner).toEqual([
-                expect.objectContaining({
-                    recipeId,
-                    usesExpiring: [
-                        expect.objectContaining({ id: items.Salmon }),
-                        expect.objectContaining({ id: items.Rice }),
-                    ],
-                }),
-            ]);
-            expect(Object.keys(todayView.slotSuggestions).sort()).toEqual([
-                "breakfast",
-                "dinner",
-                "lunch",
-                "snack",
-            ]);
-        });
-
-        test("a slot with a meal gets no suggestion", async () => {
-            await seedKitchen();
-            await seedMeal(ALICE, {
-                loggedAt: noon(utcToday()),
-                mealType: "lunch",
-                calories: 300,
-            });
-            const { todayView } = await todayOf(ALICE);
-            expect(todayView.slotSuggestions.lunch).toBeUndefined();
-            expect(todayView.slotSuggestions.dinner).toBeDefined();
-        });
-
-        test("no calorie goal, a past day or a peer's day gets no suggestions", async () => {
-            await seedKitchen();
-            const past = await todayOf(ALICE, {
-                date: shiftDate(utcToday(), -1),
-            });
-            expect(past.todayView.slotSuggestions).toEqual({});
-            await upsertNutritionGoals(getCtx().sql, BOB, {
-                daily_calories: 2000,
-            });
-            const peer = await todayOf(ALICE, { member: BOB });
-            expect(peer.todayView.slotSuggestions).toEqual({});
-            await getCtx().sql`
-                update public.nutrition_goals set daily_calories = null
-                where user_id = ${ALICE}
-            `;
-            const noGoal = await todayOf(ALICE);
-            expect(noGoal.todayView.slotSuggestions).toEqual({});
-        });
-
-        test("recipes cost no extra api calls however many there are", async () => {
-            async function callsFor(extra: number): Promise<string[]> {
-                await getCtx().truncateAll();
-                ({ userId: ALICE, householdId } = await seedHousehold(
-                    getCtx().sql,
-                ));
-                await upsertNutritionGoals(getCtx().sql, ALICE, {
-                    daily_calories: 2000,
-                });
-                await seedKitchen(extra);
-                const calls: string[] = [];
-                setApiFetchForTests((async (input, init) => {
-                    const req =
-                        typeof input === "string"
-                            ? new Request(input, init)
-                            : new Request(input as Request, init);
-                    calls.push(`${req.method} ${new URL(req.url).pathname}`);
-                    return fetch(req);
-                }) as typeof fetch);
-                try {
-                    await todayOf(ALICE);
-                } finally {
-                    setApiFetchForTests(null);
-                }
-                return calls.sort();
-            }
-            const one = await callsFor(0);
-            const many = await callsFor(40);
-            expect(many).toEqual(one);
-            expect(
-                one.filter((c) => c === "GET /api/v1/views/app-pages/shell"),
-            ).toHaveLength(1);
-        });
-    }
+        expect(calls.filter((c) => c.includes("recipe-pages"))).toEqual([]);
+        expect(
+            calls.filter((c) => c === "GET /api/v1/views/app-pages/shell"),
+        ).toHaveLength(1);
+    });
 });

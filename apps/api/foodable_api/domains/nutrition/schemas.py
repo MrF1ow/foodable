@@ -27,6 +27,8 @@ type AlcoholG = Annotated[float, CoerceNumber(ge=0, le=MAX_ALCOHOL_G)]
 type CaffeineMg = Annotated[float, CoerceNumber(ge=0, le=MAX_CAFFEINE_MG)]
 type Number = Annotated[float, CoerceNumber()]
 type Positive = Annotated[float, CoerceNumber(gt=0)]
+type Portions = Annotated[float, CoerceNumber(gt=0, le=999)]
+"""A recipe item's portions: positive, and at most 999 (a recipe log's cap)."""
 
 
 def widget_meta(key: str) -> dict[str, Any]:
@@ -44,7 +46,7 @@ class MealItemArg(ToolArgs):
     name: str | None = None
     amount: Positive | None = None
     unit: str | None = None
-    portions: Positive | None = None
+    portions: Portions | None = None
     new_food: Boolean | None = None
 
 
@@ -60,6 +62,7 @@ class LogMealArgs(NutritionWriteArgs):
     alcohol_g: AlcoholG | None = None
     caffeine_mg: CaffeineMg | None = None
     logged_at: str | None = None
+    through: str | None = None
     notes: str | None = None
     idempotency_key: Annotated[str, ZodString(min=1, max=255)] | None = None
     items: list[MealItemArg] | None = None
@@ -85,6 +88,7 @@ class UpdateMealArgs(NutritionWriteArgs):
 
 class DeleteMealArgs(NutritionWriteArgs):
     id: str
+    scope: Literal["one", "following"] | None = None
 
 
 class StartMealImportArgs(PersonArgs):
@@ -199,6 +203,22 @@ class MealOut(BaseModel):
     servings: float | None
     notes: str | None
     idempotency_key: str | None
+    log_batch_id: str | None = Field(
+        default=None,
+        description=(
+            "Set when the meal was written as one day of a range (a log with a "
+            "Through day); the range's meals share it. An edit never changes it."
+        ),
+    )
+    later_in_batch: int = Field(
+        default=0,
+        description=(
+            "How many other meals of this person's in the same batch a "
+            "scope=following delete takes with this one: those on or after "
+            "this meal's local day (0 for a meal with no batch). Filled by the "
+            "reads that show a day or a range, 0 elsewhere."
+        ),
+    )
     items: list[MealItemOut] = Field(default_factory=list[MealItemOut])
 
 
@@ -217,7 +237,7 @@ class MealItemIn(BaseModel):
     name: PostgresText | None = None
     amount: Annotated[float, CoerceNumber(gt=0)] | None = None
     unit: PostgresText | None = None
-    portions: Annotated[float, CoerceNumber(gt=0)] | None = None
+    portions: Portions | None = None
     new_food: bool | None = None
 
 
@@ -237,6 +257,15 @@ class MealCreate(BaseModel):
     alcohol_g: AlcoholG | None = None
     caffeine_mg: CaffeineMg | None = None
     logged_at: PostgresText | None = None
+    through: PostgresText | None = Field(
+        default=None,
+        description=(
+            "YYYY-MM-DD: write one copy of the meal on every day from its day "
+            "through this day (at most 62 days, both ends included), all sharing "
+            "one log_batch_id. With no logged_at the range starts today. A "
+            "range stores its key as <idempotency_key>:<day> on each copy."
+        ),
+    )
     notes: PostgresText | None = None
     idempotency_key: PostgresText | None = Field(
         default=None, min_length=1, max_length=255
@@ -287,11 +316,23 @@ class MealUpdate(BaseModel):
 
 class MealWritten(BaseModel):
     """The meal as saved; ``deduplicated`` when an idempotent retry found it, and
-    ``warnings`` for figures that were ignored or are unknown."""
+    ``warnings`` for figures that were ignored or are unknown. A range (``through``)
+    answers its earliest day's meal as ``meal``, every meal's id in date order as
+    ``meal_ids`` and the batch they share as ``log_batch_id`` (null for one day)."""
 
     meal: MealOut
     deduplicated: bool
     warnings: list[str]
+    meal_ids: list[str]
+    log_batch_id: str | None
+
+
+class MealsDeleted(BaseModel):
+    """A ``scope=following`` delete: how many meals went, and their ids in date
+    order."""
+
+    deleted: int
+    meal_ids: list[str]
 
 
 class DayTotals(BaseModel):
@@ -412,7 +453,11 @@ LOG_MEAL_SPEC = tool_spec(
                     "maximum": 5000,
                 },
                 "logged_at": {
-                    "description": 'When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don\'t know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user\'s local clock to work that moment out.',
+                    "description": 'When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don\'t know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user\'s local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).',
+                    "type": "string",
+                },
+                "through": {
+                    "description": 'Log the same meal on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that "Delete this and later" removes together. Use it to pre-log a meal for several days, such as the same breakfast every morning for a month. Omit it for a single meal. With no logged_at the range starts today.',
                     "type": "string",
                 },
                 "notes": {"description": "Additional notes", "type": "string"},
@@ -731,7 +776,11 @@ LOG_MEAL_SPEC = tool_spec(
                     "maximum": 5000,
                 },
                 "logged_at": {
-                    "description": 'When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don\'t know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user\'s local clock to work that moment out.',
+                    "description": 'When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don\'t know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user\'s local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).',
+                    "type": "string",
+                },
+                "through": {
+                    "description": 'Log the same meal on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that "Delete this and later" removes together. Use it to pre-log a meal for several days, such as the same breakfast every morning for a month. Omit it for a single meal. With no logged_at the range starts today.',
                     "type": "string",
                 },
                 "notes": {"description": "Additional notes", "type": "string"},
@@ -2100,7 +2149,7 @@ GET_NUTRITION_SUMMARY_SPEC = tool_spec(
 DELETE_MEAL_SPEC = tool_spec(
     "delete_meal",
     title="Delete Meal",
-    description="Delete a meal entry by ID",
+    description="Delete a meal entry by ID. With scope following it also deletes the later meals of the same range (the batch a log with through wrote), from that meal's day on.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": True,
@@ -2113,6 +2162,11 @@ DELETE_MEAL_SPEC = tool_spec(
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
                 "id": {"type": "string", "description": "UUID of the meal to delete"},
+                "scope": {
+                    "description": "one (the default) deletes just this meal. following also deletes this person's later meals of the same range (the batch a log with \"through\" wrote), from this meal's day on, edited ones included.",
+                    "type": "string",
+                    "enum": ["one", "following"],
+                },
                 "target_member": {
                     "description": "Only the person you act for; another member is refused.",
                     "type": "string",
@@ -2134,6 +2188,11 @@ DELETE_MEAL_SPEC = tool_spec(
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "properties": {
                 "id": {"type": "string", "description": "UUID of the meal to delete"},
+                "scope": {
+                    "description": "one (the default) deletes just this meal. following also deletes this person's later meals of the same range (the batch a log with \"through\" wrote), from this meal's day on, edited ones included.",
+                    "type": "string",
+                    "enum": ["one", "following"],
+                },
                 "target_member": {
                     "description": "Only the person you act for; another member is refused.",
                     "type": "string",
@@ -2202,7 +2261,7 @@ UPDATE_MEAL_SPEC = tool_spec(
                     "maximum": 5000,
                 },
                 "logged_at": {
-                    "description": 'When the meal was eaten. Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself.',
+                    "description": 'When the meal was eaten. Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).',
                     "type": "string",
                 },
                 "notes": {"type": "string"},
@@ -2490,7 +2549,7 @@ UPDATE_MEAL_SPEC = tool_spec(
                     "maximum": 5000,
                 },
                 "logged_at": {
-                    "description": 'When the meal was eaten. Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself.',
+                    "description": 'When the meal was eaten. Accepts a full ISO 8601 timestamp with an offset or Z ("2026-01-05T08:30:00+02:00"), an offset-less local time ("2026-01-05T08:30"), or a bare date ("2026-01-05", anchored at local noon). Offset-less values are resolved in the user\'s saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).',
                     "type": "string",
                 },
                 "notes": {"type": "string"},
@@ -3206,12 +3265,13 @@ type FormNumber = PostgresText | float | None
 
 
 class MealSheetEdit(BaseModel):
-    """The Today edit sheet as typed. Numbers may come as the form's text: a blank
+    """The Today edit sheet as typed: the slot, the time on the meal's own day, and
+    the amounts. It has no day: a meal moves to another day through ``PATCH
+    /meals/{id}``. Numbers may come as the form's text: a blank
     or missing one reads 0 and junk NaN (``Number``), which the sheet refuses in its
     own words."""
 
     meal_type: PostgresText = ""
-    date: PostgresText = ""
     logged_time: PostgresText = ""
     item_amounts: dict[str, FormNumber] = Field(default_factory=dict[str, FormNumber])
     servings: FormNumber = None

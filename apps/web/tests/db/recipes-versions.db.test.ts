@@ -37,8 +37,12 @@ type Res = {
     toast: ReturnType<typeof toastOf>;
 };
 
-/** The cook sheet's form as a browser would post it. */
-function cookSheetBody(html: string): URLSearchParams {
+/**
+ * The cook sheet's form as a browser would post it, after a press of Ate it
+ * (`log_meals=1`, the default) or of Cooked it (`0`): the buttons sit outside
+ * the form and carry the value.
+ */
+function cookSheetBody(html: string, logMeals = "1"): URLSearchParams {
     const form = html.match(
         /<form\b[^>]*\bid="fd-recipe-cook-form"[^>]*>[\s\S]*?<\/form>/,
     )?.[0];
@@ -62,6 +66,7 @@ function cookSheetBody(html: string): URLSearchParams {
             ),
         );
     }
+    params.set("log_meals", logMeals);
     return params;
 }
 
@@ -620,7 +625,12 @@ describeDb(realApiAvailable, "each person's version of a recipe", (getCtx) => {
                 `/recipes/${recipeId}?member=base`,
             ]);
             expect(await flourLeft()).toBe(300);
-            const forged = cookSheetBody(await page(ALICE, "?member=base"));
+            // Alice and Bob are logged today by now, so the sheet starts them
+            // unticked: this one is Cooked it.
+            const forged = cookSheetBody(
+                await page(ALICE, "?member=base"),
+                "0",
+            );
             forged.set("servings", "4");
             forged.set("version", crypto.randomUUID());
             expect((await post(ALICE, "cook/confirm", forged)).status).toBe(

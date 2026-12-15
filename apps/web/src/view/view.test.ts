@@ -99,7 +99,7 @@ describe("the viewer's flags", () => {
     const base = {
         barcodeCamera: false,
         mcpShareLinks: false,
-        offLookups: true,
+        recipeLinkReader: true,
     } as unknown as ViewerFlags;
 
     test("the api's ui flags win; a flag it does not send keeps the TS value", () => {
@@ -109,7 +109,7 @@ describe("the viewer's flags", () => {
         ) as unknown as Record<string, boolean>;
         expect(flags.mcpShareLinks).toBe(true);
         expect(flags.barcodeCamera).toBe(true);
-        expect(flags.offLookups).toBe(true);
+        expect(flags.recipeLinkReader).toBe(true);
     });
 
     test("an api flag that is off turns the TS value off", () => {
