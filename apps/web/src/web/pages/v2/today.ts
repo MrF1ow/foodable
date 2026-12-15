@@ -415,9 +415,8 @@ function groupForType(
 
 /**
  * The row that stands in for an empty slot: Nothing yet, with a plus to log
- * into it. There is no "same as yesterday" offer here: a slot that was just
- * emptied by a delete must not prompt to put its meal back. Copying yesterday
- * stays an explicit action in the log sheet.
+ * into it. That is all it offers: a slot that was just emptied by a delete
+ * must not prompt to put its meal back.
  */
 function emptySlotRows(mealType: MealTypeSlot, data: TodayPageData): Html[] {
     const nothing = "Nothing yet";
