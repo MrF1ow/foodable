@@ -6367,17 +6367,6 @@
                 "title": "MealAgain",
                 "type": "object"
             },
-            "MealCopyYesterday": {
-                "description": "Copy yesterday's ``slot`` (in the person's zone) into one meal now.",
-                "properties": {
-                    "slot": {
-                        "$ref": "#/components/schemas/PostgresText"
-                    }
-                },
-                "required": ["slot"],
-                "title": "MealCopyYesterday",
-                "type": "object"
-            },
             "MealCreate": {
                 "description": "A meal to log: free text with its figures, or ``items`` (foods and recipe\nportions) whose snapshot totals replace any figures sent. A meal of items may\nleave out its description: it is then written from the items (\"2 each Eggs\").",
                 "properties": {
@@ -13656,7 +13645,7 @@
                 "type": "string"
             },
             "TodayPage": {
-                "description": "Today for one member and day (``loadToday``): the selected day's meals with\ntheir items, yesterday's when the day is today, the Sunday week's meals\n(without items), water and goals, and the local dates with a log in the last\n400 days. ``date`` is the day asked for, or the member's today when that is\nnot a real date. ``subject_name`` is set when the viewer reads a peer's day.",
+                "description": "Today for one member and day (``loadToday``): the selected day's meals with\ntheir items, the Sunday week's meals\n(without items), water and goals, and the local dates with a log in the last\n400 days. ``date`` is the day asked for, or the member's today when that is\nnot a real date. ``subject_name`` is set when the viewer reads a peer's day.",
                 "properties": {
                     "date": {
                         "title": "Date",
@@ -13745,13 +13734,6 @@
                         },
                         "title": "Week Water",
                         "type": "array"
-                    },
-                    "yesterday_meals": {
-                        "items": {
-                            "$ref": "#/components/schemas/MealRow"
-                        },
-                        "title": "Yesterday Meals",
-                        "type": "array"
                     }
                 },
                 "required": [
@@ -13763,7 +13745,6 @@
                     "today",
                     "household_today",
                     "meals",
-                    "yesterday_meals",
                     "week_meals",
                     "week_water",
                     "goals",
@@ -21593,85 +21574,6 @@
                     }
                 },
                 "summary": "Log a meal for the signed-in person",
-                "tags": ["nutrition"]
-            }
-        },
-        "/api/v1/nutrition/meals/copy-yesterday": {
-            "post": {
-                "operationId": "nutrition_copy_yesterday",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/MealCopyYesterday"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MealWritten"
-                                }
-                            }
-                        },
-                        "description": "Already copied today: the first copy"
-                    },
-                    "201": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/MealWritten"
-                                }
-                            }
-                        },
-                        "description": "Successful Response"
-                    },
-                    "401": {
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problem"
-                                }
-                            }
-                        },
-                        "description": "Sign in required"
-                    },
-                    "403": {
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problem"
-                                }
-                            }
-                        },
-                        "description": "You are not in a household yet"
-                    },
-                    "404": {
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problem"
-                                }
-                            }
-                        },
-                        "description": "Not found"
-                    },
-                    "422": {
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problem"
-                                }
-                            }
-                        },
-                        "description": "The request is not valid"
-                    }
-                },
-                "summary": "Copy yesterday's meal slot into one meal now",
                 "tags": ["nutrition"]
             }
         },

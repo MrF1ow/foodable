@@ -3255,12 +3255,6 @@ class MealAgain(BaseModel):
     submit_key: PostgresText | None = None
 
 
-class MealCopyYesterday(BaseModel):
-    """Copy yesterday's ``slot`` (in the person's zone) into one meal now."""
-
-    slot: PostgresText
-
-
 type FormNumber = PostgresText | float | None
 
 

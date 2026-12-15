@@ -34,7 +34,6 @@ import { goalName } from "./settings-goals-label.js";
 import { FD_LOG_HREF } from "../../shell-v2.js";
 import {
     FD_LOG_SEARCH_SHEET_ID,
-    type CopyYesterdayOpts,
     type RenderLogSheetsOpts,
 } from "./log-sheet.js";
 import type { TodayView } from "../../loaders-today.js";
@@ -488,24 +487,6 @@ export function renderTodayBody(data: TodayPageData): Html {
     );
 }
 
-/**
- * The log sheet's Copy yesterday tile, on the member's own today: the slots
- * with a hint, and back to this page.
- */
-function yesterdaySheetOpts(
-    data: TodayPageData,
-): CopyYesterdayOpts | undefined {
-    const hints = data.view.yesterdayCopy;
-    const viewingToday = data.view.week.days.some(
-        (day) => day.isToday && day.isSelected,
-    );
-    if (!hints || !viewingToday || isReadOnlyPeer(data)) return undefined;
-    return {
-        slots: Object.keys(hints),
-        returnTo: todayHref({ date: data.view.date, member: data.memberQuery }),
-    };
-}
-
 export function renderTodayV2Page(data: TodayPageData): string {
     return renderAppShell({
         ...data.chrome,
@@ -516,7 +497,6 @@ export function renderTodayV2Page(data: TodayPageData): string {
         v2LogSheet: {
             ...data.logSheet,
             day: data.view.date,
-            copyYesterday: yesterdaySheetOpts(data),
         },
         body: renderTodayBody(data),
     });
@@ -745,21 +725,15 @@ export function buildPreviewTodayView(today: string): TodayView {
         week,
         streak: 4,
         notices: [],
-        yesterdayCopy: {},
     };
 }
 
-/** Preview: dinner empty with a copy-yesterday hint (FigCraft 19573). */
-export function buildPreviewTodayViewWithYesterdayHint(
-    today: string,
-): TodayView {
+/** Preview: the dinner slot empty, so it reads Nothing yet. */
+export function buildPreviewTodayViewWithEmptyDinner(today: string): TodayView {
     const view = buildPreviewTodayView(today);
     const meals = view.meals.filter((g) => g.mealType !== "dinner");
     view.meals = meals;
     view.editMeals = view.editMeals.filter((m) => m.meal_type !== "dinner");
-    view.yesterdayCopy = {
-        dinner: { label: "Eggs & toast", kcal: 432 },
-    };
     return view;
 }
 

@@ -1,7 +1,6 @@
 // Today's view (`loadTodayView`, what `GET /` renders) through the web in front
 // of the real api, on a test database: the day a meal lands on in the
-// person's time zone, grouped rows, the streak, the copy-yesterday hints and a
-// peer's read-only day.
+// person's time zone, grouped rows and the streak.
 import { beforeEach, expect, test } from "bun:test";
 import { Context } from "hono";
 import { describeDb, realApiAvailable } from "../support/db.js";
@@ -10,7 +9,6 @@ import {
     seedFridgeItem,
     seedFridgeLocation,
     seedHousehold,
-    seedMember,
     upsertNutritionGoals,
     upsertProfile,
 } from "../support/fixtures.js";
@@ -25,14 +23,12 @@ process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret";
 describeDb(realApiAvailable, "Today's view", (getCtx) => {
     const web = useRealApi(getCtx);
     let ALICE: string;
-    let BOB: string;
     let householdId: string;
 
     beforeEach(async () => {
         const { sql, truncateAll } = getCtx();
         await truncateAll();
         ({ userId: ALICE, householdId } = await seedHousehold(sql));
-        BOB = await seedMember(sql, householdId, { displayName: "Bob" });
         await upsertProfile(sql, ALICE, { timezone: "UTC" });
         await upsertNutritionGoals(sql, ALICE, { daily_calories: 2000 });
     });
@@ -152,36 +148,6 @@ describeDb(realApiAvailable, "Today's view", (getCtx) => {
             await seedMeal(ALICE, { loggedAt: noon(shiftDate(today, -back)) });
         }
         expect((await todayOf(ALICE)).todayView.streak).toBe(3);
-    });
-
-    test("yesterday's meals give a copy hint only when viewing today", async () => {
-        const today = utcToday();
-        await seedMeal(ALICE, {
-            loggedAt: noon(shiftDate(today, -1)),
-            mealType: "dinner",
-            description: "Curry",
-            calories: 600,
-        });
-        const { todayView } = await todayOf(ALICE);
-        expect(todayView.yesterdayCopy.dinner?.label).toBe("Curry");
-        expect(todayView.yesterdayCopy.dinner?.kcal).toBe(600);
-
-        const past = await todayOf(ALICE, { date: shiftDate(today, -2) });
-        expect(past.todayView.yesterdayCopy).toEqual({});
-    });
-
-    test("a peer's read-only day has no copy hint", async () => {
-        const today = utcToday();
-        await seedMeal(BOB, {
-            loggedAt: noon(shiftDate(today, -1)),
-            description: "Curry",
-        });
-        const peer = await todayOf(ALICE, { member: BOB });
-        expect(peer.readOnly).toBe(true);
-        expect(peer.todayView.yesterdayCopy).toEqual({});
-        // Bob's own today does have it.
-        const own = await todayOf(BOB);
-        expect(own.todayView.yesterdayCopy.dinner?.label).toBe("Curry");
     });
 
     test("keeps the household's notices and the profile's display flags on the view", async () => {

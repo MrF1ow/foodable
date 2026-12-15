@@ -33,7 +33,6 @@ from foodable_api.domains.nutrition.schemas import (
     ExportCounts,
     ExportCreated,
     MealAgain,
-    MealCopyYesterday,
     MealCreate,
     MealItemIn,
     MealList,
@@ -350,36 +349,6 @@ async def log_meal_again(
             body.date,
             body.submit_key,
         )
-    return _inserted(inserted, response)
-
-
-@router.post(
-    "/meals/copy-yesterday",
-    operation_id="nutrition_copy_yesterday",
-    summary="Copy yesterday's meal slot into one meal now",
-    status_code=201,
-    responses={
-        200: {
-            "description": "Already copied today: the first copy",
-            "model": MealWritten,
-        },
-        **problem_responses(*_ERRORS, Code.invalid_input, Code.not_found),
-    },
-)
-async def copy_yesterday(
-    body: MealCopyYesterday,
-    response: Response,
-    found: Viewer = Depends(member_viewer),  # noqa: B008
-) -> MealWritten:
-    slot = body.slot.strip().lower()
-    if slot not in service.MEAL_TYPES:
-        raise ApiError(Code.invalid_input, "Choose a meal type.")
-    with _within_columns():
-        inserted = await service.copy_yesterday(
-            found.actor, found.user_id, await _household_of(found)(), slot
-        )
-    if inserted is None:
-        raise ApiError(Code.not_found, "Nothing was logged in that slot yesterday.")
     return _inserted(inserted, response)
 
 
