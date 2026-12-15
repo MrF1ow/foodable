@@ -618,40 +618,37 @@ describe("a meal row", () => {
 describe("copy yesterday", () => {
     const data = buildPreviewTodayPageData(chrome, today);
 
-    test("an empty slot shows a Same as yesterday row when hinted", () => {
+    test("an empty slot never offers Same as yesterday, hinted or not", () => {
         const hinted = buildPreviewTodayViewWithYesterdayHint(today);
         const html = String(renderTodayBody({ ...data, view: hinted }));
-        expect(html).toContain("fd-today-yesterday");
-        expect(html).toContain("Same as yesterday");
-        expect(html).toContain("Eggs &amp; toast · 432 kcal");
-        expect(html).toContain('action="/log/copy-yesterday"');
-        expect(html).toContain('name="slot" value="dinner"');
-        expect(html).toContain('aria-label="Copy yesterday\'s dinner"');
+        for (const gone of [
+            "fd-today-yesterday",
+            "Same as yesterday",
+            "Eggs &amp; toast",
+            'action="/log/copy-yesterday"',
+            "Copy yesterday's",
+        ]) {
+            expect(html).not.toContain(gone);
+        }
     });
 
-    test("the hint replaces Nothing yet in its slot", () => {
+    test("the hinted slot reads Nothing yet with a plus to log into it", () => {
         const hinted = buildPreviewTodayViewWithYesterdayHint(today);
         const html = String(renderTodayBody({ ...data, view: hinted }));
         const dinner = html.slice(
             html.indexOf('aria-label="Dinner"'),
             html.indexOf('aria-label="Snacks"'),
         );
-        expect(dinner).toContain("fd-today-yesterday");
-        expect(dinner).not.toContain("Nothing yet");
+        expect(dinner).toContain("Nothing yet");
+        expect(dinner).toContain('aria-label="Log dinner"');
     });
 
-    test("is hidden in a read-only peer view", () => {
+    test("a peer's empty slot reads Nothing yet, read-only", () => {
         const hinted = buildPreviewTodayViewWithYesterdayHint(today);
         const peer = buildPreviewTodayPageData(peerChrome, today);
         const html = String(renderTodayBody({ ...peer, view: hinted }));
-        expect(html).not.toContain("fd-today-yesterday");
+        expect(html).toContain("Nothing yet");
         expect(html).not.toContain("/log/copy-yesterday");
-    });
-
-    test("is hidden when the slot has rows", () => {
-        expect(String(renderTodayBody(data))).not.toContain(
-            "fd-today-yesterday",
-        );
     });
 
     test("the log sheet gets the Copy yesterday tile on the member's own today", () => {
@@ -661,9 +658,9 @@ describe("copy yesterday", () => {
             /<form[^>]*data-fd-copy-yesterday[^>]*>[\s\S]*?<\/form>/,
         );
         expect(form).not.toBeNull();
-        // The slots are exactly the ones the Today prompt offers.
+        // The slots are the ones empty today and filled yesterday.
         expect(form![0]).toContain('data-fd-copy-yesterday-slots="dinner"');
-        // Back to the same page the Today prompt returns to.
+        // Back to this same page.
         expect(form![0]).toContain(
             `name="return_to" value="${todayHref({ date: hinted.date })}"`,
         );

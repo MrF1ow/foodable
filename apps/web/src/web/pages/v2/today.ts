@@ -414,40 +414,13 @@ function groupForType(
     return groups.find((g) => g.mealType === mealType) ?? null;
 }
 
-/** Rows that stand in for an empty slot: the copy of yesterday, or Nothing yet. */
+/**
+ * The row that stands in for an empty slot: Nothing yet, with a plus to log
+ * into it. There is no "same as yesterday" offer here: a slot that was just
+ * emptied by a delete must not prompt to put its meal back. Copying yesterday
+ * stays an explicit action in the log sheet.
+ */
 function emptySlotRows(mealType: MealTypeSlot, data: TodayPageData): Html[] {
-    const rows: Html[] = [];
-    const returnTo = todayHref({
-        date: data.view.date,
-        member: data.memberQuery,
-    });
-    // A peer's day is read-only: nothing to copy.
-    const hint = isReadOnlyPeer(data)
-        ? undefined
-        : data.view.yesterdayCopy?.[mealType];
-    if (hint) {
-        const kcal =
-            hint.kcal != null && Number.isFinite(hint.kcal)
-                ? ` · ${fmtKcal(hint.kcal)} kcal`
-                : "";
-        rows.push(
-            itemRow({
-                title: "Same as yesterday",
-                subtitle: `${hint.label}${kcal}`,
-                lead: { kind: "icon", name: "repeat" },
-                trailing: {
-                    kind: "add",
-                    label: `Copy yesterday's ${MEAL_SECTION_LABEL[mealType].toLowerCase()}`,
-                    form: {
-                        action: "/log/copy-yesterday",
-                        fields: { slot: mealType, return_to: returnTo },
-                    },
-                },
-                className: "fd-today-yesterday",
-            }),
-        );
-    }
-    if (rows.length > 0) return rows;
     const nothing = "Nothing yet";
     return [
         isReadOnlyPeer(data)
@@ -516,8 +489,8 @@ export function renderTodayBody(data: TodayPageData): Html {
 }
 
 /**
- * The log sheet's Copy yesterday tile, on the days the Today prompt can show
- * (the member's own today): the slots with a hint, and back to this page.
+ * The log sheet's Copy yesterday tile, on the member's own today: the slots
+ * with a hint, and back to this page.
  */
 function yesterdaySheetOpts(
     data: TodayPageData,

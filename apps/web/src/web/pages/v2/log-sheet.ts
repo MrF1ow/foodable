@@ -128,7 +128,7 @@ export type WeighInPrefill = {
 
 /**
  * The Quick grid's "Copy yesterday" tile: the slots whose yesterday meals can
- * be copied (empty today, filled yesterday: the Today prompt's own rule) and
+ * be copied (empty today, filled yesterday) and
  * the page to come back to. Only the member's own Today knows this, so every
  * other page renders no tile.
  */
@@ -451,8 +451,8 @@ function quickTiles(
         // reads add=1).
         quickAction({ label: "Cook a recipe", icon: "pot", href: "/recipes" }),
     );
-    // Posts to the route behind Today's "Same as yesterday?" prompt, so a
-    // repeat is the same idempotent write. With no yesterday to copy in any
+    // Posts to /log/copy-yesterday, an idempotent write, so a repeat is
+    // harmless. With no yesterday to copy in any
     // meal there is no tile (the design's "no yesterday"); disabled while the
     // chosen meal alone has nothing to copy; copy-yesterday.js re-points it
     // when the meal changes.
