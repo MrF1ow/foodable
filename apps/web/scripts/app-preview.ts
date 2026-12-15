@@ -165,12 +165,7 @@ import {
     renderSettingsDuplicateCompareV2Page,
     renderSettingsDuplicatesV2Page,
 } from "../src/web/pages/v2/settings-duplicates.js";
-import {
-    getAppCss,
-    getAppJs,
-    getAppV2Css,
-    getAppV2Js,
-} from "../src/widgets.js";
+import { getAppCss, getAppJs } from "../src/widgets.js";
 import { viewerFlagsFromApi } from "../src/view/viewer-flags.js";
 
 const OUT = "./tmp/app-preview";
@@ -3591,7 +3586,7 @@ async function logSheetPreview(
 }
 
 // The hashed asset hrefs the pages carry only exist once the bundles are built.
-await Promise.all([getAppCss(), getAppJs(), getAppV2Css(), getAppV2Js()]);
+await Promise.all([getAppCss(), getAppJs()]);
 
 // Every page below reads this one instant, not the machine's clock.
 pinTimeZone();
@@ -3631,16 +3626,6 @@ const server = Bun.serve({
         }
         if (path === "/app.js") {
             return new Response(await getAppJs(), {
-                headers: { "content-type": "text/javascript; charset=utf-8" },
-            });
-        }
-        if (path === "/app-v2.css") {
-            return new Response(await getAppV2Css(), {
-                headers: { "content-type": "text/css; charset=utf-8" },
-            });
-        }
-        if (path === "/app-v2.js") {
-            return new Response(await getAppV2Js(), {
                 headers: { "content-type": "text/javascript; charset=utf-8" },
             });
         }

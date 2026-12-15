@@ -237,7 +237,7 @@ async function setMarker() {
 await send("Runtime.enable");
 await send("Page.enable");
 // The profile is kept between runs: with the cache on, it served an older
-// /app-v2.css under the current ?v= and failed a layout check that passed in
+// /app.css under the current ?v= and failed a layout check that passed in
 // a fresh browser. Every run loads what the fixture serves now.
 await send("Network.enable");
 await send("Network.setCacheDisabled", { cacheDisabled: true });
@@ -703,7 +703,7 @@ try {
             v2Today.navH === 58 &&
             v2Today.navGap >= 24 &&
             Math.abs(v2Today.navCentre) <= 1 &&
-            v2Today.tracked === 4 &&
+            v2Today.tracked === 2 &&
             !v2Today.bottomNav &&
             v2Kitchen.marker === "stay" &&
             v2Kitchen.active === "Kitchen" &&

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { getAppCss, getAppJs, getAppV2Css, getAppV2Js } from "../widgets.js";
+import { getAppCss, getAppJs } from "../widgets.js";
 import {
     createHouseholdFormHtml,
     forbiddenDashboardHtml,
@@ -76,20 +76,14 @@ test("a gate names what is missing and where to go", () => {
     expect(notFoundHtml("Pair")).toContain("Pair not found");
 });
 
-test("gates load the shell's four assets, not the deleted marketing one, and escape what they show", async () => {
-    await Promise.all([getAppCss(), getAppJs(), getAppV2Css(), getAppV2Js()]);
+test("gates load the shell's two assets, not the deleted marketing one, and escape what they show", async () => {
+    await Promise.all([getAppCss(), getAppJs()]);
     const html = createHouseholdFormHtml("Enter a <name>.");
     expect(html).toMatch(
         /<link rel="stylesheet" href="\/app\.css\?v=[a-f0-9]{12}" data-turbo-track="reload" \/>/,
     );
     expect(html).toMatch(
-        /<link rel="stylesheet" href="\/app-v2\.css\?v=[a-f0-9]{12}" data-turbo-track="reload" \/>/,
-    );
-    expect(html).toMatch(
         /<script src="\/app\.js\?v=[a-f0-9]{12}" defer data-turbo-track="reload"><\/script>/,
-    );
-    expect(html).toMatch(
-        /<script src="\/app-v2\.js\?v=[a-f0-9]{12}" defer data-turbo-track="reload"><\/script>/,
     );
     expect(html).not.toContain("/styles.css");
     expect(html).not.toContain("<style>");

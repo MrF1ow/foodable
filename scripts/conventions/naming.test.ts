@@ -273,7 +273,7 @@ describe("namingViolations", () => {
             "apps/web/src/domain/__snapshots__/foo.test.ts.snap",
             "apps/web/src/mcp/tools-list.snapshot.json",
             "tsconfig.base.json",
-            "apps/web/public/app/app.css",
+            "apps/web/public/app/v2/app.css",
         ]) {
             expect(pathProblem(path), path).toBeNull();
         }

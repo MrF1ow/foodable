@@ -1,11 +1,6 @@
 import { escapeHtml } from "../html.js";
 import { THEME_COLOR } from "@foodable/tokens";
-import {
-    appScriptHref,
-    appStylesheetHref,
-    appV2ScriptHref,
-    appV2StylesheetHref,
-} from "../widgets.js";
+import { appScriptHref, appStylesheetHref } from "../widgets.js";
 import type { MemberRole } from "../view/lib/household.js";
 import type { ViewerFlags } from "../view/lib/flags.js";
 import { renderAppShellV2 } from "./shell-v2.js";
@@ -197,7 +192,7 @@ ${appBar()}
 /** Sign in's neighbours (create household, no household, not found): the
  *  design's Brand hero and one column under it, with no bar, no nav and no
  *  Log out in a corner (the gate offers its own button where one belongs).
- *  It loads the same four tracked assets as the shell, so a gate to the app
+ *  It loads the same two tracked assets as the shell, so a gate to the app
  *  (Go to Today, the create-household redirect) is one fetch, not a fetch and
  *  then a reload for the assets the next page tracks.
  *  The title names the page for the tab and, unseen, for a screen reader.
@@ -212,8 +207,6 @@ export function renderGatePage(
 ${htmlOpen(theme)}
 <head>
 ${appHead(title, theme, "page")}
-<link rel="stylesheet" href="${appV2StylesheetHref()}" data-turbo-track="reload" />
-<script src="${appV2ScriptHref()}" defer data-turbo-track="reload"></script>
 </head>
 <body class="fd-body fd-auth-body">
 <main id="main" class="fd-auth native"><h1 class="fd-visually-hidden">${escapeHtml(title)}</h1>${body}</main>

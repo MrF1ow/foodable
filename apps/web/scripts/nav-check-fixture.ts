@@ -1,7 +1,7 @@
 /**
  * Fixture server for check:nav: the household app's pages rendered with
  * fixture data in the shell, light and dark, and served next to the real
- * /app.css, /app.js and the shell's own /app-v2.css and /app-v2.js, so Turbo
+ * /app.css and /app.js, so Turbo
  * navigation can be driven in a browser without a database. The widget
  * equivalent is scripts/widget-harness.ts.
  *
@@ -50,12 +50,7 @@ import {
 import { renderShareViewPage } from "../src/web/pages/share-view.js";
 import { LOGIN, LOGIN_ERRORS } from "../src/copy/login.js";
 import { field } from "../src/web/components/v2/field.js";
-import {
-    getAppCss,
-    getAppJs,
-    getAppV2Css,
-    getAppV2Js,
-} from "../src/widgets.js";
+import { getAppCss, getAppJs } from "../src/widgets.js";
 import { defaultViewerFlags } from "../src/view/lib/flags.js";
 import {
     buildPreviewTrendsPageData,
@@ -1941,8 +1936,6 @@ async function pages(
 // them as a tracked-element mismatch and full-reloads.
 await getAppCss();
 await getAppJs();
-await getAppV2Css();
-await getAppV2Js();
 
 // Two renders of every page: with the bell's dot (something unread) and
 // without it (the inbox was opened), as the server answers before and after.
@@ -2129,7 +2122,6 @@ async function loginDocument(
             state === "invite" ? invite : "",
         )
         .replaceAll("{{APP_CSS_HREF}}", () => widgets.appStylesheetHref())
-        .replaceAll("{{APP_V2_CSS_HREF}}", () => widgets.appV2StylesheetHref())
         .replaceAll("{{APP_JS_HREF}}", () => widgets.appScriptHref());
 }
 
@@ -2211,29 +2203,13 @@ const server = Bun.serve({
                 inboxUnread,
             });
         }
-        if (
-            path === "/app.css" ||
-            path === "/app.js" ||
-            path === "/app-v2.css" ||
-            path === "/app-v2.js"
-        ) {
+        if (path === "/app.css" || path === "/app.js") {
             const css = path.endsWith(".css");
-            const v2 = path.startsWith("/app-v2.");
             const widgets = await import("../src/widgets.js");
-            const body = v2
-                ? css
-                    ? await getAppV2Css()
-                    : await getAppV2Js()
-                : css
-                  ? await getAppCss()
-                  : await getAppJs();
-            const href = v2
-                ? css
-                    ? widgets.appV2StylesheetHref()
-                    : widgets.appV2ScriptHref()
-                : css
-                  ? widgets.appStylesheetHref()
-                  : widgets.appScriptHref();
+            const body = css ? await getAppCss() : await getAppJs();
+            const href = css
+                ? widgets.appStylesheetHref()
+                : widgets.appScriptHref();
             const v = url.searchParams.get("v");
             const expected = new URL(`http://x${href}`).searchParams.get("v");
             const cache =

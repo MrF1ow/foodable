@@ -68,7 +68,6 @@ describe("isSafeAppBackPath refuses files and machine endpoints", () => {
         for (const bad of [
             "/sw.js",
             "/app.js?v=abc",
-            "/app-v2.css",
             "/app-v2-scanner.wasm",
             "/manifest.webmanifest",
             "/favicon.ico",

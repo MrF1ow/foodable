@@ -77,9 +77,9 @@ test("tokens.css emits the type and radius scales", () => {
     expect(RADIUS_SCALE["18"]).toBe("18px");
 });
 
-test("shared CSS and pre-brand app.css have no leftover size or radius px literals", async () => {
+test("shared CSS and the pre-brand base rules (legacy.css) have no leftover size or radius px literals", async () => {
     const leftover = /font-size:\s*[0-9.]+px|border-radius:\s*[0-9]+px/;
-    const files = [`${APP_PUBLIC}/app/app.css`];
+    const files = [`${APP_PUBLIC}/app/v2/legacy.css`];
     for await (const name of new Bun.Glob("*.css").scan({
         cwd: `${WIDGETS_SRC}/shared`,
     })) {
@@ -90,7 +90,7 @@ test("shared CSS and pre-brand app.css have no leftover size or radius px litera
         // The U3 brand section uses sizes that are not on the widget scale
         // (17 / 30 / 34 px headings; 14 px nav chips). tokens.css stays
         // byte-identical, so those literals stay out of the shared files.
-        if (path === `${APP_PUBLIC}/app/app.css`) {
+        if (path === `${APP_PUBLIC}/app/v2/legacy.css`) {
             const brand = text.indexOf("/* ---- brand");
             if (brand >= 0) text = text.slice(0, brand);
         }

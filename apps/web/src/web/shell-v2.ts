@@ -5,16 +5,14 @@
 // CSS media query in public/app/v2/shell.css, so the server renders both
 // layouts and the stylesheet hides the one that does not apply.
 //
-// Pages that are not switched yet render their current body inside it: the
-// old /app.css loads first and /app-v2.css after it. Every class here starts
-// with `fd-`.
+// Pages that are not switched yet render their current body inside it, on the
+// same /app.css (the base rules first, the shell's after them). Every class
+// here starts with `fd-`.
 
 import { escapeHtml } from "../html.js";
 import {
     appScriptHref,
     appStylesheetHref,
-    appV2ScriptHref,
-    appV2StylesheetHref,
     scannerWasmHref,
     scannerZxingScriptHref,
 } from "../widgets.js";
@@ -309,19 +307,17 @@ function desktopTopBar(chrome: AppChrome): string {
     );
 }
 
-/** Head for the shell: the shared meta, then the base stylesheet and script
- *  (/app.css and /app.js carry the shared form and modal primitives, Turbo and
- *  the modal code) followed by the shell's own. All four are Turbo-tracked, so
- *  a deploy that changes any of them gets one full reload rather than a morph
- *  across versions. */
+/** Head for the shell: the shared meta, then the one stylesheet and script
+ *  (/app.css carries the base, the form and modal primitives and the shell;
+ *  /app.js carries Turbo, the modal code and the shell's client). Both are
+ *  Turbo-tracked, so a deploy that changes either gets one full reload rather
+ *  than a morph across versions. */
 export function appHeadV2(title: string, theme: ThemePref): string {
     // The phone page behind the floating nav and the desktop page are both
     // --surface-bg, so the browser chrome takes the page colour.
     return `${appHeadMeta(title, theme)}
 <link rel="stylesheet" href="${appStylesheetHref()}" data-turbo-track="reload" />
-<link rel="stylesheet" href="${appV2StylesheetHref()}" data-turbo-track="reload" />
-<script src="${appScriptHref()}" defer data-turbo-track="reload"></script>
-<script src="${appV2ScriptHref()}" defer data-turbo-track="reload"></script>`;
+<script src="${appScriptHref()}" defer data-turbo-track="reload"></script>`;
 }
 
 export function renderAppShellV2(chrome: AppChrome): string {

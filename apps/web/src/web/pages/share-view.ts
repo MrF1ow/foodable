@@ -7,7 +7,7 @@
 
 import type { ShareView } from "../../view/lib/sharing.js";
 import { recipeSteps } from "../../view/lib/recipes.js";
-import { appStylesheetHref, appV2StylesheetHref } from "../../widgets.js";
+import { appStylesheetHref } from "../../widgets.js";
 import { formatQuantityDisplayParts } from "../display-quantity.js";
 import { chipGroup } from "../components/v2/chip.js";
 import { emptyState } from "../components/v2/empty-state.js";
@@ -178,7 +178,6 @@ ${themeColorMeta(theme, "page")}
 <link rel="icon" href="/brand/icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="stylesheet" href="${appStylesheetHref()}" />
-<link rel="stylesheet" href="${appV2StylesheetHref()}" />
 </head>
 <body class="fd-body fd-share-body">
 <main class="fd-share native">
