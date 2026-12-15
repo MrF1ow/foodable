@@ -9,7 +9,6 @@ import { TOASTS } from "./toasts.js";
 const KEEP_LIST = [
     "fridge.item.eaten.unknown",
     "fridge.item.already-on-grocery",
-    "nutrition.meal.copy-yesterday.none",
     "recipes.cooked.short",
     "recipes.cooked.changed",
     "recipes.mention.error",

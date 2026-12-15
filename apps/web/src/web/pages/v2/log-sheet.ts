@@ -126,17 +126,6 @@ export type WeighInPrefill = {
     lastLoggedAt?: string | null;
 };
 
-/**
- * The Quick grid's "Copy yesterday" tile: the slots whose yesterday meals can
- * be copied (empty today, filled yesterday: the Today prompt's own rule) and
- * the page to come back to. Only the member's own Today knows this, so every
- * other page renders no tile.
- */
-export type CopyYesterdayOpts = {
-    slots: readonly string[];
-    returnTo: string;
-};
-
 export type RenderLogSheetsOpts = {
     timezone: string;
     /**
@@ -144,7 +133,6 @@ export type RenderLogSheetsOpts = {
      * Day starts at. Blank is today.
      */
     day?: string;
-    copyYesterday?: CopyYesterdayOpts;
     /** Reopen the amount sheet after a validation error. */
     amountOpenOnLoad?: boolean;
     /** Reopen search (preview shots). */
@@ -417,11 +405,7 @@ function recentChips(items: typeof PREVIEW_RECENTS): string {
 /** Where "Add to groceries" lands: the Groceries tab with its add sheet open. */
 export const FD_GROCERY_ADD_HREF = "/kitchen/groceries?add=1";
 
-function quickTiles(
-    barcodeCamera: boolean,
-    copy: CopyYesterdayOpts | undefined,
-    selectedMeal: string,
-): Html {
+function quickTiles(barcodeCamera: boolean): Html {
     const tiles: Html[] = [];
     if (barcodeCamera) {
         tiles.push(
@@ -451,18 +435,6 @@ function quickTiles(
         // reads add=1).
         quickAction({ label: "Cook a recipe", icon: "pot", href: "/recipes" }),
     );
-    // Posts to the route behind Today's "Same as yesterday?" prompt, so a
-    // repeat is the same idempotent write. With no yesterday to copy in any
-    // meal there is no tile (the design's "no yesterday"); disabled while the
-    // chosen meal alone has nothing to copy; copy-yesterday.js re-points it
-    // when the meal changes.
-    if (copy && copy.slots.length > 0) {
-        tiles.push(
-            raw(
-                `<form class="fd-log-quick-form" method="post" action="/log/copy-yesterday" data-fd-copy-yesterday data-fd-copy-yesterday-slots="${esc(copy.slots.join(" "))}"><input type="hidden" name="slot" value="${esc(selectedMeal)}"><input type="hidden" name="return_to" value="${esc(copy.returnTo)}">${quickAction({ label: "Copy yesterday", icon: "copy", submit: true, disabled: !copy.slots.includes(selectedMeal), data: { "fd-copy-yesterday-button": "" } })}</form>`,
-            ),
-        );
-    }
     tiles.push(
         quickAction({
             label: "Add to groceries",
@@ -795,7 +767,7 @@ function logSearchSheet(opts: RenderLogSheetsOpts): string {
             sheetSection({
                 kind: "tiles",
                 label: "Quick",
-                content: quickTiles(cameraOn, opts.copyYesterday, meal),
+                content: quickTiles(cameraOn),
             }),
         ]),
     );

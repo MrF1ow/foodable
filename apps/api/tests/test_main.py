@@ -524,7 +524,6 @@ def test_the_recipes_domain_serves_33_paths_and_40_operations() -> None:
 P18_OPERATIONS = [
     "/api/v1/foods/barcode-resolutions",
     "/api/v1/foods/score-settings/household",
-    "/api/v1/nutrition/meals/copy-yesterday",
     "/api/v1/nutrition/meals/{meal_id}/again",
     "/api/v1/nutrition/meals/{meal_id}/sheet-edit",
     "/api/v1/views/app-pages/shell",

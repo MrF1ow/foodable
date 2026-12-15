@@ -75,7 +75,7 @@ import {
 import {
     buildPreviewTodayPageData,
     buildPreviewTodayView,
-    buildPreviewTodayViewWithYesterdayHint,
+    buildPreviewTodayViewWithEmptyDinner,
     renderTodayV2Page,
 } from "../src/web/pages/v2/today.js";
 import {
@@ -3255,10 +3255,6 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
         "not-found": notFoundHtml("Page", theme),
         "dev-gallery-v2": renderDevGalleryV2Page(chrome),
         "nutrition-log-search": await logSheetPreview(theme, "empty"),
-        "nutrition-log-search-no-yesterday": await logSheetPreview(
-            theme,
-            "empty-no-yesterday",
-        ),
         "nutrition-goal-name": (() => {
             const data = buildPreviewTodayPageData(
                 chrome as never,
@@ -3276,9 +3272,9 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
                 },
             });
         })(),
-        "nutrition-today-yesterday": renderTodayV2Page({
+        "nutrition-today-empty-dinner": renderTodayV2Page({
             ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            view: buildPreviewTodayViewWithYesterdayHint("2026-11-10"),
+            view: buildPreviewTodayViewWithEmptyDinner("2026-11-10"),
         }),
         "kitchen-fridge-use-in": (() => {
             const items = fridgeView(chrome)
@@ -3490,7 +3486,6 @@ async function logSheetPreview(
     theme: "light" | "dark",
     mode:
         | "empty"
-        | "empty-no-yesterday"
         | "empty-no-camera"
         | "link"
         | "results"
@@ -3560,17 +3555,6 @@ async function logSheetPreview(
             },
         });
     }
-    // Today's own sheet carries the Copy yesterday tile: enabled for every
-    // meal, or (empty-no-yesterday) disabled because yesterday had no meals.
-    const copyYesterday =
-        mode === "empty" || mode === "link"
-            ? {
-                  slots: ["breakfast", "lunch", "snack", "dinner"],
-                  returnTo: "/",
-              }
-            : mode === "empty-no-yesterday"
-              ? { slots: [], returnTo: "/" }
-              : undefined;
     // `barcode-camera` off: no Scan barcode tile, barcode button or link.
     const noCamera = mode === "empty-no-camera" || mode === "results-no-camera";
     const results = mode === "results" || mode === "results-no-camera";
@@ -3585,7 +3569,6 @@ async function logSheetPreview(
                   ? "https://hot-thai-kitchen.com/pad-see-ew"
                   : "",
             ...(noCamera ? { barcodeCamera: false } : {}),
-            ...(copyYesterday ? { copyYesterday } : {}),
         },
     });
 }

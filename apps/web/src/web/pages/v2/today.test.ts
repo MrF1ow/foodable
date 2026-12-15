@@ -18,7 +18,7 @@ import {
     cookedItHref,
     buildPreviewTodayPageData,
     buildPreviewTodayView,
-    buildPreviewTodayViewWithYesterdayHint,
+    buildPreviewTodayViewWithEmptyDinner,
     parseTodayDateParam,
     renderTodayBody,
     renderTodayV2Page,
@@ -615,79 +615,34 @@ describe("a meal row", () => {
     });
 });
 
-describe("copy yesterday", () => {
+describe("an empty meal slot", () => {
     const data = buildPreviewTodayPageData(chrome, today);
+    const emptyDinner = buildPreviewTodayViewWithEmptyDinner(today);
 
-    test("an empty slot shows a Same as yesterday row when hinted", () => {
-        const hinted = buildPreviewTodayViewWithYesterdayHint(today);
-        const html = String(renderTodayBody({ ...data, view: hinted }));
-        expect(html).toContain("fd-today-yesterday");
-        expect(html).toContain("Same as yesterday");
-        expect(html).toContain("Eggs &amp; toast · 432 kcal");
-        expect(html).toContain('action="/log/copy-yesterday"');
-        expect(html).toContain('name="slot" value="dinner"');
-        expect(html).toContain('aria-label="Copy yesterday\'s dinner"');
-    });
-
-    test("the hint replaces Nothing yet in its slot", () => {
-        const hinted = buildPreviewTodayViewWithYesterdayHint(today);
-        const html = String(renderTodayBody({ ...data, view: hinted }));
+    test("reads Nothing yet with a plus to log into it, and offers nothing to put back", () => {
+        const html = String(renderTodayBody({ ...data, view: emptyDinner }));
         const dinner = html.slice(
             html.indexOf('aria-label="Dinner"'),
             html.indexOf('aria-label="Snacks"'),
         );
-        expect(dinner).toContain("fd-today-yesterday");
-        expect(dinner).not.toContain("Nothing yet");
+        expect(dinner).toContain("Nothing yet");
+        expect(dinner).toContain('aria-label="Log dinner"');
+        for (const gone of ["Same as yesterday", "copy-yesterday"]) {
+            expect(html).not.toContain(gone);
+        }
     });
 
-    test("is hidden in a read-only peer view", () => {
-        const hinted = buildPreviewTodayViewWithYesterdayHint(today);
+    test("is read-only in a peer's view", () => {
         const peer = buildPreviewTodayPageData(peerChrome, today);
-        const html = String(renderTodayBody({ ...peer, view: hinted }));
-        expect(html).not.toContain("fd-today-yesterday");
-        expect(html).not.toContain("/log/copy-yesterday");
+        const html = String(renderTodayBody({ ...peer, view: emptyDinner }));
+        expect(html).toContain("Nothing yet");
+        expect(html).not.toContain('aria-label="Log dinner"');
     });
 
-    test("is hidden when the slot has rows", () => {
-        expect(String(renderTodayBody(data))).not.toContain(
-            "fd-today-yesterday",
-        );
-    });
-
-    test("the log sheet gets the Copy yesterday tile on the member's own today", () => {
-        const hinted = buildPreviewTodayViewWithYesterdayHint(today);
-        const html = renderTodayV2Page({ ...data, view: hinted });
-        const form = html.match(
-            /<form[^>]*data-fd-copy-yesterday[^>]*>[\s\S]*?<\/form>/,
-        );
-        expect(form).not.toBeNull();
-        // The slots are exactly the ones the Today prompt offers.
-        expect(form![0]).toContain('data-fd-copy-yesterday-slots="dinner"');
-        // Back to the same page the Today prompt returns to.
-        expect(form![0]).toContain(
-            `name="return_to" value="${todayHref({ date: hinted.date })}"`,
-        );
-    });
-
-    test("the log sheet has no tile in a peer's view or on a past day", () => {
-        const hinted = buildPreviewTodayViewWithYesterdayHint(today);
-        const peer = buildPreviewTodayPageData(peerChrome, today);
-        expect(renderTodayV2Page({ ...peer, view: hinted })).not.toContain(
-            "data-fd-copy-yesterday",
-        );
-        const past = {
-            ...hinted,
-            week: {
-                ...hinted.week,
-                days: hinted.week.days.map((day) => ({
-                    ...day,
-                    isSelected: !day.isToday && day.isSelected,
-                })),
-            },
-        };
-        expect(renderTodayV2Page({ ...data, view: past })).not.toContain(
-            "data-fd-copy-yesterday",
-        );
+    test("the log sheet on Today has no Copy yesterday tile", () => {
+        const html = renderTodayV2Page({ ...data, view: emptyDinner });
+        expect(html).not.toContain("Copy yesterday");
+        expect(html).not.toContain("copy-yesterday");
     });
 });
 

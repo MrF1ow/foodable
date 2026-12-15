@@ -3114,17 +3114,6 @@ async def test_log_again_of_a_two_recipe_meal_takes_the_shares_in_id_order(
     assert kitchen.scalar("select count(*) from public.meal_items") == 4
 
 
-async def test_copy_yesterday_of_a_two_recipe_meal_takes_the_shares_in_id_order(
-    kitchen: RealDb,
-) -> None:
-    low, high, _ = await _meal_of_two_recipes_listed_high_first(kitchen)
-    copied = await _answered_while_the_lower_recipe_is_held(
-        kitchen, low, high, ("POST", f"{NUTRITION}/copy-yesterday", {"slot": "dinner"})
-    )
-    assert copied.status_code == 201, copied.text
-    assert kitchen.scalar("select count(*) from public.meal_items") == 4
-
-
 async def test_the_edit_sheet_of_a_two_recipe_meal_takes_the_shares_in_id_order(
     kitchen: RealDb,
 ) -> None:

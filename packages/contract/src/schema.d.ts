@@ -1482,23 +1482,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/nutrition/meals/copy-yesterday": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Copy yesterday's meal slot into one meal now */
-        post: operations["nutrition_copy_yesterday"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/nutrition/meals/{meal_id}": {
         parameters: {
             query?: never;
@@ -4975,13 +4958,6 @@ export interface components {
             submit_key?: components["schemas"]["PostgresText"] | null;
         };
         /**
-         * MealCopyYesterday
-         * @description Copy yesterday's ``slot`` (in the person's zone) into one meal now.
-         */
-        MealCopyYesterday: {
-            slot: components["schemas"]["PostgresText"];
-        };
-        /**
          * MealCreate
          * @description A meal to log: free text with its figures, or ``items`` (foods and recipe
          *     portions) whose snapshot totals replace any figures sent. A meal of items may
@@ -7387,7 +7363,7 @@ export interface components {
         /**
          * TodayPage
          * @description Today for one member and day (``loadToday``): the selected day's meals with
-         *     their items, yesterday's when the day is today, the Sunday week's meals
+         *     their items, the Sunday week's meals
          *     (without items), water and goals, and the local dates with a log in the last
          *     400 days. ``date`` is the day asked for, or the member's today when that is
          *     not a real date. ``subject_name`` is set when the viewer reads a peer's day.
@@ -7417,8 +7393,6 @@ export interface components {
             week_meals: components["schemas"]["MealRow"][];
             /** Week Water */
             week_water: components["schemas"]["WaterEntry"][];
-            /** Yesterday Meals */
-            yesterday_meals: components["schemas"]["MealRow"][];
         };
         /** TodayView */
         TodayView: {
@@ -13086,75 +13060,6 @@ export interface operations {
             };
             /** @description You are not in a household yet */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is not valid */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    nutrition_copy_yesterday: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MealCopyYesterday"];
-            };
-        };
-        responses: {
-            /** @description Already copied today: the first copy */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MealWritten"];
-                };
-            };
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MealWritten"];
-                };
-            };
-            /** @description Sign in required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description You are not in a household yet */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not found */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

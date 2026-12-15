@@ -167,7 +167,6 @@ describe("loading Today", () => {
                     viewer_profile: profile,
                     week_meals: [],
                     week_water: [],
-                    yesterday_meals: [],
                 },
             },
         }));
@@ -258,9 +257,8 @@ describe("Today opened on a day ahead", () => {
                 stew("m2", "2027-01-12T18:00:00.000Z", 0),
             ],
             week_water: [],
-            yesterday_meals: [],
         } as unknown as TodayRows;
-        const view = todayViewOf(rows, { notices: [], readOnly: false });
+        const view = todayViewOf(rows, { notices: [] });
         expect(view.date).toBe("2027-01-11");
         expect(view.totals.calories).toBe(500);
         expect(view.goals?.daily_calories).toBe(2000);
@@ -285,6 +283,5 @@ describe("Today opened on a day ahead", () => {
             "empty",
             "empty",
         ]);
-        expect(view.yesterdayCopy).toEqual({});
     });
 });

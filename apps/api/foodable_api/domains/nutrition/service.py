@@ -23,7 +23,7 @@ from contextlib import AbstractAsyncContextManager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import cmp_to_key
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from fastmcp.tools.base import ToolResult
 from psycopg import errors as pg_errors
@@ -484,7 +484,7 @@ class MealItemSpec:
     portions: float | None = None
     new_food: bool | None = None
     logged: Mapping[str, Any] | None = field(default=None, compare=False, hash=False)
-    """The stored line this spec re-creates (Again, copy yesterday, an amount edit):
+    """The stored line this spec re-creates (Again, an amount edit):
     the fallback figures for a unit the food cannot scale, rescaled by amount."""
 
 
@@ -4377,9 +4377,9 @@ async def meal_times_between(
 
 # ---- relog and the edit sheet
 #
-# The Today page's meal writes: Again and copy yesterday (``relogMeal``,
-# ``relogSlotMeals`` of ``domain/meals.ts`` with ``web/routes/log-relog.ts``) and the
-# edit sheet (``domain/today-edit.ts`` with ``web/routes/today-meals.ts``).
+# The Today page's meal writes: Again (``relogMeal`` of ``domain/meals.ts`` with
+# ``web/routes/log-relog.ts``) and the edit sheet (``domain/today-edit.ts`` with
+# ``web/routes/today-meals.ts``).
 #
 # A re-log re-snapshots each food line from the catalog as it is now; a line whose
 # food was archived or deleted, or whose recipe is gone, keeps the figures it was
@@ -4415,7 +4415,7 @@ async def viewer_timezone(actor: Actor, user_id: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Re-logging (``relogMeal``, ``relogSlotMeals``)
+# Re-logging (``relogMeal``)
 
 
 def _relog_meal_type(raw: Any) -> str:
@@ -4555,53 +4555,6 @@ async def relog_meal(
     )
 
 
-async def relog_slot(
-    actor: Actor,
-    household_id: str,
-    meals: Sequence[Mapping[str, Any]],
-    slot: str,
-    owner_id: str | None = None,
-) -> Relogged | None:
-    """``relogSlotMeals``: every log of a slot merged into one new log. A free-text
-    log beside item logs becomes a label-only line that keeps its totals."""
-    if not meals:
-        return None
-    flat: list[Mapping[str, Any]] = [
-        i for m in meals for i in cast(list[Mapping[str, Any]], m.get("items") or [])
-    ]
-    if not flat:
-        totals = sum_item_nutrients(_nutrients_of(m) for m in meals)
-        return Relogged(
-            slot,
-            " + ".join(str(m["description"]) for m in meals),
-            None,
-            totals,
-            None,
-            None,
-        )
-    text_items = [
-        {
-            "food_id": None,
-            "recipe_id": None,
-            "label": m["description"],
-            "amount": None,
-            "unit": None,
-            "grams": None,
-            "portions": None,
-            **_nutrients_of(m),
-        }
-        for m in meals
-        if not (m.get("items") or [])
-    ]
-    out = await relog_meal(
-        actor,
-        household_id,
-        {"meal_type": slot, "description": "", "items": [*flat, *text_items]},
-        owner_id,
-    )
-    return replace(out, meal_type=slot)
-
-
 def _write_of(
     out: Relogged,
     logged_at: str,
@@ -4658,28 +4611,6 @@ async def log_again(
         out = await relog_meal(actor, household_id, meal, user_id)
         write = _write_of(
             out, logged_at, [meal], f"again:{meal['id']}:{key}" if key else None
-        )
-        return await insert_meal(actor, user_id, write)
-
-
-async def copy_yesterday(
-    actor: Actor, user_id: str, household_id: str, slot: str
-) -> Inserted | None:
-    """Copy yesterday (``/log/copy-yesterday``): yesterday's ``slot`` in the
-    person's zone, merged into one meal now. None when the slot was empty."""
-    tz = await viewer_timezone(actor, user_id)
-    now = clock.now()
-    today = profile.date_in_tz(now, tz)
-    yesterday = shift_local_date(today, -1)
-    day = await meals_between(actor, user_id, yesterday, yesterday, tz)
-    in_slot = [m for m in day if _relog_meal_type(m.get("meal_type")) == slot]
-    has_recipe = any(stored_has_recipe(m.get("items")) for m in in_slot)
-    async with one_transaction_if_recipe(actor, has_recipe):
-        out = await relog_slot(actor, household_id, in_slot, slot, user_id)
-        if out is None:
-            return None
-        write = _write_of(
-            out, profile.js_iso(now), in_slot, f"copy:{user_id}:{today}:{slot}"
         )
         return await insert_meal(actor, user_id, write)
 

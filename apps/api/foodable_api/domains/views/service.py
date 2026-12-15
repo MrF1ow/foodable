@@ -147,8 +147,6 @@ async def today(
     week_start = sunday_week_start(day)
     week_end = nutrition.shift_local_date(week_start, 6)
     streak_start = nutrition.shift_local_date(today_, -STREAK_LOOKBACK_DAYS)
-    # A peer's day is read-only: no copy hint, so no yesterday either.
-    wants_yesterday = day == today_ and subject_id == found.user_id
     at = await notices.household_clock(actor, household_id)
 
     day_lo, day_hi = _window(day, day, tz)
@@ -165,15 +163,6 @@ async def today(
                 tz,
             ),
         )
-        yesterday: list[dict[str, object]] = []
-        if wants_yesterday:
-            y_day = nutrition.shift_local_date(today_, -1)
-            y_lo, y_hi = _window(y_day, y_day, tz)
-            yesterday = await nutrition.with_meal_items(
-                tx,
-                subject_id,
-                await nutrition.meals_in_window(tx, subject_id, y_lo, y_hi),
-            )
         week_meals = await nutrition.meals_in_window(tx, subject_id, week_lo, week_hi)
         week_water = await water_service.entries_in_window(
             tx, subject_id, week_lo, week_hi
@@ -201,7 +190,6 @@ async def today(
         "today": today_,
         "household_today": at.today,
         "meals": meals,
-        "yesterday_meals": yesterday,
         "week_meals": week_meals,
         "week_water": week_water,
         "goals": standing,
