@@ -104,8 +104,8 @@ test("the field has a small corner and roomier padding, not the pill of the lega
         /\.fd-autosave-input--bare \.fd-autosave-input__field \{([^}]*)\}/,
     )?.[1];
     expect(bare).toContain("padding-inline: 0;");
-    // The v2 partial beats /app.css, which stays as it was.
-    expect(readFileSync("./public/app/app.css", "utf8")).toContain(
+    // The v2 partial beats the base rules (legacy.css), which stay as they were.
+    expect(readFileSync("./public/app/v2/legacy.css", "utf8")).toContain(
         "border-radius: 12px;",
     );
 });

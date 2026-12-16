@@ -66,17 +66,23 @@ function scriptBodies(html: string): string[] {
 }
 
 test("getAppJs bundles Turbo and concatenates client IIFEs", async () => {
-    expect([...APP_JS_SOURCES]).toEqual([
+    // The shared primitives first, then the shell's own files (client/v2/).
+    expect([...APP_JS_SOURCES].slice(0, 5)).toEqual([
         "./src/web/client/shell.js",
         "./src/web/client/toast.js",
         "./src/web/client/copy-prompt.js",
         "./src/web/client/busy-submit.js",
         "./src/web/client/sw-register.js",
     ]);
+    for (const path of [...APP_JS_SOURCES].slice(5)) {
+        expect(path.startsWith("./src/web/client/v2/"), path).toBe(true);
+    }
     const js = await getAppJs();
     expect(js).toContain("Turbo");
     expect(js).toContain("FoodableApp.onLoad");
-    expect((js.match(/^\(function \(\) \{/gm) ?? []).length).toBe(5);
+    expect((js.match(/^\(function \(\) \{/gm) ?? []).length).toBe(
+        APP_JS_SOURCES.length,
+    );
     expect(js).toContain("data-busy-form");
     // The old bottom nav is gone with its click handler and login guard.
     expect(js).not.toContain("nav.bottom-nav");
@@ -115,7 +121,14 @@ test("getAppJs client IIFEs evaluate without ReferenceError when stubbed", async
     const js = await getAppJs();
     const turboEnd = js.indexOf("(function () {");
     expect(turboEnd).toBeGreaterThan(0);
-    const clientJs = js.slice(turboEnd);
+    // The shared primitives only: the shell's files (client/v2/) come after
+    // them in the bundle and need a real page.
+    const shellFirst = (
+        await Bun.file("./src/web/client/v2/shell.js").text()
+    ).trim();
+    const shellAt = js.indexOf(`(function () {\n${shellFirst}\n})();`);
+    expect(shellAt).toBeGreaterThan(turboEnd);
+    const clientJs = js.slice(turboEnd, shellAt);
     const html = {
         classList: { add() {} },
     };

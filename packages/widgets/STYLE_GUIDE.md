@@ -61,9 +61,9 @@ spec in sync when you change them.
 
 ## The household app keeps its own copies
 
-`apps/web/public/app/app.css` `@include`s the generated `shared/tokens.css` and its own
+`apps/web/public/app/v2/app.css` `@include`s the generated `shared/tokens.css` and its own
 base, form, table and seg stylesheets (`apps/web/public/app/*.css`, first copied from the
-retired v1 widget partials), and
+retired v1 widget partials), then the shell's partials, and
 `getAppCss()` (`apps/web/src/web/assets.ts`) assembles it into `/app.css`. Changing a widget
 partial other than `tokens.css` leaves the web app alone; the two copies are free
 to drift. A token change reaches both: check it with `bun run harness` and

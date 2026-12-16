@@ -28,7 +28,7 @@ const FILES = [
     "apps/web/src/web/assets.test.ts",
     "apps/web/src/web/client/shell.js",
     "apps/web/src/web/client/v2/kitchen.js",
-    "apps/web/public/app/app.css",
+    "apps/web/public/app/v2/app.css",
     "apps/web/public/app/v2/kitchen.css",
     "packages/tokens/src/tokens.ts",
     "packages/tokens/src/tokens.test.ts",
@@ -355,7 +355,7 @@ describe("changedChecks", () => {
 
     test("the app's stylesheet, client and token sources run the asset assembly test, which reads them from disk", () => {
         for (const path of [
-            "apps/web/public/app/app.css",
+            "apps/web/public/app/v2/legacy.css",
             "apps/web/public/app/v2/kitchen.css",
             "apps/web/src/web/client/shell.js",
             "apps/web/src/web/client/v2/kitchen.js",

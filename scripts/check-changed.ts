@@ -354,17 +354,16 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             when: /^apps\/web\/public\/app\//,
             tests: /^(apps\/web\/src\/(app-[^/]+|widgets|widget-frames)|packages\/tokens\/src\/(tokens|tokens-v2))\.test\.ts$/,
         },
-        // web/assets.test.ts reads every source /app.css, /app.js, /app-v2.css
-        // and /app-v2.js are assembled from (the stylesheets, the browser
-        // scripts and the token sheets the generator writes), none through an
-        // import.
+        // web/assets.test.ts reads every source /app.css and /app.js are
+        // assembled from (the stylesheets, the browser scripts and the token
+        // sheets the generator writes), none through an import.
         {
             when: /^(apps\/web\/public\/app\/|apps\/web\/src\/web\/client\/|packages\/tokens\/src\/)/,
             tests: /^apps\/web\/src\/web\/assets\.test\.ts$/,
         },
         // Tests that read the app stylesheets from disk: field.test.ts reads
-        // app.css, the v2 tests read public/app/v2/*.css, recipes.test.ts reads
-        // app.css for one rule, select-mode.test.ts reads select.css and the v2 token sheets,
+        // legacy.css, the v2 tests read public/app/v2/*.css, recipes.test.ts reads
+        // legacy.css for one rule, select-mode.test.ts reads select.css and the v2 token sheets,
         // avatar-sites.test.ts reads settings.css for the Photo card,
         // notifications.test.ts reads layout.css for the inbox gaps and
         // settings-notifications.test.ts reads settings.css for the sections,

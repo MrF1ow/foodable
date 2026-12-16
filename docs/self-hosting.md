@@ -52,7 +52,7 @@ The api and the web each may run several replicas, as long as they share one dat
 
 **Per instance by design (safe to differ between processes):**
 
-- The web's `/app.css`, `/app.js`, `/app-v2.css` and `/app-v2.js` (the same bytes on every instance of one deployment)
+- The web's `/app.css` and `/app.js` (the same bytes on every instance of one deployment)
 - The api's feature-flag read cache (ten seconds; a switch in Settings › Flags reaches every replica within that)
 - The api's `robots.txt` cache for recipe links (a day per host)
 - The client-address configuration and the `FOODABLE_FLAGS` overlay, read once at boot

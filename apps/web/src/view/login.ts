@@ -48,7 +48,7 @@ export function siteLoginNext(
     next: string | undefined,
 ): string | null {
     const path = requestPath.split("?")[0] ?? "";
-    if (path === "/share" || path === "/share/probe") return requestPath;
+    if (path === "/share") return requestPath;
     const named = next?.trim();
     return named ? named : null;
 }

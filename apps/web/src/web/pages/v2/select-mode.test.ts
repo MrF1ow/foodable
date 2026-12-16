@@ -205,9 +205,9 @@ describe("select.css", () => {
         );
     });
 
-    test("is included in /app-v2.css", () => {
+    test("is included in /app.css", () => {
         const app = readFileSync(
-            join(import.meta.dir, "../../../../public/app/v2/app-v2.css"),
+            join(import.meta.dir, "../../../../public/app/v2/app.css"),
             "utf8",
         );
         expect(app).toContain("/*@include select.css@*/");

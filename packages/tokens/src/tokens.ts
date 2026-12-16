@@ -8,8 +8,8 @@
 // apps/web/public/:
 //
 //   packages/widgets/src/shared/tokens.css   NEUTRAL, the shared base
-//   public/app/brand.css                   APP, included by app.css, never by
-//                                          a widget
+//   public/app/brand.css                   APP, included by v2/app.css, never
+//                                          by a widget
 //   public/app/v2/tokens.css               FigCraft-aligned v2 shell palette
 //   packages/widgets/src/shared/v2/tokens.css
 //                                          MCP widgets v2 Theme palette
@@ -133,7 +133,7 @@ export const THEME_COLOR: Record<Theme, string> = {
 };
 
 /** Opaque equivalent of the frosted bottom nav (`color-mix(panel 78%, transparent)`
- *  over `--bg` in public/app/app.css). Used for `<meta name="theme-color">` on
+ *  over `--bg` in public/app/v2/legacy.css). Used for `<meta name="theme-color">` on
  *  tabbed app pages and for painting below the nav on iOS Safari. */
 function navChromeOverBg(
     panel: string,
@@ -176,7 +176,7 @@ const FONT_SANS =
     '"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,\n        Helvetica, Arial, sans-serif';
 
 // Type and radius scales. Every font-size / border-radius px literal in the
-// shared partials and public/app/app.css is a step here, so substituting
+// shared partials and public/app/v2/legacy.css is a step here, so substituting
 // var(--fs-*) / var(--r-*) is a no-op on the rendered result. Half-pixel
 // steps use a hyphen in the token name (--fs-11-5) because a dot is not a
 // valid unescaped ident. --radius stays the panel corner, equal to --r-18.
@@ -360,7 +360,7 @@ export function renderBrandCss(): string {
  * there, then run \`bun run gen:tokens\`; never edit this file.
  *
  * The household app's brand layer: palette and type, app-only. Included by
- * public/app/app.css after shared/tokens.css. Never included by a widget
+ * public/app/v2/app.css after shared/tokens.css. Never included by a widget
  * template, so chat widgets keep the neutral look. Each
  * block mirrors a tokens.css block with the same selector and wins by coming
  * later. The accent and the nutrient colours are not redefined here. */
@@ -666,9 +666,9 @@ export function renderV2TokensCss(): string {
  * there, then run \`bun run gen:tokens\`; never edit this file.
  *
  * Values mirror design/figcraft-variables.json (FigCraft Theme + Tokens). No
- * @font-face here — brand.css already declares the faces, and the new shell
- * still loads /app.css. Included first by public/app/v2/app-v2.css, which
- * /app-v2.css is assembled from. */
+ * @font-face here — brand.css already declares the faces. Included by
+ * public/app/v2/app.css after the base rules, which /app.css is assembled
+ * from. */
 
 :root {
 ${v2ThemeBlock("dark", "    ")}

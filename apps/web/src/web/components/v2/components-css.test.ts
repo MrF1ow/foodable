@@ -289,7 +289,8 @@ test("in a legacy partial a literal before the marker passes and one after it fa
 // gains a scaled section puts `/* scale-guard: checked */` before it: every
 // declaration after the marker is checked, those before it stay exempt.
 const LEGACY_PARTIALS = [
-    "app-v2.css",
+    "app.css",
+    "legacy.css",
     "components.css",
     "gallery.css",
     "kitchen.css",

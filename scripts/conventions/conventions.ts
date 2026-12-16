@@ -188,7 +188,6 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     "apps/web/src/web/pages/share-view.test.ts": "recipes",
     "apps/web/src/web/share-import-prefill.ts": "recipes",
     "apps/web/src/web/manifest.ts": "web",
-    "apps/web/src/web/components/share-arrived.ts": "web",
     "apps/web/src/web/routes/foods.ts": "foods",
     "apps/web/src/web/routes/settings.ts": "settings",
     "apps/web/src/web/settings-back.ts": "web",

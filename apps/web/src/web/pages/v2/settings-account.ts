@@ -84,7 +84,7 @@ function hiddenFrom(backHref: string): string {
  *  photo button, opens the device's picker through a file input that is
  *  visually hidden, so no native control shows. The browser then
  *  shrinks the chosen picture and posts it (`data-fd-avatar-upload`,
- *  app-v2.js); with no script a Save button posts the raw file and the server
+ *  app.js); with no script a Save button posts the raw file and the server
  *  enforces the same limits. Remove photo is its own form, only with a
  *  picture. Both forms are Turbo forms: each answers 303 back here, or 4xx
  *  with this page. */

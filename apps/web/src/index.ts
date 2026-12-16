@@ -8,12 +8,8 @@ import { assertParitySeamsAllowed } from "./view/lib/parity-seams.js";
 import {
     appScriptHref,
     appStylesheetHref,
-    appV2ScriptHref,
-    appV2StylesheetHref,
     getAppCss,
     getAppJs,
-    getAppV2Css,
-    getAppV2Js,
     getScannerWasm,
     getScannerZxingJs,
     scannerWasmHref,
@@ -297,21 +293,6 @@ app.get("/app.css", async (c) => {
 app.get("/app.js", async (c) => {
     const href = appScriptHref();
     return c.body(await getAppJs(), 200, {
-        "Content-Type": "text/javascript; charset=utf-8",
-        "Cache-Control": appAssetCacheControl(c, href),
-    });
-});
-// The household shell's stylesheet and script, served like the pair above.
-app.get("/app-v2.css", async (c) => {
-    const href = appV2StylesheetHref();
-    return c.body(await getAppV2Css(), 200, {
-        "Content-Type": "text/css; charset=utf-8",
-        "Cache-Control": appAssetCacheControl(c, href),
-    });
-});
-app.get("/app-v2.js", async (c) => {
-    const href = appV2ScriptHref();
-    return c.body(await getAppV2Js(), 200, {
         "Content-Type": "text/javascript; charset=utf-8",
         "Cache-Control": appAssetCacheControl(c, href),
     });

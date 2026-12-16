@@ -13,11 +13,8 @@ import { field } from "./components/v2/field.js";
 import {
     appScriptHref,
     appStylesheetHref,
-    appV2StylesheetHref,
     getAppCss,
     getAppJs,
-    getAppV2Css,
-    getAppV2Js,
 } from "../widgets.js";
 import { ApiCallError, unwrap, webApi } from "./api.js";
 import { loginErrorText, siteLoginNext } from "../view/login.js";
@@ -37,8 +34,6 @@ export async function renderLoginPage(view: LoginPageView): Promise<string> {
     // page and the first app page after it carry the same ?v= hrefs.
     await getAppCss();
     await getAppJs();
-    await getAppV2Css();
-    await getAppV2Js();
     const template = await Bun.file("./public/login.html").text();
     const errorHtml = view.error
         ? `<p class="fd-auth__error" role="alert">${escapeHtml(view.error)}</p>`
@@ -65,7 +60,6 @@ export async function renderLoginPage(view: LoginPageView): Promise<string> {
         .replaceAll("{{CONNECT_HINT}}", () => connectHint)
         .replaceAll("{{INVITE_FIELDS}}", () => inviteFields)
         .replaceAll("{{APP_CSS_HREF}}", () => appStylesheetHref())
-        .replaceAll("{{APP_V2_CSS_HREF}}", () => appV2StylesheetHref())
         .replaceAll("{{APP_JS_HREF}}", () => appScriptHref());
 }
 

@@ -3,6 +3,7 @@ import { test, expect, describe } from "bun:test";
 const SITE_COOKIE = "nm_site";
 import { fakeApi } from "./test-support/fake-api.js";
 import { HANDED_OFF_PATHS } from "./web/api-handoff.js";
+import { APP_JS_SOURCES } from "./widgets.js";
 
 /** An export link token's shape (version, user, expiry, signature); the api verifies it. */
 function exportTokenShape(userId: string, expiresAtMs: number): string {
@@ -164,7 +165,9 @@ describe("runtime surfaces that stay", () => {
         );
         expect(r.headers.get("cache-control")).toBe("no-cache");
         const js = await r.text();
-        expect((js.match(/^\(function \(\) \{/gm) ?? []).length).toBe(5);
+        expect((js.match(/^\(function \(\) \{/gm) ?? []).length).toBe(
+            APP_JS_SOURCES.length,
+        );
         // The entrance is ended here; it is begun by the head script.
         expect(js).toContain('classList.remove("fx-enter")');
         expect(js).not.toContain('classList.add("fx")');
@@ -173,23 +176,26 @@ describe("runtime surfaces that stay", () => {
         expect(js).not.toContain("dialog.modal");
     });
 
-    test("GET /app-v2.css and /app-v2.js serve the new shell's pair", async () => {
-        const css = await app.request("http://x/app-v2.css");
+    test("GET /app.css serves the one stylesheet, base and shell, and the old /app-v2.* paths are gone", async () => {
+        const css = await app.request("http://x/app.css");
         expect(css.status).toBe(200);
-        expect(css.headers.get("content-type") ?? "").toContain("text/css");
-        expect(css.headers.get("cache-control")).toBe("no-cache");
         const cssText = await css.text();
         expect(cssText).not.toContain("/*@include");
+        // Base rules (legacy.css), then the shell's own.
         expect(cssText).toContain("--surface-bg");
         expect(cssText).toContain(".fd-tabs");
-
-        const js = await app.request("http://x/app-v2.js");
-        expect(js.status).toBe(200);
-        expect(js.headers.get("content-type") ?? "").toContain(
-            "text/javascript",
+        expect(cssText).toContain("[hidden]");
+        expect(cssText.indexOf("[hidden]")).toBeLessThan(
+            cssText.indexOf(".fd-tabs"),
         );
-        expect(js.headers.get("cache-control")).toBe("no-cache");
-        expect(await js.text()).toContain("FoodableApp.onLoad");
+        const js = await app.request("http://x/app.js");
+        const jsText = await js.text();
+        expect(jsText).toContain("Turbo");
+        expect(jsText).toContain("FoodableApp.onLoad");
+        expect(jsText).toContain("data-fd-open-sheet");
+        for (const gone of ["/app-v2.css", "/app-v2.js"]) {
+            expect((await app.request(`http://x${gone}`)).status).toBe(404);
+        }
     });
 
     test("GET /app-v2-scanner.js and .wasm serve the lazy decoder chunk", async () => {
@@ -207,24 +213,6 @@ describe("runtime surfaces that stay", () => {
         expect(wasm.headers.get("content-type")).toBe("application/wasm");
         expect(wasm.headers.get("cache-control")).toBe("no-cache");
         expect((await wasm.arrayBuffer()).byteLength).toBeGreaterThan(100_000);
-    });
-
-    test("versioned v2 assets are immutable when the query matches", async () => {
-        // The ?v= hash exists once the bundles are built, as the server does at boot.
-        const { warmAppAssets } = await import("./web/assets.js");
-        await warmAppAssets();
-        const { appV2StylesheetHref, appV2ScriptHref } =
-            await import("./widgets.js");
-        for (const href of [appV2StylesheetHref(), appV2ScriptHref()]) {
-            const ok = await app.request(`http://x${href}`);
-            expect(ok.headers.get("cache-control")).toBe(
-                "public, max-age=31536000, immutable",
-            );
-            const stale = await app.request(
-                `http://x${href.replace(/v=[0-9a-f]+/, "v=stale")}`,
-            );
-            expect(stale.headers.get("cache-control")).toBe("no-cache");
-        }
     });
 
     test("versioned app assets are immutable when the query matches", async () => {

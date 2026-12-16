@@ -13,7 +13,7 @@ import {
     themeColorMeta,
 } from "./shell.js";
 import { THEME_COLOR, THEME_NAV_COLOR } from "@foodable/tokens";
-import { getAppCss, getAppJs, getAppV2Css, getAppV2Js } from "../widgets.js";
+import { getAppCss, getAppJs } from "../widgets.js";
 import { FIXTURE_APP_CHROME_FLAGS } from "../test-support/chrome-flags.js";
 
 // A bare tab page: the shell around one heading, with no tab content.
@@ -67,7 +67,7 @@ test("unset theme follows the system", () => {
 test("a tab page uses the shell and marks its tab active", async () => {
     // The hrefs carry a content hash that exists once the bundles are built,
     // so build them here rather than lean on an earlier test file having done it.
-    await Promise.all([getAppCss(), getAppJs(), getAppV2Css(), getAppV2Js()]);
+    await Promise.all([getAppCss(), getAppJs()]);
     const html = shellPage();
     expect(html).toContain("<h1>Fridge</h1>");
     expect(html).toMatch(
@@ -83,9 +83,6 @@ test("a tab page uses the shell and marks its tab active", async () => {
     );
     expect(html).toMatch(
         /<script src="\/app\.js\?v=[a-f0-9]{12}" defer data-turbo-track="reload"><\/script>/,
-    );
-    expect(html).toMatch(
-        /<link rel="stylesheet" href="\/app-v2\.css\?v=[a-f0-9]{12}" data-turbo-track="reload" \/>/,
     );
     expect(html).toContain(
         '<meta name="turbo-refresh-method" content="morph" />',
@@ -527,7 +524,7 @@ test("one passive pointermove listener sets --mx and --my on the panel", () => {
 
 test("the toast region has one plain rule, with no bottom-nav variant", () => {
     const css = readFileSync(
-        join(import.meta.dir, "../../public/app/app.css"),
+        join(import.meta.dir, "../../public/app/v2/legacy.css"),
         "utf8",
     );
     expect(css).not.toContain("has-bottom-nav");
