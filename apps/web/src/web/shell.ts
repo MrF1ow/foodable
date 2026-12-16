@@ -170,7 +170,8 @@ export function renderAppShell(chrome: AppChrome): string {
 }
 
 /** A bare page with the logo and Log out on top and none of the shell around
- *  it (the share probe). The gates use `renderGatePage`. */
+ *  it. No page serves it now (the tests build shell chrome with it); the gates
+ *  use `renderGatePage`. */
 export function renderBarePage(
     title: string,
     body: string,

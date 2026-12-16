@@ -44,9 +44,7 @@ describe("the sign-in page's words", () => {
     test("a share page comes back to itself; anything else to what it named", () => {
         const share = "/share?url=https%3A%2F%2Fx.test";
         expect(siteLoginNext(share, "/settings")).toBe(share);
-        expect(siteLoginNext("/share/probe?u=1", undefined)).toBe(
-            "/share/probe?u=1",
-        );
+        expect(siteLoginNext("/share/probe?u=1", undefined)).toBeNull();
         expect(siteLoginNext("/settings", " /recipes ")).toBe("/recipes");
         expect(siteLoginNext("/settings", "  ")).toBeNull();
         expect(siteLoginNext("/settings", undefined)).toBeNull();

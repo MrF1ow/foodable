@@ -13,7 +13,6 @@ from foodable_api.core.safe_paths import safe_return_path, safe_share_path
             "/share?url=https%3A%2F%2Fx.test&text=a%0Ab",
             "/share?url=https%3A%2F%2Fx.test&text=a%0Ab",
         ),
-        ("/share/probe?x=1", "/share/probe?x=1"),
         ("/share#frag", "/share"),
     ],
 )
@@ -34,6 +33,8 @@ def test_share_paths_are_kept(path: str, kept: str) -> None:
         "/share\n",
         "/settings",
         "/share/other",
+        "/share/probe",
+        "/share/probe?x=1",
         "/" + "a" * (64 * 1024),
     ],
 )
@@ -52,11 +53,11 @@ def test_the_return_path_falls_back_to_the_root() -> None:
 @pytest.mark.parametrize(
     ("path", "ts_answer"),
     [
-        ("/share/probe#%zz", None),
+        ("/share#%zz", None),
         ("/share#%", None),
         ("/share#%4", None),
         ("/share#/share%20|%zz", None),
-        ("/share/probe#%?", None),
+        ("/share#%?", None),
         ("/share#%C3", None),
         ("/share#%ED%A0%80", None),
         ("/share#%E6%BC%A2", "/share"),
