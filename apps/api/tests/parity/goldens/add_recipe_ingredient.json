@@ -476,6 +476,72 @@
         }
       },
       "rows": {
+        "meal_items": {
+          "updated": [
+            {
+              "changes": {
+                "calories": [
+                  284,
+                  363.5
+                ],
+                "carbs_g": [
+                  57.2,
+                  71.9
+                ],
+                "fat_g": [
+                  1.2,
+                  2.2
+                ],
+                "fiber_g": [
+                  3,
+                  3.8
+                ],
+                "protein_g": [
+                  10.5,
+                  13.2
+                ],
+                "sugar_g": [
+                  2.1,
+                  3.6
+                ]
+              },
+              "key": "{{id:cook_recipe#5/5}}"
+            }
+          ]
+        },
+        "meals": {
+          "updated": [
+            {
+              "changes": {
+                "calories": [
+                  284,
+                  364
+                ],
+                "carbs_g": [
+                  57.2,
+                  71.9
+                ],
+                "fat_g": [
+                  1.2,
+                  2.2
+                ],
+                "fiber_g": [
+                  3,
+                  3.8
+                ],
+                "protein_g": [
+                  10.5,
+                  13.2
+                ],
+                "sugar_g": [
+                  2.1,
+                  3.6
+                ]
+              },
+              "key": "{{id:cook_recipe#5/4}}"
+            }
+          ]
+        },
         "recipe_ingredients": {
           "inserted": [
             {

@@ -24,6 +24,27 @@ from tests.support.argument_kinds import (
 )
 from tests.support.parity_ported import PORTED
 
+# Arguments the api added after the TS server was recorded (pre-logging): the TS
+# tools never had them, so they are held out of the comparison and checked to be there.
+API_ONLY_ARGUMENTS: dict[str, frozenset[str]] = {
+    "delete_meal": frozenset({"scope"}),
+    "log_meal": frozenset({"through"}),
+    "log_recipe_portion": frozenset({"through"}),
+}
+
+# Fields the api caps tighter than the TS server was recorded: a meal's recipe items
+# take at most 999 portions, as a recipe log does. Only that one added cap is
+# allowed; any other difference on the field still fails.
+CAPPED_AT_999: frozenset[str] = frozenset(
+    {"log_meal.items[].portions", "update_meal.items[].portions"}
+)
+
+
+def _only_the_999_cap(line: str) -> bool:
+    where, _, kinds = line.partition(": TS ")
+    ts, _, api = kinds.partition(" != api ")
+    return where in CAPPED_AT_999 and "'le'" not in ts and "'le': 999" in api
+
 
 async def _api_kinds() -> dict[str, dict[str, Any]]:
     mcp = FastMCP("kinds")
@@ -47,7 +68,16 @@ async def test_every_ported_tool_takes_its_arguments_as_the_typescript_tool_does
     for tool in sorted(PORTED):
         fields = ts[tool]
         assert fields is not None, f"{tool} is not registered by the TS app"
-        found.extend(f"{tool}.{line}" for line in differences(fields, api[tool]))
+        added = API_ONLY_ARGUMENTS.get(tool, frozenset())
+        assert added <= api[tool].keys(), (
+            f"{tool} lost {sorted(added - api[tool].keys())}"
+        )
+        kept = {k: v for k, v in api[tool].items() if k not in added}
+        found.extend(
+            f"{tool}.{line}"
+            for line in differences(fields, kept)
+            if not _only_the_999_cap(f"{tool}.{line}")
+        )
     assert found == [], "\n".join(found)
 
 

@@ -214,14 +214,18 @@ const MACROS: RecipeMacros = {
     incomplete: false,
 };
 
-const PLAN = {
+const LOG = {
     recipeId: "r1",
     recipeName: "Pancakes",
-    yieldPortions: 4,
     today: "2026-11-12",
     date: "2026-11-12",
-    slot: "dinner",
-    servings: 4,
+    through: "",
+    slot: "dinner" as const,
+    people: [
+        { memberId: "u1", name: "Alice", portions: 1, checked: true },
+        { memberId: "u2", name: "Bob", portions: 2, checked: true },
+    ],
+    submitKey: "k9",
 };
 
 const COOK = {
@@ -237,7 +241,9 @@ const COOK = {
         unmeasured: [],
     },
     slot: "dinner" as const,
-    viewerName: "Alice",
+    people: [
+        { memberId: "u-alice", name: "Alice", portions: 1, checked: true },
+    ],
     submitKey: "k1",
 };
 
@@ -279,20 +285,16 @@ function first(html: string, pattern: RegExp): string {
 }
 
 describe("renderRecipeDetailBody", () => {
-    test("Plan and Cook sit in the bar, Cook last, and open their sheets", () => {
+    test("Cook sits in the bar and opens its sheet", () => {
         const html = renderRecipeDetailBody({
             ...viewBase,
             cook: COOK,
-            plan: PLAN,
         });
         const bar = first(
             html,
             /<div class="fd-recipe-bar" id="fd-recipe-cook-heading">[\s\S]*?<\/div>/,
         );
-        const plan = bar.indexOf('commandfor="fd-recipe-plan-sheet"');
-        const cook = bar.indexOf('commandfor="fd-recipe-cook-sheet"');
-        expect(plan).toBeGreaterThan(-1);
-        expect(cook).toBeGreaterThan(plan);
+        expect(bar).toContain('commandfor="fd-recipe-cook-sheet"');
         expect(bar).not.toContain("Share");
         expect(html).toContain('id="fd-recipe-cook-sheet"');
         expect(html).toContain('action="/recipes/r1/cook/confirm"');
@@ -300,6 +302,86 @@ describe("renderRecipeDetailBody", () => {
         expect(html).toContain('id="fd-recipe-method-heading"');
         expect(html).toContain(">Steps</h2>");
         expect(html).toContain("fd-dot--protein");
+    });
+
+    test("Log sits before Cook and opens the Log sheet, which posts to the recipe's log", () => {
+        const html = renderRecipeDetailBody({
+            ...viewBase,
+            cook: COOK,
+            log: LOG,
+        });
+        const bar = first(
+            html,
+            /<div class="fd-recipe-bar" id="fd-recipe-cook-heading">[\s\S]*?<\/div>/,
+        );
+        const log = bar.indexOf('commandfor="fd-recipe-log-sheet"');
+        const cook = bar.indexOf('commandfor="fd-recipe-cook-sheet"');
+        expect(log).toBeGreaterThan(-1);
+        expect(cook).toBeGreaterThan(log);
+        expect(html).toContain('id="fd-recipe-log-sheet"');
+        expect(html).toContain('action="/recipes/r1/log"');
+    });
+
+    test("a page without a Log sheet has no Log button", () => {
+        const html = renderRecipeDetailBody({
+            ...viewBase,
+            cook: COOK,
+        });
+        expect(html).not.toContain("fd-recipe-log-sheet");
+    });
+
+    test("what a Log just wrote is a line with the days and, when foods are lacking, Add to groceries", () => {
+        const some = renderRecipeDetailBody({
+            ...viewBase,
+            cook: COOK,
+            log: LOG,
+            logged: {
+                from: "2026-11-12",
+                to: "2026-11-14",
+                missing: [{ foodId: "f-rice" }, { foodId: "f-oats" }],
+            },
+        });
+        const line = first(
+            some,
+            /<div class="fd-recipe-caption fd-recipe-logged"[\s\S]*?<\/form><\/div>/,
+        );
+        expect(line).toContain("Logged ·");
+        expect(line).toContain("2 missing");
+        expect(line).toContain("Add to groceries");
+        expect(line).toContain('action="/recipes/r1/log/add-missing"');
+        expect(line).toContain('name="from" value="2026-11-12"');
+        expect(line).toContain('name="to" value="2026-11-14"');
+        expect(line).toContain('name="food_ids[]" value="f-rice"');
+        expect(line).toContain('name="food_ids[]" value="f-oats"');
+        const none = renderRecipeDetailBody({
+            ...viewBase,
+            cook: COOK,
+            log: LOG,
+            logged: { from: "2026-11-12", to: "2026-11-12", missing: [] },
+        });
+        expect(none).toContain("Logged ·");
+        expect(none).not.toContain("/log/add-missing");
+        expect(
+            renderRecipeDetailBody({
+                ...viewBase,
+                cook: COOK,
+                log: LOG,
+            }),
+        ).not.toContain("Logged ·");
+    });
+
+    test("a refused Log re-opens its sheet with the api's words and no page banner", () => {
+        const html = renderRecipeDetailBody({
+            ...viewBase,
+            cook: COOK,
+            log: { ...LOG, open: true, error: "Pick a day." },
+        });
+        const sheet = first(
+            html,
+            /<dialog[^>]*fd-recipe-log-sheet[\s\S]*?<\/dialog>/,
+        );
+        expect(sheet).toContain("data-sheet-open-on-load");
+        expect(sheet).toContain("Pick a day.");
     });
 
     test("the Detail bar goes back to Recipes, and a page with nothing else to offer has no empty menu", () => {
@@ -377,7 +459,7 @@ describe("renderRecipeDetailBody", () => {
     });
 
     test("without a cook view there is no Cook button or sheet", () => {
-        const html = renderRecipeDetailBody({ ...viewBase, plan: PLAN });
+        const html = renderRecipeDetailBody({ ...viewBase });
         expect(html).not.toContain("fd-recipe-cook-sheet");
         expect(html).not.toContain(">Cook<");
     });
@@ -398,56 +480,6 @@ describe("renderRecipeDetailBody", () => {
         );
         expect(unstar).toContain('name="on" value="0"');
         expect(unstar).toContain("Remove from favourites");
-    });
-
-    test("a recipe with no upcoming plan shows no Planned line", () => {
-        const html = renderRecipeDetailBody({ ...viewBase });
-        expect(html).not.toContain("fd-recipe-planned");
-        expect(html).not.toContain("Planned");
-        expect(
-            renderRecipeDetailBody({ ...viewBase, planned: [] }),
-        ).not.toContain("fd-recipe-planned");
-    });
-
-    test("one upcoming plan reads Planned · day · meal under the title", () => {
-        const html = renderRecipeDetailBody({
-            ...viewBase,
-            planned: [{ date: "2026-11-26", slot: "dinner" }],
-        });
-        expect(html).toContain("Planned · Thu 26 Nov · dinner");
-        expect(html.indexOf("fd-recipe-planned")).toBeGreaterThan(
-            html.indexOf("fd-page-header__title"),
-        );
-        expect(html.indexOf("fd-recipe-planned")).toBeLessThan(
-            html.indexOf("fd-page-layout__columns"),
-        );
-    });
-
-    test("two upcoming plans are listed compactly in order", () => {
-        const html = renderRecipeDetailBody({
-            ...viewBase,
-            planned: [
-                { date: "2026-11-26", slot: "dinner" },
-                { date: "2026-11-28", slot: "lunch" },
-            ],
-        });
-        expect(html).toContain(
-            "Planned · Thu 26 Nov · dinner, Sat 28 Nov · lunch",
-        );
-    });
-
-    test("more than four plans show the first four and a count", () => {
-        const html = renderRecipeDetailBody({
-            ...viewBase,
-            planned: ["01", "02", "03", "04", "05", "06"].map((d) => ({
-                date: `2026-12-${d}`,
-                slot: "dinner" as const,
-            })),
-        });
-        expect(html).toContain("Tue 1 Dec · dinner");
-        expect(html).toContain("Fri 4 Dec · dinner");
-        expect(html).not.toContain("Sat 5 Dec");
-        expect(html).toContain("+2 more");
     });
 
     test("the title carries the servings, time and source, and no portions-for-you line", () => {
@@ -656,14 +688,14 @@ describe("a draft's page", () => {
     };
     const draftRecipe: Recipe = { ...RECIPE, verification: "unverified" };
 
-    test("the draft bar is Save and how many things are left, in place of Plan and Cook", () => {
+    test("the draft bar is Save and how many things are left, in place of Log and Cook", () => {
         const html = renderRecipeDetailBody({
             ...viewBase,
             recipe: draftRecipe,
             draft,
             // A draft never gets these, even when the loader passes them.
             cook: COOK,
-            plan: PLAN,
+            log: LOG,
             share: {},
         });
         const bar = first(
@@ -674,9 +706,9 @@ describe("a draft's page", () => {
         expect(bar).toContain(">Save<");
         expect(bar).toContain("2 things to fix");
         expect(html).not.toContain("fd-recipe-cook-sheet");
-        expect(html).not.toContain("fd-recipe-plan-sheet");
+        expect(html).not.toContain("fd-recipe-log-sheet");
         expect(html).not.toContain("fd-recipe-share-sheet");
-        expect(html).not.toContain(">Plan<");
+        expect(html).not.toContain(">Log<");
         expect(html).not.toContain(">Cook<");
         expect(html).not.toContain("Add to list");
         expect(html).not.toContain("Share");
@@ -784,7 +816,6 @@ describe("a draft's page", () => {
         const saved = renderRecipeDetailBody({
             ...viewBase,
             cook: COOK,
-            plan: PLAN,
         });
         expect(saved).not.toContain("fd-recipe-leave-sheet");
         expect(saved).not.toContain("Discard this recipe?");
@@ -845,7 +876,6 @@ describe("a draft's page", () => {
                 ...viewBase,
                 recipe: { ...RECIPE, verification: "verified" },
                 cook: COOK,
-                plan: PLAN,
                 share: {},
             }),
         ];
@@ -858,7 +888,6 @@ describe("a draft's page", () => {
         const html = renderRecipeDetailBody({
             ...viewBase,
             cook: COOK,
-            plan: PLAN,
         });
         expect(html).not.toContain("fd-recipe-draft");
         expect(html).not.toContain("/save");
@@ -1171,7 +1200,6 @@ describe("the whose-version pull-down", () => {
         const html = renderRecipeDetailBody({
             ...viewBase,
             cook: { ...COOK, version: "u-mia" },
-            plan: PLAN,
         });
         expect(html).toContain(
             'data-fd-cook-preview-url="/recipes/r1/cook/preview/u-mia"',
@@ -1182,7 +1210,6 @@ describe("the whose-version pull-down", () => {
         const base = renderRecipeDetailBody({
             ...viewBase,
             cook: COOK,
-            plan: PLAN,
         });
         expect(base).toContain(
             'data-fd-cook-preview-url="/recipes/r1/cook/preview"',

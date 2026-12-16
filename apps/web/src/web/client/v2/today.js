@@ -1,4 +1,4 @@
-// Today: week-strip swipe, a meal or plan row → its sheet, live edit macros.
+// Today: week-strip swipe, a meal row → its sheet, live edit macros.
 const MQ_REDUCED = "(prefers-reduced-motion: reduce)";
 const WEEK_SWIPE_SLOP = 12;
 const WEEK_SWIPE_MIN = 48;

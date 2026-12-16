@@ -86,7 +86,7 @@ async def log_meal(args: LogMealArgs) -> object:
         user_id = await ctx.write_user_id(args.user_id, args.target_member)
         display = await service.display_for(ctx.actor)
         iso, note = await profile.resolve_write_timestamp(
-            ctx.actor, user_id, args.logged_at
+            ctx.actor, user_id, args.logged_at, allow_future=True
         )
         write = service.MealWrite(
             description=args.description,
@@ -104,6 +104,7 @@ async def log_meal(args: LogMealArgs) -> object:
                 _specs(args.items) if args.items else None,
                 ctx.caller_household_id,
                 args.on_similar or "ask",
+                through=args.through,
             )
         except foods.SimilarFoodsError as error:
             progress = await service.meal_progress(
@@ -134,6 +135,7 @@ async def log_meal(args: LogMealArgs) -> object:
             f"{header}\n{service.format_meal(meal, display.alcohol)}{progress.section}"
             f"{_alcohol_note(meal, display.alcohol)}"
             f"{service.missing_nutrient_note(meal)}{note}{extra}"
+            f"{service.range_note(logged)}"
         )
         return _text(text, progress.structured)
 
@@ -147,7 +149,7 @@ async def update_meal(args: UpdateMealArgs) -> object:
         user_id = await ctx.write_user_id(args.user_id, args.target_member)
         display = await service.display_for(ctx.actor)
         iso, note = await profile.resolve_write_timestamp(
-            ctx.actor, user_id, args.logged_at
+            ctx.actor, user_id, args.logged_at, allow_future=True
         )
         given = {
             k: getattr(args, k)
@@ -189,7 +191,9 @@ async def delete_meal(args: DeleteMealArgs) -> object:
 
     async def handle() -> object:
         user_id = await ctx.write_user_id(args.user_id, args.target_member)
-        return await service.delete_meal_as_agent(ctx.caller, user_id, args.id)
+        return await service.delete_meal_as_agent(
+            ctx.caller, user_id, args.id, args.scope or "one"
+        )
 
     return await ctx.analytics("delete_meal", handle, outcome=destructive_outcome)
 

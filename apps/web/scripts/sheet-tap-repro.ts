@@ -1,6 +1,6 @@
 /**
  * Real-engine check that tapping the dimmed page behind a sheet closes it.
- * Drives the assembled /app-v2.css and /app-v2.js (the real files, no fakes)
+ * Drives the assembled /app.css and /app.js (the real files, no fakes)
  * in Playwright WebKit with touch (iOS Safari's engine) and in Chromium with a
  * mouse (phone width, and a 1280px desktop panel; CHROME_BIN overrides
  * /usr/bin/chromium). Not a production route and not part of `bun run test`'s default run;
@@ -26,7 +26,7 @@ import {
     sheetSection,
     sheetTrigger,
 } from "../src/web/components/v2/sheet.js";
-import { getAppV2Css, getAppV2Js } from "../src/widgets.js";
+import { getAppCss, getAppJs } from "../src/widgets.js";
 
 export function findPlaywrightCore(): string | null {
     const env = process.env.PLAYWRIGHT_CORE;
@@ -67,7 +67,7 @@ export function fixturePage(): string {
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sheet tap</title>
-<link rel="stylesheet" href="/app-v2.css">
+<link rel="stylesheet" href="/app.css">
 </head><body style="margin:0;padding:24px">
 <h1>Today</h1>
 ${sheetTrigger({ target: CLEAR_ID, label: "Open" })}
@@ -102,7 +102,7 @@ ${sheet({
     },
 })}
 <script>window.FoodableApp = window.FoodableApp || { onLoad(fn) { fn(document); document.addEventListener("turbo:load", () => fn(document)); } };</script>
-<script src="/app-v2.js"></script>
+<script src="/app.js"></script>
 </body></html>`;
 }
 
@@ -119,16 +119,15 @@ type Variant = {
 async function run(v: Variant, core: string) {
     const { kind, touch } = v;
     const pw = await import(join(core, "index.js"));
-    const css = await getAppV2Css();
-    const js = await getAppV2Js();
+    const css = await getAppCss();
+    const js = await getAppJs();
     const server = Bun.serve({
         port: Number(process.env.REPRO_PORT ?? 0),
         fetch(req) {
             const p = new URL(req.url).pathname;
             const h = (t: string) => ({ headers: { "content-type": t } });
-            if (p === "/app-v2.css") return new Response(css, h("text/css"));
-            if (p === "/app-v2.js")
-                return new Response(js, h("text/javascript"));
+            if (p === "/app.css") return new Response(css, h("text/css"));
+            if (p === "/app.js") return new Response(js, h("text/javascript"));
             if (/^\/fonts\//.test(p)) {
                 const f = Bun.file(`./public${p}`);
                 return new Response(f);

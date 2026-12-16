@@ -37,7 +37,6 @@
           "ui://widget/v2/restock-nudge.html",
           "ui://widget/v2/trends.html",
           "ui://widget/v2/use-soon.html",
-          "ui://widget/v2/week-plan.html",
           "ui://widget/v2/weight-trends.html"
         ]
       }
@@ -159,7 +158,6 @@
           "ui://widget/v2/restock-nudge.html",
           "ui://widget/v2/trends.html",
           "ui://widget/v2/use-soon.html",
-          "ui://widget/v2/week-plan.html",
           "ui://widget/v2/weight-trends.html"
         ]
       }

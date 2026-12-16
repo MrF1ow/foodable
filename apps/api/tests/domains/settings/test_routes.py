@@ -59,7 +59,6 @@ async def test_every_kind_reads_its_default_until_the_person_chooses(
         ("running_low", "Running low", True, True),
         ("weigh_in_due", "Weigh-in due", True, True),
         ("recipe_changes", "Recipe changes by others", False, True),
-        ("week_plan_changes", "Week plan changes", False, True),
         ("new_usuals", "New usual products", False, True),
     ]
 

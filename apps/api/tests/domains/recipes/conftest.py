@@ -188,26 +188,6 @@ async def api_step(step: dict[str, Any]) -> str:
                     amount=step["amount"],
                     unit=step["unit"],
                 )
-            case "plan":
-                r = await _named(db, step["recipe"])
-                await service.plan_recipe(
-                    service.PlanStore(db),
-                    household_id=h,
-                    recipe_id=r.id,
-                    recipe_name=r.name,
-                    recipe_is_draft=False,
-                    recipe_yield=r.yield_portions,
-                    day=step["date"],
-                    slot=step["slot"],
-                    servings=step.get("servings"),
-                    repeat=step.get("repeat"),
-                    days=None,
-                    member_ids=[],
-                    member_portions=None,
-                    today=step["today"],
-                    created_by=OWNER_ID,
-                    transaction=service.plan_transaction(db, "plan-recipe", h),
-                )
             case "import":
                 await service.import_recipe_from_text(
                     OWNER,
@@ -257,10 +237,6 @@ def recipe_rows(url: str) -> dict[str, list[tuple[Any, ...]]]:
         "join public.recipes r on r.id = o.recipe_id "
         "left join public.recipe_ingredients i on i.id = o.ingredient_id "
         "where o.household_id = %(h)s order by 1, 2, 3",
-        "plans": "select r.name, p.date::text, p.slot, p.servings::float8, "
-        "p.member_ids::text[], p.created_by::text from public.recipe_plans p "
-        "join public.recipes r on r.id = p.recipe_id "
-        "where p.household_id = %(h)s order by 2, 3, 1",
         "imports": "select r.name, m.source_kind, m.source_url, m.source_text "
         "from public.recipe_imports m join public.recipes r on r.id = m.recipe_id "
         "where m.household_id = %(h)s order by 1",

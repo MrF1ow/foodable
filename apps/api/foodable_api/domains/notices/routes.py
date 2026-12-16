@@ -188,7 +188,7 @@ async def dismiss_mark(
 @router.post(
     "/notices/{code}/act",
     operation_id="notices_act_notice",
-    summary="Run an open notice's one-tap action (running low, missing for the plan)",
+    summary="Run an open notice's one-tap action (running low, missing for the recipe meals)",
     responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
 )
 async def act_notice(

@@ -1,9 +1,9 @@
 """Where a sign-in may send the browser afterwards (``isSafeShareReturnPath``).
 
-A port of ``apps/server/src/domain/share.ts``: only a same-origin ``/share`` or
-``/share/probe`` path, with its query percent-encoded as ``URL.search`` spells it,
-up to 64 KiB, with no control characters, no backslash, no ``//`` and no dot
-segment (raw or percent-encoded). Anything else returns to ``/``, so a login link
+A port of ``apps/server/src/domain/share.ts``: only a same-origin ``/share`` path,
+with its query percent-encoded as ``URL.search`` spells it, up to 64 KiB, with no
+control characters, no backslash, no ``//`` and no dot segment (raw or
+percent-encoded). Anything else returns to ``/``, so a login link
 can never become an open redirect.
 """
 
@@ -14,7 +14,7 @@ from foodable_api.core.js_text import js_trim
 
 SHARE_RETURN_PATH_MAX = 64 * 1024
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_ALLOWED = frozenset({"/share", "/share/probe"})
+_ALLOWED = frozenset({"/share"})
 # WHATWG URL's special-query percent-encode set leaves these printable ASCII
 # characters as they are; it encodes space, '"', "#", "<", ">", "'" and anything
 # outside ASCII as UTF-8, and keeps an existing "%XX" untouched.

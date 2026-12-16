@@ -310,11 +310,43 @@ def js_string(text: str) -> str:
     return json_stringify(text)
 
 
+FUTURE_MEAL_DAYS = 365
+"""How far ahead a meal may be logged: the person's today plus this many days."""
+
+
+def _date_key(date: str) -> tuple[int, int, int]:
+    y, m, d = (int(p) for p in date.split("-"))
+    return y, m, d
+
+
+def shift_date(date: str, days: int) -> str:
+    """``YYYY-MM-DD`` moved by whole days (``shiftLocalDate``'s arithmetic)."""
+    y, m, d = _date_key(date)
+    return js_date.iso_string(js_date.utc(y, m - 1, d) + days * js_date.MS_PER_DAY)[:10]
+
+
+def beyond_future_meal_limit(parsed: ParsedLoggedAt, tz: str, now_ms: float) -> bool:
+    """Whether a placed ``logged_at`` falls on a local calendar day after the last
+    one a meal may be logged on (the person's today plus ``FUTURE_MEAL_DAYS``): the
+    one rule behind meal writes and bulk import."""
+    local = parsed.local_date or date_in_tz(parsed.instant, tz)
+    last = shift_date(date_in_tz(now_ms, tz), FUTURE_MEAL_DAYS)
+    return _date_key(local) > _date_key(last)
+
+
 def resolve_write_logged_at(
-    raw: str, tz: str, now_ms: int, tolerance_ms: int = 5 * 60 * 1000
+    raw: str,
+    tz: str,
+    now_ms: int,
+    tolerance_ms: int = 5 * 60 * 1000,
+    *,
+    allow_future: bool = False,
 ) -> ParsedLoggedAt:
     """``logged_at`` for a manual write: placed, and not in the future (a bare date
-    may be today; a time may run up to five minutes ahead of the clock)."""
+    may be today; a time may run up to five minutes ahead of the clock). A meal
+    write passes ``allow_future``: any past day, and any future day up to
+    ``FUTURE_MEAL_DAYS`` after the person's today, by local calendar day; water and
+    weight never do."""
     parsed = parse_logged_at(raw, tz)
     if isinstance(parsed, str):
         raise LoggedAtError(
@@ -322,6 +354,14 @@ def resolve_write_logged_at(
             f"{logged_at_failure_reason(parsed, tz)}. {LOGGED_AT_FIX}",
             False,
         )
+    if allow_future:
+        if beyond_future_meal_limit(parsed, tz, now_ms):
+            raise LoggedAtError(
+                f"logged_at is more than a year ahead ({raw}). Meals can be logged "
+                "up to a year ahead.",
+                parsed.used_profile_timezone,
+            )
+        return parsed
     if parsed.from_bare_date and parsed.local_date is not None:
         future = parsed.local_date > date_in_tz(now_ms, tz)
     else:
@@ -333,6 +373,65 @@ def resolve_write_logged_at(
             parsed.used_profile_timezone,
         )
     return parsed
+
+
+MEAL_RANGE_MAX_DAYS = 62
+"""The most days one log with a Through day may cover, both ends counted."""
+
+_THROUGH_DATE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
+
+
+@dataclass(frozen=True, slots=True)
+class RangeDay:
+    day: str
+    """The local calendar day, ``YYYY-MM-DD``."""
+    logged_at: str
+    """When that day's copy is logged, as an ISO instant."""
+
+
+def range_days(first_ms: float, through: str, tz: str, today: str) -> list[RangeDay]:
+    """The days of a log that starts at ``first_ms`` and runs through the local day
+    ``through``, both ends included, each at the first day's local wall-clock time
+    (a time a daylight-saving change skips moves forward to the next valid one, an
+    ambiguous one takes the first). ``today`` is the person's local today.
+
+    Refused as invalid input, naming ``through``, when it is not a ``YYYY-MM-DD``
+    date, is before the first day, is more than ``FUTURE_MEAL_DAYS`` after
+    ``today`` or leaves more than ``MEAL_RANGE_MAX_DAYS`` days."""
+    text = js_trim(through)
+    parts = _THROUGH_DATE.fullmatch(text)
+    if parts is None or not _real_calendar_date(*_date_key(text)):
+        raise ApiError(Code.invalid_input, "through must be a date (YYYY-MM-DD).")
+    first = date_in_tz(first_ms, tz)
+    if _date_key(text) < _date_key(first):
+        raise ApiError(
+            Code.invalid_input, f"through must not be before the day ({first})."
+        )
+    if _date_key(text) > _date_key(shift_date(today, FUTURE_MEAL_DAYS)):
+        raise ApiError(
+            Code.invalid_input,
+            f"through is more than a year ahead ({text}). Meals can be logged up "
+            "to a year ahead.",
+        )
+    y, mo, d = _date_key(first)
+    ty, tmo, td = _date_key(text)
+    span = (
+        js_date.utc(ty, tmo - 1, td) - js_date.utc(y, mo - 1, d)
+    ) / js_date.MS_PER_DAY + 1
+    if span > MEAL_RANGE_MAX_DAYS:
+        raise ApiError(
+            Code.invalid_input,
+            f"through must be within {MEAL_RANGE_MAX_DAYS} days of the day "
+            f"({first} to {text} is {int(span)} days).",
+        )
+    _, _, _, hour, minute, second = tz_names.wall_fields(first_ms, tz)
+    days = [RangeDay(first, js_iso(first_ms))]
+    for step in range(1, int(span)):
+        day = shift_date(first, step)
+        dy, dm, dd = _date_key(day)
+        placed = zoned_wall_clock_to_utc(dy, dm, dd, hour, minute, second, tz)
+        days.append(RangeDay(day, js_iso(placed.instant)))
+    return days
 
 
 NO_TIMEZONE_NOTE = (
@@ -349,16 +448,19 @@ def _unset_tz_note(value: str) -> str:
 
 
 async def resolve_write_timestamp(
-    actor: Actor, user_id: str, raw: str | None
+    actor: Actor, user_id: str, raw: str | None, *, allow_future: bool = False
 ) -> tuple[str | None, str]:
     """``(iso, note)`` for a write's ``logged_at``: the ISO instant (``None`` when
     omitted: the writer stamps now), and a note for the tool's text when the
-    person has no timezone."""
+    person has no timezone. ``allow_future`` is the meal writes' (see
+    ``resolve_write_logged_at``)."""
     tz = timezone_of(await get_profile(actor, user_id))
     if raw is None:
         return None, NO_TIMEZONE_NOTE if tz is None else ""
     try:
-        resolved = resolve_write_logged_at(raw, tz or "UTC", clock.now_ms())
+        resolved = resolve_write_logged_at(
+            raw, tz or "UTC", clock.now_ms(), allow_future=allow_future
+        )
     except LoggedAtError as error:
         if error.used_profile_timezone and tz is None:
             raise ApiError(

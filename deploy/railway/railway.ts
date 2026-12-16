@@ -30,7 +30,8 @@
 //
 //   api    DATABASE_URL (the Postgres service's private URL), DATABASE_APP_URL,
 //          OAUTH_CLIENT_ID, OAUTH_CLIENT_SECRET, SESSION_SECRET, PUBLIC_ORIGIN,
-//          ALLOWED_REDIRECT_URIS, OFF_USER_AGENT, CLIENT_IP_SOURCE=x-real-ip,
+//          ALLOWED_REDIRECT_URIS, OFF_USER_AGENT, OFF_REGION (us, europe or
+//          all; unset means us), CLIENT_IP_SOURCE=x-real-ip,
 //          FOODABLE_SIGNUP_POLICY (optional), ALLOWED_ORIGINS (optional),
 //          CLOUDFLARE_ORIGIN_SECRET (when Cloudflare fronts the domain)
 //   web    API_URL=http://api.railway.internal:8080, PUBLIC_ORIGIN,

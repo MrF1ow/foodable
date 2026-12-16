@@ -9,7 +9,6 @@ type FlagDef = { kind: FlagKind; fallback: boolean };
 
 /** The flag registry's names and fallbacks; the api's registry is the source. */
 export const FLAGS = {
-    "off-lookups": { kind: "kill-switch", fallback: true },
     "recipe-link-reader": { kind: "kill-switch", fallback: true },
     "barcode-camera": { kind: "kill-switch", fallback: true },
     "restock-runner": { kind: "kill-switch", fallback: true },

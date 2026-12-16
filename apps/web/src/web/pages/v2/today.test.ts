@@ -15,16 +15,15 @@ import {
 } from "../../components/v2/test-helpers.js";
 import type { Notice } from "../../../view/lib/notices.js";
 import {
+    cookedItHref,
     buildPreviewTodayPageData,
     buildPreviewTodayView,
-    buildPreviewTodayViewWithSuggestions,
-    buildPreviewTodayViewWithYesterdayHint,
+    buildPreviewTodayViewWithEmptyDinner,
     parseTodayDateParam,
     renderTodayBody,
     renderTodayV2Page,
     todayHref,
 } from "./today.js";
-import { buildWeekPlanView } from "./recipes-plan.js";
 
 describe("parseTodayDateParam", () => {
     test("a year outside 1970-2999 falls back to today", () => {
@@ -192,13 +191,6 @@ describe("renderTodayV2Page", () => {
                     },
                 ] as Notice[],
             },
-            plan: buildWeekPlanView({
-                today,
-                plans: [],
-                recipes: [],
-                stock: [],
-                foodsById: new Map(),
-            }),
         };
         const body = String(renderTodayBody(withNotices));
         for (const gone of [
@@ -388,6 +380,20 @@ describe("renderTodayV2Page", () => {
         expect(html).not.toContain("Eaten");
     });
 
+    test("a day 30 days ahead shows its meals, ring and header with no plan", () => {
+        const view = buildPreviewTodayView(today);
+        view.date = "2027-01-11";
+        const html = String(renderTodayBody({ ...data, view }));
+        expect(html).toContain("Monday");
+        expect(html).toContain("11 January");
+        expect(html).toContain("fd-calorie-gauge__figure");
+        expect(html).toContain("Chicken bowl");
+        expect(html).toContain('data-fd-meal-id="m3"');
+        // Its meal actions come back to that day.
+        expect(html).toContain('name="return_to" value="/?date=2027-01-11"');
+        expect(html).not.toMatch(/fd-plan|This week|Plan missing/);
+    });
+
     test("with no calorie goal and meals logged the gauge still states the day's total", () => {
         const view = buildPreviewTodayView(today);
         view.goals = null;
@@ -503,6 +509,94 @@ describe("a meal row", () => {
         expect(r).toContain('name="return_to" value="/?date=2026-11-10"');
     });
 
+    test("a meal that holds a recipe adds Cooked it, to the recipe's cook sheet for that day and meal with logging off", () => {
+        const withRecipe = buildPreviewTodayPageData(chrome, today);
+        const meal = withRecipe.view.editMeals.find((m) => m.id === "m3")!;
+        meal.items![0]!.recipe_id = "r-bowl";
+        const r = String(renderTodayBody(withRecipe)).match(
+            /<li data-fd-meal-id="m3"[^>]*>[\s\S]*?<\/li>/,
+        )![0];
+        const items = [
+            ...r.matchAll(
+                /role="menuitem"[^>]*>[\s\S]*?fd-menu__label">([^<]+)</g,
+            ),
+        ].map((m) => m[1]);
+        expect(items.slice(0, 4)).toEqual([
+            "Again",
+            "Cooked it",
+            "Edit",
+            "Delete",
+        ]);
+        // The meal's own id rides in the address, so the cook counts that meal.
+        expect(r).toContain(
+            `href="/recipes/r-bowl?cook=1&amp;meal_date=${withRecipe.view.date}&amp;meal_type=lunch&amp;log=0&amp;meal_id=m3"`,
+        );
+        expect(cookedItHref("r-bowl", "2026-11-10", "lunch", "m3")).toBe(
+            "/recipes/r-bowl?cook=1&meal_date=2026-11-10&meal_type=lunch&log=0&meal_id=m3",
+        );
+    });
+
+    test("a meal with no recipe, or on a peer's page, has no Cooked it", () => {
+        expect(row("m3")).not.toContain("Cooked it");
+        const peer = buildPreviewTodayPageData(peerChrome, today);
+        peer.view.editMeals.find((m) => m.id === "m3")!.items![0]!.recipe_id =
+            "r-bowl";
+        expect(String(renderTodayBody(peer))).not.toContain("Cooked it");
+    });
+
+    test("a meal with later days in its range adds Delete this and later, posting scope=following", () => {
+        const batch = buildPreviewTodayPageData(chrome, today);
+        batch.view.meals
+            .flatMap((g) => g.rows)
+            .find((r) => r.mealId === "m3")!.laterInBatch = 2;
+        const r = String(renderTodayBody(batch)).match(
+            /<li data-fd-meal-id="m3"[^>]*>[\s\S]*?<\/li>/,
+        )![0];
+        // The menu's own items: a destructive one arms in place, its Cancel and
+        // confirming verb sit in a row that stays hidden until then.
+        const armed = r.replace(
+            /<div class="fd-menu__confirm-row"[\s\S]*?<\/form><\/div>/g,
+            "",
+        );
+        const items = [
+            ...armed.matchAll(
+                /role="menuitem"[^>]*>[\s\S]*?fd-menu__label">([^<]+)</g,
+            ),
+        ].map((m) => m[1]);
+        expect(items).toEqual([
+            "Again",
+            "Edit",
+            "Delete",
+            "Delete this and later",
+        ]);
+        // It confirms in place, names the meals it removes, and posts the scope.
+        expect(r).toContain('aria-label="Confirm Delete 3 meals"');
+        expect(r).toMatch(
+            /action="\/meals\/m3\/delete"[^]*?name="scope" value="following"/,
+        );
+        // The plain Delete and the swipe still remove this meal alone.
+        expect(r.match(/name="scope"/g)).toHaveLength(1);
+    });
+
+    test("a meal with no later days in its range has no Delete this and later", () => {
+        const single = buildPreviewTodayPageData(chrome, today);
+        const r = String(renderTodayBody(single)).match(
+            /<li data-fd-meal-id="m3"[^>]*>[\s\S]*?<\/li>/,
+        )![0];
+        const armed = r.replace(
+            /<div class="fd-menu__confirm-row"[\s\S]*?<\/form><\/div>/g,
+            "",
+        );
+        const items = [
+            ...armed.matchAll(
+                /role="menuitem"[^>]*>[\s\S]*?fd-menu__label">([^<]+)</g,
+            ),
+        ].map((m) => m[1]);
+        expect(items).toEqual(["Again", "Edit", "Delete"]);
+        expect(r).not.toContain("Delete this and later");
+        expect(r).not.toContain('name="scope"');
+    });
+
     test("a peer's row is plain: no menu, no swipe, no sheet", () => {
         const peer = buildPreviewTodayPageData(peerChrome, today);
         const body = String(renderTodayBody(peer));
@@ -521,175 +615,51 @@ describe("a meal row", () => {
     });
 });
 
-describe("copy yesterday", () => {
+describe("an empty meal slot", () => {
     const data = buildPreviewTodayPageData(chrome, today);
+    const emptyDinner = buildPreviewTodayViewWithEmptyDinner(today);
 
-    test("an empty slot shows a Same as yesterday row when hinted", () => {
-        const hinted = buildPreviewTodayViewWithYesterdayHint(today);
-        const html = String(renderTodayBody({ ...data, view: hinted }));
-        expect(html).toContain("fd-today-yesterday");
-        expect(html).toContain("Same as yesterday");
-        expect(html).toContain("Eggs &amp; toast · 432 kcal");
-        expect(html).toContain('action="/log/copy-yesterday"');
-        expect(html).toContain('name="slot" value="dinner"');
-        expect(html).toContain('aria-label="Copy yesterday\'s dinner"');
-    });
-
-    test("the hint replaces Nothing yet in its slot", () => {
-        const hinted = buildPreviewTodayViewWithYesterdayHint(today);
-        const html = String(renderTodayBody({ ...data, view: hinted }));
+    test("reads Nothing yet with a plus to log into it, and offers nothing to put back", () => {
+        const html = String(renderTodayBody({ ...data, view: emptyDinner }));
         const dinner = html.slice(
             html.indexOf('aria-label="Dinner"'),
             html.indexOf('aria-label="Snacks"'),
         );
-        expect(dinner).toContain("fd-today-yesterday");
-        expect(dinner).not.toContain("Nothing yet");
+        expect(dinner).toContain("Nothing yet");
+        expect(dinner).toContain('aria-label="Log dinner"');
+        for (const gone of ["Same as yesterday", "copy-yesterday"]) {
+            expect(html).not.toContain(gone);
+        }
     });
 
-    test("is hidden in a read-only peer view", () => {
-        const hinted = buildPreviewTodayViewWithYesterdayHint(today);
+    test("is read-only in a peer's view", () => {
         const peer = buildPreviewTodayPageData(peerChrome, today);
-        const html = String(renderTodayBody({ ...peer, view: hinted }));
-        expect(html).not.toContain("fd-today-yesterday");
-        expect(html).not.toContain("/log/copy-yesterday");
+        const html = String(renderTodayBody({ ...peer, view: emptyDinner }));
+        expect(html).toContain("Nothing yet");
+        expect(html).not.toContain('aria-label="Log dinner"');
     });
 
-    test("is hidden when the slot has rows", () => {
-        expect(String(renderTodayBody(data))).not.toContain(
-            "fd-today-yesterday",
-        );
-    });
-
-    test("the log sheet gets the Copy yesterday tile on the member's own today", () => {
-        const hinted = buildPreviewTodayViewWithYesterdayHint(today);
-        const html = renderTodayV2Page({ ...data, view: hinted });
-        const form = html.match(
-            /<form[^>]*data-fd-copy-yesterday[^>]*>[\s\S]*?<\/form>/,
-        );
-        expect(form).not.toBeNull();
-        // The slots are exactly the ones the Today prompt offers.
-        expect(form![0]).toContain('data-fd-copy-yesterday-slots="dinner"');
-        // Back to the same page the Today prompt returns to.
-        expect(form![0]).toContain(
-            `name="return_to" value="${todayHref({ date: hinted.date })}"`,
-        );
-    });
-
-    test("the log sheet has no tile in a peer's view or on a past day", () => {
-        const hinted = buildPreviewTodayViewWithYesterdayHint(today);
-        const peer = buildPreviewTodayPageData(peerChrome, today);
-        expect(renderTodayV2Page({ ...peer, view: hinted })).not.toContain(
-            "data-fd-copy-yesterday",
-        );
-        const past = {
-            ...hinted,
-            week: {
-                ...hinted.week,
-                days: hinted.week.days.map((day) => ({
-                    ...day,
-                    isSelected: !day.isToday && day.isSelected,
-                })),
-            },
-        };
-        expect(renderTodayV2Page({ ...data, view: past })).not.toContain(
-            "data-fd-copy-yesterday",
-        );
+    test("the log sheet on Today has no Copy yesterday tile", () => {
+        const html = renderTodayV2Page({ ...data, view: emptyDinner });
+        expect(html).not.toContain("Copy yesterday");
+        expect(html).not.toContain("copy-yesterday");
     });
 });
 
-describe("empty slot suggestions", () => {
+describe("the log sheet's Day", () => {
     const data = buildPreviewTodayPageData(chrome, today);
-    const dinner = (html: string) =>
-        html.slice(
-            html.indexOf('aria-label="Dinner"'),
-            html.indexOf('aria-label="Snacks"'),
-        );
+    // The Day box of a sheet, by its id: its value is what the sheet posts.
+    const dayOf = (html: string, id: string): string | undefined =>
+        new RegExp(`<input[^>]*id="${id}"[^>]*>`)
+            .exec(html)?.[0]
+            .match(/value="([^"]*)"/)?.[1];
 
-    test("an empty slot shows the recipe that fits, with a plus to it", () => {
-        const view = buildPreviewTodayViewWithSuggestions(today);
-        const html = String(renderTodayBody({ ...data, view }));
-        expect(dinner(html)).toContain("Salmon &amp; rice fits");
-        expect(dinner(html)).toContain("Uses 2 things expiring");
-        expect(dinner(html)).toContain('href="/recipes/r-salmon-rice"');
-        expect(dinner(html)).toContain('aria-label="Open Salmon &amp; rice"');
-        // It replaces "Nothing yet" in the dinner section.
-        expect(dinner(html)).not.toContain("Nothing yet");
-    });
-
-    test("it follows the copy-yesterday hint in the same slot", () => {
-        const view = buildPreviewTodayViewWithSuggestions(today);
-        view.slotSuggestions = { breakfast: view.slotSuggestions.dinner! };
-        const html = String(renderTodayBody({ ...data, view }));
-        const breakfast = html.slice(
-            html.indexOf('aria-label="Breakfast"'),
-            html.indexOf('aria-label="Lunch"'),
-        );
-        const yesterday = breakfast.indexOf("fd-today-yesterday");
-        const suggest = breakfast.indexOf("fd-today-suggest");
-        expect(yesterday).toBeGreaterThan(-1);
-        expect(suggest).toBeGreaterThan(yesterday);
-    });
-
-    test("one row per suggestion", () => {
-        const view = buildPreviewTodayViewWithSuggestions(today);
-        const [first] = view.slotSuggestions.dinner!;
-        view.slotSuggestions = {
-            dinner: [
-                first!,
-                {
-                    ...first!,
-                    recipeId: "r2",
-                    name: "Rice bowl",
-                    usesExpiring: [],
-                },
-            ],
-        };
-        const html = String(renderTodayBody({ ...data, view }));
-        expect(html.match(/fd-today-suggest/g)).toHaveLength(2);
-        expect(html).toContain("Rice bowl fits");
-        expect(html).toContain("Uses 2 things expiring");
-    });
-
-    test("one expiring item reads in the singular", () => {
-        const view = buildPreviewTodayViewWithSuggestions(today);
-        const [first] = view.slotSuggestions.dinner!;
-        view.slotSuggestions = {
-            dinner: [
-                { ...first!, usesExpiring: first!.usesExpiring.slice(0, 1) },
-            ],
-        };
-        expect(String(renderTodayBody({ ...data, view }))).toContain(
-            "Uses 1 thing expiring",
-        );
-    });
-
-    test("a slot with nothing that fits shows only Nothing yet", () => {
-        const view = buildPreviewTodayViewWithSuggestions(today);
-        view.slotSuggestions = {};
-        const html = String(renderTodayBody({ ...data, view }));
-        expect(html).not.toContain("fd-today-suggest");
-        expect(html).toContain("Nothing yet");
-    });
-
-    test("a slot with meals never shows one", () => {
+    test("opens on the day Today is showing: a day 30 days ahead, in the amount sheet and quick calories", () => {
         const view = buildPreviewTodayView(today);
-        // Breakfast has meals in the base fixture.
-        view.slotSuggestions = {
-            breakfast:
-                buildPreviewTodayViewWithSuggestions(today).slotSuggestions
-                    .dinner!,
-        };
-        expect(String(renderTodayBody({ ...data, view }))).not.toContain(
-            "fd-today-suggest",
-        );
-    });
-
-    test("a peer's day shows none", () => {
-        const view = buildPreviewTodayViewWithSuggestions(today);
-        const peer = buildPreviewTodayPageData(peerChrome, today);
-        expect(String(renderTodayBody({ ...peer, view }))).not.toContain(
-            "fd-today-suggest",
-        );
+        view.date = "2027-01-11";
+        const html = renderTodayV2Page({ ...data, view });
+        expect(dayOf(html, "fd-log-day")).toBe("2027-01-11");
+        expect(dayOf(html, "fd-log-quick-day")).toBe("2027-01-11");
     });
 });
 
@@ -734,6 +704,21 @@ describe("the edit sheet", () => {
         );
     });
 
+    test("has no Day field: a meal stays on its day, and the page's day rides along hidden", () => {
+        const data = buildPreviewTodayPageData(chrome, today);
+        data.openEditMealId = "m3";
+        const html = renderTodayV2Page(data);
+        const sheet = html.slice(html.indexOf('id="fd-edit-meal-m3-form"'));
+        const form = sheet.slice(0, sheet.indexOf("</form>"));
+        expect(form).toContain('action="/meals/m3/edit"');
+        expect(form).not.toContain('type="date"');
+        expect(form).not.toContain('type="datetime-local"');
+        expect(form).not.toMatch(/fd-field__label">Day</);
+        // The only date the form carries is the hidden one the page reopens on.
+        expect(form.match(/name="date"/g)).toHaveLength(1);
+        expect(form).toMatch(/<input[^>]*type="hidden"[^>]*name="date"/);
+    });
+
     test("the subtitle reads the meal and its kcal", () => {
         const data = buildPreviewTodayPageData(chrome, today);
         data.openEditMealId = "m3";
@@ -745,214 +730,62 @@ describe("the edit sheet", () => {
     });
 });
 
-describe("This week on Today", () => {
-    const plan = (
-        id: string,
-        date: string,
-        slot: "breakfast" | "lunch" | "dinner" | "snack",
-        ruleId?: string,
-    ) => ({
-        id,
-        householdId: "hh",
-        recipeId: "r1",
-        date,
-        slot,
-        servings: 2,
-        createdBy: null,
-        createdAt: "2026-11-09T10:00:00+00:00",
-        ...(ruleId ? { ruleId } : {}),
-    });
-    const weekOf = (plans: ReturnType<typeof plan>[]) =>
-        buildWeekPlanView({
-            today,
-            plans,
-            recipes: [
-                {
-                    id: "r1",
-                    name: "Beef chili",
-                    yieldPortions: 2,
-                    ingredients: [
-                        {
-                            displayName: "Kidney beans",
-                            foodId: "f1",
-                            quantity: { amount: 400, unit: "g" },
-                        },
-                    ],
-                },
-            ],
-            stock: [],
-            foodsById: new Map(),
-        });
-    const body = (week: ReturnType<typeof weekOf>) =>
-        String(
-            renderTodayBody({
-                ...buildPreviewTodayPageData(chrome, today),
-                plan: week,
-            }),
+describe("Today without a plan", () => {
+    const data = buildPreviewTodayPageData(chrome, today);
+    const dinnerOf = (html: string) =>
+        html.slice(
+            html.indexOf('aria-label="Dinner"'),
+            html.indexOf('aria-label="Snacks"'),
         );
-    const rows = (html: string) =>
-        [
-            ...html.matchAll(
-                /<li data-fd-sheet-row data-sheet-id="fd-plan-edit-[^"]+"[\s\S]*?<\/li>/g,
-            ),
-        ].map((m) => m[0]);
 
-    test("lists the planned entries under a This week header with Plan", () => {
-        const html = body(weekOf([plan("p1", "2026-11-11", "dinner")]));
-        expect(html).toContain('fd-section-header__label">This week<');
-        expect(html).toContain(
-            `<a class="fd-section-header__action" href="/recipes?plan_date=${today}">Plan</a>`,
-        );
-        const listed = rows(html);
-        expect(listed).toHaveLength(1);
-        expect(listed[0]).toContain("Beef chili");
-        expect(listed[0]).toContain("Dinner");
-        expect(listed[0]).toContain(">Wed<");
-        expect(listed[0]).toContain('data-sheet-id="fd-plan-edit-p1"');
-        // Only the days with something planned are listed.
-        expect(html).not.toMatch(/class="fd-plan-day[ "]/);
-        expect(html).toContain("1 ingredient missing");
-        // The sheets its rows and link open are on the page once each.
-        expect(html.match(/ id="fd-plan-edit-p1"/g)).toHaveLength(1);
-        expect(html.match(/ id="fd-plan-missing-sheet"/g)).toHaveLength(1);
-        expect(html).toContain('name="back" value="today"');
-        expect(html).toContain("Add 1 to groceries");
-    });
-
-    test("a planned dinner's sheet is titled with its day and meal and has Recipe, Day as a calendar, Meal, Repeat and Servings", () => {
-        const html = body(
-            buildWeekPlanView({
-                today,
-                plans: [plan("p1", "2026-11-11", "dinner", "rule-1")],
-                recipes: [
-                    {
-                        id: "r1",
-                        name: "Beef chili",
-                        yieldPortions: 2,
-                        ingredients: [],
-                    },
-                ],
-                stock: [],
-                foodsById: new Map(),
-                savedRecipes: [
-                    { id: "r1", name: "Beef chili" },
-                    { id: "r2", name: "Burrito bowls" },
-                ],
-                rules: new Map([["rule-1", { repeat: "weekly", days: [] }]]),
-            }),
-        );
-        const sheet = html.match(
-            /<dialog[^>]*id="fd-plan-edit-p1"[\s\S]*?<\/dialog>/,
-        )![0];
-        expect(sheet).toContain(">Wed 11 Nov<");
-        expect(sheet).toContain(
-            'fd-sheet__subtitle" id="fd-plan-edit-p1-sub">Dinner<',
-        );
-        for (const title of ["Recipe", "Day", "Meal", "Repeat"]) {
-            expect(sheet).toContain(`fd-item-row__title" title="${title}"`);
+    test("has no This week section, no plan sheets, no plan missing sheet and no fits rows", () => {
+        const html = renderTodayV2Page(data);
+        // The page itself is still there: the day on the left, the four meals on the right.
+        expect(html).toContain("fd-today-day");
+        expect(html).toContain("fd-today-meals");
+        for (const meal of ["Breakfast", "Lunch", "Dinner", "Snacks"]) {
+            expect(html).toContain(`aria-label="${meal}"`);
         }
-        expect(sheet).toContain('fd-item-row__value">Beef chili<');
-        expect(sheet).toContain('name="repeat" value="weekly"');
-        expect(sheet).toContain("data-fd-month-picker");
-        expect(sheet).toContain('name="servings"');
-        expect(sheet).toContain('action="/recipes/plan/p1/move"');
-        // The form the page script drives (the calendar, the Repeat row, the weekday chips).
-        expect(sheet).toContain("data-fd-plan-form");
+        for (const gone of [
+            "This week",
+            "fd-plan-",
+            "fits",
+            "today-suggest",
+            "/recipes?plan_date",
+        ]) {
+            expect(html).not.toContain(gone);
+        }
     });
 
-    test("Plan picks a recipe for the first day with nothing planned", () => {
-        const day = (n: number) =>
-            new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000)
-                .toISOString()
-                .slice(0, 10);
-        const plan1 = (id: string, date: string) => plan(id, date, "dinner");
-        const href = (html: string) =>
-            html.match(
-                /class="fd-section-header__action" href="([^"]+)">Plan</,
-            )?.[1];
-        // Today and tomorrow are taken: the day after is offered.
-        expect(
-            href(body(weekOf([plan1("p1", day(0)), plan1("p2", day(1))]))),
-        ).toBe(`/recipes?plan_date=${day(2)}`);
-        // Nothing planned: today.
-        expect(href(body(weekOf([])))).toBe(`/recipes?plan_date=${today}`);
-    });
-
-    test("two entries of one recipe on one day in different meals stay two rows", () => {
-        const html = body(
-            weekOf([
-                plan("p1", "2026-11-11", "lunch"),
-                plan("p2", "2026-11-11", "dinner"),
-            ]),
+    test("an empty meal shows Nothing yet with its plus, never a fits row", () => {
+        const emptyView = buildPreviewTodayView(today);
+        emptyView.meals = emptyView.meals.filter(
+            (g) => g.mealType !== "dinner",
         );
-        const listed = rows(html);
-        expect(listed).toHaveLength(2);
-        expect(listed[0]).toContain("Lunch");
-        expect(listed[1]).toContain("Dinner");
-        expect(html.match(/ id="fd-plan-edit-p[12]"/g)).toHaveLength(2);
-    });
-
-    test("a one-off entry's ⋯ is Edit and Remove, with no series item", () => {
-        const r = rows(body(weekOf([plan("p1", "2026-11-11", "dinner")])))[0]!;
-        expect(r).toContain('data-anchor="more"');
-        expect(r).toContain("Actions for Beef chili, Wed 11 Nov");
-        expect(r).toContain('commandfor="fd-plan-edit-p1"');
-        expect(r).toContain('action="/recipes/plan/p1/remove"');
-        expect(r).toContain('fd-menu__label">Remove<');
-        expect(r).not.toContain("The whole series");
-        expect(r).not.toContain("This day");
-        expect(r).not.toContain('name="scope"');
-    });
-
-    test("an entry that is a day of a repeat offers This day and The whole series", () => {
-        const id = "rule:rl1:2026-11-11";
-        const r = rows(
-            body(weekOf([plan(id, "2026-11-11", "dinner", "rl1")])),
-        )[0]!;
-        expect(r).toContain(">Dinner<");
-        expect(r).not.toContain("repeats");
-        expect(r).toContain(`action="/recipes/plan/${id}/remove"`);
-        expect(r).toContain('fd-menu__label">This day<');
-        expect(r).toContain('fd-menu__label">The whole series<');
-        expect(r).toContain('name="scope" value="day"');
-        expect(r).toContain('name="scope" value="series"');
-        // Both confirm in place.
-        expect(r.match(/data-fd-menu-confirm/g)).toHaveLength(2);
-        // No heading dressed as a disabled action.
-        expect(r).not.toContain("fd-menu__note");
-        expect(r).not.toContain('aria-disabled="true"');
-    });
-
-    test("entries are shown as stored: a repeat day and a one-off of the same recipe and day are not merged", () => {
-        const html = body(
-            weekOf([
-                plan("rule:rl1:2026-11-11", "2026-11-11", "lunch", "rl1"),
-                plan("p2", "2026-11-11", "dinner"),
-            ]),
+        emptyView.editMeals = emptyView.editMeals.filter(
+            (m) => m.meal_type !== "dinner",
         );
-        const listed = rows(html);
-        expect(listed).toHaveLength(2);
-        expect(listed[0]).toContain("The whole series");
-        expect(listed[1]).not.toContain("The whole series");
-    });
-
-    test("an empty week says nothing is planned and has no sheets", () => {
-        const html = body(weekOf([]));
-        expect(html).toContain("Nothing planned");
-        expect(html).toContain('fd-section-header__label">This week<');
-        expect(html).not.toContain("fd-plan-missing-sheet");
-        expect(html).not.toContain("fd-plan-edit-");
-        expect(html).not.toContain("ingredient");
-    });
-
-    test("a peer's read-only day has no plan", () => {
-        const html = String(
-            renderTodayBody({
-                ...buildPreviewTodayPageData(peerChrome, today),
-                plan: weekOf([plan("p1", "2026-11-11", "dinner")]),
-            }),
+        const empty = dinnerOf(
+            String(renderTodayBody({ ...data, view: emptyView })),
         );
-        expect(html).not.toContain("fd-plan-");
-        expect(html).not.toContain("This week");
+        expect(empty).toContain("Nothing yet");
+        expect(empty).toContain('aria-label="Log dinner"');
+        expect(empty).toContain('data-fd-open-sheet="fd-log-search"');
+        expect(empty).toContain('data-fd-log-meal="dinner"');
+        expect(empty).not.toContain("fits");
+        expect(empty).not.toContain("today-suggest");
+    });
+
+    test("a peer's empty meal shows Nothing yet with no plus", () => {
+        const emptyView = buildPreviewTodayView(today);
+        emptyView.meals = emptyView.meals.filter(
+            (g) => g.mealType !== "dinner",
+        );
+        const peer = buildPreviewTodayPageData(peerChrome, today);
+        const dinner = dinnerOf(
+            String(renderTodayBody({ ...peer, view: emptyView })),
+        );
+        expect(dinner).toContain("Nothing yet");
+        expect(dinner).not.toContain("Log dinner");
     });
 });

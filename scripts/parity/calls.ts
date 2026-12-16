@@ -124,9 +124,6 @@ ok("get_recipe", { id: id("recipe", 1) });
 ok("get_recipe", { id: id("recipe", 1), member_id: id("user", 3) });
 ok("get_recipe", { id: id("recipe", 4) });
 no("get_recipe", { id: id("recipe", 99999) });
-ok("get_week_plan", {});
-ok("get_week_plan", { from: date(3) });
-no("get_week_plan", { from: "next-ish" });
 ok("get_household_rules", {});
 no("get_household_rules", {}, { as: "nohome" });
 ok("search_food", { query: "eggs" });
@@ -589,10 +586,12 @@ ok("cook_recipe", {
     meal_type: "dinner",
 });
 no("cook_recipe", { recipe_id: id("recipe", 4), total_portions: 2 });
-ok("remove_recipe_ingredient", {
-    recipe_id: ref("recipe"),
-    ingredient_id: ref("ing2"),
-});
+// A member edits a recipe like anyone: recipe.edit is held by every role.
+ok(
+    "remove_recipe_ingredient",
+    { recipe_id: ref("recipe"), ingredient_id: ref("ing2") },
+    { as: "member", switches: { person: "on" } },
+);
 no("remove_recipe_ingredient", {
     recipe_id: ref("recipe"),
     ingredient_id: MISSING,
@@ -636,29 +635,6 @@ ok(
 declined("import_recipe_from_url", { url: "not a link" });
 ok("discard_recipe_draft", { recipe_id: id("recipe", 4) });
 no("discard_recipe_draft", { recipe_id: id("recipe", 1) });
-
-// ---------- plan ----------
-ok(
-    "plan_recipe",
-    {
-        recipe_id: id("recipe", 3),
-        date: date(3),
-        slot: "breakfast",
-        servings: 2,
-    },
-    { save: { planned: "plan.plan_id" } },
-);
-no("plan_recipe", {
-    recipe_id: id("recipe", 4),
-    date: date(3),
-    slot: "dinner",
-});
-ok("update_plan", { plan_id: ref("planned"), servings: 3 });
-no("update_plan", { plan_id: MISSING, servings: 1 });
-ok("add_plan_missing_to_groceries", {});
-no("add_plan_missing_to_groceries", { from: "later" });
-ok("unplan_recipe", { plan_id: ref("planned"), scope: "day" });
-no("unplan_recipe", { plan_id: MISSING });
 
 // ---------- rules ----------
 ok("set_household_rules", {
@@ -1018,12 +994,10 @@ no(
 );
 no(
     "snooze_notice",
-    { notification_id: id("notification", 2), until: iso(86400) },
+    { notification_id: id("notification", 1), until: iso(86400) },
     HOUSEHOLD_OFF,
 );
-no("unplan_recipe", { plan_id: id("plan", 2), scope: "day" }, HOUSEHOLD_OFF);
 no("update_grocery_line", { id: ref("offLine"), amount: 5 }, HOUSEHOLD_OFF);
-no("update_plan", { plan_id: id("plan", 4), servings: 5 }, HOUSEHOLD_OFF);
 no(
     "update_store",
     { id: id("store", 1), name: "Costco Wholesale" },
@@ -1122,7 +1096,7 @@ ok(
 // is the managers'
 no(
     "dismiss_notice",
-    { notification_id: id("notification", 2) },
+    { notification_id: id("notification", 1) },
     { as: "member" },
 );
 no(
@@ -1132,7 +1106,7 @@ no(
 );
 no(
     "mark_notices_read",
-    { notification_ids: [id("notification", 2), id("notification", 5)] },
+    { notification_ids: [id("notification", 1), id("notification", 5)] },
     { as: "member" },
 );
 no("dismiss_notice", { notification_id: id("notification", 6) });
@@ -1162,8 +1136,10 @@ ok(
     {
         as: "admin",
         ...ON,
+        // The third is an expiring food (an allergen notice cannot be dismissed
+        // for everyone), the second one to snooze.
         save: {
-            adminNote: "notifications.0.id",
+            adminNote: "notifications.2.id",
             adminNote2: "notifications.1.id",
         },
     },
@@ -1233,11 +1209,6 @@ ok(
 ok("delete_water", { id: id("water", 4) }, { as: "member", ...ON });
 ok("discard_fridge_item", { id: id("fridge", 3) }, { as: "member", ...ON });
 ok("delete_grocery_line", { id: ref("offLine2") }, { as: "member", ...ON });
-ok(
-    "update_plan",
-    { plan_id: id("plan", 4), servings: 3 },
-    { as: "member", ...ON },
-);
 ok(
     "merge_foods",
     { keep_id: ref("pickleA"), drop_id: ref("pickleB") },
@@ -1459,102 +1430,14 @@ declined("upsert_food", { name: "Rice white", brand: "Acme" });
 declined("upsert_food", { name: "Tomato", brand: "Acme" });
 declined("upsert_food", { name: "Spinach", brand: "Acme" });
 
-// ---------- recipes, the plan, cooking and portions, wider ----------
-// Repeats, overlaps, moves and swaps; each person's version, read and cooked;
-// the grocery list for named people; messy imports. Nothing here names Mia or
+// ---------- recipes, cooking and portions, wider ----------
+// Each person's version, read and cooked; the grocery list for named people;
+// messy imports. Nothing here names Mia or
 // acts as her (the admin stands in for "a member"), and nothing touches the
 // owner's Overnight oats, so the removals below record what they did before.
 const BEN = id("user", 2); // the admin
-ok(
-    "plan_recipe",
-    {
-        recipe_id: id("recipe", 2),
-        date: date(1),
-        slot: "lunch",
-        repeat: "days",
-        days: [2, 4],
-    },
-    { save: { pDays: "plan.plan_id" } },
-);
-ok(
-    "plan_recipe",
-    {
-        recipe_id: id("recipe", 1),
-        date: date(2),
-        slot: "snack",
-        repeat: "weekdays",
-    },
-    { save: { pWeekdays: "plan.plan_id" } },
-);
-ok(
-    "plan_recipe",
-    {
-        recipe_id: id("recipe", 3),
-        date: date(3),
-        slot: "dinner",
-        repeat: "daily",
-    },
-    { save: { pDaily: "plan.plan_id" } },
-);
-ok(
-    "plan_recipe",
-    {
-        recipe_id: id("recipe", 2),
-        date: date(4),
-        slot: "breakfast",
-        repeat: "once",
-        member_ids: [ALICE, BEN],
-    },
-    { save: { pNamed: "plan.plan_id" } },
-);
-// The same plan again is one plan; a repeat over the daily dinner overlaps it.
-ok("plan_recipe", {
-    recipe_id: id("recipe", 2),
-    date: date(4),
-    slot: "breakfast",
-    member_ids: [ALICE, BEN],
-});
-no("plan_recipe", {
-    recipe_id: id("recipe", 3),
-    date: date(4),
-    slot: "dinner",
-    repeat: "weekly",
-});
-no("plan_recipe", {
-    recipe_id: id("recipe", 1),
-    date: date(-1),
-    slot: "lunch",
-});
-// A plan for named people counts their portions: its servings are not set.
-no("update_plan", { plan_id: ref("pNamed"), servings: 5 });
-ok(
-    "update_plan",
-    { plan_id: ref("pDays"), repeat: "weekly" },
-    { save: { pWeekly: "plan.plan_id" } },
-);
-ok(
-    "update_plan",
-    { plan_id: ref("pWeekly"), repeat: "days", days: [1, 5] },
-    { save: { pDays2: "plan.plan_id" } },
-);
-// Servings for one day of a repeat.
-ok("update_plan", { plan_id: ref("pDays2"), servings: 3 });
-// Moved onto the seed's own Pasta pomodoro lunch: already planned there.
-ok("update_plan", { plan_id: ref("pNamed"), date: date(5), slot: "lunch" });
-ok(
-    "update_plan",
-    { plan_id: ref("pNamed"), recipe_id: id("recipe", 1) },
-    { save: { pSwapped: "plan.plan_id" } },
-);
-no("update_plan", { plan_id: ref("pSwapped"), date: date(-2) });
-no("update_plan", { plan_id: ref("pSwapped"), slot: "brunch" });
-ok("get_week_plan", {});
-ok("get_week_plan", {}, { as: "admin" });
-ok("get_week_plan", { from: date(1) }, { as: "admin" });
-ok("add_plan_missing_to_groceries", {});
-ok("add_plan_missing_to_groceries", {});
-// Logging a meal for another person is that person's own agent's to do.
-no("cook_recipe", {
+// A cook logs a meal for each household member it names, whoever the agent acts for.
+ok("cook_recipe", {
     recipe_id: id("recipe", 1),
     portions_by_member: [
         { user_id: ALICE, portions: 1.5 },
@@ -1579,8 +1462,6 @@ ok(
     { as: "admin" },
 );
 ok("list_expiring", { days: 7 });
-ok("unplan_recipe", { plan_id: ref("pDaily"), scope: "series" });
-ok("unplan_recipe", { plan_id: ref("pWeekdays"), scope: "series" });
 // Every kind of change to one person's version, and an amount in lb and cups.
 ok("set_recipe_variant", {
     recipe_id: id("recipe", 2),
@@ -1781,24 +1662,6 @@ ok("set_recipe_portion", {
     member_id: MIA,
     portion_count: 0.3,
 });
-ok(
-    "plan_recipe",
-    {
-        recipe_id: id("recipe", 1),
-        date: date(6),
-        slot: "breakfast",
-        member_ids: [id("user", 1), BEN, MIA],
-    },
-    { save: { pTenths: "plan.plan_id" } },
-);
-// Two plans on one day and slot list in the order they were planned: the
-// seed's Pasta pomodoro dinner first.
-ok("plan_recipe", {
-    recipe_id: id("recipe", 1),
-    date: date(2),
-    slot: "dinner",
-});
-ok("get_week_plan", {});
 ok("add_recipe_to_grocery", {
     recipe_id: id("recipe", 1),
     store_id: id("store", 1),
@@ -1813,32 +1676,11 @@ ok("cook_recipe", {
     ],
     log_meals: false,
 });
-ok("unplan_recipe", { plan_id: ref("pTenths") });
 ok("set_recipe_portion", {
     recipe_id: id("recipe", 1),
     member_id: MIA,
     portion_count: 1.5,
 });
-// A repeat of the same recipe in the way only on a day past the first two of
-// the overlap: the Fridays of a weekday lunch that starts on a Tuesday.
-ok(
-    "plan_recipe",
-    {
-        recipe_id: id("recipe", 3),
-        date: date(1),
-        slot: "lunch",
-        repeat: "weekdays",
-    },
-    { save: { pLunches: "plan.plan_id" } },
-);
-no("plan_recipe", {
-    recipe_id: id("recipe", 3),
-    date: date(1),
-    slot: "lunch",
-    repeat: "days",
-    days: [5],
-});
-ok("unplan_recipe", { plan_id: ref("pLunches"), scope: "series" });
 // Digits JS's \d does not read, and a space JS's \s reads (U+202F).
 ok("update_recipe", {
     id: id("recipe", 2),

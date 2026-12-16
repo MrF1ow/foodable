@@ -475,15 +475,14 @@ class ScanCreate(BaseModel):
 
 
 class UsualScan(BaseModel):
-    """What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when Open
-    Food Facts was unreachable, ``paused`` when lookups are off); or ``found``, the
-    product row the household has for it now."""
+    """What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when the
+    product database could not be read); or ``found``, the product row the
+    household has for it now."""
 
     kind: Literal["invalid", "miss", "found"]
     code: str
     product_id: str | None
     lookup_failed: bool
-    paused: bool
 
 
 class UsualFromProduct(BaseModel):
@@ -692,7 +691,7 @@ class BulkDone(BaseModel):
 SEARCH_FOOD_SPEC = tool_spec(
     "search_food",
     title="Search Food",
-    description="Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. When online lookups are paused, only household foods are returned. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
+    description="Search the household food catalog first, then Open Food Facts. Household hits include food_id; household products are marked with the plain food they belong to. Prefer passing food_id to fridge, grocery, and recipe add tools. Do not use this to search logged meals — that is search_meals.",
     annotations={
         "readOnlyHint": True,
         "destructiveHint": False,
@@ -2773,7 +2772,7 @@ SET_USUAL_PRODUCT_SPEC = tool_spec(
 LOOKUP_BARCODE_SPEC = tool_spec(
     "lookup_barcode",
     title="Look Up Barcode",
-    description="Look up a packaged product's label nutrition by barcode via Open Food Facts. The figures are label data transcribed by the OFF community: better than estimating, but unverified and possibly wrong, stale or missing. Pass the barcode digits (EAN/UPC, 8\u201314 digits). The user can type them, or you can read the digits printed under the barcode from a photo of the package. Returns the product name, serving, and macros, which you can then pass to log_meal scaled to the amount eaten. When Open Food Facts has computed them, it also returns the Nutri-Score (A\u2013E, a nutritional-quality grade) and NOVA group (1\u20134, how processed the product is) — pass these along if the user asks about the product's quality; they're omitted, not \"n/a\", when OFF hasn't computed one. If no product is found, fall back to web search or estimation. When online lookups are paused, saved household foods for that barcode are returned instead. When the product is not in the household catalog yet, add it with upsert_food passing barcode (and generic_food_id to file it under a plain food), with nutrition per 100 g. Two gaps to close yourself before logging: a fiber or sugar figure shown as n/a is missing data rather than a zero, so estimate it and pass it anyway; and Open Food Facts carries no caffeine at all, so for a coffee, tea, cola, energy drink or other caffeinated product get caffeine_mg from the label or a web search.",
+    description="Look up a packaged product's label nutrition by barcode via Open Food Facts. The figures are label data transcribed by the OFF community: better than estimating, but unverified and possibly wrong, stale or missing. Pass the barcode digits (EAN/UPC, 8\u201314 digits). The user can type them, or you can read the digits printed under the barcode from a photo of the package. Returns the product name, serving, and macros, which you can then pass to log_meal scaled to the amount eaten. When Open Food Facts has computed them, it also returns the Nutri-Score (A\u2013E, a nutritional-quality grade) and NOVA group (1\u20134, how processed the product is) — pass these along if the user asks about the product's quality; they're omitted, not \"n/a\", when OFF hasn't computed one. If no product is found, fall back to web search or estimation. When the product is not in the household catalog yet, add it with upsert_food passing barcode (and generic_food_id to file it under a plain food), with nutrition per 100 g. Two gaps to close yourself before logging: a fiber or sugar figure shown as n/a is missing data rather than a zero, so estimate it and pass it anyway; and Open Food Facts carries no caffeine at all, so for a coffee, tea, cola, energy drink or other caffeinated product get caffeine_mg from the label or a web search.",
     annotations={
         "readOnlyHint": True,
         "destructiveHint": False,

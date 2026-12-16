@@ -4,10 +4,9 @@ columns and Open Food Facts served only from the fixtures."""
 
 from typing import Any
 
-import httpx
 import pytest
 
-from foodable_api.core import food_source
+from foodable_api.core import food_source, recipe_follow
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.guard import undo_agent_action
 from tests.core.conftest import (
@@ -30,8 +29,7 @@ from tests.domains.foods.conftest import (
     call_tool,
     text,
 )
-from tests.support import off_fixtures
-from tests.support.off_fixtures import NetworkOffError
+from tests.support.off_fixtures import copy_locked
 
 BOT = HouseholdActor(HOUSEHOLD_ID)
 OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
@@ -274,20 +272,77 @@ async def test_a_lookup_stores_the_quality_columns_with_empty_lists_kept(
     assert stored[2] == []
 
 
-# ---- Open Food Facts: never called; the fixtures answer
+# ---- The local copy answers; nothing calls Open Food Facts
 
 
-async def test_lookups_are_served_by_the_fixture_transport_only(seeded: RealDb) -> None:
-    source = food_source.current()
-    assert isinstance(source, food_source.OffFoodSource)
-    assert isinstance(source.transport, httpx.MockTransport)
-    off_fixtures.requests.clear()
-    await call_tool(OWNER, "lookup_barcode", {"barcode": COLA})
-    await call_tool(OWNER, "search_food", {"query": "cola"})
-    assert {r.url.host for r in off_fixtures.requests} == {off_fixtures.OFF_HOST}
-    async with httpx.AsyncClient(transport=source.transport) as client:
-        with pytest.raises(NetworkOffError):
-            await client.get("https://example.com/")
+async def test_lookups_read_the_local_copy(seeded: RealDb) -> None:
+    looked = await call_tool(OWNER, "lookup_barcode", {"barcode": COLA})
+    assert text(looked).startswith("Sparkling Cola (Parity Beverages)")
+    assert "Source: Open Food Facts (ODbL), barcode" in text(looked)
+    found = await call_tool(OWNER, "search_food", {"query": "cola"})
+    assert "Sparkling Cola" in text(found)
+    assert (
+        text(found)
+        .rstrip()
+        .endswith("Product data from Open Food Facts (ODbL), openfoodfacts.org")
+    )
+
+
+def _not_ready(real: RealDb) -> None:
+    real.execute("update public.off_sync_state set ready = false where id = 1")
+
+
+async def test_lookup_barcode_while_not_ready_answers_the_household_food(
+    seeded: RealDb,
+) -> None:
+    seeded.execute(
+        "insert into public.food_barcodes (household_id, barcode, food_id) "
+        "values (%s, %s, %s)",
+        (HOUSEHOLD_ID, COLA, MILK),
+    )
+    _not_ready(seeded)
+    found = await call_tool(OWNER, "lookup_barcode", {"barcode": COLA})
+    assert found.get("isError") is not True, text(found)
+    assert text(found).startswith("Milk")
+    assert f"[food_id: {MILK}]" in text(found)
+    assert "still loading" not in text(found)
+    assert "Open Food Facts (ODbL)" not in text(found)
+
+
+async def test_lookup_barcode_while_not_ready_says_still_loading(
+    seeded: RealDb,
+) -> None:
+    _not_ready(seeded)
+    found = await call_tool(OWNER, "lookup_barcode", {"barcode": COLA})
+    assert text(found) == food_source.STILL_LOADING
+
+
+async def test_search_food_while_not_ready_lists_household_foods_only(
+    seeded: RealDb,
+) -> None:
+    _not_ready(seeded)
+    found = await call_tool(OWNER, "search_food", {"query": "eggs"})
+    lines = text(found).splitlines()
+    assert lines[0].startswith("Eggs")
+    assert lines[-1] == (
+        "The product database is still loading; these are household foods only."
+    )
+    assert "ODbL" not in text(found)
+
+
+async def test_a_copy_that_cannot_be_read_does_not_say_still_loading(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(food_source, "LOOKUP_TIMEOUT_MS", 200)
+    with copy_locked(seeded.owner_url):
+        looked = await call_tool(OWNER, "lookup_barcode", {"barcode": COLA})
+        searched = await call_tool(OWNER, "search_food", {"query": "eggs"})
+    assert text(looked) == food_source.READ_FAILED
+    assert text(searched).splitlines()[-1] == (
+        "The product database could not be read just now; these are household "
+        "foods only."
+    )
+    assert "still loading" not in text(looked) + text(searched)
 
 
 async def test_an_answer_with_an_infinite_number_fails_the_output_check_in_sdk_words(
@@ -306,3 +361,69 @@ async def test_an_answer_with_an_infinite_number_fails_the_output_check_in_sdk_w
             "convert_quantity: amount: Invalid input: expected number, received "
             "Infinity"
         )
+
+
+async def test_the_foods_tools_tell_the_recipes_which_foods_changed(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told: list[list[str]] = []
+
+    async def noted(_actor: object, _household: str, ids: Any) -> None:
+        told.append(sorted(i for i in ids if i))
+
+    monkeypatch.setattr(recipe_follow, "after_food_write", noted)
+    seeded.execute("update public.household_members set agents_can_delete = true")
+
+    async def tool(actor: Any, name: str, args: dict[str, Any]) -> list[list[str]]:
+        result = await call_tool(actor, name, args)
+        assert result.get("isError") is not True, text(result)
+        sent, told[:] = list(told), []
+        return sent
+
+    # A rename changes nothing a recipe makes; nutrition does.
+    assert await tool(OWNER, "upsert_food", {"food_id": EGGS, "name": "Hen eggs"}) == []
+    nutrition = await tool(OWNER, "upsert_food", {"food_id": EGGS, "calories": 150})
+    assert nutrition == [[EGGS]]
+    made = await call_tool(
+        OWNER,
+        "upsert_food",
+        {"name": "Farm eggs", "generic_food_id": EGGS, "calories": 140},
+    )
+    assert made.get("isError") is not True, text(made)
+    assert [len(ids) for ids in told] == [1]
+    assert told[0][0] not in (EGGS, KIRKLAND, LARGE_EGGS, MILK)
+    told.clear()
+    unlinked = await tool(
+        OWNER, "link_product", {"product_food_id": KIRKLAND, "food_id": None}
+    )
+    assert unlinked == [sorted([EGGS, KIRKLAND])]
+    usual = await tool(
+        OWNER, "set_usual_product", {"food_id": EGGS, "product_food_id": KIRKLAND}
+    )
+    assert usual == [sorted([EGGS, KIRKLAND])]
+    assert await tool(OWNER, "remove_usual", {"food_id": EGGS}) == [[EGGS]]
+    merged = await tool(OWNER, "merge_foods", {"keep_id": EGGS, "drop_id": LARGE_EGGS})
+    assert merged == [sorted([EGGS, LARGE_EGGS])]
+
+
+async def test_a_refused_guarded_tool_tells_the_recipes_nothing(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told: list[Any] = []
+
+    async def noted(_actor: object, _household: str, ids: Any) -> None:
+        told.append(ids)
+
+    monkeypatch.setattr(recipe_follow, "after_food_write", noted)
+    seeded.execute(
+        "update public.household_members set agents_can_delete = false "
+        "where user_id = %s",
+        (MEMBER_ID,),
+    )
+    result = await call_tool(
+        MEMBER, "merge_foods", {"keep_id": EGGS, "drop_id": LARGE_EGGS}
+    )
+    assert "Your agents can delete is Off" in text(result)
+    refused = await call_tool(MEMBER, "remove_usual", {"food_id": EGGS})
+    assert "Your agents can delete is Off" in text(refused)
+    assert told == []

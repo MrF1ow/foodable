@@ -40,10 +40,6 @@ def test_every_recipe_lock_key_is_typescripts() -> None:
     assert repo.align_lock_key(RECIPE) == _fixture("recipe-align:")["key"]
     assert repo.align_lock_key(RECIPE.upper()) == _fixture("recipe-align:")["key"]
     assert (
-        repo.plan_lock_key("plan-recipe", HOUSEHOLD_ID)
-        == (_fixture("plan-recipe:")["key"])
-    )
-    assert (
         repo.plan_lock_key("plan-missing", HOUSEHOLD_ID)
         == (_fixture("plan-missing:")["key"])
     )
@@ -135,12 +131,10 @@ async def test_the_fixture_recipe_locks_hold_typescripts_bigints(
 ) -> None:
     async with run(OWNER) as tx:
         await repo.lock_versions(tx, RECIPE)
-        await repo.lock_household_plans(tx, HOUSEHOLD_ID)
         held = sorted((r["mode"], r["key"]) for r in await tx.fetch(HELD))
     assert held == sorted(
         [
             ("ShareLock", _fixture("recipe-align:", "xact_shared")["hash"]),
-            ("ExclusiveLock", _fixture("plan-recipe:")["hash"]),
         ]
     )
     async with run(OWNER) as tx:
@@ -148,9 +142,7 @@ async def test_the_fixture_recipe_locks_hold_typescripts_bigints(
         await repo.read_override_for_ingredient(
             tx, HOUSEHOLD_ID, RECIPE, OWNER_ID, INGREDIENT
         )
-        await service.plan_transaction(
-            service.Db(OWNER, tx), "plan-missing", HOUSEHOLD_ID
-        )(_nothing)
+        await service.add_missing_to_groceries(OWNER, HOUSEHOLD_ID, [])
         held = sorted((r["mode"], r["key"]) for r in await tx.fetch(HELD))
     assert held == sorted(
         [
@@ -161,26 +153,12 @@ async def test_the_fixture_recipe_locks_hold_typescripts_bigints(
     )
 
 
-async def _nothing() -> None:
-    return None
-
-
-async def test_a_plan_write_takes_the_households_plan_lock(
+async def test_the_missing_foods_add_takes_the_households_plan_missing_lock(
     kitchen: RealDb, taken: list[tuple[str, str]]
 ) -> None:
-    from tests.domains.recipes.conftest import api_step, plan_day, today
-
-    await _recipe_with_eggs(kitchen)
     taken.clear()
-    step = {
-        "op": "plan",
-        "recipe": "Eggs",
-        "date": plan_day(),
-        "slot": "lunch",
-        "today": today(),
-    }
-    assert await api_step(step) == "ok"
-    assert ("xact", repo.plan_lock_key("plan-recipe", HOUSEHOLD_ID)) in taken
+    await service.add_missing_to_groceries(OWNER, HOUSEHOLD_ID, [])
+    assert ("xact", repo.plan_lock_key("plan-missing", HOUSEHOLD_ID)) in taken
     assert await _held() == []
 
 

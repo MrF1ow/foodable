@@ -19,7 +19,6 @@ type Kind = Literal[
     "running_low",
     "weigh_in_due",
     "recipe_changes",
-    "week_plan_changes",
     "new_usuals",
 ]
 type SubjectKind = Literal[
@@ -196,7 +195,6 @@ _LIST_NOTICES_SCHEMAS: dict[str, Any] = {
                                 "running_low",
                                 "weigh_in_due",
                                 "recipe_changes",
-                                "week_plan_changes",
                                 "new_usuals",
                             ],
                         },
@@ -290,7 +288,7 @@ _DISMISS_NOTICE_SCHEMAS: dict[str, Any] = {
 DISMISS_NOTICE_SPEC = tool_spec(
     "dismiss_notice",
     title="Dismiss Notification",
-    description='Dismiss a notification, only after the person agrees. Pass notification_id from list_notices with scope "me" (the default: leaves only your inbox) or "everyone" (owner or admin, household ones: leaves every inbox; recorded in Settings \u203a AI connections, undoable there for 24 hours unless someone has changed their copy since). A data-quality mark from get_recipe, get_food or get_week_plan is dismissed for the household with the fields in its dismiss: code, subject_kind, subject_id, and related_id whenever it is not null (the other food of a pair, or what the dismissal is held for).',
+    description='Dismiss a notification, only after the person agrees. Pass notification_id from list_notices with scope "me" (the default: leaves only your inbox) or "everyone" (owner or admin, household ones: leaves every inbox; recorded in Settings \u203a AI connections, undoable there for 24 hours unless someone has changed their copy since). A data-quality mark from get_recipe, get_food or add_missing_to_groceries (preview) is dismissed for the household with the fields in its dismiss: code, subject_kind, subject_id, and related_id whenever it is not null (the other food of a pair, or what the dismissal is held for).',
     annotations={
         "readOnlyHint": False,
         "destructiveHint": True,

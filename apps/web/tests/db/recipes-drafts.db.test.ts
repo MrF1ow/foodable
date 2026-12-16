@@ -1,6 +1,6 @@
 // An imported draft in the app, through the web in front of the real api:
 // the leave guard on the importer's landing, the draft card and Save, what a
-// draft cannot do (cook, plan, star), Discard, and drafts in the list.
+// draft cannot do (cook, log, star), Discard, and drafts in the list.
 import { beforeEach, expect, test } from "bun:test";
 import { describeDb, realApiAvailable } from "../support/db.js";
 import {
@@ -9,7 +9,7 @@ import {
     seedMember,
     seedRecipe,
 } from "../support/fixtures.js";
-import { shiftDate, utcToday } from "../support/plans.js";
+import { shiftDate, utcToday } from "../support/days.js";
 import { useRealApi } from "../support/web-db.js";
 import {
     decodeToastFlash,
@@ -283,7 +283,7 @@ describeDb(realApiAvailable, "drafts in the app", (getCtx) => {
         const res = await req("POST", `/recipes/${id}/cook/confirm`, {
             servings: "2",
             meal_type: "dinner",
-            log_serving: "1",
+            log_meals: "0",
             submit_key: "k",
         });
         expect([res.status, res.location]).toEqual([303, `/recipes/${id}`]);
@@ -300,17 +300,24 @@ describeDb(realApiAvailable, "drafts in the app", (getCtx) => {
         ).toHaveLength(0);
     });
 
-    test("planning or starring a draft says it is a draft", async () => {
+    test("logging or starring a draft says it is a draft", async () => {
         const id = await draftOf({ steps: "1. Simmer" });
-        const planned = await req("POST", `/recipes/${id}/plan`, {
-            date: shiftDate(utcToday(), 1),
-            slot: "dinner",
-        });
-        expect(planned.status).toBeGreaterThanOrEqual(400);
-        expect(planned.html).toContain(
-            "That recipe is a draft; save it first.",
+        const logged = await req(
+            "POST",
+            `/recipes/${id}/log`,
+            new URLSearchParams([
+                ["date", shiftDate(utcToday(), 1)],
+                ["meal_type", "dinner"],
+                ["person", ALICE],
+                [`portions_${ALICE}`, "1"],
+            ]).toString(),
         );
-        expect(await sql()`select id from public.recipe_plans`).toHaveLength(0);
+        expect([logged.status, logged.location]).toEqual([
+            303,
+            `/recipes/${id}`,
+        ]);
+        expect(logged.toast?.key).toBe("recipes.unverified.blocked");
+        expect(await sql()`select id from public.meals`).toHaveLength(0);
         expect(await page(id)).not.toContain("favourites");
         expect(await page(recipeId)).toContain("favourites");
         const starred = await req("POST", `/recipes/${id}/favourite`, {

@@ -21,19 +21,3 @@ export function logMealAgain(
         }),
     );
 }
-
-/**
- * Yesterday's slot (in the viewer's zone) copied into one meal now; the api
- * keys it by today and the slot, so a repeat finds the first copy. A 404 means
- * the slot was empty yesterday.
- */
-export function copyYesterdaySlot(
-    c: Context,
-    slot: string,
-): Promise<ApiSchemas["MealWritten"]> {
-    return unwrap(
-        webApi(c).POST("/api/v1/nutrition/meals/copy-yesterday", {
-            body: { slot },
-        }),
-    );
-}

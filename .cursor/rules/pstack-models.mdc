@@ -2,24 +2,26 @@
 description: pstack per-role model choices (overrides skill defaults)
 alwaysApply: true
 ---
+NEVER use fast models (`fast`, `mini`, `flash`, `haiku-fast` variants, or fast-mode model flags) anywhere: not for yourself, not for subagents, not for cloud agents, not for any role or model config.
+
 # pstack model configuration. One line per role. Delete a line to fall back to the skill default.
 # `inherit-parent` or `auto` as a value: the role runs on the parent chat model (omit Task `model`). Alias entries in a panel list still count toward its fan-out.
 # budget: medium (high)
 feature, refactoring: cursor-grok-4.6-high
-bug-fix: cursor-grok-4.6-high
-perf-issue: cursor-grok-4.6-high
-hillclimb: cursor-grok-4.6-high
-judgment and prose: composer-2.5
-hardest tasks: cursor-grok-4.6-high
+bug-fix: gpt-5.6-sol-high
+perf-issue: gpt-5.6-sol-high
+hillclimb: gpt-5.6-sol-high
+judgment and prose: claude-sonnet-5-thinking-high
+hardest tasks: claude-opus-4-8-thinking-high
 how explorer: cursor-grok-4.6-high
-how explainer: composer-2.5
-how critics: composer-2.5
+how explainer: claude-sonnet-5-thinking-high
+how critics: claude-sonnet-5-thinking-high, gpt-5.6-sol-high, cursor-grok-4.6-high, claude-opus-4-8-thinking-high
 why investigators: cursor-grok-4.6-high
-why synthesizer: composer-2.5
-reflect tooling: cursor-grok-4.6-high
-reflect judgment, divergent, synthesizer: composer-2.5
-arena runners: cursor-grok-4.6-high, composer-2.5
-arena cross-judge pool: composer-2.5, cursor-grok-4.6-high
+why synthesizer: claude-sonnet-5-thinking-high
+reflect tooling: gpt-5.6-sol-high
+reflect judgment, divergent, synthesizer: claude-sonnet-5-thinking-high
+arena runners: claude-sonnet-5-thinking-high, gpt-5.6-sol-high, cursor-grok-4.6-high, claude-opus-4-8-thinking-high
+arena cross-judge pool: claude-sonnet-5-thinking-high, gpt-5.6-sol-high, cursor-grok-4.6-high, claude-opus-4-8-thinking-high
 swarm workers: cursor-grok-4.6-high
-architect runners: cursor-grok-4.6-high, composer-2.5
-interrogate reviewers: cursor-grok-4.6-high, composer-2.5
+architect runners: claude-sonnet-5-thinking-high, gpt-5.6-sol-high, cursor-grok-4.6-high, claude-opus-4-8-thinking-high
+interrogate reviewers: claude-sonnet-5-thinking-high, gpt-5.6-sol-high, cursor-grok-4.6-high, claude-opus-4-8-thinking-high

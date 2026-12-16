@@ -1,9 +1,7 @@
 /**
- * What to cook for an empty meal slot, and which recipe uses each expiring
- * item. Pure and serialisable: callers pass data the page already loaded
- * (recipes with their ingredients and per-portion macros, the stock, the
- * expiring items) and get plain objects back, so the same functions feed the
- * household app and a chat widget.
+ * Which recipe uses each expiring item. Pure and serialisable: callers pass
+ * data the page already loaded (recipes with their ingredients and per-portion
+ * macros, the stock, the expiring items) and get plain objects back.
  */
 
 import type { FridgeItem } from "./fridge.js";
@@ -12,60 +10,20 @@ import { sameFood, type LinkedNeed } from "./linking.js";
 import {
     macrosForPerson,
     recipeCanMakeNow,
+    recipeTotalMinutes,
     type RecipeFilterRow,
-    type RecipeMacros,
 } from "./recipes.js";
-import type { MealTypeSlot } from "./today.js";
 import type { Food } from "./foods.js";
 import type { RecipesListPrefetch } from "./notices-for.js";
-
-/** At most this many suggestions for one empty slot. */
-export const MAX_SLOT_SUGGESTIONS = 2;
 
 /** A recipe with its ingredients and the macros of one portion. */
 export type SuggestionRecipe = RecipeFilterRow;
 
-/** The part of a fridge item the suggestions read. */
+/** The part of a fridge item the Use soon helpers read. */
 export type ExpiringItem = Pick<
     FridgeItem,
     "id" | "displayName" | "foodId" | "expiresOn"
 >;
-
-/**
- * What is left of today's targets. Only calories is a cap; protein, carbs and
- * fat are targets to reach, so they rank recipes and never exclude one. A null
- * or missing figure is "no target on that nutrient". Pass `null` for the whole
- * object when there is no goal at all: nothing can be fitted, so nothing is
- * suggested.
- */
-export type MacrosLeft = {
-    calories: number | null;
-    protein_g?: number | null;
-    carbs_g?: number | null;
-    fat_g?: number | null;
-};
-
-export type SuggestedMacros = Pick<
-    RecipeMacros,
-    "calories" | "protein_g" | "carbs_g" | "fat_g"
->;
-
-export type SlotSuggestion = {
-    recipeId: string;
-    name: string;
-    macrosPerPortion: SuggestedMacros;
-    /** Expiring items this recipe uses, soonest expiry first. */
-    usesExpiring: { id: string; displayName: string; expiresOn: string }[];
-};
-
-export type SuggestForSlotInput = {
-    slot: MealTypeSlot;
-    recipes: readonly SuggestionRecipe[];
-    stock: LinkedNeed[];
-    macrosLeft: MacrosLeft | null;
-    expiring: readonly ExpiringItem[];
-    foodsById?: ReadonlyMap<string, Food>;
-};
 
 export type ExpiringRecipe = {
     recipeId: string;
@@ -129,136 +87,6 @@ function onePerFood(
         seen.add(key);
         return true;
     });
-}
-
-/**
- * One portion fits when its calories are known and do not exceed the calories
- * left (equal fits); no calorie target means any complete recipe fits. Protein,
- * carbs and fat are targets to reach, not caps, so they never rule a recipe
- * out, but all four must be known: unknown means "cannot tell", never zero, so
- * a recipe with incomplete macros never fits.
- */
-export function portionFitsMacros(
-    macros: RecipeMacros,
-    left: MacrosLeft | null,
-): boolean {
-    if (left == null || macros.incomplete) return false;
-    if (
-        macros.calories == null ||
-        macros.protein_g == null ||
-        macros.carbs_g == null ||
-        macros.fat_g == null
-    ) {
-        return false;
-    }
-    return left.calories == null || macros.calories <= left.calories;
-}
-
-function pickMacros(macros: RecipeMacros): SuggestedMacros {
-    return {
-        calories: macros.calories,
-        protein_g: macros.protein_g,
-        carbs_g: macros.carbs_g,
-        fat_g: macros.fat_g,
-    };
-}
-
-function hasSlotTag(row: SuggestionRecipe, slot: MealTypeSlot): boolean {
-    return row.recipe.tags.some((tag) => tag.trim().toLowerCase() === slot);
-}
-
-/** Calories left unused after one portion; 0 when there is no calorie limit. */
-function calorieSlack(row: SuggestionRecipe, left: MacrosLeft): number {
-    if (left.calories == null || row.macrosPerPortion.calories == null) {
-        return 0;
-    }
-    return left.calories - row.macrosPerPortion.calories;
-}
-
-/** How much of the protein still to go one portion covers. */
-function proteinCovered(row: SuggestionRecipe, left: MacrosLeft): number {
-    const protein = row.macrosPerPortion.protein_g;
-    if (protein == null || left.protein_g == null) return 0;
-    return Math.min(protein, Math.max(left.protein_g, 0));
-}
-
-/** Grams of carbs and fat one portion adds beyond what is left of them. */
-function carbFatOvershoot(row: SuggestionRecipe, left: MacrosLeft): number {
-    let over = 0;
-    for (const key of ["carbs_g", "fat_g"] as const) {
-        const limit = left[key];
-        const value = row.macrosPerPortion[key];
-        if (limit == null || value == null) continue;
-        over += Math.max(0, value - Math.max(limit, 0));
-    }
-    return over;
-}
-
-/**
- * Up to {@link MAX_SLOT_SUGGESTIONS} recipes for an empty slot: cookable from
- * stock, complete macros, one portion fits what is left today.
- *
- * Order: recipes that use an expiring item first (the one expiring soonest,
- * then the one using more expiring items), then recipes tagged with the slot's
- * name (`breakfast`, `lunch`, ...; a recipe's tags are free text, so this is
- * only a tiebreak, never a filter), then the one covering more of the protein
- * still to go, then the one overshooting carbs and fat less, then the closest
- * calorie fit (fewest calories left unused), then name and id so the result is
- * deterministic. Only calories can exclude a recipe.
- */
-export function suggestForSlot(input: SuggestForSlotInput): SlotSuggestion[] {
-    const { slot, recipes, stock, macrosLeft, expiring } = input;
-    if (macrosLeft == null) return [];
-    const foodsById = input.foodsById ?? new Map<string, Food>();
-    const items = datedItems(expiring);
-
-    const candidates = recipes
-        .filter((row) =>
-            recipeCanMakeNow(row.recipe, row.ingredients, stock, foodsById),
-        )
-        .filter((row) => portionFitsMacros(row.macrosPerPortion, macrosLeft))
-        .map((row) => ({
-            row,
-            used: onePerFood(usedItems(row, items, foodsById), foodsById),
-            slotTagged: hasSlotTag(row, slot),
-            protein: proteinCovered(row, macrosLeft),
-            overshoot: carbFatOvershoot(row, macrosLeft),
-            slack: calorieSlack(row, macrosLeft),
-        }));
-
-    candidates.sort((a, b) => {
-        const aUses = a.used.length > 0;
-        const bUses = b.used.length > 0;
-        if (aUses !== bUses) return aUses ? -1 : 1;
-        if (aUses && bUses) {
-            const bySoonest = a.used[0]!.expiresOn.localeCompare(
-                b.used[0]!.expiresOn,
-            );
-            if (bySoonest !== 0) return bySoonest;
-            if (a.used.length !== b.used.length) {
-                return b.used.length - a.used.length;
-            }
-        }
-        if (a.slotTagged !== b.slotTagged) return a.slotTagged ? -1 : 1;
-        if (a.protein !== b.protein) return b.protein - a.protein;
-        if (a.overshoot !== b.overshoot) return a.overshoot - b.overshoot;
-        if (a.slack !== b.slack) return a.slack - b.slack;
-        return (
-            a.row.recipe.name.localeCompare(b.row.recipe.name) ||
-            a.row.recipe.id.localeCompare(b.row.recipe.id)
-        );
-    });
-
-    return candidates.slice(0, MAX_SLOT_SUGGESTIONS).map((c) => ({
-        recipeId: c.row.recipe.id,
-        name: c.row.recipe.name,
-        macrosPerPortion: pickMacros(c.row.macrosPerPortion),
-        usesExpiring: c.used.map((item) => ({
-            id: item.id,
-            displayName: item.displayName,
-            expiresOn: item.expiresOn,
-        })),
-    }));
 }
 
 /**
@@ -386,5 +214,39 @@ export function useSoonFromPrefetch(
     return {
         uses,
         best: best && row ? { row, itemCount: best.count } : null,
+    };
+}
+
+export type UseSoonHighlight = {
+    recipeId: string;
+    name: string;
+    /** How many of the expiring items the recipe uses. */
+    itemCount: number;
+    /** How many items are expiring. */
+    totalItems: number;
+    minutes: number | null;
+    kcalPerPortion: number | null;
+};
+
+/** The recipes that use each expiring item, plus the one using the most. */
+export function useSoonFor(
+    prefetch: RecipesListPrefetch,
+    expiring: readonly ExpiringItem[],
+): { uses: ExpiringUse[]; highlight: UseSoonHighlight | null } {
+    const { uses, best } = useSoonFromPrefetch(prefetch, expiring);
+    if (best == null) return { uses, highlight: null };
+    const { row, itemCount } = best;
+    return {
+        uses,
+        highlight: {
+            recipeId: row.recipe.id,
+            name: row.recipe.name,
+            itemCount,
+            totalItems: uses.length,
+            minutes: recipeTotalMinutes(row.recipe),
+            kcalPerPortion: row.macrosPerPortion.incomplete
+                ? null
+                : row.macrosPerPortion.calories,
+        },
     };
 }

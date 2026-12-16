@@ -1,5 +1,6 @@
 """The recipe tools: thin adapters over the recipe services (``mcp/tools/recipes.ts``,
-``plan.ts``, ``sharing.ts`` and ``log_recipe_portion`` of ``nutrition.ts``)."""
+``sharing.ts`` and ``log_recipe_portion`` of ``nutrition.ts``; the plan tools are
+gone)."""
 
 import math
 import re
@@ -10,7 +11,10 @@ from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_http_request
 from fastmcp.tools.base import ToolResult
 
+from foodable_api.core import recipe_follow
 from foodable_api.core.actor import HouseholdActor
+from foodable_api.core.db import run
+from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.guard import destructive_outcome
 from foodable_api.core.js_number import js_json, js_sum
 from foodable_api.core.mcp import text_result
@@ -493,14 +497,22 @@ async def add_recipe_ingredient(args: s.AddRecipeIngredientArgs) -> object:
                     unit=args.unit,
                 )
             elif args.barcode:
-                ingredient = await service.add_ingredient_by_barcode(
-                    db,
-                    household_id,
-                    args.recipe_id,
-                    args.barcode,
-                    amount=args.amount,
-                    unit=args.unit,
-                )
+                filled: list[str] = []
+                try:
+                    ingredient = await service.add_ingredient_by_barcode(
+                        db,
+                        household_id,
+                        args.recipe_id,
+                        args.barcode,
+                        amount=args.amount,
+                        unit=args.unit,
+                        filled=filled,
+                    )
+                finally:
+                    # What Open Food Facts filled moves the other recipes' meals.
+                    await recipe_follow.after_food_write(
+                        ctx.actor, household_id, filled
+                    )
             else:
                 ingredient = await service.add_manual_ingredient(
                     db,
@@ -673,16 +685,11 @@ async def cook_recipe(args: s.CookRecipeArgs) -> object:
         log_meals = args.log_meals is not False
         portions: list[service.MemberPortion] = []
         for row in args.portions_by_member or []:
+            # Any member of the household may be named: a cook with logging on
+            # logs each one's meal, in the cook's own transaction.
+            user_id = await ctx.require_household_member_id(row.user_id)
             if not math.isfinite(row.portions) or row.portions <= 0:
-                await ctx.require_household_member_id(row.user_id)
                 continue
-            # A meal is logged only for the person the agent acts for; without a
-            # meal a portion only sizes the batch.
-            user_id = (
-                await ctx.require_acting_member_id(row.user_id)
-                if log_meals
-                else await ctx.require_household_member_id(row.user_id)
-            )
             portions.append(service.MemberPortion(user_id.lower(), row.portions))
         total = service.resolve_total_portions(
             js_sum(p.portions for p in portions), args.total_portions
@@ -695,38 +702,15 @@ async def cook_recipe(args: s.CookRecipeArgs) -> object:
                 total,
                 members=portions,
                 deduct_stock=deduct_stock,
+                log=(
+                    service.CookLog(portions, args.meal_type or "dinner")
+                    if log_meals and portions
+                    else None
+                ),
             )
         except (kitchen.StockInputError, service.RecipeUnverifiedError) as err:
             raise ValueError(str(err)) from err
-        meal_ids: list[str] = []
-        if log_meals:
-            for row in portions:
-                computed = await nutrition.meal_write_from_items(
-                    ctx.actor,
-                    household_id,
-                    [
-                        nutrition.MealItemSpec(
-                            recipe_id=args.recipe_id, portions=row.portions
-                        )
-                    ],
-                    None,
-                    row.user_id,
-                )
-                inserted = await nutrition.insert_meal(
-                    ctx.actor,
-                    row.user_id,
-                    nutrition.MealWrite(
-                        description=computed.description,
-                        meal_type=args.meal_type or "dinner",
-                        notes=None,
-                        idempotency_key=None,
-                        logged_at=None,
-                        **computed.totals,
-                        items=computed.items,
-                        item_digest=computed.item_digest,
-                    ),
-                )
-                meal_ids.append(str(inserted.meal["id"]))
+        meal_ids = list(cooked.meal_ids)
         payload = js_json(
             {
                 "total_portions": cooked.total_portions,
@@ -783,6 +767,77 @@ async def cook_recipe(args: s.CookRecipeArgs) -> object:
     return await ctx.analytics("cook_recipe", handle)
 
 
+async def log_recipe_for_people(args: s.LogRecipeForPeopleArgs) -> object:
+    ctx = current_context()
+
+    async def handle() -> ToolResult:
+        # Ids are checked before any query, so a bad one is told in words and never
+        # reaches the database as a failed uuid cast.
+        if not service.repo.is_uuid(args.recipe_id):
+            raise ApiError(Code.not_found, "Unknown recipe.")
+        if args.member_ids is not None and not args.member_ids:
+            raise ApiError(
+                Code.invalid_input,
+                "member_ids must name at least one person; leave it out for everyone.",
+            )
+        if args.member_ids is not None and not all(
+            service.repo.is_uuid(i) for i in args.member_ids
+        ):
+            raise ApiError(
+                Code.invalid_input, "member_ids must be ids from list_members."
+            )
+        household_id = await ctx.caller_household_id()
+        if args.member_ids is None:
+            ids = [
+                str(m["user_id"]).lower()
+                for m in await household.list_members(ctx.actor, household_id)
+            ]
+        else:
+            ids = [
+                (await ctx.require_household_member_id(i)).lower()
+                for i in args.member_ids
+            ]
+        saved = (
+            {i: args.portions for i in ids}
+            if args.portions is not None
+            else await service.saved_portions(
+                ctx.actor, household_id, args.recipe_id, ids
+            )
+        )
+        logged = await service.log_recipe_for_people(
+            ctx.actor,
+            household_id,
+            args.recipe_id,
+            [service.MemberPortion(i, saved[i]) for i in ids],
+            day=args.date,
+            through=args.through,
+            meal_type=args.meal_type,
+            submit_key=args.idempotency_key,
+        )
+        span = (
+            f" on {args.date}"
+            if args.through is None
+            else f" from {args.date} through {args.through}"
+        )
+        text = (
+            f"Logged the recipe{id_tag(args.recipe_id, 'recipe_id')} as "
+            f"{args.meal_type} for {len(ids)} "
+            f"{'person' if len(ids) == 1 else 'people'}{span}: "
+            f"{len(logged.meal_ids)} "
+            f"{'meal' if len(logged.meal_ids) == 1 else 'meals'}"
+            f"{' (already logged)' if logged.deduplicated else ''}."
+        )
+        return text_result(
+            text,
+            {"meal_ids": logged.meal_ids, "log_batch_id": logged.log_batch_id},
+        )
+
+    return await ctx.analytics("log_recipe_for_people", handle)
+
+
+MAX_PORTIONS = 999
+
+
 async def log_recipe_portion(args: s.LogRecipePortionArgs) -> object:
     ctx = current_context()
 
@@ -790,34 +845,46 @@ async def log_recipe_portion(args: s.LogRecipePortionArgs) -> object:
         user_id = await ctx.write_user_id(args.user_id, args.target_member)
         household_id = await ctx.caller_household_id()
         display = await nutrition.display_for(ctx.actor)
+        if args.portions > MAX_PORTIONS:
+            raise ApiError(
+                Code.invalid_input, f"portions must be {MAX_PORTIONS} or less."
+            )
         iso, note = await profile.resolve_write_timestamp(
-            ctx.actor, user_id, args.logged_at
+            ctx.actor, user_id, args.logged_at, allow_future=True
         )
-        computed = await nutrition.meal_write_from_items(
-            ctx.actor,
-            household_id,
-            [nutrition.MealItemSpec(recipe_id=args.recipe_id, portions=args.portions)],
-            None,
-            user_id,
-        )
-        inserted = await nutrition.insert_meal(
-            ctx.actor,
-            user_id,
-            nutrition.MealWrite(
-                description=computed.description,
-                meal_type=args.meal_type or "snack",
-                logged_at=iso,
-                notes=None,
-                idempotency_key=None,
-                **computed.totals,
-                items=computed.items,
-                item_digest=computed.item_digest,
-            ),
-        )
-        meal = inserted.meal
+        # The snapshot and the insert share one transaction holding the recipe's
+        # for-share lock, so a recipe edit lands wholly before or after.
+        async with run(ctx.actor):
+            computed = await nutrition.meal_write_from_items(
+                ctx.actor,
+                household_id,
+                [
+                    nutrition.MealItemSpec(
+                        recipe_id=args.recipe_id, portions=args.portions
+                    )
+                ],
+                None,
+                user_id,
+            )
+            logged = await nutrition.log_computed(
+                ctx.actor,
+                user_id,
+                nutrition.MealWrite(
+                    description=computed.description,
+                    meal_type=args.meal_type or "snack",
+                    logged_at=iso,
+                    notes=None,
+                    idempotency_key=None,
+                    **computed.totals,
+                    items=computed.items,
+                    item_digest=computed.item_digest,
+                ),
+                args.through,
+            )
+        meal = logged.meal
         header = (
             "Meal already logged (idempotent retry):"
-            if inserted.deduplicated
+            if logged.deduplicated
             else "Meal logged:"
         )
         progress = await nutrition.meal_progress(
@@ -831,7 +898,7 @@ async def log_recipe_portion(args: s.LogRecipePortionArgs) -> object:
         return text_result(
             f"{header}\n{nutrition.format_meal(meal, display.alcohol)}"
             f"{progress.section}{alcohol}{nutrition.missing_nutrient_note(meal)}"
-            f"{note}{computed.unknown_note}",
+            f"{note}{computed.unknown_note}{nutrition.range_note(logged)}",
             progress.structured,
         )
 
@@ -872,6 +939,7 @@ async def set_recipe_variant(args: s.SetRecipeVariantArgs) -> object:
             unit=args.unit,
             food_id=args.food_id,
         )
+        await service.resnapshot_after_write(ctx.actor, household_id, [args.recipe_id])
         what = {
             "remove": "leaves it out",
             "add": f"adds {row.display_name}",
@@ -900,103 +968,38 @@ async def clear_recipe_variant(args: s.ClearRecipeVariantArgs) -> object:
                 "whole version."
             )
         me = await ctx.caller_actor()
-        return await service.clear_variant_as_agent(
+        cleared = await service.clear_variant_as_agent(
             ctx.caller, me.user_id, args.recipe_id, member_id, args.ingredient_id
         )
+        await service.resnapshot_after_write(
+            ctx.actor, me.household_id, [args.recipe_id]
+        )
+        return cleared
 
     return await ctx.analytics(
         "clear_recipe_variant", handle, outcome=destructive_outcome
     )
 
 
-# ---- the week plan
+# ---- what the recipe meals are missing
 
 
-async def get_week_plan(args: s.GetWeekPlanArgs) -> object:
+async def add_missing_to_groceries(args: s.AddMissingToGroceriesArgs) -> object:
     ctx = current_context()
 
     async def handle() -> ToolResult:
         household_id = await ctx.caller_household_id()
-        text, payload = await service.get_week_plan_read(
-            ctx.actor, household_id, args.from_
-        )
-        return text_result(text, payload)
-
-    return await ctx.analytics("get_week_plan", handle)
-
-
-async def plan_recipe(args: s.PlanRecipeArgs) -> object:
-    ctx = current_context()
-
-    async def handle() -> ToolResult:
-        me = await ctx.caller_actor()
-        if not service.repo.is_uuid(args.recipe_id):
-            raise ValueError("Recipe not found.")
-        recipe = await Db(ctx.actor).get_recipe(me.household_id, args.recipe_id)
-        if recipe is None:
-            raise ValueError("Recipe not found.")
-        # Naming people is a read of their versions: any member may be named.
-        member_ids = [
-            await ctx.require_household_member_id(i) for i in args.member_ids or []
-        ]
-        text, payload = await service.plan_recipe_as_tool(
+        text, payload = await service.add_missing_read(
             ctx.actor,
-            me,
-            recipe_id=args.recipe_id,
-            day=args.date,
-            slot=args.slot,
-            servings=args.servings,
-            repeat=args.repeat,
-            days=args.days,
-            member_ids=member_ids,
+            household_id,
+            args.from_,
+            args.to,
+            args.food_ids,
+            bool(args.preview),
         )
         return text_result(text, payload)
 
-    return await ctx.analytics("plan_recipe", handle)
-
-
-async def unplan_recipe(args: s.UnplanRecipeArgs) -> object:
-    ctx = current_context()
-
-    async def handle() -> object:
-        return await service.unplan_as_agent(ctx.caller, args.plan_id, args.scope)
-
-    return await ctx.analytics("unplan_recipe", handle, outcome=destructive_outcome)
-
-
-async def update_plan(args: s.UpdatePlanArgs) -> object:
-    ctx = current_context()
-
-    async def handle() -> object:
-        return await service.update_plan_as_agent(
-            ctx.caller,
-            args.plan_id,
-            service.PlanPatch(
-                recipe_id=args.recipe_id,
-                day=args.date,
-                slot=args.slot,
-                servings=args.servings,
-                repeat=args.repeat,
-                days=args.days,
-            ),
-        )
-
-    return await ctx.analytics("update_plan", handle, outcome=destructive_outcome)
-
-
-async def add_plan_missing_to_groceries(
-    args: s.AddPlanMissingToGroceriesArgs,
-) -> object:
-    ctx = current_context()
-
-    async def handle() -> ToolResult:
-        household_id = await ctx.caller_household_id()
-        text, payload = await service.add_plan_missing_read(
-            ctx.actor, household_id, args.from_, args.food_ids
-        )
-        return text_result(text, payload)
-
-    return await ctx.analytics("add_plan_missing_to_groceries", handle)
+    return await ctx.analytics("add_missing_to_groceries", handle)
 
 
 # ---- share links (flag mcp-share-links)
@@ -1225,16 +1228,8 @@ async def import_shared_recipe(args: s.ImportSharedRecipeArgs) -> object:
 
 def register(mcp: FastMCP) -> None:
     mcp.add_tool(
-        s.GET_WEEK_PLAN_SPEC.tool(
-            s.GetWeekPlanArgs, get_week_plan, widget_meta=s.widget_meta("week-plan")
-        )
-    )
-    mcp.add_tool(s.PLAN_RECIPE_SPEC.tool(s.PlanRecipeArgs, plan_recipe))
-    mcp.add_tool(s.UNPLAN_RECIPE_SPEC.tool(s.UnplanRecipeArgs, unplan_recipe))
-    mcp.add_tool(s.UPDATE_PLAN_SPEC.tool(s.UpdatePlanArgs, update_plan))
-    mcp.add_tool(
-        s.ADD_PLAN_MISSING_TO_GROCERIES_SPEC.tool(
-            s.AddPlanMissingToGroceriesArgs, add_plan_missing_to_groceries
+        s.ADD_MISSING_TO_GROCERIES_SPEC.tool(
+            s.AddMissingToGroceriesArgs, add_missing_to_groceries
         )
     )
     mcp.add_tool(
@@ -1256,6 +1251,11 @@ def register(mcp: FastMCP) -> None:
     mcp.add_tool(s.SAVE_RECIPE_SPEC.tool(s.SaveRecipeArgs, save_recipe))
     mcp.add_tool(s.LIST_RECIPES_SPEC.tool(s.ListRecipesArgs, list_recipes))
     mcp.add_tool(s.COOK_RECIPE_SPEC.tool(s.CookRecipeArgs, cook_recipe))
+    mcp.add_tool(
+        s.LOG_RECIPE_FOR_PEOPLE_SPEC.tool(
+            s.LogRecipeForPeopleArgs, log_recipe_for_people
+        )
+    )
     mcp.add_tool(
         s.LOG_RECIPE_PORTION_SPEC.tool(
             s.LogRecipePortionArgs,

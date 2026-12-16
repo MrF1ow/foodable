@@ -44,9 +44,7 @@ describe("the sign-in page's words", () => {
     test("a share page comes back to itself; anything else to what it named", () => {
         const share = "/share?url=https%3A%2F%2Fx.test";
         expect(siteLoginNext(share, "/settings")).toBe(share);
-        expect(siteLoginNext("/share/probe?u=1", undefined)).toBe(
-            "/share/probe?u=1",
-        );
+        expect(siteLoginNext("/share/probe?u=1", undefined)).toBeNull();
         expect(siteLoginNext("/settings", " /recipes ")).toBe("/recipes");
         expect(siteLoginNext("/settings", "  ")).toBeNull();
         expect(siteLoginNext("/settings", undefined)).toBeNull();
@@ -99,7 +97,7 @@ describe("the viewer's flags", () => {
     const base = {
         barcodeCamera: false,
         mcpShareLinks: false,
-        offLookups: true,
+        recipeLinkReader: true,
     } as unknown as ViewerFlags;
 
     test("the api's ui flags win; a flag it does not send keeps the TS value", () => {
@@ -109,7 +107,7 @@ describe("the viewer's flags", () => {
         ) as unknown as Record<string, boolean>;
         expect(flags.mcpShareLinks).toBe(true);
         expect(flags.barcodeCamera).toBe(true);
-        expect(flags.offLookups).toBe(true);
+        expect(flags.recipeLinkReader).toBe(true);
     });
 
     test("an api flag that is off turns the TS value off", () => {
