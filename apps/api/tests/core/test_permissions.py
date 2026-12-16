@@ -158,7 +158,8 @@ def test_allowed_is_one_value_and_carries_no_reason() -> None:
 
 # --- TOOL_ACTIONS
 
-# The 29 guarded tools of apps/server/src/domain/permissions.ts, verbatim.
+# The guarded tools of apps/server/src/domain/permissions.ts, less the two plan
+# tools (unplan_recipe, update_plan) the pre-logging change removed.
 TS_TOOL_ACTIONS = {
     "clear_checked_grocery_lines": "grocery.edit",
     "clear_grocery_list": "grocery.edit",
@@ -185,16 +186,14 @@ TS_TOOL_ACTIONS = {
     "set_nutrition_goals": "nutrition.edit",
     "set_store_sections": "stores.manage",
     "snooze_notice": "notification.snooze_everyone",
-    "unplan_recipe": "recipe.edit",
     "update_grocery_line": "grocery.edit",
-    "update_plan": "recipe.edit",
     "update_store": "stores.manage",
 }
 
 
-def test_tool_actions_are_todays_29_guarded_tools() -> None:
+def test_tool_actions_are_todays_27_guarded_tools() -> None:
     assert dict(TOOL_ACTIONS) == TS_TOOL_ACTIONS
-    assert len(TOOL_ACTIONS) == 29
+    assert len(TOOL_ACTIONS) == 27
 
 
 def test_every_tool_action_is_one_the_owner_holds() -> None:

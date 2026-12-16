@@ -36,7 +36,7 @@ from functools import cmp_to_key
 from types import EllipsisType
 from typing import Any, Literal, cast
 
-from foodable_api.core import clock
+from foodable_api.core import clock, recipe_follow
 from foodable_api.core.actor import Actor
 from foodable_api.core.collation import locale_compare, sort_key
 from foodable_api.core.db import Tx, lock_until_stable, run, widen_set
@@ -1260,10 +1260,15 @@ def js(value: float) -> str:
     return number_to_string(float(value))
 
 
+async def household_timezone(actor: Actor, household_id: str) -> str:
+    """The household's time zone name (its own, else the default)."""
+    config = await household.config_wire(actor, household_id)
+    return str(config["effective_timezone"])
+
+
 async def household_today(actor: Actor, household_id: str) -> str:
     """``householdToday``: the date in the household's time zone."""
-    config = await household.config_wire(actor, household_id)
-    return profile.today_in_tz(str(config["effective_timezone"]))
+    return profile.today_in_tz(await household_timezone(actor, household_id))
 
 
 # ---- reads
@@ -1644,47 +1649,56 @@ async def prepare_add(
     on_similar: Literal["ask", "create"],
 ) -> Prepared:
     """The ``prepareAdd*`` family: check the place and amount, then find (or make)
-    the catalog food. Commits on its own, as TS's autocommit store does."""
-    async with run(actor) as tx:
-        await _require_location(tx, household_id, location_id)
-        store = FoodsStore(tx)
-        if kind == "supply":
-            unit_text = canonical_unit_text(unit or "")
-            if not unit_text:
-                raise KitchenInputError("Enter a unit.")
+    the catalog food. Commits on its own, as TS's autocommit store does; a food
+    Open Food Facts filled for a barcode then moves the recipes that read it."""
+    filled: list[str] = []
+    try:
+        async with run(actor) as tx:
+            await _require_location(tx, household_id, location_id)
+            store = FoodsStore(tx)
+            if kind == "supply":
+                unit_text = canonical_unit_text(unit or "")
+                if not unit_text:
+                    raise KitchenInputError("Enter a unit.")
+                checked = _parse_amount(amount)
+                try:
+                    food = (
+                        await foods.find_food_by_id(store, household_id, food_id)
+                        if food_id
+                        else await foods.find_or_create_manual_food(
+                            store,
+                            household_id,
+                            "supply",
+                            name or "",
+                            on_similar=on_similar,
+                        )
+                    )
+                except foods.FoodsInputError as err:
+                    raise _foods_error(err) from err
+                if food.kind != "supply":
+                    raise KitchenInputError("That catalog item is a food.")
+                return Prepared(location_id, checked, unit_text, food)
             checked = _parse_amount(amount)
             try:
-                food = (
-                    await foods.find_food_by_id(store, household_id, food_id)
-                    if food_id
-                    else await foods.find_or_create_manual_food(
-                        store, household_id, "supply", name or "", on_similar=on_similar
+                if food_id:
+                    food = await foods.find_food_by_id(store, household_id, food_id)
+                    if food.kind != "food":
+                        raise KitchenInputError("That catalog item is a supply.")
+                elif barcode:
+                    food = await foods.find_or_create_food_by_barcode(
+                        store, household_id, barcode, filled=filled
                     )
-                )
+                else:
+                    food = await foods.find_or_create_manual_food(
+                        store, household_id, "food", name or "", on_similar=on_similar
+                    )
             except foods.FoodsInputError as err:
                 raise _foods_error(err) from err
-            if food.kind != "supply":
-                raise KitchenInputError("That catalog item is a food.")
-            return Prepared(location_id, checked, unit_text, food)
-        checked = _parse_amount(amount)
-        try:
-            if food_id:
-                food = await foods.find_food_by_id(store, household_id, food_id)
-                if food.kind != "food":
-                    raise KitchenInputError("That catalog item is a supply.")
-            elif barcode:
-                food = await foods.find_or_create_food_by_barcode(
-                    store, household_id, barcode
-                )
-            else:
-                food = await foods.find_or_create_manual_food(
-                    store, household_id, "food", name or "", on_similar=on_similar
-                )
-        except foods.FoodsInputError as err:
-            raise _foods_error(err) from err
-        return Prepared(
-            location_id, checked, stored_food_unit(unit, food.default_unit), food
-        )
+            return Prepared(
+                location_id, checked, stored_food_unit(unit, food.default_unit), food
+            )
+    finally:
+        await recipe_follow.after_food_write(actor, household_id, filled)
 
 
 async def add_item(
@@ -2896,7 +2910,10 @@ async def _resolve_food(
     barcode: str | None,
     name: str,
     on_similar: Literal["ask", "create"],
+    filled: list[str],
 ) -> Food:
+    """The catalog food an add names; ``filled`` collects a food Open Food Facts
+    filled for a barcode (the caller tells the recipes once it has committed)."""
     store = FoodsStore(tx)
     try:
         if kind == "supply":
@@ -2917,7 +2934,7 @@ async def _resolve_food(
             return food
         if barcode:
             return await foods.find_or_create_food_by_barcode(
-                store, household_id, barcode
+                store, household_id, barcode, filled=filled
             )
         return await foods.find_or_create_manual_food(
             store, household_id, "food", name, on_similar=on_similar
@@ -2950,6 +2967,7 @@ async def add_line(
     returned instead of a second one."""
     explicit = None if store_id is None else js_trim(store_id)
     has_amount = amount is not None
+    filled: list[str] = []
     async with run(actor) as tx:
         stores = await list_stores(tx, household_id)
         if explicit is not None:
@@ -2986,7 +3004,10 @@ async def add_line(
             barcode=barcode,
             name=name or "",
             on_similar=on_similar,
+            filled=filled,
         )
+    # The food is committed: what Open Food Facts filled moves the recipes that read it.
+    await recipe_follow.after_food_write(actor, household_id, filled)
     async with run(actor) as tx:
         store_reason: StoreReason
         if explicit is not None and has_amount:
@@ -6242,9 +6263,7 @@ async def allergen_preview(
             allergens = eff.food.allergens if eff else None
     if not food_id and barcode:
         try:
-            hit = await lookup_barcode(
-                normalize_barcode(barcode) or barcode, household_id
-            )
+            hit = await lookup_barcode(normalize_barcode(barcode) or barcode)
             if hit is not None and hit.get("name") is not None:
                 preview = str(hit["name"])
         except Exception:

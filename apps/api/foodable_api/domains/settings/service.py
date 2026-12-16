@@ -8,6 +8,7 @@ equal to the kind's default stores no row, and removes an old one.
 
 from collections.abc import Mapping
 from types import MappingProxyType
+from typing import cast
 
 from foodable_api.core import clock
 from foodable_api.core.actor import Actor
@@ -27,12 +28,23 @@ LABELS: Mapping[str, str] = MappingProxyType(
         "running_low": "Running low",
         "weigh_in_due": "Weigh-in due",
         "recipe_changes": "Recipe changes by others",
-        "week_plan_changes": "Week plan changes",
         "new_usuals": "New usual products",
     }
 )
 
 ALLERGENS_LOCKED = "Allergen notifications can't be turned off."
+
+
+def _setting(kind: Kind, prefs: list[Pref]) -> NotificationSetting:
+    spec = NOTIFICATION_KINDS[kind]
+    return NotificationSetting.model_validate(
+        {
+            "kind": kind,
+            "label": LABELS[kind],
+            "enabled": kind_enabled(prefs, kind),
+            "can_turn_off": spec.can_disable,
+        }
+    )
 
 
 async def prefs_of(tx: Tx, household_id: str, user_id: str) -> list[Pref]:
@@ -48,17 +60,7 @@ async def settings_for(
     async with run(actor) as tx:
         rows = await repository.list_prefs(tx, household_id, user_id)
     prefs = [Pref(str(r["user_id"]), str(r["kind"]), bool(r["enabled"])) for r in rows]
-    return [
-        NotificationSetting.model_validate(
-            {
-                "kind": kind,
-                "label": LABELS[kind],
-                "enabled": kind_enabled(prefs, kind),
-                "can_turn_off": spec.can_disable,
-            }
-        )
-        for kind, spec in NOTIFICATION_KINDS.items()
-    ]
+    return [_setting(cast(Kind, kind), prefs) for kind in NOTIFICATION_KINDS]
 
 
 async def set_setting(

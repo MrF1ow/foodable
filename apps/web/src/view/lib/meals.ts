@@ -23,7 +23,7 @@ export type MealItemSpec = {
     newFood?: boolean;
     /**
      * The snapshot this item was logged with, when the spec re-creates an
-     * existing item (Again, copy yesterday, an amount edit). It is only the
+     * existing item (Again, an amount edit). It is only the
      * fallback for a unit the food cannot scale: the figures that were logged
      * are the truth then, rescaled by the amount ratio.
      */
@@ -115,14 +115,6 @@ function specFromStoredItem(item: RelogStoredItem): MealItemSpec {
         unit: item.unit?.trim() || "g",
     };
 }
-export function copyYesterdayIdempotencyKey(
-    userId: string,
-    todayLocal: string,
-    slot: string,
-): string {
-    return `copy:${userId}:${todayLocal}:${slot}`;
-}
-
 /** Distinctness key for recent meal history (food set or normalized text). */
 export function recentLogDistinctKey(meal: {
     description: string;

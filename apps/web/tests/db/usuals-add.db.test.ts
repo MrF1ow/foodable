@@ -37,36 +37,49 @@ const UNBRANDED = "0000000012345";
 const BROKEN = "0000000077777";
 const FILED = "0123456789012";
 
-// A canned Open Food Facts: product-<code>.json per barcode; any other code
-// is OFF's "product not found", and BROKEN answers a body that is not JSON.
+// The copy is loaded once, when the api starts, from this folder. A test that
+// needs a product upserts it after truncateAll, which empties the copy.
 const offDir = mkdtempSync(join(tmpdir(), "foodable-off-usuals-"));
-function cannedProduct(code: string, name: string, brand: string | null) {
-    writeFileSync(
-        join(offDir, `product-${code}.json`),
-        JSON.stringify({
-            code,
-            status: 1,
-            product: {
-                code,
-                product_name: name,
-                ...(brand ? { brands: brand } : {}),
-                serving_size: "170 g",
-                serving_quantity: 170,
-                nutriments: {
-                    "energy-kcal_100g": 59,
-                    proteins_100g: 10,
-                    carbohydrates_100g: 4,
-                    fat_100g: 0.4,
-                },
-            },
-        }),
-    );
-}
 writeFileSync(
     join(offDir, "search.json"),
     JSON.stringify({ count: 0, products: [] }),
 );
-writeFileSync(join(offDir, `product-${BROKEN}.json`), "not json");
+let copySql: SQL | null = null;
+
+/** The copy's key for a barcode, the same rule as ``food_source.off_key``. */
+function offKey(barcode: string): string {
+    const digits = barcode.replace(/^0+/, "") || "0";
+    const padded = digits.padStart(13, "0");
+    if (padded.startsWith("00000")) return padded.slice(-8);
+    return padded;
+}
+
+async function cannedProduct(code: string, name: string, brand: string | null) {
+    const product = {
+        code,
+        product_name: name,
+        ...(brand ? { brands: brand } : {}),
+        serving_size: "170 g",
+        serving_quantity: 170,
+        nutriments: {
+            "energy-kcal_100g": 59,
+            proteins_100g: 10,
+            carbohydrates_100g: 4,
+            fat_100g: 0.4,
+        },
+    };
+    if (!copySql) throw new Error("the copy has no database");
+    await copySql`
+        insert into public.off_products (code, product, last_modified_t)
+        values (${offKey(code)}, ${JSON.stringify(product)}::jsonb, 0)
+        on conflict (code) do update set product = excluded.product
+    `;
+    await copySql`
+        insert into public.off_sync_state (id, region, ready)
+        values (1, 'us', true)
+        on conflict (id) do update set ready = true, region = excluded.region
+    `;
+}
 afterAll(() => rmSync(offDir, { recursive: true, force: true }));
 
 function toastOf(res: Response) {
@@ -201,13 +214,20 @@ describeDb(
     (getCtx) => {
         const web = useRealApi(getCtx, {
             env: {
-                FOODABLE_FLAGS: "off-lookups:on",
                 FOODABLE_PARITY_RUN: "1",
                 FOODABLE_PARITY_OFF_DIR: offDir,
                 OFF_USER_AGENT: "Foodable (test@example.invalid)",
             },
         });
         const t = kitchen(getCtx, web);
+        beforeEach(async () => {
+            copySql = getCtx().sql;
+            await copySql`
+                insert into public.off_sync_state (id, region, ready)
+                values (1, 'us', true)
+                on conflict (id) do update set ready = true, region = excluded.region
+            `;
+        });
 
         async function eggsCatalog() {
             const eggs = await t.food("Eggs");
@@ -220,7 +240,7 @@ describeDb(
         }
         /** Scans HALF_CODE (a Kirkland "Heavy Cream") and returns its product row. */
         async function scannedCream(): Promise<string> {
-            cannedProduct(HALF_CODE, "Heavy Cream", "Kirkland");
+            await cannedProduct(HALF_CODE, "Heavy Cream", "Kirkland");
             expect(
                 (await t.get(`/kitchen/usuals/add/barcode/${HALF_CODE}`))
                     .status,
@@ -247,7 +267,7 @@ describeDb(
             test("an Open Food Facts product offers the matching food, files the product, and makes nothing a usual", async () => {
                 const cream = await t.food("Cream");
                 const flour = await t.food("Flour");
-                cannedProduct(HALF_CODE, "Heavy Cream", "Kirkland");
+                await cannedProduct(HALF_CODE, "Heavy Cream", "Kirkland");
                 const res = await t.get(
                     `/kitchen/usuals/add/barcode/${HALF_CODE}`,
                 );
@@ -270,7 +290,11 @@ describeDb(
             });
 
             test("with no matching food it pre-fills a new name without the brand", async () => {
-                cannedProduct(HALF_CODE, "Kirkland Heavy Cream", "Kirkland");
+                await cannedProduct(
+                    HALF_CODE,
+                    "Kirkland Heavy Cream",
+                    "Kirkland",
+                );
                 const html = await (
                     await t.get(`/kitchen/usuals/add/barcode/${HALF_CODE}`)
                 ).text();
@@ -282,7 +306,7 @@ describeDb(
 
             test("a product named like a food you have is a product row, offered under that food", async () => {
                 const half = await t.food("Half & half");
-                cannedProduct(HALF_CODE, "Half & Half", "Member's Mark");
+                await cannedProduct(HALF_CODE, "Half & Half", "Member's Mark");
                 const res = await t.get(
                     `/kitchen/usuals/add/barcode/${HALF_CODE}`,
                 );
@@ -325,7 +349,7 @@ describeDb(
                 await getCtx().sql`
                 update public.foods set off_source_id = '0093966000016' where id = ${other}
             `;
-                cannedProduct(HALF_CODE, "Heavy Cream", "Kirkland");
+                await cannedProduct(HALF_CODE, "Heavy Cream", "Kirkland");
                 const html = await (
                     await t.get(`/kitchen/usuals/add/barcode/${HALF_CODE}`)
                 ).text();
@@ -338,7 +362,7 @@ describeDb(
             });
 
             test("the Find box searches plain foods for the scanned product", async () => {
-                cannedProduct(HALF_CODE, "Heavy Cream", "Kirkland");
+                await cannedProduct(HALF_CODE, "Heavy Cream", "Kirkland");
                 const cream = await t.food("Whipping cream");
                 const html = await (
                     await t.get(
@@ -379,11 +403,11 @@ describeDb(
                 );
             });
 
-            test("a failed lookup says so and still offers Type it with the barcode", async () => {
+            test("a code the copy does not have lands on Type it", async () => {
                 const html = await (
                     await t.get(`/kitchen/usuals/add/barcode/${BROKEN}`)
                 ).text();
-                expect(html).toContain("Could not look this barcode up.");
+                expect(html).toContain("No product found for this barcode.");
                 expect(html).toContain(`name="barcode" value="${BROKEN}"`);
             });
 
@@ -396,8 +420,12 @@ describeDb(
             });
 
             test("a second pack size of a branded product opens What is it? on the same row", async () => {
-                cannedProduct(HALF_CODE, "Half & Half", "Member's Mark");
-                cannedProduct(SECOND_PACK, "Half & Half", "Member's Mark");
+                await cannedProduct(HALF_CODE, "Half & Half", "Member's Mark");
+                await cannedProduct(
+                    SECOND_PACK,
+                    "Half & Half",
+                    "Member's Mark",
+                );
                 expect(
                     (await t.get(`/kitchen/usuals/add/barcode/${HALF_CODE}`))
                         .status,
@@ -420,7 +448,7 @@ describeDb(
 
             test("an unbranded product named like a food you have opens What is it? on that food", async () => {
                 const cream = await t.food("Cream");
-                cannedProduct(UNBRANDED, "Cream", null);
+                await cannedProduct(UNBRANDED, "Cream", null);
                 const res = await t.get(
                     `/kitchen/usuals/add/barcode/${UNBRANDED}`,
                 );
@@ -872,7 +900,7 @@ describeDb(
 
             test("pick with a barcode files the Open Food Facts product and makes it the usual", async () => {
                 const { eggs } = await eggsCatalog();
-                cannedProduct(SECOND_PACK, "Scanned Eggs", "Brand");
+                await cannedProduct(SECOND_PACK, "Scanned Eggs", "Brand");
                 const r = await t.post(`/kitchen/usuals/${eggs}/pick`, {
                     barcode: SECOND_PACK,
                 });
@@ -1060,8 +1088,16 @@ describeDb(
                 await t.food("Eggs");
                 const known = await t.food("Known");
                 await t.barcode(FILED, known);
-                cannedProduct(SECOND_PACK, "Kirkland Large Eggs", "Kirkland");
-                cannedProduct(UNBRANDED, "Obscure imported cheese", "Import");
+                await cannedProduct(
+                    SECOND_PACK,
+                    "Kirkland Large Eggs",
+                    "Kirkland",
+                );
+                await cannedProduct(
+                    UNBRANDED,
+                    "Obscure imported cheese",
+                    "Import",
+                );
                 for (const [code, amount, unit] of [
                     [SECOND_PACK, "6", "each"],
                     [UNBRANDED, "100", "g"],
@@ -1380,12 +1416,12 @@ describeDb(
                 expect(await res.text()).toContain("Add a store first");
             });
 
-            test("a barcode lookup that fails says to retry, not that Open Food Facts does not know it", async () => {
+            test("a code the copy does not have offers to name it", async () => {
                 const res = await t.get(`/foods/by-barcode/${BROKEN}`);
                 expect(res.status).toBe(200);
                 const html = await res.text();
-                expect(html).toContain("Could not look up this barcode");
-                expect(html).not.toContain("Open Food Facts does not know");
+                expect(html).toContain("Not in the product database");
+                expect(html).not.toContain("Could not look up this barcode");
             });
 
             test("naming a code twice files one food", async () => {
@@ -1406,7 +1442,7 @@ describeDb(
 
             test("a code the household knows goes to its food and files nothing new", async () => {
                 const existing = await t.food("Household food");
-                cannedProduct(HALF_CODE, "OFF Greek Yogurt", "Fage");
+                await cannedProduct(HALF_CODE, "OFF Greek Yogurt", "Fage");
                 await t.barcode(HALF_CODE, existing);
                 const res = await t.get(`/foods/by-barcode/${HALF_CODE}`);
                 expect(res.status).toBe(303);
@@ -1419,16 +1455,16 @@ describeDb(
 
 describeDb(
     realApiAvailable,
-    "Kitchen › Usuals › Add, with online lookups paused",
+    "Kitchen › Usuals › Add, while the product copy is not ready",
     (getCtx) => {
         const web = useRealApi(getCtx);
         const t = kitchen(getCtx, web);
 
-        test("a scan says lookups are paused instead of claiming no product", async () => {
+        test("a scan says the lookup failed instead of claiming no product", async () => {
             const html = await (
                 await t.get(`/kitchen/usuals/add/barcode/${FILED}`)
             ).text();
-            expect(html).toContain("Online food lookups are paused");
+            expect(html).toContain("Could not look this barcode up.");
             expect(html).not.toContain("No product found for this barcode.");
             expect(html).toContain(`name="barcode" value="${FILED}"`);
         });

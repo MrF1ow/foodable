@@ -39,18 +39,15 @@ import { utcTodayFromDate } from "../src/view/lib/stock.js";
 import { groceryRestockNotices } from "../src/view/lib/restock.js";
 import { renderShareViewPage } from "../src/web/pages/share-view.js";
 import { renderRecipesListV2Page } from "../src/web/pages/v2/recipes-list.js";
-import {
-    buildWeekPlanView,
-    PLAN_MISSING_SHEET_ID,
-    planEditSheetId,
-    withPlanEditDraft,
-} from "../src/web/pages/v2/recipes-plan.js";
 import { findMissingMentions } from "../src/view/lib/recipe-mentions.js";
 import {
     groupRecipeIngredientsByPlace,
     renderRecipeDetailV2Page,
 } from "../src/web/pages/v2/recipes-page.js";
-import type { CookSheetView } from "../src/web/pages/v2/recipes-page-cook.js";
+import type {
+    CookPerson,
+    CookSheetView,
+} from "../src/web/pages/v2/recipes-page-cook.js";
 import { renderRecipeCompareV2Page } from "../src/web/pages/v2/recipes-page-compare.js";
 import { gapFromNotice } from "../src/view/lib/recipes.js";
 import type { VersionsCompare } from "../src/view/lib/recipe-variants.js";
@@ -78,8 +75,7 @@ import {
 import {
     buildPreviewTodayPageData,
     buildPreviewTodayView,
-    buildPreviewTodayViewWithSuggestions,
-    buildPreviewTodayViewWithYesterdayHint,
+    buildPreviewTodayViewWithEmptyDinner,
     renderTodayV2Page,
 } from "../src/web/pages/v2/today.js";
 import {
@@ -169,12 +165,7 @@ import {
     renderSettingsDuplicateCompareV2Page,
     renderSettingsDuplicatesV2Page,
 } from "../src/web/pages/v2/settings-duplicates.js";
-import {
-    getAppCss,
-    getAppJs,
-    getAppV2Css,
-    getAppV2Js,
-} from "../src/widgets.js";
+import { getAppCss, getAppJs } from "../src/widgets.js";
 import { viewerFlagsFromApi } from "../src/view/viewer-flags.js";
 
 const OUT = "./tmp/app-preview";
@@ -277,6 +268,13 @@ function previewStoreView(chrome: unknown, over: Record<string, unknown> = {}) {
         ...over,
     };
 }
+
+/** The cook and Log sheets' people: Sam already has the recipe logged today, so starts off. */
+const PREVIEW_PEOPLE: CookPerson[] = [
+    { memberId: "u-ethan", name: "Ethan", portions: 1, checked: true },
+    { memberId: "u-mia", name: "Mia", portions: 1.5, checked: true },
+    { memberId: "u-sam", name: "Sam", portions: 1, checked: false },
+];
 
 const PREVIEW_STORES = [
     { id: "s-costco", householdId: H, name: "Costco", sortOrder: 0 },
@@ -491,6 +489,7 @@ function previewProductFull(
         sugarG: 4,
         saturatedFatG: 2,
         gramsPerEach: 170,
+        offSourceId: "5201054017463",
         offQuality: {
             nutriscoreGrade: "a",
             novaGroup: 1,
@@ -868,146 +867,8 @@ function groceryView(chrome: unknown) {
     };
 }
 
-/** This week for the new app's Today and Recipes: three dinners, some of it missing. */
-/** A move to a day already past: the edit sheet of "pl2" re-opened with the reason. */
-function previewMoveError() {
-    const view = previewWeekPlan();
-    return (
-        withPlanEditDraft(view, {
-            planId: "pl2",
-            recipeId: "pr-chili",
-            date: "2026-11-01",
-            slot: "dinner",
-            servings: 4,
-            repeat: "weekly",
-            error: "Pick today or a later day.",
-        }) ?? view
-    );
-}
-
 const PREVIEW_VIEWER_ID = "preview-viewer";
 const PREVIEW_SARAH_ID = "preview-sarah";
-
-function previewWeekPlan(openSheet?: "missing" | "plan") {
-    const today = "2026-11-10";
-    const plan = (
-        id: string,
-        recipeId: string,
-        date: string,
-        servings: number,
-    ) => ({
-        id,
-        householdId: H,
-        recipeId,
-        date,
-        slot: "dinner" as const,
-        servings,
-        createdBy: null,
-        createdAt: "2026-11-09T10:00:00.000Z",
-        // Beef chili is a day of a weekly repeat; the other two are one-offs.
-        ...(id === "pl2" ? { ruleId: "rl1" } : {}),
-    });
-    const grams = (amount: number) => ({ amount, unit: "g" });
-    const view = buildWeekPlanView({
-        today,
-        plans: [
-            plan("pl1", "pr-salmon", "2026-11-10", 2),
-            plan("pl2", "pr-chili", "2026-11-11", 6),
-            plan("pl3", "pr-bowl", "2026-11-12", 4),
-        ],
-        recipes: [
-            {
-                id: "pr-salmon",
-                name: "Salmon, rice & spinach",
-                yieldPortions: 2,
-                ingredients: [
-                    {
-                        displayName: "Salmon",
-                        foodId: "pf-salmon",
-                        quantity: grams(400),
-                    },
-                    {
-                        displayName: "Rice",
-                        foodId: "pf-rice",
-                        quantity: grams(300),
-                    },
-                    {
-                        displayName: "Baby spinach",
-                        foodId: "pf-spinach",
-                        quantity: grams(200),
-                    },
-                ],
-            },
-            {
-                id: "pr-chili",
-                name: "Beef chili",
-                yieldPortions: 6,
-                ingredients: [
-                    {
-                        displayName: "Kidney beans",
-                        foodId: "pf-beans",
-                        quantity: grams(400),
-                    },
-                    {
-                        displayName: "Beef mince",
-                        foodId: "pf-beef",
-                        quantity: grams(500),
-                    },
-                    {
-                        displayName: "Cumin",
-                        foodId: "pf-cumin",
-                        quantity: null,
-                    },
-                ],
-            },
-            {
-                id: "pr-bowl",
-                name: "Chicken rice bowl",
-                yieldPortions: 4,
-                ingredients: [
-                    {
-                        displayName: "Chicken breast",
-                        foodId: "pf-chicken",
-                        quantity: grams(600),
-                    },
-                    {
-                        displayName: "Avocado",
-                        foodId: "pf-avocado",
-                        quantity: { amount: 2, unit: "each" },
-                    },
-                ],
-            },
-        ],
-        stock: [
-            { foodId: "pf-salmon", quantity: grams(450) },
-            { foodId: "pf-rice", quantity: grams(1000) },
-            { foodId: "pf-spinach", quantity: grams(100) },
-            { foodId: "pf-beef", quantity: grams(500) },
-            { foodId: "pf-chicken", quantity: grams(300) },
-            // Held by weight, and the avocado has no weight per piece: unknown.
-            { foodId: "pf-avocado", quantity: grams(150) },
-        ],
-        foodsById: new Map(),
-        // What a planned entry's Recipe menu offers, and how its repeat repeats.
-        savedRecipes: [
-            { id: "pr-salmon", name: "Salmon, rice & spinach" },
-            { id: "pr-chili", name: "Beef chili" },
-            { id: "pr-bowl", name: "Chicken rice bowl" },
-            { id: "pr-frittata", name: "Spinach cheddar frittata" },
-            { id: "pr-lentil", name: "Lentil soup" },
-        ],
-        rules: new Map([["rl1", { repeat: "weekly" as const, days: [] }]]),
-    });
-    return {
-        ...view,
-        openSheet:
-            openSheet === "missing"
-                ? PLAN_MISSING_SHEET_ID
-                : openSheet === "plan"
-                  ? planEditSheetId("pl2")
-                  : undefined,
-    };
-}
 
 /** Two import lines the parser could not read, as the draft's check names them. */
 const UNREADABLE_LINES = [
@@ -1477,44 +1338,6 @@ function previewEventRows(): NotificationRow[] {
     return [
         previewNotificationRow({
             ...base,
-            id: "n-planned",
-            kind: "week_plan_changes",
-            createdAt: "2026-11-10T11:40:00.000Z",
-            payload: {
-                recipeName: "Beef chili",
-                date: "2026-11-11",
-                slot: "dinner",
-                change: "planned",
-            },
-        }),
-        previewNotificationRow({
-            ...base,
-            id: "n-moved",
-            kind: "week_plan_changes",
-            createdAt: "2026-11-10T10:00:00.000Z",
-            payload: {
-                recipeName: "Beef chili",
-                date: "2026-11-13",
-                slot: "dinner",
-                change: "moved",
-                fromDate: "2026-11-11",
-                fromSlot: "dinner",
-            },
-        }),
-        previewNotificationRow({
-            ...base,
-            id: "n-unplanned",
-            kind: "week_plan_changes",
-            createdAt: "2026-11-09T18:00:00.000Z",
-            payload: {
-                recipeName: "Beef chili",
-                date: "2026-11-12",
-                slot: "dinner",
-                change: "unplanned",
-            },
-        }),
-        previewNotificationRow({
-            ...base,
             id: "n-usual",
             kind: "new_usuals",
             subjectKind: "food",
@@ -1623,7 +1446,6 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
     const nutrition = renderTodayV2Page({
         ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
         view: buildPreviewTodayView("2026-11-10"),
-        plan: previewWeekPlan(),
     });
     const nutritionEditSheet = renderTodayV2Page({
         ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
@@ -1766,8 +1588,7 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             ],
             unmeasured: [{ foodId: null, displayName: "Salt" }],
         },
-        slot: "dinner",
-        viewerName: "Ethan",
+        people: PREVIEW_PEOPLE,
         places: new Map([
             ["ri-eggs", "Fridge"],
             ["ri-flour", "Pantry"],
@@ -1820,10 +1641,14 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
         });
     const recipeV2 = (
         cook: CookSheetView,
-        planOpen = false,
         shareOpen = false,
         // `mcp-share-links` off leaves the Share item and its sheet out.
         shareOn = true,
+        // The Log sheet open, and the line a Log leaves on the page.
+        logOpen = false,
+        logged: Parameters<
+            typeof renderRecipeDetailV2Page
+        >[0]["logged"] = undefined,
     ) =>
         renderRecipeDetailV2Page({
             chrome,
@@ -1892,22 +1717,28 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             editable: true,
             favourite: true,
             cook,
-            plan: {
+            log: {
                 recipeId: recipeView.recipe.id,
                 recipeName: recipeView.recipe.name,
-                yieldPortions: recipeView.recipe.yieldPortions,
                 today: "2026-11-10",
                 date: "2026-11-11",
+                through: "",
                 slot: "dinner",
-                servings: recipeView.recipe.yieldPortions,
-                open: planOpen,
+                people: PREVIEW_PEOPLE.map((p) => ({
+                    ...p,
+                    checked: true,
+                    note: undefined,
+                })),
+                submitKey: "preview",
+                open: logOpen,
             },
+            ...(logged ? { logged } : {}),
             ...(shareOn ? { share: { open: shareOpen } } : {}),
         });
     // An imported Pad See Ew whose ingredient list never lists the egg its
     // fourth step scrambles: the warning card with Add and Dismiss.
     const padSeeEw = (
-        // An import nobody has saved: the draft bar in place of Cook and Plan.
+        // An import nobody has saved: the draft bar in place of Log and Cook.
         draft?: Parameters<typeof renderRecipeDetailV2Page>[0]["draft"],
         error?: string,
     ) => {
@@ -2103,15 +1934,6 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             } as never,
             favourite: false,
             cook: { ...cookSheet, recipeName: "Chicken alfredo" },
-            plan: {
-                recipeId: "r1",
-                recipeName: "Chicken alfredo",
-                yieldPortions: 4,
-                today: "2026-11-10",
-                date: "2026-11-11",
-                slot: "dinner",
-                servings: 4,
-            },
             versions: {
                 viewerId: "u-ethan",
                 viewing: "u-ethan",
@@ -2282,9 +2104,6 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             () =>
                 `<script>addEventListener("load",()=>setTimeout(()=>{${steps}},400))</script></body>`,
         );
-    // The Plan sheet's row for a field, as page code: the selector is built in
-    // the page, so no value is spliced into the script.
-    const planRowJs = `const planRow = (name) => '#fd-recipe-plan-sheet [data-anchor="row"]:has([data-fd-menu-field][name="' + name + '"])';`;
     const fridgePage = (
         extra: Partial<
             Parameters<typeof buildPreviewKitchenFridgeView>[2]
@@ -2609,9 +2428,7 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             ) as import("../src/view/lib/fridge.js").FridgeItem[],
             lowStock: new Map([["f-i3", "6"]]),
         }),
-        // The week's planned recipes and the missing link (frame 404251).
-        "recipes-plan-notices": recipesListV2({ week: previewWeekPlan() }),
-        recipes: recipesListV2({ week: previewWeekPlan() }),
+        recipes: recipesListV2(),
         // Empty search (401811), typing with two filters on (401943), the
         // filter pull-down open (402075) and a pasted link (402324).
         "recipes-empty-search": recipesListV2({ totalCount: 42 }),
@@ -2633,21 +2450,12 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             totalCount: 42,
         }),
         // mcp-share-links off: no import from another Foodable.
-        "recipes-share-off": recipesListV2({
-            week: previewWeekPlan(),
-            sharedImportEnabled: false,
-        }),
-        // A row's ⋯: Plan.
-        "recipes-row-menu": recipesDriven(
-            `document.querySelector(".fd-recipes-row .fd-menu [data-fd-menu-trigger]").click()`,
-            { week: previewWeekPlan() },
-        ),
+        "recipes-share-off": recipesListV2({ sharedImportEnabled: false }),
         "recipes-favourites": renderRecipesListV2Page({
             chrome,
             query: "",
             filters: ["favourites"],
             totalCount: 3,
-            week: previewWeekPlan(),
             cards: [
                 {
                     recipe: RECIPE,
@@ -2696,7 +2504,7 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             `document.querySelectorAll(".fd-recipe-compare .fd-page-layout__column:last-child .fd-item-row [data-fd-menu-trigger]")[1].click()`,
         ),
         "recipe-mentions": padSeeEw(),
-        // The draft bar: Save and what is left, in place of Cook and Plan.
+        // The draft bar: Save and what is left, in place of Log and Cook.
         "recipe-draft": padSeeEw({
             problems: [
                 ...UNREADABLE_LINES,
@@ -2767,30 +2575,32 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             `document.querySelector('.fd-recipe-line [command="show-modal"]').click()`,
         ),
         // `mcp-share-links` off: no Share item in the Detail bar's ⋯.
-        "recipe-no-share": recipeV2(cookSheet, false, false, false),
+        "recipe-no-share": recipeV2(cookSheet, false, false),
         "recipe-cook": recipeV2({ ...cookSheet, open: true }),
-        "recipe-plan": recipeV2(cookSheet, true),
-        // The Plan sheet's Starts open on its month picker, Meal and Repeat
-        // open as pull-downs, and Repeat on Pick days with three weekdays on.
-        "recipe-plan-starts": driven(
-            recipeV2(cookSheet, true),
-            `document.querySelector("#fd-recipe-plan-sheet [data-fd-month-toggle]").click()`,
-        ),
-        "recipe-plan-meal": driven(
-            recipeV2(cookSheet, true),
-            `${planRowJs} document.querySelector(planRow("slot") + " [data-fd-menu-trigger]").click()`,
-        ),
-        "recipe-plan-repeat": driven(
-            recipeV2(cookSheet, true),
-            `${planRowJs} document.querySelector(planRow("repeat") + " [data-fd-menu-trigger]").click()`,
-        ),
-        "recipe-plan-days": driven(
-            recipeV2(cookSheet, true),
-            `${planRowJs} document.querySelector(planRow("repeat") + " [data-fd-menu-trigger]").click();
-document.querySelector(planRow("repeat") + ' [data-fd-menu-value="days"]').click();
-for (const day of ["1", "3", "5"]) document.querySelector('#fd-recipe-plan-sheet [data-fd-plan-days] [data-value="' + day + '"]').click();`,
-        ),
-        "recipe-share": recipeV2(cookSheet, false, true),
+        // Opened from Today's ⋯ Cooked it on a meal that is already logged: only
+        // Cooked it, the people who have that meal ticked.
+        "recipe-cook-logged": recipeV2({
+            ...cookSheet,
+            open: true,
+            ateIt: false,
+            mealDate: "2026-11-10",
+            today: "2026-11-10",
+            loggedSlot: "dinner",
+            // The dinner that was logged was Ethan's and Sam's.
+            people: PREVIEW_PEOPLE.map((p) => ({
+                ...p,
+                checked: p.memberId !== "u-mia",
+            })),
+        }),
+        // The Log sheet: Day, Through, Meal and the people, then Log.
+        "recipe-log": recipeV2(cookSheet, false, true, true),
+        // What a Log leaves on the page: the days and what they still lack.
+        "recipe-logged": recipeV2(cookSheet, false, true, false, {
+            from: "2026-11-11",
+            to: "2026-11-13",
+            missing: [{ foodId: "f-buttermilk" }, { foodId: "f-salt" }],
+        }),
+        "recipe-share": recipeV2(cookSheet, true),
         // The one screen that shows a new share link's address.
         "share-link-made": renderShareCreatedPage({
             chrome,
@@ -2811,11 +2621,9 @@ for (const day of ["1", "3", "5"]) document.querySelector('#fd-recipe-plan-sheet
             active: "grocery",
         }),
         "recipes-import-open": recipesListV2({
-            week: previewWeekPlan(),
             sharedImport: {},
         }),
         "recipes-import-error": recipesListV2({
-            week: previewWeekPlan(),
             sharedImport: {
                 error: "That share link doesn't work any more",
                 reason: "Revoked, expired, or not a recipe link",
@@ -2824,41 +2632,12 @@ for (const day of ["1", "3", "5"]) document.querySelector('#fd-recipe-plan-sheet
         }),
         // A share link pasted in the search field that failed (403910).
         "recipes-failed-link": recipesListV2({
-            week: previewWeekPlan(),
             sharedImport: {
                 error: "That share link doesn't work any more",
                 reason: "Revoked, expired, or not a recipe link",
                 input: "https://kitchen.example/s/q7Wm4xTz2LpR9vYb1KcN8dFhJ3sGaE5uOiXt6ZeBnVw",
                 via: "field",
             },
-        }),
-        "recipes-plan-pick": recipesListV2({
-            week: previewWeekPlan(),
-            planDate: "2026-11-14",
-        }),
-        "recipes-plan-missing": recipesListV2({
-            week: previewWeekPlan("missing"),
-        }),
-        "recipes-plan-edit": recipesListV2({
-            week: previewWeekPlan("plan"),
-        }),
-        "recipes-plan-move-error": recipesListV2({
-            week: previewMoveError(),
-        }),
-        "nutrition-plan-move-error": renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            view: buildPreviewTodayView("2026-11-10"),
-            plan: previewMoveError(),
-        }),
-        "nutrition-plan-missing": renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            view: buildPreviewTodayView("2026-11-10"),
-            plan: previewWeekPlan("missing"),
-        }),
-        "nutrition-plan-edit": renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            view: buildPreviewTodayView("2026-11-10"),
-            plan: previewWeekPlan("plan"),
         }),
         settings: renderSettingsHomeV2Page({
             chrome,
@@ -3366,7 +3145,6 @@ for (const day of ["1", "3", "5"]) document.querySelector('#fd-recipe-plan-sheet
             prefs: [
                 { kind: "running_low", enabled: false },
                 { kind: "recipe_changes", enabled: true },
-                { kind: "week_plan_changes", enabled: true },
                 { kind: "new_usuals", enabled: true },
             ],
         }),
@@ -3472,10 +3250,6 @@ for (const day of ["1", "3", "5"]) document.querySelector('#fd-recipe-plan-sheet
         "not-found": notFoundHtml("Page", theme),
         "dev-gallery-v2": renderDevGalleryV2Page(chrome),
         "nutrition-log-search": await logSheetPreview(theme, "empty"),
-        "nutrition-log-search-no-yesterday": await logSheetPreview(
-            theme,
-            "empty-no-yesterday",
-        ),
         "nutrition-goal-name": (() => {
             const data = buildPreviewTodayPageData(
                 chrome as never,
@@ -3493,13 +3267,9 @@ for (const day of ["1", "3", "5"]) document.querySelector('#fd-recipe-plan-sheet
                 },
             });
         })(),
-        "nutrition-today-yesterday": renderTodayV2Page({
+        "nutrition-today-empty-dinner": renderTodayV2Page({
             ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            view: buildPreviewTodayViewWithYesterdayHint("2026-11-10"),
-        }),
-        "nutrition-today-suggestions": renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            view: buildPreviewTodayViewWithSuggestions("2026-11-10"),
+            view: buildPreviewTodayViewWithEmptyDinner("2026-11-10"),
         }),
         "kitchen-fridge-use-in": (() => {
             const items = fridgeView(chrome)
@@ -3711,7 +3481,6 @@ async function logSheetPreview(
     theme: "light" | "dark",
     mode:
         | "empty"
-        | "empty-no-yesterday"
         | "empty-no-camera"
         | "link"
         | "results"
@@ -3781,17 +3550,6 @@ async function logSheetPreview(
             },
         });
     }
-    // Today's own sheet carries the Copy yesterday tile: enabled for every
-    // meal, or (empty-no-yesterday) disabled because yesterday had no meals.
-    const copyYesterday =
-        mode === "empty" || mode === "link"
-            ? {
-                  slots: ["breakfast", "lunch", "snack", "dinner"],
-                  returnTo: "/",
-              }
-            : mode === "empty-no-yesterday"
-              ? { slots: [], returnTo: "/" }
-              : undefined;
     // `barcode-camera` off: no Scan barcode tile, barcode button or link.
     const noCamera = mode === "empty-no-camera" || mode === "results-no-camera";
     const results = mode === "results" || mode === "results-no-camera";
@@ -3806,13 +3564,12 @@ async function logSheetPreview(
                   ? "https://hot-thai-kitchen.com/pad-see-ew"
                   : "",
             ...(noCamera ? { barcodeCamera: false } : {}),
-            ...(copyYesterday ? { copyYesterday } : {}),
         },
     });
 }
 
 // The hashed asset hrefs the pages carry only exist once the bundles are built.
-await Promise.all([getAppCss(), getAppJs(), getAppV2Css(), getAppV2Js()]);
+await Promise.all([getAppCss(), getAppJs()]);
 
 // Every page below reads this one instant, not the machine's clock.
 pinTimeZone();
@@ -3852,16 +3609,6 @@ const server = Bun.serve({
         }
         if (path === "/app.js") {
             return new Response(await getAppJs(), {
-                headers: { "content-type": "text/javascript; charset=utf-8" },
-            });
-        }
-        if (path === "/app-v2.css") {
-            return new Response(await getAppV2Css(), {
-                headers: { "content-type": "text/css; charset=utf-8" },
-            });
-        }
-        if (path === "/app-v2.js") {
-            return new Response(await getAppV2Js(), {
                 headers: { "content-type": "text/javascript; charset=utf-8" },
             });
         }

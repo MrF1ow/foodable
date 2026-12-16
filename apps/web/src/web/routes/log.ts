@@ -28,6 +28,8 @@ import {
     recentLogDistinctKey,
     type MealItemSpec,
 } from "../../view/lib/meals.js";
+import { now as clockNow } from "../../view/lib/clock.js";
+import { dateInTz, formatLocalDateTime } from "../../view/lib/tz.js";
 import { nutritionScaleAmount } from "../../view/lib/food-quantity.js";
 import { resolvePortion } from "../../view/lib/log-macro-format.js";
 import { foodLogFactors, unitHintsForLog } from "../../view/lib/log-search.js";
@@ -59,7 +61,6 @@ import {
     formText,
     waterAmountOf,
 } from "../form.js";
-import { redirectWithToast } from "../components/toast.js";
 import { renderDashboardPage } from "../loaders.js";
 import {
     FD_LOG_POST,
@@ -71,11 +72,9 @@ import {
     type WeighInPrefill,
 } from "../pages/v2/log-sheet.js";
 import { safeReturnPath } from "../usual-products-path.js";
-import { viewerFlagsFor } from "../attention.js";
 import { apiProfile } from "../settings-api.js";
 import { requireMember, siteMember } from "../middleware.js";
 import { rowId } from "../kitchen-api.js";
-import { copyYesterdaySlot } from "./log-relog.js";
 import { catalogOf, fridgeOf, scoreSettingsOf } from "../../view/kitchen.js";
 import {
     foodsReader,
@@ -440,9 +439,6 @@ logRoutes.get("/api/log/search", requireMember, async (c) => {
     c.header("X-RateLimit-Limit", String(page.rate_limit));
     c.header("X-RateLimit-Remaining", String(page.rate_remaining));
 
-    const flags = await viewerFlagsFor(member);
-    const offLookups = flags.offLookups === true;
-
     const built = await logSearchSourcesOf({
         page,
         householdId: member.householdId,
@@ -454,7 +450,7 @@ logRoutes.get("/api/log/search", requireMember, async (c) => {
 
     let offHits: FoodResult[] = [];
     let barcodeFoodIds: Record<string, string> = {};
-    if (offLookups && q.trim()) {
+    if (q.trim()) {
         const householdHits = countHouseholdHits(sources, q);
         if (online || householdHits < 5) {
             try {
@@ -771,6 +767,117 @@ export async function buildLogWriteItem(
     };
 }
 
+/**
+ * The When rows of a meal sheet as posted: Day, Through and Time, each as
+ * typed, and the person's today when the sheet was drawn (`opened_today`).
+ */
+export type LogWhenFields = {
+    day: string;
+    through: string;
+    time: string;
+    opened_today?: string;
+};
+
+/**
+ * The Day a meal sheet means. A sheet drawn yesterday and posted after
+ * midnight still holds yesterday's today as its Day: left as drawn with no
+ * Time, it means now, so it is today. Any Day the person chose stays.
+ */
+function sheetDay(fields: LogWhenFields, today: string): string {
+    const day = fields.day.trim();
+    if (day === "") return today;
+    const leftAsDrawn =
+        fields.time.trim() === "" && day === fields.opened_today?.trim();
+    return leftAsDrawn ? today : day;
+}
+
+/**
+ * What a meal sheet's When rows say to the api. The sheet sends a date and a
+ * time (`logged_at`, the person's local wall clock) unless it is plainly now: no
+ * Time on today, which the api stamps with its own clock. A Day other than today
+ * with no Time keeps the current clock time on that day. Through is the last day
+ * of a range, passed on as typed: the api checks the dates, the limits and the
+ * length, and its refusal names the field.
+ */
+export function logWhen(
+    fields: LogWhenFields,
+    tz: string,
+    now: Date = clockNow(),
+): { logged_at?: string; through?: string } {
+    const today = dateInTz(now, tz);
+    const day = sheetDay(fields, today);
+    const time = fields.time.trim();
+    const through = fields.through.trim();
+    return {
+        ...(time !== "" || day !== today
+            ? {
+                  logged_at: `${day}T${time || formatLocalDateTime(now, tz).slice(11, 16)}`,
+              }
+            : {}),
+        ...(through !== "" ? { through } : {}),
+    };
+}
+
+/** The When rows and submit key a meal sheet posted, read off the form. */
+function whenFieldsOf(
+    body: Record<string, string | File | (string | File)[]>,
+): {
+    fields: LogWhenFields;
+    submit_key: string | undefined;
+} {
+    return {
+        fields: {
+            day: formText(body, "day"),
+            through: formText(body, "through"),
+            time: formText(body, "time"),
+            opened_today: formText(body, "opened_today"),
+        },
+        submit_key: formText(body, "submit_key") || undefined,
+    };
+}
+
+/**
+ * The meal write's When part. A range carries the sheet's submit key as its
+ * idempotency key (the api stores one meal per day under it), so a range posted
+ * twice is written once; a one-day log keeps the api's own duplicate check.
+ */
+async function whenBody(
+    c: Context,
+    fields: LogWhenFields,
+    submit_key: string | undefined,
+): Promise<{
+    logged_at?: string;
+    through?: string;
+    idempotency_key?: string;
+}> {
+    // A profile with no zone yet is read as UTC, as the api's own clock does.
+    const when = logWhen(fields, (await apiProfile(c)).timezone ?? "UTC");
+    return {
+        ...when,
+        ...(when.through !== undefined && submit_key !== undefined
+            ? { idempotency_key: submit_key }
+            : {}),
+    };
+}
+
+/**
+ * Where a meal sheet goes after it logged. The sheets post "/", Today: a log
+ * for another day lands on that day (the range's first), so the person sees the
+ * meal they just wrote. Any other path the form named stays as it was.
+ */
+async function loggedReturnTo(
+    c: Context,
+    returnTo: string,
+    fields: LogWhenFields,
+): Promise<string> {
+    if (returnTo !== "/") return returnTo;
+    const tz = (await apiProfile(c)).timezone ?? "UTC";
+    const today = dateInTz(clockNow(), tz);
+    const day = sheetDay(fields, today);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return returnTo;
+    return day === today ? returnTo : `/?date=${day}`;
+}
+
 /** A checked item as the api's meal item. */
 function itemBody(spec: MealItemSpec): ApiSchemas["MealItemIn"] {
     return spec.recipeId
@@ -788,7 +895,7 @@ logRoutes.post(FD_LOG_POST, requireMember, async (c) => {
     const body = await c.req.parseBody();
     const amount = formAmount(body, "amount");
     const unit = formText(body, "unit");
-    const logged_at = formText(body, "logged_at") || undefined;
+    const when = whenFieldsOf(body);
     const returnTo = safeReturnPath(formText(body, "return_to"), "/");
     const prefill: LogAmountPrefill = {
         name: formText(body, "display_name") || "Food",
@@ -798,7 +905,8 @@ logRoutes.post(FD_LOG_POST, requireMember, async (c) => {
         amount,
         unit,
         meal_type: formText(body, "meal_type"),
-        logged_at,
+        ...when.fields,
+        submit_key: when.submit_key,
     };
     try {
         const meal_type = parseMealType(prefill.meal_type ?? "");
@@ -820,12 +928,12 @@ logRoutes.post(FD_LOG_POST, requireMember, async (c) => {
                     // The log sheet logs a recipe's base version, as it
                     // always has; the sheet's figures are the base's too.
                     recipe_version: "base",
-                    ...(logged_at !== undefined ? { logged_at } : {}),
+                    ...(await whenBody(c, when.fields, when.submit_key)),
                 },
             }),
         );
         // toast: none
-        return c.redirect(returnTo, 303);
+        return c.redirect(await loggedReturnTo(c, returnTo, when.fields), 303);
     } catch (err) {
         const message = logRefusal(err, "Could not log this meal.");
         const filled = await enrichAmountPrefill(
@@ -867,7 +975,7 @@ logRoutes.post(FD_LOG_QUICK_POST, requireMember, async (c) => {
     const calories = formAmount(body, "calories");
     const meal_type = formText(body, "meal_type");
     const description = formText(body, "description") || "Quick calories";
-    const logged_at = formText(body, "logged_at") || undefined;
+    const when = whenFieldsOf(body);
     const returnTo = safeReturnPath(formText(body, "return_to"), "/");
     const prefill: QuickCaloriesPrefill = {
         calories,
@@ -876,7 +984,8 @@ logRoutes.post(FD_LOG_QUICK_POST, requireMember, async (c) => {
         fat_g: formOptionalNumber(body, "fat_g"),
         description,
         meal_type,
-        logged_at,
+        ...when.fields,
+        submit_key: when.submit_key,
     };
     try {
         const mealType = parseMealType(meal_type);
@@ -895,12 +1004,12 @@ logRoutes.post(FD_LOG_QUICK_POST, requireMember, async (c) => {
                     ...(protein_g !== undefined ? { protein_g } : {}),
                     ...(carbs_g !== undefined ? { carbs_g } : {}),
                     ...(fat_g !== undefined ? { fat_g } : {}),
-                    ...(logged_at !== undefined ? { logged_at } : {}),
+                    ...(await whenBody(c, when.fields, when.submit_key)),
                 },
             }),
         );
         // toast: none
-        return c.redirect(returnTo, 303);
+        return c.redirect(await loggedReturnTo(c, returnTo, when.fields), 303);
     } catch (err) {
         return logSheetErrorPage(c, {
             quickCaloriesOpenOnLoad: true,
@@ -995,39 +1104,5 @@ logRoutes.post(FD_LOG_WEIGHT_POST, requireMember, async (c) => {
             weighInError: logRefusal(err, "Could not log weight."),
             weighIn: prefill,
         });
-    }
-});
-
-logRoutes.post("/log/copy-yesterday", requireMember, async (c) => {
-    const body = await c.req.parseBody();
-    const slot = formText(body, "slot");
-    const returnTo = safeReturnPath(formText(body, "return_to"), "/");
-    let meal_type: string;
-    try {
-        meal_type = parseMealType(slot);
-    } catch {
-        return c.text("Choose a meal type.", 400);
-    }
-    try {
-        // The key names today and the slot: a repeat is the same 303.
-        await copyYesterdaySlot(c, meal_type);
-        // toast: none (the meal shows in its slot)
-        return c.redirect(returnTo, 303);
-    } catch (err) {
-        // A stale hint (yesterday's slot changed since the page loaded) goes
-        // back to the page with a toast rather than a bare error response.
-        if (err instanceof ApiCallError && err.status === 404) {
-            return redirectWithToast(
-                c,
-                returnTo,
-                "nutrition.meal.copy-yesterday.none",
-            );
-        }
-        // Every other refusal of the write is the plain 400 it always was;
-        // an ended session (401) still goes to the app's sign-in handling.
-        if (err instanceof ApiCallError && err.status !== 401) {
-            return c.text("Could not copy yesterday's meal.", 400);
-        }
-        throw err;
     }
 });

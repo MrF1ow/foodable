@@ -214,29 +214,254 @@
           }
         }
       },
-      "expect": "refused",
+      "expect": "ok",
       "id": "cook_recipe#3",
       "outcome": {
         "result": {
           "content": [
             {
-              "text": "Error: An agent can only add, change or delete the entries of the person it acts for. Nothing was changed. Ask Adam Admin to do it, or their agent.",
+              "text": "Cooked 2.5 portions. Shortfall: Chicken breast 250 g [food_id: 00000000-0000-4000-8000-060000000004]; Spinach 62.5 g [food_id: 00000000-0000-4000-8000-060000000005]; Olive oil 9.4 ml [food_id: 00000000-0000-4000-8000-060000000008]. Logged 2 meals. [id: {{id:cook_recipe#3/6}}] [id: {{id:cook_recipe#3/9}}]",
               "type": "text"
             }
           ],
-          "isError": true
+          "structuredContent": {
+            "meal_ids": [
+              "{{id:cook_recipe#3/6}}",
+              "{{id:cook_recipe#3/9}}"
+            ],
+            "shortfalls": [
+              {
+                "amount": 250,
+                "display_name": "Chicken breast",
+                "food_id": "00000000-0000-4000-8000-060000000004",
+                "unit": "g"
+              },
+              {
+                "amount": 62.5,
+                "display_name": "Spinach",
+                "food_id": "00000000-0000-4000-8000-060000000005",
+                "unit": "g"
+              },
+              {
+                "amount": 9.4,
+                "display_name": "Olive oil",
+                "food_id": "00000000-0000-4000-8000-060000000008",
+                "unit": "ml"
+              }
+            ],
+            "total_portions": 2.5,
+            "unmeasured": []
+          }
         }
       },
       "rows": {
+        "fridge_items": {
+          "updated": [
+            {
+              "changes": {
+                "amount": [
+                  12,
+                  10.1
+                ],
+                "updated_at": [
+                  "{{ts:-5d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000001"
+            },
+            {
+              "changes": {
+                "amount": [
+                  2000,
+                  1812.5
+                ],
+                "updated_at": [
+                  "{{ts:-20d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000004"
+            }
+          ]
+        },
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": null,
+              "caffeine_mg": null,
+              "calories": 352.8,
+              "carbs_g": 22.2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 11,
+              "fiber_g": 0.9,
+              "food_id": null,
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#3/10}}",
+              "label": "Chicken fried rice",
+              "meal_id": "{{id:cook_recipe#3/9}}",
+              "portions": 1,
+              "protein_g": 38.5,
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "recipe_version": null,
+              "sort_order": 0,
+              "sugar_g": 0.3,
+              "unit": null,
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            },
+            {
+              "alcohol_g": null,
+              "amount": null,
+              "caffeine_mg": null,
+              "calories": 528,
+              "carbs_g": 33.2,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 16.3,
+              "fiber_g": 1.3,
+              "food_id": null,
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#3/7}}",
+              "label": "Chicken fried rice",
+              "meal_id": "{{id:cook_recipe#3/6}}",
+              "portions": 1.5,
+              "protein_g": 57.7,
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "recipe_version": null,
+              "sort_order": 0,
+              "sugar_g": 0.5,
+              "unit": null,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "meals": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 353,
+              "carbs_g": 22.2,
+              "description": "1 portion Chicken fried rice",
+              "fat_g": 11,
+              "fiber_g": 0.9,
+              "id": "{{id:cook_recipe#3/9}}",
+              "idempotency_key": "log:{{id:cook_recipe#3/8}}",
+              "log_batch_id": null,
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "lunch",
+              "notes": null,
+              "protein_g": 38.5,
+              "servings": null,
+              "sugar_g": 0.3,
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            },
+            {
+              "alcohol_g": null,
+              "caffeine_mg": null,
+              "calories": 528,
+              "carbs_g": 33.2,
+              "description": "1.5 portions Chicken fried rice",
+              "fat_g": 16.3,
+              "fiber_g": 1.3,
+              "id": "{{id:cook_recipe#3/6}}",
+              "idempotency_key": "log:{{id:cook_recipe#3/5}}",
+              "log_batch_id": null,
+              "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "meal_type": "lunch",
+              "notes": null,
+              "protein_g": 57.7,
+              "servings": null,
+              "sugar_g": 0.5,
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
+        "stock_movements": {
+          "inserted": [
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -1.9,
+              "food_id": "00000000-0000-4000-8000-060000000001",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000001",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#3/2}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "each"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": -187.5,
+              "food_id": "00000000-0000-4000-8000-060000000003",
+              "fridge_item_id": "00000000-0000-4000-8000-070000000004",
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#3/0}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000004",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#3/1}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000005",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#3/3}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "g"
+            },
+            {
+              "actor_user_id": null,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "delta": 0,
+              "food_id": "00000000-0000-4000-8000-060000000008",
+              "fridge_item_id": null,
+              "grocery_line_id": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:cook_recipe#3/4}}",
+              "meal_id": null,
+              "reason": "cook",
+              "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "unit": "ml"
+            }
+          ]
+        },
         "tool_analytics": {
           "inserted": [
             {
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
-              "error_category": "unknown",
+              "error_category": null,
               "id": "{{id:cook_recipe#3/db1}}",
               "mcp_session_id": null,
-              "success": false,
+              "success": true,
               "tool_name": "cook_recipe",
               "user_id": "00000000-0000-4000-8000-010000000001"
             }
@@ -299,13 +524,13 @@
         "result": {
           "content": [
             {
-              "text": "Cooked 1.5 portions. Shortfall: Chicken breast 150 g [food_id: 00000000-0000-4000-8000-060000000004]; Spinach 37.5 g [food_id: 00000000-0000-4000-8000-060000000005]; Olive oil 5.6 ml [food_id: 00000000-0000-4000-8000-060000000008]. Logged 1 meal. [id: {{id:cook_recipe#4/5}}]",
+              "text": "Cooked 1.5 portions. Shortfall: Chicken breast 150 g [food_id: 00000000-0000-4000-8000-060000000004]; Spinach 37.5 g [food_id: 00000000-0000-4000-8000-060000000005]; Olive oil 5.6 ml [food_id: 00000000-0000-4000-8000-060000000008]. Logged 1 meal. [id: {{id:cook_recipe#4/6}}]",
               "type": "text"
             }
           ],
           "structuredContent": {
             "meal_ids": [
-              "{{id:cook_recipe#4/5}}"
+              "{{id:cook_recipe#4/6}}"
             ],
             "shortfalls": [
               {
@@ -338,12 +563,8 @@
             {
               "changes": {
                 "amount": [
-                  12,
-                  10.9
-                ],
-                "updated_at": [
-                  "{{ts:-5d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                  10.1,
+                  9
                 ]
               },
               "key": "00000000-0000-4000-8000-070000000001"
@@ -351,12 +572,8 @@
             {
               "changes": {
                 "amount": [
-                  2000,
-                  1887.5
-                ],
-                "updated_at": [
-                  "{{ts:-20d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-                  "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}"
+                  1812.5,
+                  1700
                 ]
               },
               "key": "00000000-0000-4000-8000-070000000004"
@@ -377,12 +594,13 @@
               "food_id": null,
               "grams": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:cook_recipe#4/6}}",
+              "id": "{{id:cook_recipe#4/7}}",
               "label": "Chicken fried rice",
-              "meal_id": "{{id:cook_recipe#4/5}}",
+              "meal_id": "{{id:cook_recipe#4/6}}",
               "portions": 1.5,
               "protein_g": 57.7,
               "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 0.5,
               "unit": null,
@@ -400,8 +618,9 @@
               "description": "1.5 portions Chicken fried rice",
               "fat_g": 16.3,
               "fiber_g": 1.3,
-              "id": "{{id:cook_recipe#4/5}}",
-              "idempotency_key": "auto:0fb4479ebacca156eaf7a9a8a651f52443b69e4e5257f389c330dd8810a04d00",
+              "id": "{{id:cook_recipe#4/6}}",
+              "idempotency_key": "log:{{id:cook_recipe#4/5}}",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "dinner",
               "notes": null,
@@ -548,13 +767,13 @@
         "result": {
           "content": [
             {
-              "text": "Cooked 1 portion. Shortfall: Canned tomatoes 200 g [food_id: 00000000-0000-4000-8000-060000000007]; Olive oil 10 ml [food_id: 00000000-0000-4000-8000-060000000008]. Logged 1 meal. [id: {{id:cook_recipe#5/3}}]",
+              "text": "Cooked 1 portion. Shortfall: Canned tomatoes 200 g [food_id: 00000000-0000-4000-8000-060000000007]; Olive oil 10 ml [food_id: 00000000-0000-4000-8000-060000000008]. Logged 1 meal. [id: {{id:cook_recipe#5/4}}]",
               "type": "text"
             }
           ],
           "structuredContent": {
             "meal_ids": [
-              "{{id:cook_recipe#5/3}}"
+              "{{id:cook_recipe#5/4}}"
             ],
             "shortfalls": [
               {
@@ -603,12 +822,13 @@
               "food_id": null,
               "grams": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:cook_recipe#5/4}}",
+              "id": "{{id:cook_recipe#5/5}}",
               "label": "Pasta pomodoro",
-              "meal_id": "{{id:cook_recipe#5/3}}",
+              "meal_id": "{{id:cook_recipe#5/4}}",
               "portions": 1,
               "protein_g": 16.2,
               "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 11.5,
               "unit": null,
@@ -626,8 +846,9 @@
               "description": "1 portion Pasta pomodoro",
               "fat_g": 11.2,
               "fiber_g": 7,
-              "id": "{{id:cook_recipe#5/3}}",
-              "idempotency_key": "auto:8d688875016b12493c32d74f0054d8a6ff36bf0ab51d4b3970d8b2744faa3c1a",
+              "id": "{{id:cook_recipe#5/4}}",
+              "idempotency_key": "log:{{id:cook_recipe#5/3}}",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "lunch",
               "notes": null,
@@ -747,13 +968,13 @@
         "result": {
           "content": [
             {
-              "text": "Cooked 1 portion. Shortfall: Flour 0.1 lb [food_id: 00000000-0000-4000-8000-060000000009]. Logged 1 meal. [id: {{id:cook_recipe#6/4}}]",
+              "text": "Cooked 1 portion. Shortfall: Flour 0.1 lb [food_id: 00000000-0000-4000-8000-060000000009]. Logged 1 meal. [id: {{id:cook_recipe#6/5}}]",
               "type": "text"
             }
           ],
           "structuredContent": {
             "meal_ids": [
-              "{{id:cook_recipe#6/4}}"
+              "{{id:cook_recipe#6/5}}"
             ],
             "shortfalls": [
               {
@@ -771,15 +992,6 @@
       "rows": {
         "fridge_items": {
           "updated": [
-            {
-              "changes": {
-                "amount": [
-                  10.9,
-                  10.4
-                ]
-              },
-              "key": "00000000-0000-4000-8000-070000000001"
-            },
             {
               "changes": {
                 "amount": [
@@ -801,6 +1013,15 @@
                 ]
               },
               "key": "00000000-0000-4000-8000-070000000006"
+            },
+            {
+              "changes": {
+                "amount": [
+                  9,
+                  8.5
+                ]
+              },
+              "key": "00000000-0000-4000-8000-070000000001"
             }
           ]
         },
@@ -818,12 +1039,13 @@
               "food_id": null,
               "grams": null,
               "household_id": "00000000-0000-4000-8000-020000000001",
-              "id": "{{id:cook_recipe#6/5}}",
+              "id": "{{id:cook_recipe#6/6}}",
               "label": "Pancakes",
-              "meal_id": "{{id:cook_recipe#6/4}}",
+              "meal_id": "{{id:cook_recipe#6/5}}",
               "portions": 1,
               "protein_g": 10.8,
               "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 3.3,
               "unit": null,
@@ -841,8 +1063,9 @@
               "description": "1 portion Pancakes",
               "fat_g": 11,
               "fiber_g": 1.5,
-              "id": "{{id:cook_recipe#6/4}}",
-              "idempotency_key": "auto:63bbed84c0cc64936507f8fe383303b780ebc2f1f2993f205808db20f02d10bf",
+              "id": "{{id:cook_recipe#6/5}}",
+              "idempotency_key": "log:{{id:cook_recipe#6/4}}",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "dinner",
               "notes": null,
@@ -1020,20 +1243,20 @@
             {
               "changes": {
                 "amount": [
-                  10.4,
-                  9.9
+                  1700,
+                  1662.5
                 ]
               },
-              "key": "00000000-0000-4000-8000-070000000001"
+              "key": "00000000-0000-4000-8000-070000000004"
             },
             {
               "changes": {
                 "amount": [
-                  1887.5,
-                  1850
+                  8.5,
+                  8
                 ]
               },
-              "key": "00000000-0000-4000-8000-070000000004"
+              "key": "00000000-0000-4000-8000-070000000001"
             }
           ]
         },
@@ -1171,7 +1394,7 @@
     "admin": {
       "name": "cook_recipe",
       "title": "Cook Recipe",
-      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and, with log_meals on (the default), log a recipe-portion meal for each household member named in portions_by_member, in the same transaction as the stock moves. Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A name that is not a household member is refused (nothing is cooked); with log_meals false the portions only size the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1301,7 +1524,7 @@
     "flags-off": {
       "name": "cook_recipe",
       "title": "Cook Recipe",
-      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and, with log_meals on (the default), log a recipe-portion meal for each household member named in portions_by_member, in the same transaction as the stock moves. Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A name that is not a household member is refused (nothing is cooked); with log_meals false the portions only size the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1431,7 +1654,7 @@
     "household": {
       "name": "cook_recipe",
       "title": "Cook Recipe",
-      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and, with log_meals on (the default), log a recipe-portion meal for each household member named in portions_by_member, in the same transaction as the stock moves. Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A name that is not a household member is refused (nothing is cooked); with log_meals false the portions only size the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1561,7 +1784,7 @@
     "member": {
       "name": "cook_recipe",
       "title": "Cook Recipe",
-      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and, with log_meals on (the default), log a recipe-portion meal for each household member named in portions_by_member, in the same transaction as the stock moves. Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A name that is not a household member is refused (nothing is cooked); with log_meals false the portions only size the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1691,7 +1914,7 @@
     "owner": {
       "name": "cook_recipe",
       "title": "Cook Recipe",
-      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and optionally log a recipe-portion meal for the person you act for through log_recipe_portion's meal-items path (on a household token, the owner). Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A meal is logged only for the person you act for, so a portion for another member is refused (nothing is cooked) unless log_meals is false, when it only sizes the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
+      "description": "Deduct scaled ingredients from the fridge (cook movements, oldest expiry first) and, with log_meals on (the default), log a recipe-portion meal for each household member named in portions_by_member, in the same transaction as the stock moves. Returns shortfalls instead of going negative. The amount cooked defaults to the sum of portions_by_member (one meal, nothing left over). For a whole batch pass total_portions = the recipe's yield_portions; for leftovers pass more than the members' sum. Only portions_by_member are logged as eaten; the rest is cooked but not logged. A name that is not a household member is refused (nothing is cooked); with log_meals false the portions only size the batch. total_portions may not be less than the members' sum, and portions_by_member may be empty when nobody eats yet (baking ahead).",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",

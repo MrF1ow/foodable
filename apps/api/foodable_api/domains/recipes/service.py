@@ -1,12 +1,12 @@
 """The recipes: recipes and their ingredients, each person's version, imports and
-drafts, the week plan, cooking and sharing.
+drafts, pre-logged meals' missing foods, cooking and sharing.
 
 Ports of ``domain/recipes.ts``, ``domain/recipe-variants.ts``,
 ``domain/recipe-import.ts`` (and the mention, text, JSON-LD, link and social-reader
-modules it uses), ``domain/plan.ts`` and ``domain/plan-week.ts``, the cook half of
-``domain/stock.ts``, ``domain/share.ts`` and ``domain/sharing*.ts``, the recipe codes
-of ``copy/notices.ts``, and the handlers of ``mcp/tools/recipes.ts``, ``plan.ts`` and
-``sharing.ts``. ``tools.py`` and ``routes.py`` only adapt these.
+modules it uses), the missing-ingredient math of ``domain/plan-week.ts``, the cook half
+of ``domain/stock.ts``, ``domain/share.ts`` and ``domain/sharing*.ts``, the recipe codes
+of ``copy/notices.ts``, and the handlers of ``mcp/tools/recipes.ts`` and ``sharing.ts``.
+``tools.py`` and ``routes.py`` only adapt these.
 
 Transactions. Each TypeScript store call runs in its own ``run()``, and a call made
 inside a recipe's edit lock (``withRecipeLock``) joins the lock's transaction. The
@@ -22,7 +22,7 @@ A recipe's edit takes the recipe's align lock shared, then its row
 (``hold_recipe_foods``); an align takes the align lock exclusive, then the row,
 then those foods; a delete takes the align lock shared, the row ``for update``,
 then those foods, before its cascade. A write filing a row under a recipe it does
-not edit (a version row, a plan's repeat day) key-share locks the recipe first. A
+not edit (a version row, a meal item) key-share locks the recipe first. A
 line or version row is written column by column, never back whole from a read. A
 cook locks the kitchen rows it changes in the kitchen's one global order (fridge
 items, then places and stores, then grocery lines, each by id), all items up front.
@@ -53,7 +53,7 @@ from typing import Any, Literal, cast
 
 from psycopg import errors as pg_errors
 
-from foodable_api.core import clock, food_source, safe_fetch, whatwg_url
+from foodable_api.core import clock, food_source, recipe_follow, safe_fetch, whatwg_url
 from foodable_api.core import flags as feature_flags
 from foodable_api.core import guard as guard_mod
 from foodable_api.core import parse_ingredient as parse_ingredient_mod
@@ -112,12 +112,10 @@ from foodable_api.core.js_text import (
     to_usv,
     unicode_class,
 )
-from foodable_api.core.mcp import text_result
 from foodable_api.core.notify import (
     NotificationEvent,
     Notify,
     NotifyQueue,
-    notifier_for,
 )
 from foodable_api.core.quantity import (
     Factors,
@@ -568,11 +566,6 @@ def merge_with_earlier(earlier: Override | None, nxt: NewOverride) -> NewOverrid
 
 
 # ======== parsing
-
-
-def _any_list(value: Any) -> list[Any]:
-    """A list column as read (``null`` as empty)."""
-    return cast("list[Any]", value or [])
 
 
 def _finite(value: object) -> bool:
@@ -1091,7 +1084,7 @@ def _digest(n: Notice) -> dict[str, Any]:
 
 
 def notice_to_wire(n: Notice) -> dict[str, Any]:
-    """``noticeToWire`` for the recipe codes (none is dismissible but the plan's)."""
+    """``noticeToWire`` for the recipe codes (none is dismissible but the missing-food one)."""
     digest = _digest(n)
     if n.code == "plan.missing_ingredient":
         return plan_missing_wire(n, digest)
@@ -1369,7 +1362,7 @@ class Db:
 
     async def hold_recipe(self, household_id: str, recipe_id: str) -> bool:
         """A key-share lock on the recipe row: a write that files a row under the
-        recipe (a version row, a meal item, a plan) takes it before any food or
+        recipe (a version row, a meal item) takes it before any food or
         child row, as the lock order puts recipes first. False when it is gone."""
         async with self.tx() as tx:
             return await repo.hold_recipe(tx, household_id, recipe_id)
@@ -1627,16 +1620,27 @@ async def hold_import_names(tx: Tx, household_id: str, names: Iterable[str]) -> 
 
 
 async def with_recipe_lock[T](
-    db: Db, household_id: str, recipe_id: str, fn: Callable[[], Awaitable[T]]
+    db: Db,
+    household_id: str,
+    recipe_id: str,
+    fn: Callable[[], Awaitable[T]],
+    *,
+    resnapshot: bool = True,
 ) -> T:
     """The recipe's edit lock (``withRecipeLock``): its align lock shared, its row,
     then the foods its lines and versions name (``hold_recipe_foods``), in the
-    api's lock order, before ``fn`` reads or writes anything."""
+    api's lock order, before ``fn`` reads or writes anything. After ``fn`` the
+    recipe's meals dated today or later are re-snapshotted in the same transaction
+    (``resnapshot_recipe_meals``), so an edit that fails there is refused whole; a
+    write that cannot change a macro passes ``resnapshot=False``."""
     async with db.tx() as tx:
         await repo.lock_recipe_for_edit(tx, household_id, recipe_id)
         if repo.is_uuid(recipe_id):
             await hold_recipe_foods(tx, household_id, [recipe_id])
-        return await fn()
+        result = await fn()
+        if resnapshot and repo.is_uuid(recipe_id):
+            await resnapshot_recipe_meals(tx, household_id, [recipe_id])
+        return result
 
 
 async def _lock_for_delete(tx: Tx, household_id: str, recipe_id: str) -> None:
@@ -1727,7 +1731,7 @@ async def recheck_recipe(
             await db.record_problems(household_id, recipe_id, problems)
         return problems, recipe.verification
 
-    return await with_recipe_lock(db, household_id, recipe_id, body)
+    return await with_recipe_lock(db, household_id, recipe_id, body, resnapshot=False)
 
 
 async def edit_under_lock[T](
@@ -2017,13 +2021,17 @@ async def add_ingredient_by_barcode(
     amount: float | None = None,
     unit: str | None = None,
     lookup: foods.BarcodeLookup | None = None,
+    filled: list[str] | None = None,
 ) -> Ingredient:
+    """The line by barcode. ``filled`` collects a food Open Food Facts filled: the
+    line's own recipe follows its edit, but the other recipes that read the food
+    are told by the caller once the add has committed."""
     await require_recipe(db, household_id, recipe_id)
     try:
         food = await with_foods(
             db,
             lambda store: foods.find_or_create_food_by_barcode(
-                store, household_id, barcode, lookup
+                store, household_id, barcode, lookup, filled=filled
             ),
         )
         quantity = _quantity_for_new(amount, unit, food)
@@ -3318,7 +3326,7 @@ async def delete_recipe_as_agent(
             return recipe, uncaptured, deleted
 
         recipe, uncaptured, deleted = await with_recipe_lock(
-            db, me.household_id, recipe_id, body
+            db, me.household_id, recipe_id, body, resnapshot=False
         )
         return DestructiveWrite(
             value=deleted,
@@ -3369,7 +3377,7 @@ async def discard_draft_as_agent(
             return tuple(report.uncaptured), deleted
 
         uncaptured, deleted = await with_recipe_lock(
-            db, me.household_id, found.id, body
+            db, me.household_id, found.id, body, resnapshot=False
         )
         return DestructiveWrite(
             value=deleted,
@@ -3631,6 +3639,17 @@ class CookResult:
     unmeasured: list[Unmeasured]
     # ``submit_key`` named a cook that already ran: nothing was taken.
     already_cooked: bool = False
+    # The meals the cook logged (Ate it), in the order of ``CookLog.people``.
+    meal_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class CookLog:
+    """Ate it: the meals a cook logs for these people now, in the cook's own
+    transaction, each at their portions of their own version, under ``meal_type``."""
+
+    people: Sequence[MemberPortion]
+    meal_type: str
 
 
 async def cook_recipe(
@@ -3643,8 +3662,23 @@ async def cook_recipe(
     deduct_stock: bool = True,
     actor_user_id: str | None = None,
     submit_key: str | None = None,
+    log: CookLog | None = None,
+    meal_id: str | None = None,
 ) -> CookResult:
     """``cookRecipe``: take each ingredient from the fridge through the ledger.
+
+    ``meal_id`` (Cooked it from Today's ⋯) is the recipe meal the cook started from,
+    on any day: it must be a meal of this household that holds this recipe, and every
+    ledger row the cook writes carries it, so the readers of what the meals miss
+    count that meal (and its recipe, day and slot) as cooked, not whatever else the
+    recipe has on the day of the press (``cooked_meal_ids``). Ate it (``log``) takes
+    no ``meal_id``: its meals are logged now, each on its person's own today, and
+    its rows name no meal, so the press-day rule ticks every one of them.
+
+    ``log`` (Ate it) logs one meal per person in the same transaction, after the
+    stock moves, under ``<submit key>:<member>:<today>`` (else a fresh key): a
+    cook that is refused logs nothing, and a repeat of its submit logs nothing
+    more. Its people are checked before any stock moves.
 
     ``submit_key`` is one submit of the cook sheet: it names the ledger rows the
     cook writes (``kitchen.cook_movement_id``), so a second cook under it finds
@@ -3660,7 +3694,21 @@ async def cook_recipe(
     repointed is cooked from the kept food's stock, as a cook after the merge is;
     each draw then takes the oldest expiry first as TS's does. A cook and any other
     api write on the same foods and items queue in one order and never deadlock."""
+    logged_for: list[MemberPortion] = []
+    log_slot = ""
+    if log is not None:
+        if meal_id is not None:
+            raise RecipeInputError(
+                "Ate it logs its own meals; only Cooked it names a meal."
+            )
+        logged_for = check_log_people(log.people)
+        log_slot = check_log_slot(log.meal_type)
+        await require_household_people(actor, household_id, logged_for)
     async with run(actor) as tx:
+        if meal_id is not None and not await nutrition.meal_holds_recipe(
+            tx, household_id, meal_id, recipe_id
+        ):
+            raise RecipeInputError("That meal does not have this recipe.")
         db = Db(actor, tx)
         store = FoodsStore(tx)
         loaded: list[tuple[Recipe, list[CookStep], list[Unmeasured]]] = []
@@ -3701,6 +3749,12 @@ async def cook_recipe(
                 frozenset(i.id for i in pool),
             )
 
+        if log is not None:
+            # The meals Ate it writes hold the recipe ``for share``. A recipe comes
+            # before its foods (``kitchen/repository.py``), so the cook takes it
+            # first: after the foods it would wait for a Saved bulk delete that holds
+            # the recipe and wants those foods, a deadlock.
+            await repo.share_recipe(tx, household_id, recipe_id)
         await kitchen.lock_foods_then_items(tx, household_id, plan)
         recipe, steps, unmeasured = loaded[-1]
         try:
@@ -3738,6 +3792,7 @@ async def cook_recipe(
                     unit=step.unit,
                     reason="cook",
                     recipe_id=recipe.id,
+                    meal_id=meal_id,
                     actor_user_id=actor_user_id,
                     new_movement_id=mint,
                 ),
@@ -3747,7 +3802,31 @@ async def cook_recipe(
                 shortfalls.append(
                     CookShortfall(s.food_id, s.display_name, s.amount, s.unit)
                 )
-    return CookResult(total_portions, shortfalls, unmeasured)
+        meal_ids: list[str] = []
+        if log is not None:
+            now = clock.now()
+            days: dict[str, list[profile.RangeDay]] = {}
+            for person in logged_for:
+                tz = await nutrition.viewer_timezone(actor, person.user_id)
+                days[person.user_id] = [
+                    profile.RangeDay(profile.date_in_tz(now, tz), profile.js_iso(now))
+                ]
+            written = await write_recipe_meals(
+                actor,
+                tx,
+                household_id,
+                recipe.id,
+                people=logged_for,
+                days=days,
+                meal_type=log_slot,
+                log_batch_id=None,
+                key_prefix=key,
+            )
+            # Ate it's cook rows name no meal: its meals are logged now, each on its
+            # person's own today, so the press-day rule ticks every one of them,
+            # whatever their zones (a stamped first meal would tick only its day).
+            meal_ids = [str(w.meal["id"]) for w in written]
+    return CookResult(total_portions, shortfalls, unmeasured, meal_ids=tuple(meal_ids))
 
 
 @dataclass(frozen=True, slots=True)
@@ -5463,6 +5542,9 @@ async def recipe_portion_source(
     """What ``portions`` of a recipe come to for the person whose meal it is (their
     version, else the base): ``resolveAndBuildMeal``'s recipe half."""
     db = Db(None, tx)
+    # FOR SHARE first: a recipe edit and this snapshot run one after the other,
+    # so the meal this snapshot feeds is in the edit's re-snapshot.
+    await repo.share_recipe(tx, household_id, recipe_id)
     recipe = await db.get_recipe(household_id, recipe_id)
     if recipe is None:
         return None
@@ -5514,6 +5596,8 @@ def install_seams() -> None:
     nutrition.install_recipe_portion(recipe_portion_source)
     guard_mod.install_recipe_check(recipe_check_state)
     kitchen.install_use_soon(use_soon_for_kitchen)
+    recipe_follow.register(resnapshot_for_foods)
+    recipe_follow.register_recipes(resnapshot_after_write)
 
 
 # ======== what the fridge covers (``domain/linking.ts``) and the recipe list
@@ -5956,7 +6040,10 @@ async def import_recipe_from_text(
             continue
         normalized = food_source.normalize_barcode(line.barcode)
         if normalized and normalized not in hits:
-            hit = await food_source.lookup_barcode(normalized, household_id)
+            try:
+                hit = await food_source.lookup_barcode(normalized)
+            except food_source.OffLookupError as err:
+                raise RecipeInputError(str(err)) from err
             if hit is None:
                 raise RecipeInputError("Unknown barcode.")
             hits[normalized] = hit
@@ -6342,170 +6429,15 @@ async def add_recipe_to_grocery(
     return GroceryAdd(added, skipped, plan, total)
 
 
-# ======== the week plan (``domain/plan.ts``, ``db/plans.ts``)
+# ======== what the recipe meals are missing (``upcoming_recipe_needs``)
 
-PLAN_SLOTS: tuple[str, ...] = ("breakfast", "lunch", "dinner", "snack")
-PLAN_REPEATS: tuple[str, ...] = ("once", "weekly", "daily", "weekdays", "days")
-type PlanSlot = Literal["breakfast", "lunch", "dinner", "snack"]
-type PlanRepeat = Literal["once", "weekly", "daily", "weekdays", "days"]
-PLAN_SERVINGS_MAX = 999
-PLAN_NAMED_SERVINGS_REFUSAL = (
-    "This plan is for named people; change their portions instead."
-)
-PLAN_PAST_REPEAT_REFUSAL = (
-    "That day has passed. Change the repeat from today or a later day."
-)
 # ``copy/toasts.ts``: the note on a list line whose stock could not be counted.
-PLAN_UNKNOWN_LINE_NOTE = "Check what you have"
-WEEK_PLAN_DAYS = 7
-# Days from today a planned recipe is looked at for what it is missing.
-PLAN_NOTICE_DAYS = 3
-_LAST_PLAN_DATE = "9999-12-31"
+UNKNOWN_STOCK_NOTE = "Check what you have"
+# Days from today the recipe meals are looked at for what they are missing.
+MISSING_NOTICE_DAYS = 3
+# The span the add-missing tool reads when it is given no ``to``.
+MISSING_DEFAULT_DAYS = 7
 _EPOCH_ORDINAL = datetime(1970, 1, 1).toordinal()
-_WEEKDAY_SHORT = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
-_WEEKDAY_LONG = (
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-)
-_MONTH_SHORT = (
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-)
-_PLAN_DATE_RE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
-_RULE_ENTRY_RE = re.compile(
-    r"^rule:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):"
-    r"([0-9]{4}-[0-9]{2}-[0-9]{2})\Z",
-    re.IGNORECASE | re.ASCII,
-)
-
-
-class PlanInputError(RecipeInputError):
-    """``PlanInputError``: a plan rule refused the input."""
-
-
-@dataclass(frozen=True, slots=True)
-class RepeatClash:
-    """Where a new repeat meets the ones already there: the weekdays they share
-    (0 = Sunday) and each repeat's pattern in words."""
-
-    weekdays: tuple[int, ...]
-    patterns: tuple[str, ...]
-
-
-class PlanRepeatOverlapError(PlanInputError):
-    """A new repeat would land on a day another repeat of the same recipe and meal
-    already holds."""
-
-    def __init__(
-        self,
-        slot: str,
-        recipe_name: str | None = None,
-        ended_on: str | None = None,
-        clash: RepeatClash | None = None,
-    ) -> None:
-        super().__init__(repeat_overlap_message(slot, recipe_name, ended_on, clash))
-        self.slot = slot
-        self.ended_on = ended_on
-        self.clash = clash
-
-
-@dataclass(frozen=True, slots=True)
-class RecipePlan:
-    """``RecipePlan``: a stored one-off, or one day of a repeat (``rule_id`` set,
-    id ``rule:<rule id>:<day>``)."""
-
-    id: str
-    household_id: str
-    recipe_id: str
-    date: str
-    slot: str
-    servings: float
-    member_ids: tuple[str, ...]
-    created_by: str | None
-    created_at: str
-    rule_id: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class PlanRule:
-    id: str
-    household_id: str
-    recipe_id: str
-    slot: str
-    servings: float
-    starts_on: str
-    repeat: str
-    days: tuple[int, ...]
-    ends_on: str | None
-    skipped_on: tuple[str, ...]
-    member_ids: tuple[str, ...]
-    created_by: str | None
-    created_at: str
-
-
-@dataclass(frozen=True, slots=True)
-class PlanMove:
-    plan: RecipePlan
-    already_planned: bool
-
-
-def plan_from_row(row: Mapping[str, Any]) -> RecipePlan:
-    slot = str(row["slot"])
-    if slot not in PLAN_SLOTS:
-        raise RuntimeError(f"recipe_plans row {row['id']} has slot {slot}")
-    return RecipePlan(
-        id=str(row["id"]),
-        household_id=str(row["household_id"]),
-        recipe_id=str(row["recipe_id"]),
-        date=str(row["date"]),
-        slot=slot,
-        servings=float(row["servings"]),
-        member_ids=tuple(str(m) for m in _any_list(row.get("member_ids"))),
-        created_by=None if row.get("created_by") is None else str(row["created_by"]),
-        created_at=str(row["created_at"]),
-    )
-
-
-def rule_from_row(row: Mapping[str, Any]) -> PlanRule:
-    slot = str(row["meal"])
-    if slot not in PLAN_SLOTS:
-        raise RuntimeError(f"plan_rules row {row['id']} has meal {slot}")
-    repeat = str(row["rule"])
-    if repeat not in PLAN_REPEATS:
-        raise RuntimeError(f"plan_rules row {row['id']} has rule {repeat}")
-    return PlanRule(
-        id=str(row["id"]),
-        household_id=str(row["household_id"]),
-        recipe_id=str(row["recipe_id"]),
-        slot=slot,
-        servings=float(row["servings"]),
-        starts_on=str(row["starts_on"]),
-        repeat=repeat,
-        days=tuple(int(d) for d in _any_list(row.get("days"))),
-        ends_on=None if row.get("ends_on") is None else str(row["ends_on"]),
-        skipped_on=tuple(str(d) for d in _any_list(row.get("skipped_on"))),
-        member_ids=tuple(str(m) for m in _any_list(row.get("member_ids"))),
-        created_by=None if row.get("created_by") is None else str(row["created_by"]),
-        created_at=str(row["created_at"]),
-    )
-
-
-# ---- days
 
 
 def _day_number(day: str) -> int:
@@ -6521,1599 +6453,37 @@ def _date_of(day: int) -> str | None:
         return None
 
 
-def _weekday_of(day: int) -> int:
-    """0 = Sunday, like ``Date#getUTCDay``."""
-    return (day + 4) % 7
-
-
-def _monday_first(weekday: int) -> int:
-    return (weekday + 6) % 7
-
-
-def _list_words(items: Sequence[str]) -> str:
-    if len(items) <= 1:
-        return "".join(items)
-    return f"{', '.join(items[:-1])} and {items[-1]}"
-
-
-def overlap_day_text(day: str) -> str:
-    """``Mon, Jan 4`` for a ``YYYY-MM-DD``."""
-    d = datetime.fromisoformat(day[:10])
-    return f"{_WEEKDAY_SHORT[_weekday_of(_day_number(day))]}, {_MONTH_SHORT[d.month - 1]} {d.day}"
-
-
-def repeat_pattern_words(repeat: str, days: Sequence[int], starts_on: str) -> str:
-    """How a repeat repeats, in words: ``every day``, ``on weekdays``, ``on Mon and
-    Sat``."""
-    if repeat == "once":
-        return f"once on {overlap_day_text(starts_on)}"
-    if repeat == "daily":
-        return "every day"
-    if repeat == "weekly":
-        return f"every week on {_WEEKDAY_LONG[_weekday_of(_day_number(starts_on))]}"
-    if repeat == "weekdays":
-        return "on weekdays"
-    return "on " + _list_words(
-        [_WEEKDAY_SHORT[d] for d in sorted(days, key=_monday_first)]
-    )
-
-
-def repeat_overlap_message(
-    slot: str,
-    recipe_name: str | None = None,
-    ended_on: str | None = None,
-    clash: RepeatClash | None = None,
-) -> str:
-    name = (js_trim(recipe_name) if recipe_name else "") or "That recipe"
-    if ended_on:
-        return (
-            f"{name} still repeats at {slot} until {overlap_day_text(ended_on)}. "
-            "Pick a start after that, or other days."
-        )
-    if clash and clash.weekdays and clash.patterns:
-        days = _list_words([_WEEKDAY_SHORT[d] for d in clash.weekdays])
-        return (
-            f"{name} is already planned at {slot} on {days} by the repeat "
-            f"{_list_words(list(clash.patterns))}. End that series first, or pick "
-            "other days."
-        )
-    return (
-        f"{name} is already planned at {slot} on some of those days by another "
-        "repeat. End that series first, or pick other days."
-    )
-
-
-def is_plan_date(value: object) -> bool:
-    """A real calendar day written ``YYYY-MM-DD``."""
-    if not isinstance(value, str):
-        return False
-    match = _PLAN_DATE_RE.fullmatch(value)
-    if match is None:
-        return False
-    year, month, day = (int(g) for g in match.groups())
-    if year < 1:
-        return False
-    try:
-        datetime(year, month, day)
-    except ValueError:
-        return False
-    return True
-
-
-def check_plan_date(value: object) -> str:
-    if not is_plan_date(value):
-        raise PlanInputError("A plan date must be a day like 2026-11-12.")
-    return cast(str, value)
-
-
-def check_plan_slot(value: object) -> str:
-    if value not in PLAN_SLOTS:
-        raise PlanInputError(f"A plan slot must be one of {', '.join(PLAN_SLOTS)}.")
-    return cast(str, value)
-
-
-def _is_number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
-def check_plan_servings(value: object) -> float:
-    if not _is_number(value) or not math.isfinite(cast(float, value)):
-        raise PlanInputError("Plan servings must be more than zero.")
-    if cast(float, value) <= 0:
-        raise PlanInputError("Plan servings must be more than zero.")
-    return float(cast(float, value))
-
-
-def check_plan_day(value: object, today: str) -> str:
-    """A real day, not already past in the household's calendar."""
-    day = check_plan_date(value)
-    if day < today:
-        raise PlanInputError("Pick today or a later day.")
-    return day
-
-
-def check_plan_servings_capped(value: object) -> float:
-    servings = check_plan_servings(value)
-    if servings > PLAN_SERVINGS_MAX:
-        raise PlanInputError(f"Keep it to {PLAN_SERVINGS_MAX} servings or fewer.")
-    return servings
-
-
-def check_plan_members(value: Sequence[object] | None) -> list[str]:
-    """Each a non-empty id, once, in the order given, lower case."""
-    if value is None:
-        return []
-    ids = [i for i in value if isinstance(i, str) and js_trim(i) != ""]
-    if len(ids) != len(value):
-        raise PlanInputError("Members must be a list of member ids.")
-    return list(dict.fromkeys(js_trim(i).lower() for i in ids))
-
-
-def check_plan_repeat(value: object) -> str:
-    if value not in PLAN_REPEATS:
-        raise PlanInputError(f"A repeat must be one of {', '.join(PLAN_REPEATS)}.")
-    return cast(str, value)
-
-
-def check_plan_days(value: Sequence[float] | None) -> list[int]:
-    """At least one weekday, each 0 (Sunday) to 6, in order, once each."""
-
-    def whole(day: object) -> bool:
-        return (
-            _is_number(day)
-            and math.isfinite(cast(float, day))
-            and float(cast(float, day)).is_integer()
-            and 0 <= cast(float, day) <= 6
-        )
-
-    if value is None or len(value) == 0 or not all(whole(d) for d in value):
-        raise PlanInputError(
-            "Pick at least one weekday, from 0 (Sunday) to 6 (Saturday)."
-        )
-    return sorted({int(d) for d in value})
-
-
-def check_plan_skipped_days(value: Sequence[str] | None) -> list[str]:
-    return sorted({check_plan_date(d) for d in value or ()})
-
-
-def default_plan_servings(
-    recipe_yield: float,
-    member_ids: Sequence[str],
-    member_portions: Mapping[str, float] | None = None,
-) -> float:
-    """The recipe's yield, or with people named the sum of their saved portions (a
-    person with none counts one)."""
-    if not member_ids:
-        return recipe_yield
-    saved = {k.lower(): v for k, v in (member_portions or {}).items()}
-    return js_sum(saved.get(i, 1) for i in member_ids)
-
-
-def rule_entry_id(rule_id: str, day: str) -> str:
-    return f"rule:{rule_id}:{day}"
-
-
-def parse_rule_entry_id(entry_id: str) -> tuple[str, str] | None:
-    """The repeat and day a ``rule:<id>:<day>`` names."""
-    match = _RULE_ENTRY_RE.match(entry_id)
-    if match is None or not is_plan_date(match.group(2)):
-        return None
-    return match.group(1).lower(), match.group(2)
-
-
-@dataclass(frozen=True, slots=True)
-class RuleShape:
-    starts_on: str
-    ends_on: str | None
-    repeat: str
-    days: tuple[int, ...]
-    skipped_on: tuple[str, ...]
-
-
-def _shape(rule: PlanRule | RuleShape) -> RuleShape:
-    return RuleShape(
-        rule.starts_on, rule.ends_on, rule.repeat, rule.days, rule.skipped_on
-    )
-
-
-def _rule_covers(rule: RuleShape | PlanRule, day: int) -> bool:
-    if rule.repeat == "once":
-        return day == _day_number(rule.starts_on)
-    if rule.repeat == "daily":
-        return True
-    if rule.repeat == "weekly":
-        return _weekday_of(day) == _weekday_of(_day_number(rule.starts_on))
-    if rule.repeat == "weekdays":
-        return 1 <= _weekday_of(day) <= 5
-    return _weekday_of(day) in rule.days
-
-
-def _shared_days(a: RuleShape, b: RuleShape) -> list[int]:
-    """The days (day numbers) two repeats both show on."""
-
-    def last_of(rule: RuleShape) -> float:
-        if rule.repeat == "once":
-            return _day_number(rule.starts_on)
-        return math.inf if rule.ends_on is None else _day_number(rule.ends_on)
-
-    first = max(_day_number(a.starts_on), _day_number(b.starts_on))
-    reach = first + 7 * (len(a.skipped_on) + len(b.skipped_on) + 1) + 6
-    last = min(last_of(a), last_of(b), reach)
-    shared: list[int] = []
-    day = first
-    while day <= last:
-        text = _date_of(day)
-        if (
-            _rule_covers(a, day)
-            and _rule_covers(b, day)
-            and text not in a.skipped_on
-            and text not in b.skipped_on
-        ):
-            shared.append(day)
-        day += 1
-    return shared
-
-
-def rules_share_day(a: RuleShape, b: RuleShape) -> bool:
-    return bool(_shared_days(a, b))
-
-
-def repeat_overlap_error(
-    slot: str,
-    clashing: Sequence[PlanRule],
-    candidate: RuleShape,
-    recipe_name: str | None = None,
-) -> PlanRepeatOverlapError:
-    """The overlap error naming the days the repeats in the way share and how each
-    repeats; the last day of the clash when all of them have ended."""
-    ends = [r.ends_on for r in clashing]
-    ended_on = (
-        max(cast(list[str], ends))
-        if ends and all(e is not None for e in ends)
-        else None
-    )
-    weekdays = sorted(
-        dict.fromkeys(
-            _weekday_of(day)
-            for r in clashing
-            for day in _shared_days(_shape(r), candidate)
-        ),
-        key=_monday_first,
-    )
-    patterns = list(
-        dict.fromkeys(
-            repeat_pattern_words(r.repeat, r.days, r.starts_on) for r in clashing
-        )
-    )
-    return PlanRepeatOverlapError(
-        slot, recipe_name, ended_on, RepeatClash(tuple(weekdays), tuple(patterns))
-    )
-
-
-def plan_slot_rank(slot: str) -> int:
-    return PLAN_SLOTS.index(slot)
-
-
-def _compare_plans(a: RecipePlan, b: RecipePlan) -> int:
-    return (
-        locale_compare(a.date, b.date)
-        or plan_slot_rank(a.slot) - plan_slot_rank(b.slot)
-        or locale_compare(a.created_at, b.created_at)
-        or locale_compare(a.id, b.id)
-    )
-
-
-def sort_plans(plans: Iterable[RecipePlan]) -> list[RecipePlan]:
-    """Day, then breakfast to snack, then the order they were planned in."""
-    return sorted(plans, key=functools.cmp_to_key(_compare_plans))
-
-
-def expand_rules(
-    rules: Sequence[PlanRule], date_from: str, date_to: str
-) -> list[RecipePlan]:
-    """``expandRules``: the days of each repeat from ``date_from`` to ``date_to``,
-    both included, as plan entries, in day then meal order."""
-    first = _day_number(check_plan_date(date_from))
-    last = _day_number(check_plan_date(date_to))
-    entries: list[RecipePlan] = []
-    for rule in rules:
-        start = max(first, _day_number(rule.starts_on))
-        end = min(last, last if rule.ends_on is None else _day_number(rule.ends_on))
-        for day in range(start, end + 1):
-            text = cast(str, _date_of(day))
-            if not _rule_covers(rule, day) or text in rule.skipped_on:
-                continue
-            entries.append(
-                RecipePlan(
-                    id=rule_entry_id(rule.id, text),
-                    household_id=rule.household_id,
-                    recipe_id=rule.recipe_id,
-                    date=text,
-                    slot=rule.slot,
-                    servings=rule.servings,
-                    member_ids=rule.member_ids,
-                    created_by=rule.created_by,
-                    created_at=rule.created_at,
-                    rule_id=rule.id,
-                )
-            )
-    return sort_plans(entries)
-
-
-def plan_entries(
-    one_offs: Sequence[RecipePlan],
-    rules: Sequence[PlanRule],
-    date_from: str,
-    date_to: str,
-) -> list[RecipePlan]:
-    return sort_plans([*one_offs, *expand_rules(rules, date_from, date_to)])
-
-
-def first_rule_entry(rule: PlanRule) -> RecipePlan | None:
-    """The first day the repeat shows, from its start day on and within a year."""
-    start = _day_number(rule.starts_on)
-    year = cast(str, _date_of(min(start + 365, _day_number(_LAST_PLAN_DATE))))
-    found = expand_rules([rule], rule.starts_on, year)
-    return found[0] if found else None
-
-
-def shift_plan_date(day: str, days: int) -> str:
+def shift_day(day: str, days: int) -> str:
     """``day`` moved by ``days`` calendar days."""
-    moved = _date_of(_day_number(check_plan_date(day)) + days)
+    moved = _date_of(_day_number(day) + days)
     if moved is None:
-        raise PlanInputError("A plan date must be a day like 2026-11-12.")
+        raise ApiError(Code.invalid_input, "A day must be like 2026-11-12.")
     return moved
 
 
-def plan_week_start(day: str) -> str:
+def week_start(day: str) -> str:
     """The Monday of the ISO week a day falls in."""
-    n = _day_number(check_plan_date(day))
-    return cast(str, _date_of(n - (_weekday_of(n) + 6) % 7))
-
-
-def _shows_day_before(rule: PlanRule, cut: str) -> bool:
-    if cut <= rule.starts_on:
-        return False
-    return bool(expand_rules([rule], rule.starts_on, shift_plan_date(cut, -1)))
-
-
-# ---- the store (``db/plans.ts``)
-
-type PlanTransaction = Callable[[Callable[[], Awaitable[Any]]], Awaitable[Any]]
-
-
-def plan_transaction(db: Db, operation: str, household_id: str) -> PlanTransaction:
-    """``planTransaction``: one such write per household at a time, under the
-    ``<operation>:<household>`` advisory lock."""
-
-    async def transaction(fn: Callable[[], Awaitable[Any]]) -> Any:
-        async with db.tx() as tx:
-            await advisory_xact_lock(tx, repo.plan_lock_key(operation, household_id))
-            return await fn()
-
-    return transaction
-
-
-async def hold_planning(db: Db, household_id: str) -> None:
-    """``holdPlanning``: the household's planning lock for the rest of the caller's
-    transaction (the guard's, in a destructive tool)."""
-    async with db.tx() as tx:
-        await repo.lock_household_plans(tx, household_id)
-
-
-async def _entries_in_range(
-    tx: Tx, household_id: str, date_from: str, date_to: str
-) -> list[RecipePlan]:
-    one_offs = [
-        plan_from_row(r)
-        for r in await repo.plan_rows_between(tx, household_id, date_from, date_to)
-    ]
-    rules = [
-        rule_from_row(r)
-        for r in await repo.rule_rows_between(tx, household_id, date_from, date_to)
-    ]
-    return plan_entries(one_offs, rules, date_from, date_to)
-
-
-async def _plan_at(
-    tx: Tx,
-    household_id: str,
-    recipe_id: str,
-    day: str,
-    slot: str,
-    except_id: str | None = None,
-) -> RecipePlan | None:
-    for entry in await _entries_in_range(tx, household_id, day, day):
-        if (
-            entry.recipe_id == recipe_id
-            and entry.slot == slot
-            and entry.id != except_id
-        ):
-            return entry
-    return None
-
-
-async def _locked_rule_day(
-    tx: Tx, household_id: str, entry_id: str
-) -> tuple[PlanRule, RecipePlan] | None:
-    parsed = parse_rule_entry_id(entry_id)
-    if parsed is None:
-        return None
-    # The recipe row (key share) before the repeat's row: a move of one day files
-    # a one-off under the recipe after rewriting the repeat, and a recipe delete
-    # holds the recipe and then takes its repeats out.
-    unlocked = await repo.get_rule_row(tx, household_id, parsed[0])
-    if unlocked is None:
-        return None
-    if not await repo.hold_recipe(tx, household_id, str(unlocked["recipe_id"])):
-        return None
-    row = await repo.locked_rule_row(tx, household_id, parsed[0])
-    if row is None:
-        return None
-    rule = rule_from_row(row)
-    found = expand_rules([rule], parsed[1], parsed[1])
-    return (rule, found[0]) if found else None
-
-
-async def _move_rule_day(
-    tx: Tx,
-    household_id: str,
-    found: tuple[PlanRule, RecipePlan],
-    day: str,
-    slot: str,
-    servings: float | None,
-) -> PlanMove | None:
-    rule, entry = found
-    if (
-        day == entry.date
-        and slot == entry.slot
-        and (servings is None or servings == entry.servings)
-    ):
-        return PlanMove(entry, False)
-    there = await _plan_at(tx, household_id, rule.recipe_id, day, slot, entry.id)
-    if there is not None:
-        return PlanMove(there, True)
-    await repo.skip_rule_day(tx, household_id, rule.id, entry.date)
-    inserted = await repo.insert_plan_row(
-        tx,
-        {
-            "id": new_id(),
-            "household_id": household_id,
-            "recipe_id": rule.recipe_id,
-            "date": day,
-            "slot": slot,
-            "servings": entry.servings if servings is None else servings,
-            "member_ids": rule.member_ids,
-            "created_by": rule.created_by,
-        },
-    )
-    return None if inserted is None else PlanMove(plan_from_row(inserted), False)
-
-
-async def _absorb_one_offs(tx: Tx, rule: PlanRule) -> PlanRule:
-    """One-offs already on days a new repeat covers hold those days."""
-    skipped = False
-    for row in await repo.one_offs_from(
-        tx, rule.household_id, rule.recipe_id, rule.slot, rule.starts_on
-    ):
-        day = str(row["date"])
-        if not expand_rules([rule], day, day):
-            continue
-        skipped = True
-        await repo.skip_rule_day(tx, rule.household_id, rule.id, day)
-    if not skipped:
-        return rule
-    again = await repo.locked_rule_row(tx, rule.household_id, rule.id)
-    return rule if again is None else rule_from_row(again)
-
-
-class PlanStore:
-    """``liveRecipePlansStore`` for one caller: every method scoped to one household;
-    each runs in its own transaction, or in the caller's open one."""
-
-    def __init__(self, db: Db) -> None:
-        self.db = db
-
-    async def add_plan(
-        self,
-        *,
-        household_id: str,
-        recipe_id: str,
-        day: str,
-        slot: str,
-        servings: float | None = None,
-        member_ids: Sequence[str] | None = None,
-        created_by: str | None = None,
-    ) -> RecipePlan | None:
-        """A recipe planned once; the entry already on that day and meal when there
-        is one; None when the recipe is not a saved one of this household."""
-        day = check_plan_date(day)
-        slot = check_plan_slot(slot)
-        count = check_plan_servings(1 if servings is None else servings)
-        members = check_plan_members(member_ids)
-        if not repo.is_uuid(recipe_id):
-            return None
-        async with self.db.tx() as tx:
-            try:
-                with failing_as("plan recipe"):
-                    await repo.lock_household_plans(tx, household_id)
-                    planned = await _plan_at(tx, household_id, recipe_id, day, slot)
-                    if planned is not None:
-                        return planned
-                    async with tx.connection.transaction():
-                        row = await repo.insert_plan_of_saved_recipe(
-                            tx,
-                            {
-                                "id": new_id(),
-                                "household_id": household_id,
-                                "recipe_id": recipe_id,
-                                "date": day,
-                                "slot": slot,
-                                "servings": count,
-                                "member_ids": members,
-                                "created_by": created_by,
-                            },
-                        )
-                    return None if row is None else plan_from_row(row)
-            except DatabaseError as err:
-                # The recipe went between the select and the insert check.
-                if isinstance(err.__cause__, pg_errors.ForeignKeyViolation):
-                    return None
-                raise
-
-    async def get_plan(self, household_id: str, plan_id: str) -> RecipePlan | None:
-        if not repo.is_uuid(plan_id):
-            parsed = parse_rule_entry_id(plan_id)
-            if parsed is None:
-                return None
-            canonical = rule_entry_id(parsed[0], parsed[1])
-            async with self.db.tx() as tx:
-                with failing_as("get plan"):
-                    day = await _entries_in_range(
-                        tx, household_id, parsed[1], parsed[1]
-                    )
-            return next((e for e in day if e.id == canonical), None)
-        async with self.db.tx() as tx:
-            with failing_as("get plan"):
-                row = await repo.get_plan_row(tx, household_id, plan_id)
-        return None if row is None else plan_from_row(row)
-
-    async def list_plans(
-        self, household_id: str, date_from: str, date_to: str
-    ) -> list[RecipePlan]:
-        check_plan_date(date_from)
-        check_plan_date(date_to)
-        async with self.db.tx() as tx:
-            with failing_as("list plans"):
-                return await _entries_in_range(tx, household_id, date_from, date_to)
-
-    async def move_plan(
-        self,
-        household_id: str,
-        plan_id: str,
-        day: str,
-        slot: str,
-        servings: float | None = None,
-    ) -> PlanMove | None:
-        day = check_plan_date(day)
-        slot = check_plan_slot(slot)
-        count = None if servings is None else check_plan_servings(servings)
-        if not repo.is_uuid(plan_id):
-            if parse_rule_entry_id(plan_id) is None:
-                return None
-            async with self.db.tx() as tx:
-                with failing_as("move plan"):
-                    await repo.lock_household_plans(tx, household_id)
-                    found = await _locked_rule_day(tx, household_id, plan_id)
-                    if found is None:
-                        return None
-                    return await _move_rule_day(
-                        tx, household_id, found, day, slot, count
-                    )
-        async with self.db.tx() as tx:
-            with failing_as("move plan"):
-                await repo.lock_household_plans(tx, household_id)
-                moving = await repo.get_plan_row(
-                    tx, household_id, plan_id, for_update=True
-                )
-                if moving is None:
-                    return None
-                there = await _plan_at(
-                    tx, household_id, str(moving["recipe_id"]), day, slot, plan_id
-                )
-                if there is not None:
-                    return PlanMove(there, True)
-                row = await repo.move_plan_row(
-                    tx, household_id, plan_id, day, slot, count
-                )
-                return None if row is None else PlanMove(plan_from_row(row), False)
-
-    async def update_plan_servings(
-        self, household_id: str, plan_id: str, servings: float
-    ) -> RecipePlan | None:
-        count = check_plan_servings(servings)
-        if not repo.is_uuid(plan_id):
-            if parse_rule_entry_id(plan_id) is None:
-                return None
-            async with self.db.tx() as tx:
-                with failing_as("update plan servings"):
-                    await repo.lock_household_plans(tx, household_id)
-                    found = await _locked_rule_day(tx, household_id, plan_id)
-                    if found is None:
-                        return None
-                    moved = await _move_rule_day(
-                        tx, household_id, found, found[1].date, found[1].slot, count
-                    )
-                    return None if moved is None else moved.plan
-        async with self.db.tx() as tx:
-            with failing_as("update plan servings"):
-                row = await repo.set_plan_servings(tx, household_id, plan_id, count)
-        return None if row is None else plan_from_row(row)
-
-    async def remove_plan(self, household_id: str, plan_id: str) -> bool:
-        if not repo.is_uuid(plan_id):
-            if parse_rule_entry_id(plan_id) is None:
-                return False
-            async with self.db.tx() as tx:
-                with failing_as("remove plan"):
-                    await repo.lock_household_plans(tx, household_id)
-                    found = await _locked_rule_day(tx, household_id, plan_id)
-                    if found is None:
-                        return False
-                    await repo.skip_rule_day(
-                        tx, household_id, found[0].id, found[1].date
-                    )
-                    return True
-        async with self.db.tx() as tx:
-            with failing_as("remove plan"):
-                return await repo.delete_plan_row(tx, household_id, plan_id)
-
-    async def add_rule(
-        self,
-        *,
-        household_id: str,
-        recipe_id: str,
-        slot: str,
-        starts_on: str,
-        repeat: str,
-        servings: float | None = None,
-        days: Sequence[float] | None = None,
-        member_ids: Sequence[str] | None = None,
-        created_by: str | None = None,
-        skipped_on: Sequence[str] | None = None,
-        ends_on: str | None = None,
-    ) -> PlanRule | None:
-        """A repeat started; refused (``PlanRepeatOverlapError``) when a repeat of
-        the recipe and meal shows on a day it would; None when the recipe is not a
-        saved one of this household."""
-        start = check_plan_date(starts_on)
-        slot = check_plan_slot(slot)
-        count = check_plan_servings(1 if servings is None else servings)
-        rep = check_plan_repeat(repeat)
-        weekdays = check_plan_days(days) if rep == "days" else []
-        members = check_plan_members(member_ids)
-        skipped = check_plan_skipped_days(skipped_on)
-        end = None if ends_on is None else check_plan_date(ends_on)
-        if not repo.is_uuid(recipe_id):
-            return None
-        candidate = RuleShape(start, end, rep, tuple(weekdays), tuple(skipped))
-        async with self.db.tx() as tx:
-            try:
-                with failing_as("plan recipe"):
-                    await repo.lock_household_plans(tx, household_id)
-                    others = [
-                        rule_from_row(r)
-                        for r in await repo.rules_of_recipe_meal(
-                            tx, household_id, recipe_id, slot
-                        )
-                    ]
-                    clashing = [
-                        o for o in others if rules_share_day(_shape(o), candidate)
-                    ]
-                    if clashing:
-                        raise repeat_overlap_error(slot, clashing, candidate)
-                    async with tx.connection.transaction():
-                        row = await repo.insert_rule_of_saved_recipe(
-                            tx,
-                            {
-                                "id": new_id(),
-                                "household_id": household_id,
-                                "recipe_id": recipe_id,
-                                "slot": slot,
-                                "servings": count,
-                                "starts_on": start,
-                                "repeat": rep,
-                                "days": weekdays,
-                                "member_ids": members,
-                                "created_by": created_by,
-                                "ends_on": end,
-                                "skipped_on": skipped,
-                            },
-                        )
-                    if row is None:
-                        return None
-                    return await _absorb_one_offs(tx, rule_from_row(row))
-            except DatabaseError as err:
-                if isinstance(err.__cause__, pg_errors.ForeignKeyViolation):
-                    return None
-                raise
-
-    async def get_rule(self, household_id: str, rule_id: str) -> PlanRule | None:
-        if not repo.is_uuid(rule_id):
-            return None
-        async with self.db.tx() as tx:
-            with failing_as("get plan rule"):
-                row = await repo.get_rule_row(tx, household_id, rule_id)
-        return None if row is None else rule_from_row(row)
-
-    async def list_rules(self, household_id: str) -> list[PlanRule]:
-        """Every repeat with no end day, in the order made."""
-        async with self.db.tx() as tx:
-            with failing_as("list plan rules"):
-                rows = await repo.open_rule_rows(tx, household_id)
-        return [rule_from_row(r) for r in rows]
-
-    async def remove_rule(self, household_id: str, rule_id: str) -> bool:
-        if not repo.is_uuid(rule_id):
-            return False
-        async with self.db.tx() as tx:
-            with failing_as("remove plan rule"):
-                await repo.lock_household_plans(tx, household_id)
-                return await repo.delete_rule_row(tx, household_id, rule_id)
-
-    async def end_rule_before(
-        self, household_id: str, rule_id: str, day: str
-    ) -> PlanRule | None:
-        """Ends a repeat the day before ``day``, so the days before it stay."""
-        last_day = shift_plan_date(check_plan_date(day), -1)
-        if not repo.is_uuid(rule_id):
-            return None
-        async with self.db.tx() as tx:
-            with failing_as("end plan rule"):
-                await repo.lock_household_plans(tx, household_id)
-                row = await repo.end_rule_row(tx, household_id, rule_id, last_day)
-        return None if row is None else rule_from_row(row)
-
-
-# ---- planning (``planRecipe``, ``unplanRecipe``, ``movePlannedRecipe``,
-# ``updatePlannedRecipe``)
-
-
-async def _direct(fn: Callable[[], Awaitable[Any]]) -> Any:
-    return await fn()
-
-
-def plan_event(
-    change: str,
-    plan: RecipePlan,
-    recipe_name: str | None,
-    more: Mapping[str, Any] | None = None,
-) -> NotificationEvent:
-    return NotificationEvent(
-        kind="week_plan_changes",
-        payload={
-            "recipeName": recipe_name,
-            "date": plan.date,
-            "slot": plan.slot,
-            "change": change,
-            **(more or {}),
-        },
-        subject_kind="recipe",
-        subject_id=plan.recipe_id,
-    )
+    n = _day_number(day)
+    sunday_first = (n + 4) % 7  # 0 = Sunday, like ``Date#getUTCDay``
+    return cast(str, _date_of(n - (sunday_first + 6) % 7))
 
 
 @dataclass(frozen=True, slots=True)
-class Planned:
-    plan: RecipePlan
-    already_planned: bool
-
-
-async def plan_recipe(
-    store: PlanStore,
-    *,
-    household_id: str,
-    recipe_id: str,
-    recipe_name: str | None,
-    recipe_is_draft: bool,
-    recipe_yield: float,
-    day: str,
-    slot: str,
-    servings: float | None,
-    repeat: str | None,
-    days: Sequence[float] | None,
-    member_ids: Sequence[str] | None,
-    member_portions: Mapping[str, float] | None,
-    today: str,
-    created_by: str | None,
-    transaction: PlanTransaction | None = None,
-    notify: Notify | None = None,
-) -> Planned | None:
-    """``planRecipe``: a recipe on a day and meal, once or on a repeat from that day;
-    already there (a one-off or a day of a repeat) comes back unchanged."""
-    if recipe_is_draft:
-        raise PlanInputError(RECIPE_DRAFT_REFUSAL)
-    day = check_plan_day(day, today)
-    slot = check_plan_slot(slot)
-    members = check_plan_members(member_ids)
-    count = check_plan_servings_capped(
-        default_plan_servings(recipe_yield, members, member_portions)
-        if members
-        else (
-            servings
-            if servings is not None
-            else default_plan_servings(recipe_yield, members)
-        )
-    )
-    rep = check_plan_repeat(repeat if repeat is not None else "once")
-    weekdays = check_plan_days(days) if rep == "days" else []
-    if rep != "days" and days:
-        raise PlanInputError("Weekdays go with a repeat of days only.")
-    run_tx = transaction or _direct
-    planned_once = False
-
-    async def body() -> Planned | None:
-        nonlocal planned_once
-        if rep != "once":
-            same = next(
-                (
-                    r
-                    for r in await store.list_rules(household_id)
-                    if r.recipe_id == recipe_id
-                    and r.slot == slot
-                    and r.repeat == rep
-                    and list(r.days) == weekdays
-                    and r.starts_on <= day
-                    and (
-                        rep != "weekly"
-                        or _weekday_of(_day_number(r.starts_on))
-                        == _weekday_of(_day_number(day))
-                    )
-                ),
-                None,
-            )
-            if same is None:
-                reaches = first_rule_entry(
-                    PlanRule(
-                        id="",
-                        household_id=household_id,
-                        recipe_id=recipe_id,
-                        slot=slot,
-                        servings=count,
-                        starts_on=day,
-                        repeat=rep,
-                        days=tuple(weekdays),
-                        ends_on=None,
-                        skipped_on=(),
-                        member_ids=tuple(members),
-                        created_by=created_by,
-                        created_at="",
-                    )
-                )
-                if reaches is None:
-                    raise PlanInputError(
-                        "That repeat has no day before the calendar ends. Pick an "
-                        "earlier start."
-                    )
-            rule: PlanRule | None
-            if same is not None:
-                held = next(
-                    (
-                        p
-                        for p in await store.list_plans(household_id, day, day)
-                        if p.recipe_id == recipe_id and p.slot == slot
-                    ),
-                    None,
-                )
-                if held is not None:
-                    return Planned(held, True)
-                if day in same.skipped_on:
-                    plan = await store.add_plan(
-                        household_id=household_id,
-                        recipe_id=recipe_id,
-                        day=day,
-                        slot=slot,
-                        servings=count,
-                        member_ids=members if members else same.member_ids,
-                        created_by=created_by,
-                    )
-                    planned_once = plan is not None
-                    return None if plan is None else Planned(plan, False)
-                rule = same
-            else:
-                try:
-                    rule = await store.add_rule(
-                        household_id=household_id,
-                        recipe_id=recipe_id,
-                        slot=slot,
-                        servings=count,
-                        starts_on=day,
-                        repeat=rep,
-                        days=weekdays,
-                        member_ids=members,
-                        created_by=created_by,
-                    )
-                except PlanRepeatOverlapError as err:
-                    raise PlanRepeatOverlapError(
-                        slot, recipe_name, err.ended_on, err.clash
-                    ) from err
-            source = replace(rule, starts_on=day) if rule and same else rule
-            first_day: str | None = None
-            if source is not None:
-                entry = first_rule_entry(source)
-                first_day = (
-                    entry.date
-                    if entry is not None
-                    else next(
-                        (d for d in source.skipped_on if d >= source.starts_on), None
-                    )
-                )
-            first = None
-            if rule is not None and first_day is not None:
-                first = next(
-                    (
-                        p
-                        for p in await store.list_plans(
-                            household_id, first_day, first_day
-                        )
-                        if p.recipe_id == rule.recipe_id and p.slot == rule.slot
-                    ),
-                    None,
-                )
-            return Planned(first, same is not None) if rule and first else None
-        existing = next(
-            (
-                p
-                for p in await store.list_plans(household_id, day, day)
-                if p.recipe_id == recipe_id and p.slot == slot
-            ),
-            None,
-        )
-        if existing is not None:
-            return Planned(existing, True)
-        plan = await store.add_plan(
-            household_id=household_id,
-            recipe_id=recipe_id,
-            day=day,
-            slot=slot,
-            servings=count,
-            member_ids=members,
-            created_by=created_by,
-        )
-        return None if plan is None else Planned(plan, False)
-
-    outcome = cast(Planned | None, await run_tx(body))
-    if outcome is not None and not outcome.already_planned and notify is not None:
-        more: dict[str, Any] = {}
-        if rep != "once" and not planned_once:
-            more = {"repeat": rep, **({"days": weekdays} if rep == "days" else {})}
-        await notify(plan_event("planned", outcome.plan, recipe_name, more))
-    return outcome
-
-
-async def unplan_recipe(
-    store: PlanStore,
-    db: Db,
-    household_id: str,
-    plan_id: str,
-    *,
-    notify: Notify | None = None,
-    recipe_name: str | Literal[False] | None = False,
-    scope: Literal["day", "series"] = "day",
-) -> bool:
-    """``unplanRecipe``: one entry off the week plan (``day``), or a repeat ended from
-    that day on (``series``). ``recipe_name`` False means read it."""
-    plan = await store.get_plan(household_id, plan_id)
-    if plan is None:
-        return False
-    if scope == "series" and plan.rule_id is None:
-        raise PlanInputError(
-            "That plan does not repeat, so there is no series to remove. Remove the "
-            "day instead."
-        )
-    name: str | None = None
-    if notify is not None:
-        if recipe_name is not False:
-            name = recipe_name
-        else:
-            try:
-                recipe = await db.get_recipe(household_id, plan.recipe_id)
-                name = recipe.name if recipe else None
-            except Exception:
-                name = None
-    if scope == "series" and plan.rule_id is not None:
-        removed = (
-            await store.end_rule_before(household_id, plan.rule_id, plan.date)
-        ) is not None
-    else:
-        removed = await store.remove_plan(household_id, plan_id)
-    if removed and notify is not None:
-        await notify(
-            plan_event(
-                "unplanned",
-                plan,
-                name,
-                {"scope": "series"} if scope == "series" else None,
-            )
-        )
-    return removed
-
-
-async def move_planned_recipe(
-    store: PlanStore,
-    db: Db,
-    household_id: str,
-    plan: RecipePlan,
-    *,
-    day: str,
-    slot: str,
-    servings: float | None = None,
-    notify: Notify | None = None,
-) -> PlanMove | None:
-    """``movePlannedRecipe``: an entry to another day or meal (and its servings)."""
-    if servings is not None and plan.member_ids:
-        raise PlanInputError(PLAN_NAMED_SERVINGS_REFUSAL)
-    relocates = day != plan.date or slot != plan.slot
-    name: str | None = None
-    if notify is not None and relocates:
-        try:
-            recipe = await db.get_recipe(household_id, plan.recipe_id)
-            name = recipe.name if recipe else None
-        except Exception:
-            name = None
-    moved = await store.move_plan(household_id, plan.id, day, slot, servings)
-    if moved and not moved.already_planned and relocates and notify is not None:
-        await notify(
-            plan_event(
-                "moved",
-                moved.plan,
-                name,
-                {"fromDate": plan.date, "fromSlot": plan.slot},
-            )
-        )
-    return moved
-
-
-@dataclass(frozen=True, slots=True)
-class PlanTouch:
-    """The stored rows a change is about to write to, told before the first write."""
-
-    rule: tuple[str, Literal["updated", "deleted"]] | None
-    plan: tuple[str, Literal["updated", "deleted"]] | None
-
-
-@dataclass(frozen=True, slots=True)
-class PlanUpdate:
-    plan: RecipePlan
-    repeat: str
-    days: tuple[int, ...]
-    unchanged: bool
-    already_planned: bool
-    created_plan_id: str | None
-    created_rule_id: str | None
-
-
-@dataclass(frozen=True, slots=True)
-class PlanPatch:
-    recipe_id: str | None = None
-    day: str | None = None
-    slot: str | None = None
-    servings: float | None = None
-    repeat: str | None = None
-    days: Sequence[float] | None = None
-
-
-async def update_planned_recipe(
-    store: PlanStore,
-    db: Db,
-    household_id: str,
-    plan_id: str,
-    patch: PlanPatch,
-    *,
-    today: str,
-    notify: Notify | None = None,
-    transaction: PlanTransaction | None = None,
-    recipe_name: str | Literal[False] | None = False,
-    before_write: Callable[[PlanTouch], Awaitable[None]] | None = None,
-) -> PlanUpdate | None:
-    """``updatePlannedRecipe``: an entry's recipe, day, meal, servings and repeat;
-    only the fields that differ are acted on."""
-    run_tx = transaction or _direct
-    events: list[NotificationEvent] = []
-    peeked: tuple[str, str | None] | None = None
-    if notify is not None and recipe_name is False:
-        try:
-            early = await store.get_plan(household_id, plan_id)
-        except Exception:
-            early = None
-        if early is not None:
-            try:
-                got = await db.get_recipe(household_id, early.recipe_id)
-                peeked = (early.recipe_id, got.name if got else None)
-            except Exception:
-                peeked = (early.recipe_id, None)
-
-    async def body() -> PlanUpdate | None:
-        events.clear()
-        entry = await store.get_plan(household_id, plan_id)
-        if entry is None:
-            return None
-        # The recipe row before any plan or repeat row this update rewrites (a
-        # repeat ended, then one started, files under the recipe again).
-        if not await db.hold_recipe(household_id, entry.recipe_id):
-            return None
-        rule = (
-            await store.get_rule(household_id, entry.rule_id)
-            if entry.rule_id is not None
-            else None
-        )
-        if entry.rule_id is not None and rule is None:
-            return None
-        current_repeat = rule.repeat if rule else "once"
-        current_days = list(rule.days) if rule else []
-        people = list(entry.member_ids)
-
-        day = entry.date if patch.day is None else check_plan_date(patch.day)
-        slot = entry.slot if patch.slot is None else check_plan_slot(patch.slot)
-        servings = (
-            None
-            if patch.servings is None
-            else check_plan_servings_capped(patch.servings)
-        )
-        if servings is not None and people:
-            if servings != entry.servings:
-                raise PlanInputError(PLAN_NAMED_SERVINGS_REFUSAL)
-            servings = None
-        next_repeat = current_repeat
-        next_days = current_days
-        if patch.repeat is not None or patch.days is not None:
-            next_repeat = (
-                current_repeat
-                if patch.repeat is None
-                else check_plan_repeat(patch.repeat)
-            )
-            if next_repeat == "days":
-                next_days = check_plan_days(
-                    patch.days if patch.days is not None else current_days
-                )
-            else:
-                if patch.days:
-                    raise PlanInputError("Weekdays go with a repeat of days only.")
-                next_days = []
-        recipe_changed = (
-            patch.recipe_id is not None
-            and js_trim(patch.recipe_id).lower() != entry.recipe_id.lower()
-        )
-        date_changed = day != entry.date
-        slot_changed = slot != entry.slot
-        servings_changed = servings is not None and servings != entry.servings
-        repeat_changed = next_repeat != current_repeat or next_days != current_days
-        if not (
-            recipe_changed
-            or date_changed
-            or slot_changed
-            or servings_changed
-            or repeat_changed
-        ):
-            return PlanUpdate(
-                entry, current_repeat, tuple(current_days), True, False, None, None
-            )
-        if repeat_changed and entry.date < today:
-            raise PlanInputError(PLAN_PAST_REPEAT_REFUSAL)
-        if date_changed or repeat_changed:
-            check_plan_day(day, today)
-        next_recipe_id = entry.recipe_id
-        next_recipe_name: str | None = None
-        if recipe_changed:
-            next_recipe_id = js_trim(cast(str, patch.recipe_id))
-            recipe = await db.get_recipe(household_id, next_recipe_id)
-            if recipe is None:
-                raise PlanInputError("That recipe is not in the household.")
-            if is_draft(recipe):
-                raise PlanInputError(RECIPE_DRAFT_REFUSAL)
-            next_recipe_name = recipe.name
-        kept_servings = servings if servings is not None else entry.servings
-        if recipe_name is not False:
-            old_name = recipe_name
-        elif peeked is not None and peeked[0].lower() == entry.recipe_id.lower():
-            old_name = peeked[1]
-        else:
-            old_name = None
-        new_name = next_recipe_name if recipe_changed else old_name
-
-        async def touching(touch: PlanTouch) -> None:
-            if before_write is not None:
-                await before_write(touch)
-
-        async def held_on(
-            on: str, rid: str, where: str, cut_at: str | None = None
-        ) -> RecipePlan | None:
-            for p in await store.list_plans(household_id, on, on):
-                if (
-                    p.recipe_id.lower() == rid.lower()
-                    and p.slot == where
-                    and p.id != entry.id
-                    and not (
-                        repeat_changed
-                        and rule is not None
-                        and p.rule_id == rule.id
-                        and (cut_at is None or p.date >= cut_at)
-                    )
-                ):
-                    return p
-            return None
-
-        async def refused(there: RecipePlan) -> PlanUpdate:
-            where = (
-                await store.get_rule(household_id, there.rule_id)
-                if there.rule_id is not None
-                else None
-            )
-            return PlanUpdate(
-                there,
-                where.repeat if where else "once",
-                tuple(where.days) if where else (),
-                True,
-                True,
-                None,
-                None,
-            )
-
-        def no_recipe() -> PlanInputError:
-            return PlanInputError("That recipe is not in the household.")
-
-        if not repeat_changed:
-            if not recipe_changed:
-                if date_changed or slot_changed:
-                    there = await held_on(day, entry.recipe_id, slot)
-                    if there is not None:
-                        return await refused(there)
-                await touching(
-                    PlanTouch(
-                        (entry.rule_id, "updated") if entry.rule_id else None,
-                        None if entry.rule_id else (entry.id, "updated"),
-                    )
-                )
-                moved = await store.move_plan(
-                    household_id,
-                    entry.id,
-                    day,
-                    slot,
-                    servings if servings_changed else None,
-                )
-                if moved is None:
-                    return None
-                if moved.already_planned:
-                    return await refused(moved.plan)
-                if date_changed or slot_changed:
-                    events.append(
-                        plan_event(
-                            "moved",
-                            moved.plan,
-                            old_name,
-                            {"fromDate": entry.date, "fromSlot": entry.slot},
-                        )
-                    )
-                return PlanUpdate(
-                    moved.plan,
-                    "once",
-                    (),
-                    False,
-                    False,
-                    moved.plan.id if moved.plan.id != entry.id else None,
-                    None,
-                )
-            there = await held_on(day, next_recipe_id, slot)
-            if there is not None:
-                return await refused(there)
-            await touching(
-                PlanTouch(
-                    (entry.rule_id, "updated") if entry.rule_id else None,
-                    None if entry.rule_id else (entry.id, "deleted"),
-                )
-            )
-            await store.remove_plan(household_id, entry.id)
-            added = await store.add_plan(
-                household_id=household_id,
-                recipe_id=next_recipe_id,
-                day=day,
-                slot=slot,
-                servings=kept_servings,
-                member_ids=people,
-                created_by=entry.created_by,
-            )
-            if added is None:
-                raise no_recipe()
-            events.append(plan_event("unplanned", entry, old_name))
-            events.append(plan_event("planned", added, new_name))
-            return PlanUpdate(added, "once", (), False, False, added.id, None)
-
-        cut = (day if day < entry.date else entry.date) if rule else None
-
-        async def end_series(series: PlanRule, before: str) -> None:
-            if _shows_day_before(series, before):
-                await store.end_rule_before(household_id, series.id, before)
-            else:
-                await store.remove_rule(household_id, series.id)
-
-        if next_repeat == "once":
-            if rule is None:
-                return None
-            there = await held_on(day, next_recipe_id, slot, entry.date)
-            if there is not None:
-                return await refused(there)
-            await touching(
-                PlanTouch(
-                    (
-                        rule.id,
-                        "updated" if _shows_day_before(rule, entry.date) else "deleted",
-                    ),
-                    None,
-                )
-            )
-            await end_series(rule, entry.date)
-            added = await store.add_plan(
-                household_id=household_id,
-                recipe_id=next_recipe_id,
-                day=day,
-                slot=slot,
-                servings=kept_servings,
-                member_ids=people,
-                created_by=entry.created_by,
-            )
-            if added is None:
-                raise no_recipe()
-            events.append(plan_event("unplanned", entry, old_name, {"scope": "series"}))
-            events.append(plan_event("planned", added, new_name))
-            return PlanUpdate(added, "once", (), False, False, added.id, None)
-        skipped_on = (
-            [d for d in rule.skipped_on if cut is not None and d >= cut and d != day]
-            if rule
-            else []
-        )
-        ends_on = rule.ends_on if rule else None
-        if ends_on is not None and ends_on < day:
-            raise PlanInputError(
-                f"That series ends on {overlap_day_text(ends_on)}. Pick a day on or "
-                "before it."
-            )
-        reaches = first_rule_entry(
-            PlanRule(
-                id="",
-                household_id=household_id,
-                recipe_id=next_recipe_id,
-                slot=slot,
-                servings=kept_servings,
-                starts_on=day,
-                repeat=next_repeat,
-                days=tuple(next_days),
-                ends_on=ends_on,
-                skipped_on=tuple(skipped_on),
-                member_ids=tuple(people),
-                created_by=entry.created_by,
-                created_at="",
-            )
-        )
-        if reaches is None:
-            raise PlanInputError(
-                "That repeat has no day left. Pick an earlier start or other days."
-            )
-        if rule is not None and cut is not None:
-            await touching(
-                PlanTouch(
-                    (rule.id, "updated" if _shows_day_before(rule, cut) else "deleted"),
-                    None,
-                )
-            )
-            await end_series(rule, cut)
-        else:
-            await touching(PlanTouch(None, (entry.id, "deleted")))
-            await store.remove_plan(household_id, entry.id)
-        try:
-            added_rule = await store.add_rule(
-                household_id=household_id,
-                recipe_id=next_recipe_id,
-                slot=slot,
-                servings=kept_servings,
-                starts_on=day,
-                repeat=next_repeat,
-                days=next_days,
-                member_ids=people,
-                created_by=entry.created_by,
-                skipped_on=skipped_on,
-                ends_on=ends_on,
-            )
-        except PlanRepeatOverlapError as err:
-            raise PlanRepeatOverlapError(
-                slot, new_name, err.ended_on, err.clash
-            ) from err
-        if added_rule is None:
-            raise no_recipe()
-
-        async def standing(on: str) -> RecipePlan | None:
-            return next(
-                (
-                    p
-                    for p in await store.list_plans(household_id, on, on)
-                    if p.recipe_id == added_rule.recipe_id and p.slot == added_rule.slot
-                ),
-                None,
-            )
-
-        shown = await standing(day) or await standing(reaches.date)
-        if shown is None:
-            raise PlanInputError(
-                "That repeat has no day left. Pick an earlier start or other days."
-            )
-        if recipe_changed or rule is not None or date_changed or slot_changed:
-            events.append(
-                plan_event(
-                    "unplanned", entry, old_name, {"scope": "series"} if rule else None
-                )
-            )
-        events.append(
-            plan_event(
-                "planned",
-                shown,
-                new_name,
-                {
-                    "repeat": next_repeat,
-                    **({"days": next_days} if next_repeat == "days" else {}),
-                },
-            )
-        )
-        return PlanUpdate(
-            shown, next_repeat, tuple(next_days), False, False, None, added_rule.id
-        )
-
-    outcome = cast(PlanUpdate | None, await run_tx(body))
-    if outcome is not None and not outcome.unchanged and notify is not None:
-        for event in events:
-            await notify(event)
-    return outcome
-
-
-# ======== the week (``domain/plan-week.ts``, ``db/plan-week.ts``)
-
-
-def add_plan_days(day: str, days: int) -> str:
-    return shift_plan_date(day, days)
-
-
-@dataclass(frozen=True, slots=True)
-class WeekPlanDay:
-    date: str
-    plans: list[RecipePlan]
-
-
-def week_plan(
-    plans: Sequence[RecipePlan], date_from: str, days: int = WEEK_PLAN_DAYS
-) -> list[WeekPlanDay]:
-    """``weekPlan``: ``days`` days from ``date_from``, each with its plans in slot
-    order; a plan outside the window belongs to no day."""
-    ordered = sort_plans(plans)
-    out: list[WeekPlanDay] = []
-    for i in range(days):
-        day = add_plan_days(date_from, i)
-        out.append(WeekPlanDay(day, [p for p in ordered if p.date == day]))
-    return out
-
-
-@dataclass(frozen=True, slots=True)
-class PlanVersions:
-    ingredients: list[Ingredient]
-    overrides: list[Override]
-    # Saved portions by member; a member with none eats one.
-    portions: dict[str, float]
-
-
-@dataclass(frozen=True, slots=True)
-class PlanRecipe:
-    id: str
-    name: str
-    yield_portions: float
-    ingredients: list[NeedLine]
-    versions: PlanVersions | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class PlanVersionSources:
-    ingredients: list[Ingredient]
-    overrides: list[Override]
-    portions: list[Portion]
-
-
-def version_food_ids(sources: PlanVersionSources | None) -> list[str]:
-    return [o.food_id for o in (sources.overrides if sources else []) if o.food_id]
-
-
-async def load_plan_version_sources(
-    db: Db,
-    household_id: str,
-    plans: Sequence[RecipePlan],
-    ingredients: Sequence[Ingredient],
-) -> PlanVersionSources | None:
-    """``loadPlanVersionSources``: nothing is read when no plan names anybody."""
-    named = [p for p in plans if p.member_ids]
-    if not named:
-        return None
-    recipe_ids = list(dict.fromkeys(p.recipe_id for p in named))
-    pairs: dict[str, tuple[str, str]] = {}
-    for plan in named:
-        for user_id in plan.member_ids:
-            pairs[f"{plan.recipe_id}\0{user_id}"] = (plan.recipe_id, user_id)
-    overrides = await db.list_overrides_for_recipes(household_id, recipe_ids)
-    portions = [
-        await db.get_portion(household_id, rid, uid) for rid, uid in pairs.values()
-    ]
-    return PlanVersionSources(
-        list(ingredients), overrides, [p for p in portions if p is not None]
-    )
-
-
-def plans_of_saved_recipes(
-    plans: Sequence[RecipePlan], recipes: Sequence[Recipe]
-) -> list[RecipePlan]:
-    saved = {r.id for r in recipes}
-    return [p for p in plans if p.recipe_id in saved]
-
-
-def plan_recipes_of(
-    plans: Sequence[RecipePlan],
-    recipes: Sequence[Recipe],
-    ingredients: Sequence[Ingredient],
-    versions: PlanVersionSources | None = None,
-) -> list[PlanRecipe]:
-    planned = {p.recipe_id for p in plans}
-    named = {p.recipe_id for p in plans if p.member_ids}
-    out: list[PlanRecipe] = []
-    for recipe in recipes:
-        if recipe.id not in planned:
-            continue
-        lines = [
-            NeedLine(r.display_name, r.food_id, r.quantity)
-            for r in ingredients
-            if r.recipe_id == recipe.id
-        ]
-        v = None
-        if versions is not None and recipe.id in named:
-            v = PlanVersions(
-                [r for r in versions.ingredients if r.recipe_id == recipe.id],
-                [o for o in versions.overrides if o.recipe_id == recipe.id],
-                {
-                    p.user_id: p.portion_count
-                    for p in versions.portions
-                    if p.recipe_id == recipe.id
-                },
-            )
-        out.append(PlanRecipe(recipe.id, recipe.name, recipe.yield_portions, lines, v))
-    return out
-
-
-def counted_servings(
-    plan: RecipePlan, portions: Mapping[str, float] | None = None
-) -> float:
-    """``countedServings``: a plan that names people counts their portions as saved
-    now (a person with none eats one); otherwise its stored servings."""
-    if not plan.member_ids or portions is None:
-        return plan.servings
-    return js_sum(portions.get(uid, 1) for uid in plan.member_ids)
-
-
-@dataclass(frozen=True, slots=True)
-class PlanNeed:
-    plan_id: str
+class MealNeed:
+    meal_id: str
     recipe_id: str
     recipe_name: str
     date: str
     slot: str
     servings: float
     need: Quantity | None
+    # The meal owner's own today, when read from the meals: how far away the meal is
+    # is counted from it, not from the household's today.
+    owner_today: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True, slots=True)
-class PlanMissingLine:
+class MissingLine:
     food_id: str | None
     display_name: str
     need: Quantity | None
@@ -8121,7 +6491,7 @@ class PlanMissingLine:
     missing: Quantity | None
     unknown: bool
     unmeasured: bool
-    needed_by: list[PlanNeed]
+    needed_by: list[MealNeed]
 
 
 def _plain_factors(entry: EffectiveFood | Food | None) -> Factors | None:
@@ -8186,7 +6556,7 @@ class _Bucket:
     kind: str
     unit: str
     amount: float
-    entries: list[tuple[PlanNeed, Quantity | None]]
+    entries: list[tuple[MealNeed, Quantity | None]]
 
 
 @dataclass(slots=True)
@@ -8196,10 +6566,10 @@ class _Group:
     display_name: str
     food: Factors | None
     buckets: dict[str, _Bucket]
-    unmeasured: list[tuple[PlanNeed, Quantity | None]]
+    unmeasured: list[tuple[MealNeed, Quantity | None]]
 
 
-def _as_needs(entries: Sequence[tuple[PlanNeed, Quantity | None]]) -> list[PlanNeed]:
+def _as_needs(entries: Sequence[tuple[MealNeed, Quantity | None]]) -> list[MealNeed]:
     return [replace(info, need=need) for info, need in entries]
 
 
@@ -8236,51 +6606,26 @@ class StockRow:
     food_id: str | None
 
 
-def missing_for_plan(
-    plans: Sequence[RecipePlan],
-    recipes: Sequence[PlanRecipe],
+@dataclass(frozen=True, slots=True)
+class NeedEntry:
+    """What one logged recipe meal needs: its lines, and the factor they
+    scale by (1 when the lines are already for the portions)."""
+
+    info: MealNeed
+    lines: Sequence[NeedLine]
+    scale: float
+
+
+def missing_from_needs(
+    entries: Sequence[NeedEntry],
     stock: Sequence[StockRow],
-    *,
-    date_from: str,
-    days: int,
-    foods_by_id: Mapping[str, EffectiveFood | Food] | None = None,
-) -> list[PlanMissingLine]:
-    """``missingForPlan``: what the plans in the window need beyond the stock, per
-    food family and kind of unit; an amount that cannot be converted is never
-    guessed."""
-    catalog: Mapping[str, EffectiveFood | Food] = foods_by_id or {}
-    last = add_plan_days(date_from, days - 1)
-    recipe_by_id = {r.id: r for r in recipes}
+    catalog: Mapping[str, EffectiveFood | Food],
+) -> list[MissingLine]:
+    """The shortfall of ``entries`` beyond the stock, per food family and kind of
+    unit (the half of ``missingForPlan`` after each meal's lines are worked out)."""
     groups: dict[str, _Group] = {}
-    in_window = sort_plans(p for p in plans if date_from <= p.date <= last)
-    for plan in in_window:
-        recipe = recipe_by_id.get(plan.recipe_id)
-        if recipe is None or not recipe.yield_portions > 0:
-            continue
-        members = plan.member_ids
-        counted = counted_servings(
-            plan, recipe.versions.portions if recipe.versions else None
-        )
-        if recipe.versions is not None and members:
-            versions = recipe.versions
-            lines: Sequence[NeedLine] = recipe_needs(
-                ingredients=versions.ingredients,
-                yield_portions=recipe.yield_portions,
-                overrides=versions.overrides,
-                members=[
-                    MemberPortion(uid, versions.portions.get(uid, 1)) for uid in members
-                ],
-                total_portions=counted,
-                recipe_id=recipe.id,
-                catalog=catalog,
-            )
-            scale = 1.0
-        else:
-            lines = recipe.ingredients
-            scale = counted / recipe.yield_portions
-        info = PlanNeed(
-            plan.id, recipe.id, recipe.name, plan.date, plan.slot, counted, None
-        )
+    for entry in entries:
+        info, lines, scale = entry.info, entry.lines, entry.scale
         for ingredient in lines:
             key = (
                 family_id_of(ingredient.food_id, catalog)
@@ -8327,7 +6672,7 @@ def missing_for_plan(
             bucket.amount += scaled if converted is None else converted
             bucket.entries.append(entry)
 
-    out: list[PlanMissingLine] = []
+    out: list[MissingLine] = []
     for group in groups.values():
         held = [
             row
@@ -8369,7 +6714,7 @@ def missing_for_plan(
                 continue
             unknown = uncounted > 0
             out.append(
-                PlanMissingLine(
+                MissingLine(
                     group.food_id,
                     group.display_name,
                     Quantity(need, bucket.unit),
@@ -8386,7 +6731,7 @@ def missing_for_plan(
             and not any((r.quantity.amount if r.quantity else 0) > 0 for r in held)
         ):
             out.append(
-                PlanMissingLine(
+                MissingLine(
                     group.food_id,
                     group.display_name,
                     None,
@@ -8398,7 +6743,7 @@ def missing_for_plan(
                 )
             )
 
-    def compare(a: PlanMissingLine, b: PlanMissingLine) -> int:
+    def compare(a: MissingLine, b: MissingLine) -> int:
         da = a.needed_by[0].date if a.needed_by else ""
         db_ = b.needed_by[0].date if b.needed_by else ""
         return locale_compare(da, db_) or locale_compare(a.display_name, b.display_name)
@@ -8406,7 +6751,7 @@ def missing_for_plan(
     return sorted(out, key=functools.cmp_to_key(compare))
 
 
-def unknown_missing_notice(line: PlanMissingLine, added: Quantity | None) -> str:
+def unknown_missing_notice(line: MissingLine, added: Quantity | None) -> str:
     full = (
         line.missing is not None
         and added is not None
@@ -8434,13 +6779,13 @@ class ListCover:
 
 
 def cover_on_list(
-    line: PlanMissingLine,
+    line: MissingLine,
     food_id: str,
     lines: Sequence[kitchen.Line],
     foods_by_id: Mapping[str, EffectiveFood | Food],
 ) -> ListCover:
     """``coverOnList``: whether the list already covers a missing line; the one
-    dedupe "add to groceries" and the plan notice share."""
+    dedupe "add to groceries" and the missing-food notice share."""
     family = family_id_of(food_id, foods_by_id)
     same_food = [
         r
@@ -8476,8 +6821,8 @@ def cover_on_list(
 
 
 def pick_missing_lines(
-    lines: Sequence[PlanMissingLine], food_ids: Sequence[str] | None
-) -> list[PlanMissingLine]:
+    lines: Sequence[MissingLine], food_ids: Sequence[str] | None
+) -> list[MissingLine]:
     """``pickMissingLines``: None means every line; a list keeps only those foods."""
     if food_ids is None:
         return list(lines)
@@ -8490,20 +6835,18 @@ def pick_missing_lines(
 @dataclass(slots=True)
 class MissingAdded:
     added: list[kitchen.Line] = field(default_factory=lambda: [])
-    on_list: list[tuple[PlanMissingLine, kitchen.Line]] = field(
-        default_factory=lambda: []
+    on_list: list[tuple[MissingLine, kitchen.Line]] = field(default_factory=lambda: [])
+    also_on_list: list[tuple[MissingLine, kitchen.Line, tuple[kitchen.Line, ...]]] = (
+        field(default_factory=lambda: [])
     )
-    also_on_list: list[
-        tuple[PlanMissingLine, kitchen.Line, tuple[kitchen.Line, ...]]
-    ] = field(default_factory=lambda: [])
-    unknown: list[tuple[PlanMissingLine, str]] = field(default_factory=lambda: [])
-    skipped: list[tuple[PlanMissingLine, str]] = field(default_factory=lambda: [])
+    unknown: list[tuple[MissingLine, str]] = field(default_factory=lambda: [])
+    skipped: list[tuple[MissingLine, str]] = field(default_factory=lambda: [])
 
 
 async def add_missing_to_groceries(
     actor: Actor,
     household_id: str,
-    lines: Sequence[PlanMissingLine],
+    lines: Sequence[MissingLine],
     *,
     store_id: str | None = None,
 ) -> MissingAdded:
@@ -8544,9 +6887,7 @@ async def add_missing_to_groceries(
                         tx,
                         replace(
                             inserted,
-                            note="to taste"
-                            if line.unmeasured
-                            else PLAN_UNKNOWN_LINE_NOTE,
+                            note="to taste" if line.unmeasured else UNKNOWN_STOCK_NOTE,
                         ),
                     )
                     if noted is not None:
@@ -8566,144 +6907,6 @@ async def add_missing_to_groceries(
             except kitchen.KitchenInputError as err:
                 result.skipped.append((line, err.detail or str(err)))
         return result
-
-
-@dataclass(frozen=True, slots=True)
-class WeekPlanInputs:
-    today: str
-    plans: list[RecipePlan]
-    recipes: list[PlanRecipe]
-    stock: list[StockRow]
-    foods_by_id: dict[str, EffectiveFood]
-    planned_ingredients: list[Ingredient]
-    saved_recipes: list[tuple[str, str]]
-    rules: dict[str, tuple[str, tuple[int, ...]]]
-
-
-async def load_week_plan_inputs(
-    actor: Actor, household_id: str, today: str | None = None
-) -> WeekPlanInputs:
-    """``loadWeekPlanInputs``: the plans of the seven days from ``today`` (the
-    household's today when None), their recipes and the kitchen's stock."""
-    date_from = (
-        today
-        if today is not None
-        else await kitchen.household_today(actor, household_id)
-    )
-    db = Db(actor)
-    plans_store = PlanStore(db)
-    listed = await plans_store.list_plans(
-        household_id, date_from, add_plan_days(date_from, WEEK_PLAN_DAYS - 1)
-    )
-    if not listed:
-        return WeekPlanInputs(date_from, listed, [], [], {}, [], [], {})
-    all_recipes = await db.list_recipes(household_id)
-    all_ingredients = await db.list_household_ingredients(household_id)
-    async with db.tx() as tx:
-        items = await kitchen.list_items(tx, household_id)
-    plans = plans_of_saved_recipes(listed, all_recipes)
-    versions = await load_plan_version_sources(db, household_id, plans, all_ingredients)
-    recipes = plan_recipes_of(plans, all_recipes, all_ingredients, versions)
-    rules: dict[str, tuple[str, tuple[int, ...]]] = {}
-    for rule_id in dict.fromkeys(p.rule_id for p in plans if p.rule_id):
-        rule = await plans_store.get_rule(household_id, rule_id)
-        if rule is not None:
-            rules[rule.id] = (rule.repeat, rule.days)
-    planned = {p.recipe_id for p in plans}
-    planned_ingredients = [r for r in all_ingredients if r.recipe_id in planned]
-    async with db.tx() as tx:
-        foods_by_id = await foods.effective_foods_by_ids(
-            FoodsStore(tx),
-            household_id,
-            [
-                *(r.food_id for r in planned_ingredients if r.food_id),
-                *version_food_ids(versions),
-                *(i.food_id for i in items if i.food_id),
-            ],
-        )
-    return WeekPlanInputs(
-        date_from,
-        plans,
-        recipes,
-        [StockRow(Quantity(i.amount, i.unit), i.food_id) for i in items],
-        dict(foods_by_id),
-        planned_ingredients,
-        [(r.id, r.name) for r in all_recipes],
-        rules,
-    )
-
-
-# ---- the plan notice (``planMissingNotices``, ``copy/notices.ts``)
-
-
-def _plan_dismiss_scope(plan_id: str, day: str) -> str:
-    entry = parse_rule_entry_id(plan_id)
-    return f"{entry[0]}:{plan_week_start(day)}" if entry else plan_id
-
-
-def plan_missing_notices(
-    *,
-    plans: Sequence[RecipePlan],
-    recipes: Sequence[PlanRecipe],
-    stock: Sequence[StockRow],
-    lines: Sequence[kitchen.Line],
-    foods_by_id: Mapping[str, EffectiveFood | Food],
-    today: str,
-    days: int = PLAN_NOTICE_DAYS,
-) -> list[Notice]:
-    """One notice per food the next days' plans need that is neither held nor on
-    the list."""
-    missing = missing_for_plan(
-        plans, recipes, stock, date_from=today, days=days, foods_by_id=foods_by_id
-    )
-    by_food: dict[str, tuple[list[PlanMissingLine], list[Quantity], list[bool]]] = {}
-    for line in missing:
-        if not line.food_id:
-            continue
-        cover = cover_on_list(line, line.food_id, lines, foods_by_id)
-        if cover.covered or not line.needed_by:
-            continue
-        entry = by_food.setdefault(line.food_id, ([], [], [False]))
-        entry[0].append(line)
-        entry[2][0] = entry[2][0] or line.unknown
-        if line.missing is not None and cover.amount is not None:
-            entry[1].append(Quantity(cover.amount, line.missing.unit))
-    out: list[Notice] = []
-    for food_id, (food_lines, parts, unknown) in by_food.items():
-        needs = [n for ln in food_lines for n in ln.needed_by]
-        first = needs[0]
-        for need in needs[1:]:
-            if need.date < first.date:
-                first = need
-        related: list[kitchen.Related] = []
-        seen: set[str] = set()
-        for need in needs:
-            if need.recipe_id in seen:
-                continue
-            seen.add(need.recipe_id)
-            related.append(kitchen.Related("recipe", need.recipe_id, need.recipe_name))
-        params: dict[str, Any] = {
-            "name": food_lines[0].display_name,
-            "foodId": food_id,
-            "unknown": "yes" if unknown[0] else "no",
-            "recipeName": first.recipe_name,
-            "recipeCount": len(related),
-            "plannedOn": first.date,
-            "daysLeft": kitchen.days_until_expiry(today, first.date),
-            "dismissScope": _plan_dismiss_scope(first.plan_id, first.date),
-        }
-        if parts:
-            params["amounts"] = " + ".join(f"{js(p.amount)} {p.unit}" for p in parts)
-        out.append(
-            Notice(
-                code="plan.missing_ingredient",
-                subject_kind="food",
-                subject_id=food_id,
-                params=params,
-                related=tuple(related),
-            )
-        )
-    return out
 
 
 def _plan_when(planned_on: str, days_left: float) -> str:
@@ -8789,28 +6992,103 @@ def _dismissal_key_string(n: Notice) -> str:
     )
 
 
-async def open_plan_notices(
-    actor: Actor, household_id: str, today: str, *, include_dismissed: bool = False
+# ---- the missing-ingredient notice (``planMissingNotices``, ``copy/notices.ts``)
+
+
+def _days_left(need: MealNeed, today: str) -> int:
+    """How many days away a meal is, from its owner's own today (the household's
+    ``today`` when the meal was not read with one); a day gone reads as today."""
+    return max(0, kitchen.days_until_expiry(need.owner_today or today, need.date))
+
+
+def plan_missing_notices(
+    *,
+    missing: Sequence[MissingLine],
+    lines: Sequence[kitchen.Line],
+    foods_by_id: Mapping[str, EffectiveFood | Food],
+    today: str,
 ) -> list[Notice]:
-    """The plan half of ``noticesFor`` (``actionable``): the missing-for-plan notices
-    of the next ``PLAN_NOTICE_DAYS`` days the household has not dismissed, or every
-    one with ``include_dismissed`` (``dismissNotice`` looks a mark up that way)."""
+    """One notice per food the next days' recipe meals need that is neither held nor
+    on the list. A dismissal is held for the week (``week:<Monday of today>``), so it
+    outlives the meal behind it."""
+    by_food: dict[str, tuple[list[MissingLine], list[Quantity], list[bool]]] = {}
+    for line in missing:
+        if not line.food_id:
+            continue
+        cover = cover_on_list(line, line.food_id, lines, foods_by_id)
+        if cover.covered or not line.needed_by:
+            continue
+        entry = by_food.setdefault(line.food_id, ([], [], [False]))
+        entry[0].append(line)
+        entry[2][0] = entry[2][0] or line.unknown
+        if line.missing is not None and cover.amount is not None:
+            entry[1].append(Quantity(cover.amount, line.missing.unit))
+    out: list[Notice] = []
+    for food_id, (food_lines, parts, unknown) in by_food.items():
+        needs = [n for ln in food_lines for n in ln.needed_by]
+        # The soonest meal, counted from its owner's own today: a member ahead of
+        # the household's zone has a meal tonight that is the household's tomorrow,
+        # a member behind it one on their own today that is the household's
+        # yesterday. Both read as today, and the earlier day wins a tie.
+        first = min(needs, key=lambda n: (_days_left(n, today), n.date))
+        related: list[kitchen.Related] = []
+        seen: set[str] = set()
+        for need in needs:
+            if need.recipe_id in seen:
+                continue
+            seen.add(need.recipe_id)
+            related.append(kitchen.Related("recipe", need.recipe_id, need.recipe_name))
+        params: dict[str, Any] = {
+            "name": food_lines[0].display_name,
+            "foodId": food_id,
+            "unknown": "yes" if unknown[0] else "no",
+            "recipeName": first.recipe_name,
+            "recipeCount": len(related),
+            "plannedOn": first.date,
+            "daysLeft": _days_left(first, today),
+            "dismissScope": f"week:{week_start(today)}",
+        }
+        if parts:
+            params["amounts"] = " + ".join(f"{js(p.amount)} {p.unit}" for p in parts)
+        out.append(
+            Notice(
+                code="plan.missing_ingredient",
+                subject_kind="food",
+                subject_id=food_id,
+                params=params,
+                related=tuple(related),
+            )
+        )
+    return out
+
+
+async def open_plan_notices(
+    actor: Actor,
+    household_id: str,
+    today: str,
+    zone: str,
+    *,
+    include_dismissed: bool = False,
+) -> list[Notice]:
+    """The missing-ingredient half of ``noticesFor`` (``actionable``): what the recipe
+    meals of the next ``MISSING_NOTICE_DAYS`` days still need (each member's days
+    from their own today; ``today`` and ``zone`` are the household's), as the
+    notices the household has not dismissed, or every one with
+    ``include_dismissed`` (``dismissNotice`` looks a mark up that way)."""
     db = Db(actor)
     async with db.tx() as tx:
         dismissed = dismissed_key_set(await list_for_household(tx, household_id))
         listed = await foods.list_foods(FoodsStore(tx), household_id)
         lines = await kitchen.list_lines(tx, household_id)
-        items = await kitchen.list_items(tx, household_id)
-    recipes = await db.list_recipes(household_id)
-    all_ingredients = await db.list_household_ingredients(household_id)
-    plans = await PlanStore(db).list_plans(
-        household_id, today, add_plan_days(today, PLAN_NOTICE_DAYS - 1)
+    missing = await missing_for_meals(
+        actor,
+        household_id,
+        today,
+        shift_day(today, MISSING_NOTICE_DAYS - 1),
+        household_days(zone),
     )
-    versions = await load_plan_version_sources(db, household_id, plans, all_ingredients)
     found = plan_missing_notices(
-        plans=plans,
-        recipes=plan_recipes_of(plans, recipes, all_ingredients, versions),
-        stock=[StockRow(Quantity(i.amount, i.unit), i.food_id) for i in items],
+        missing=missing,
         lines=lines,
         foods_by_id=foods.effective_foods_from_listed(listed),
         today=today,
@@ -8823,51 +7101,23 @@ async def open_plan_notices(
 
 
 async def plan_missing_lines_of_food(
-    actor: Actor, household_id: str, today: str, food_id: str
-) -> list[PlanMissingLine]:
-    """The plan notice's one-tap action (``notice-actions.ts`` ``addPlanMissing``):
-    what the plans of the next ``PLAN_NOTICE_DAYS`` days are missing of this one
-    food, worked out from the plan as it is now (one line per kind of unit)."""
-    db = Db(actor)
-    plans = await PlanStore(db).list_plans(
-        household_id, today, add_plan_days(today, PLAN_NOTICE_DAYS - 1)
-    )
-    all_recipes = await db.list_recipes(household_id)
-    all_ingredients = await db.list_household_ingredients(household_id)
-    async with db.tx() as tx:
-        items = await kitchen.list_items(tx, household_id)
-    versions = await load_plan_version_sources(db, household_id, plans, all_ingredients)
-    plan_recipes = plan_recipes_of(plans, all_recipes, all_ingredients, versions)
-    planned = {p.recipe_id for p in plans}
-    async with db.tx() as tx:
-        foods_by_id = await foods.effective_foods_by_ids(
-            FoodsStore(tx),
-            household_id,
-            [
-                *(r.food_id for r in all_ingredients if r.recipe_id in planned),
-                *version_food_ids(versions),
-                *(i.food_id for i in items),
-            ],
-        )
-    missing = missing_for_plan(
-        plans,
-        plan_recipes,
-        [StockRow(Quantity(i.amount, i.unit), i.food_id) for i in items],
-        date_from=today,
-        days=PLAN_NOTICE_DAYS,
-        foods_by_id=foods_by_id,
+    actor: Actor, household_id: str, today: str, zone: str, food_id: str
+) -> list[MissingLine]:
+    """The notice's one-tap action (``notice-actions.ts`` ``addPlanMissing``): what
+    the recipe meals of the next ``MISSING_NOTICE_DAYS`` days are missing of this one
+    food, worked out from the meals as they are now (one line per kind of unit),
+    over the same days as ``open_plan_notices``."""
+    missing = await missing_for_meals(
+        actor,
+        household_id,
+        today,
+        shift_day(today, MISSING_NOTICE_DAYS - 1),
+        household_days(zone),
     )
     return [line for line in missing if line.food_id == food_id]
 
 
-# ---- the plan tools' reads and writes (``mcp/tools/plan.ts``)
-
-
-def weekday_name(day: str) -> str:
-    return _WEEKDAY_LONG[_weekday_of(_day_number(day))]
-
-
-def missing_wire(line: PlanMissingLine) -> dict[str, Any]:
+def missing_wire(line: MissingLine) -> dict[str, Any]:
     return {
         "food_id": line.food_id,
         "display_name": line.display_name,
@@ -8877,7 +7127,7 @@ def missing_wire(line: PlanMissingLine) -> dict[str, Any]:
         "unmeasured": line.unmeasured,
         "needed_by": [
             {
-                "plan_id": n.plan_id,
+                "meal_id": n.meal_id,
                 "recipe_id": n.recipe_id,
                 "recipe_name": n.recipe_name,
                 "date": n.date,
@@ -8888,545 +7138,10 @@ def missing_wire(line: PlanMissingLine) -> dict[str, Any]:
     }
 
 
-def plan_wire(
-    plan: RecipePlan, recipe_name: str, servings: float | None = None
-) -> dict[str, Any]:
-    out: dict[str, Any] = {
-        "plan_id": plan.id,
-        "recipe_id": plan.recipe_id,
-        "recipe_name": recipe_name,
-        "date": plan.date,
-        "slot": plan.slot,
-        "servings": plan.servings if servings is None else servings,
-    }
-    if plan.rule_id is not None:
-        out["repeats"] = True
-    if plan.member_ids:
-        out["member_ids"] = list(plan.member_ids)
-    return out
-
-
-def _member_tags(plan: Mapping[str, Any]) -> str:
-    return "".join(id_tag(i, "member_id") for i in _any_list(plan.get("member_ids")))
-
-
-def _counted_text(plan: Mapping[str, Any]) -> str:
-    servings = float(plan["servings"])
-    if not plan.get("member_ids"):
-        return f"{js(servings)} servings"
-    return f"{js(servings)} {'portion' if servings == 1 else 'portions'}"
-
-
-def plan_line(plan: Mapping[str, Any]) -> str:
-    return (
-        f"{plan['recipe_name']} · {weekday_name(plan['date'])} {plan['date']} · "
-        f"{plan['slot']} · {_counted_text(plan)}"
-        f"{' · repeats' if plan.get('repeats') else ''}"
-        f"{' · for' if plan.get('member_ids') else ''}{_member_tags(plan)}"
-    )
-
-
-def _kcal_per_portion(inputs: WeekPlanInputs) -> dict[str, float | None]:
-    out: dict[str, float | None] = {}
-    for recipe in inputs.recipes:
-        macros = macros_for_person(
-            [r for r in inputs.planned_ingredients if r.recipe_id == recipe.id],
-            recipe.yield_portions,
-            1,
-            inputs.foods_by_id,
-        )
-        calories = macros.get("calories")
-        out[recipe.id] = (
-            None
-            if macros["incomplete"] or calories is None
-            else float(math_round(calories))
-        )
-    return out
-
-
-async def get_week_plan_read(
-    actor: Actor, household_id: str, date_from: str | None
-) -> tuple[str, dict[str, Any]]:
-    """``get_week_plan``: seven days of plans, what they still need, and the plan's
-    open notices (read from the household's today, whatever ``from`` is)."""
-    today = await kitchen.household_today(actor, household_id)
-    inputs = await load_week_plan_inputs(
-        actor, household_id, today if date_from is None else check_plan_date(date_from)
-    )
-    kcal = _kcal_per_portion(inputs)
-    recipe_by_id = {r.id: r for r in inputs.recipes}
-    days: list[dict[str, Any]] = []
-    for day in week_plan(inputs.plans, inputs.today):
-        plans: list[dict[str, Any]] = []
-        for plan in day.plans:
-            recipe = recipe_by_id.get(plan.recipe_id)
-            wire: dict[str, Any] = {
-                "plan_id": plan.id,
-                "recipe_id": plan.recipe_id,
-                "recipe_name": recipe.name if recipe else "",
-                "slot": plan.slot,
-                "servings": counted_servings(
-                    plan,
-                    recipe.versions.portions if recipe and recipe.versions else None,
-                ),
-            }
-            if plan.rule_id is not None:
-                wire["repeats"] = True
-            if plan.member_ids:
-                wire["member_ids"] = list(plan.member_ids)
-            wire["kcal_per_portion"] = kcal.get(plan.recipe_id)
-            plans.append(wire)
-        days.append(
-            {"date": day.date, "weekday": weekday_name(day.date), "plans": plans}
-        )
-    missing = [
-        missing_wire(m)
-        for m in missing_for_plan(
-            inputs.plans,
-            inputs.recipes,
-            inputs.stock,
-            date_from=inputs.today,
-            days=WEEK_PLAN_DAYS,
-            foods_by_id=inputs.foods_by_id,
-        )
-    ]
-    notices = [
-        notice_to_wire(n) for n in await open_plan_notices(actor, household_id, today)
-    ]
-    planned_count = sum(len(d["plans"]) for d in days)
-    last = add_plan_days(inputs.today, WEEK_PLAN_DAYS - 1)
-    lines = [
-        f"- {d['weekday']} {d['date']} · {p['slot']}: {p['recipe_name']} "
-        f"({_counted_text(p)}{', repeats' if p.get('repeats') else ''})"
-        f"{id_tag(p['plan_id'], 'plan_id')}{id_tag(p['recipe_id'], 'recipe_id')}"
-        f"{_member_tags(p)}"
-        for d in days
-        for p in d["plans"]
-    ]
-
-    def missing_text(m: Mapping[str, Any]) -> str:
-        amount = (
-            js_trim_end(f" {js(m['amount'])} {m['unit'] or ''}")
-            if m["amount"] is not None
-            else ""
-        )
-        return (
-            f"- {m['display_name']}{amount}"
-            f"{' (stock could not be counted)' if m['unknown'] else ''}"
-            f"{id_tag(m['food_id'], 'food_id') if m['food_id'] else ''}"
-        )
-
-    parts = [
-        f"Week plan {inputs.today} to {last}: {planned_count} planned.",
-        *lines,
-        "Missing for the plan:\n" + "\n".join(missing_text(m) for m in missing)
-        if missing
-        else "Nothing missing for the plan.",
-    ]
-    if notices:
-        parts.append(
-            "Notices (dismiss_notice takes the fields in brackets):\n"
-            + "\n".join(f"- {n['message']}{foods.notice_id_tags(n)}" for n in notices)
-        )
-    return "\n".join(parts), {
-        "today": today,
-        "from": inputs.today,
-        "planned_count": planned_count,
-        "days": days,
-        "missing": missing,
-        "notices": notices,
-    }
-
-
-async def _portions_of(
-    db: Db, household_id: str, recipe_id: str, user_ids: Iterable[str]
-) -> dict[str, float]:
-    out: dict[str, float] = {}
-    for user_id in user_ids:
-        saved = await db.get_portion(household_id, recipe_id, user_id)
-        if saved is not None:
-            out[user_id] = saved.portion_count
-    return out
-
-
-async def unplan_as_person(
-    actor: Actor,
-    household_id: str,
-    plan_id: str,
-    actor_user_id: str,
-    scope: Literal["day", "series"] = "day",
-) -> bool:
-    """The web's Remove from plan: outside the guard, under the household's planning
-    lock, in one transaction."""
-    async with run(actor) as tx:
-        db = Db(actor, tx)
-        await hold_planning(db, household_id)
-        store = PlanStore(db)
-        plan = await store.get_plan(household_id, plan_id)
-        if plan is None:
-            return False
-        if scope == "series" and plan.rule_id is None:
-            raise PlanInputError(
-                "That plan does not repeat, so there is no series to remove. Remove "
-                "the day instead."
-            )
-        return await unplan_recipe(
-            store,
-            db,
-            household_id,
-            plan_id,
-            notify=notifier_for(actor, household_id, actor_user_id),
-            scope=scope,
-        )
-
-
-async def update_plan_as_person(
-    actor: Actor,
-    household_id: str,
-    plan_id: str,
-    patch: PlanPatch,
-    actor_user_id: str,
-) -> tuple[PlanUpdate, dict[str, Any]] | None:
-    """The web's plan sheet (``/recipes/plan/:planId/move``): outside the guard, in
-    the household's ``plan-recipe`` transaction. A plan for named people has no
-    servings of its own, so the number the sheet showed is no edit. None when the
-    entry is gone."""
-    async with run(actor) as tx:
-        db = Db(actor, tx)
-        store = PlanStore(db)
-        existing = await store.get_plan(household_id, plan_id)
-        if existing is None:
-            return None
-        if patch.recipe_id is not None and not repo.is_uuid(js_trim(patch.recipe_id)):
-            raise PlanInputError("Pick a recipe from the list.")
-        if (
-            patch.servings is not None
-            and existing.member_ids
-            and patch.servings == existing.servings
-        ):
-            patch = replace(patch, servings=None)
-        out = await update_planned_recipe(
-            store,
-            db,
-            household_id,
-            plan_id,
-            replace(patch, day=None if patch.day is None else js_trim(patch.day)),
-            today=await kitchen.household_today(actor, household_id),
-            notify=notifier_for(actor, household_id, actor_user_id),
-            transaction=plan_transaction(db, "plan-recipe", household_id),
-        )
-        if out is None:
-            return None
-        recipe = await db.get_recipe(household_id, out.plan.recipe_id)
-        portions = await _portions_of(
-            db, household_id, out.plan.recipe_id, out.plan.member_ids
-        )
-        name = recipe.name if recipe else "a recipe"
-        return out, plan_wire(out.plan, name, counted_servings(out.plan, portions))
-
-
-async def add_recipe_to_grocery_for_members(
-    actor: Actor,
-    *,
-    household_id: str,
-    recipe_id: str,
-    store_id: str,
-    member_ids: Sequence[str],
-    total_portions: float | None,
-) -> GroceryAdd:
-    """``add_recipe_to_grocery``: each named member's version and portions (ids as
-    stored), what the fridge holds, and the foods they name, then the remainder on
-    the list."""
-    db = Db(actor)
-    counts = [
-        (await get_recipe_view(db, household_id, recipe_id, m)).portion_count
-        for m in member_ids
-    ]
-    async with db.tx() as tx:
-        stock = await kitchen.list_items(tx, household_id)
-    base = await db.list_ingredients(household_id, recipe_id)
-    version_foods = (
-        [
-            o.food_id
-            for o in await db.list_overrides_for_recipes(household_id, [recipe_id])
-            if o.food_id and o.user_id in member_ids
-        ]
-        if member_ids
-        else []
-    )
-
-    async def load(store: FoodsStore) -> dict[str, EffectiveFood]:
-        return await foods.effective_foods_by_ids(
-            store,
-            household_id,
-            [*(r.food_id for r in base), *version_foods, *(i.food_id for i in stock)],
-        )
-
-    catalog = await with_foods(db, load)
-    return await add_recipe_to_grocery(
-        actor,
-        household_id=household_id,
-        recipe_id=recipe_id,
-        store_id=store_id,
-        portion_counts=counts,
-        total_portions=total_portions,
-        members=[MemberPortion(u, c) for u, c in zip(member_ids, counts, strict=True)],
-        stock=stock,
-        catalog=catalog,
-    )
-
-
-async def plan_recipe_as_tool(
-    actor: Actor,
-    me: CallerActor,
-    *,
-    recipe_id: str,
-    day: str,
-    slot: str,
-    servings: float | None,
-    repeat: str | None,
-    days: Sequence[float] | None,
-    member_ids: Sequence[str],
-    stored: list[float] | None = None,
-) -> tuple[str, dict[str, Any]]:
-    """``plan_recipe``: the web app's Add to plan, for an agent. ``member_ids`` are
-    already checked household members. ``stored`` gets the plan's own servings, as
-    written (the web compares them with what it asked for)."""
-    household_id = me.household_id
-    if not repo.is_uuid(recipe_id):
-        raise ValueError("Recipe not found.")
-    db = Db(actor)
-    recipe = await db.get_recipe(household_id, recipe_id)
-    if recipe is None:
-        raise ValueError("Recipe not found.")
-    members = [m.lower() for m in member_ids]
-    member_portions = await _portions_of(db, household_id, recipe.id, members)
-    outcome = await plan_recipe(
-        PlanStore(db),
-        household_id=household_id,
-        recipe_id=recipe.id,
-        recipe_name=recipe.name,
-        recipe_is_draft=is_draft(recipe),
-        recipe_yield=recipe.yield_portions,
-        day=js_trim(day),
-        slot=slot,
-        servings=servings,
-        repeat=repeat,
-        days=days,
-        member_ids=members,
-        member_portions=member_portions,
-        today=await kitchen.household_today(actor, household_id),
-        created_by=me.user_id,
-        transaction=plan_transaction(db, "plan-recipe", household_id),
-        notify=notifier_for(actor, household_id, me.user_id),
-    )
-    if outcome is None:
-        raise ValueError("Recipe not found.")
-    portions = await _portions_of(db, household_id, recipe.id, outcome.plan.member_ids)
-    wire = plan_wire(
-        outcome.plan, recipe.name, counted_servings(outcome.plan, portions)
-    )
-    if stored is not None:
-        stored.append(outcome.plan.servings)
-    tag = id_tag(wire["plan_id"], "plan_id")
-    text = (
-        f"Already planned, nothing changed: {plan_line(wire)}{tag}. To change its "
-        "servings, edit that plan in the app."
-        if outcome.already_planned
-        else f"Planned: {plan_line(wire)}{tag}"
-    )
-    return text, {"plan": wire, "already_planned": outcome.already_planned}
-
-
-async def unplan_as_agent(
-    caller: ToolCaller, plan_id: str, scope: Literal["day", "series"] | None
-) -> object:
-    """``unplan_recipe``: one entry off the plan, or a repeat ended from that day,
-    through the guard."""
-    chosen: Literal["day", "series"] = scope or "day"
-
-    async def write(
-        rec: SnapshotRecorder, household_id: str, notify: Notify
-    ) -> DestructiveWrite[str]:
-        db = Db(caller.actor, rec.tx)
-        await hold_planning(db, household_id)
-        store = PlanStore(db)
-        plan = await store.get_plan(household_id, plan_id)
-        if plan is None:
-            raise ValueError("Plan not found.")
-        if chosen == "series" and plan.rule_id is None:
-            raise ValueError(
-                "That plan does not repeat, so there is no series to remove. Remove "
-                "the day instead."
-            )
-        recipe = await db.get_recipe(household_id, plan.recipe_id)
-        if plan.rule_id is not None:
-            await rec.capture_by_ids("plan_rules", [plan.rule_id], "updated")
-        else:
-            await rec.capture_by_ids("recipe_plans", [plan_id], "deleted")
-        removed = await unplan_recipe(
-            store,
-            db,
-            household_id,
-            plan_id,
-            notify=notify,
-            recipe_name=recipe.name if recipe else None,
-            scope=chosen,
-        )
-        if not removed:
-            raise ValueError("Plan not found.")
-        name = recipe.name if recipe else "a recipe"
-        if chosen == "series":
-            summary = (
-                f"Ended the repeating plan of {name} from {plan.date} ({plan.slot}); "
-                "earlier days stay"
-            )
-        elif plan.rule_id:
-            summary = (
-                f"Removed {name} from the plan for {plan.date} ({plan.slot}); the rest "
-                "of the repeat stays"
-            )
-        else:
-            summary = f"Removed {name} from the plan for {plan.date} ({plan.slot})"
-        return DestructiveWrite(value=chosen, summary=summary)
-
-    done = await run_destructive(caller, "unplan_recipe", write)
-    if isinstance(done, Refused):
-        return done.result
-    text = with_undo(
-        f"Ended the repeating plan from {plan_id}."
-        if done.value == "series"
-        else f"Removed plan {plan_id}.",
-        done.undo,
-    )
-    return text_result(text, {"removed": True, "plan_id": plan_id})
-
-
-async def update_plan_as_agent(
-    caller: ToolCaller, plan_id: str, patch: PlanPatch
-) -> object:
-    """``update_plan``: one entry changed through the guard, under the household's
-    planning lock taken first."""
-
-    async def write(
-        rec: SnapshotRecorder, household_id: str, notify: Notify
-    ) -> DestructiveWrite[tuple[PlanUpdate, dict[str, Any]]]:
-        db = Db(caller.actor, rec.tx)
-        await hold_planning(db, household_id)
-        store = PlanStore(db)
-        entry = await store.get_plan(household_id, plan_id)
-        if entry is None:
-            raise ValueError("Plan not found.")
-        if patch.recipe_id is not None and not repo.is_uuid(js_trim(patch.recipe_id)):
-            raise ValueError("Recipe not found.")
-        was = await db.get_recipe(household_id, entry.recipe_id)
-
-        async def before_write(touch: PlanTouch) -> None:
-            if touch.rule is not None:
-                await rec.capture_by_ids("plan_rules", [touch.rule[0]], touch.rule[1])
-            if touch.plan is not None:
-                await rec.capture_by_ids("recipe_plans", [touch.plan[0]], touch.plan[1])
-
-        out = await update_planned_recipe(
-            store,
-            db,
-            household_id,
-            plan_id,
-            replace(patch, day=None if patch.day is None else js_trim(patch.day)),
-            today=await kitchen.household_today(caller.actor, household_id),
-            notify=notify,
-            transaction=plan_transaction(db, "plan-recipe", household_id),
-            recipe_name=was.name if was else None,
-            before_write=before_write,
-        )
-        if out is None:
-            raise ValueError("Plan not found.")
-        if out.created_plan_id:
-            rec.inserted("recipe_plans", [out.created_plan_id])
-        if out.created_rule_id:
-            rec.inserted("plan_rules", [out.created_rule_id])
-        recipe = await db.get_recipe(household_id, out.plan.recipe_id)
-        portions = await _portions_of(
-            db, household_id, out.plan.recipe_id, out.plan.member_ids
-        )
-        name = recipe.name if recipe else "a recipe"
-        wire = plan_wire(out.plan, name, counted_servings(out.plan, portions))
-        return DestructiveWrite(
-            value=(out, wire),
-            summary=f"Changed the plan for {name} on {entry.date} ({entry.slot})",
-            changed=not out.unchanged,
-        )
-
-    done = await run_destructive(caller, "update_plan", write)
-    if isinstance(done, Refused):
-        return done.result
-    out, wire = done.value
-    lead = (
-        "Already planned there, nothing changed"
-        if out.already_planned
-        else "Nothing changed"
-        if out.unchanged
-        else "Updated"
-    )
-    repeats = (
-        ""
-        if out.repeat == "once"
-        else f" Repeats {repeat_pattern_words(out.repeat, out.days, wire['date'])}."
-    )
-    text = with_undo(
-        f"{lead}: {plan_line(wire)}{id_tag(wire['plan_id'], 'plan_id')}"
-        f"{id_tag(wire['recipe_id'], 'recipe_id')}{repeats}",
-        done.undo,
-    )
-    return text_result(
-        text,
-        {
-            "plan": wire,
-            "repeat": out.repeat,
-            "changed": not out.unchanged,
-            "already_planned": out.already_planned,
-        },
-    )
-
-
-async def add_plan_missing_counted(
-    actor: Actor,
-    household_id: str,
-    date_from: str | None,
-    food_ids: Sequence[str] | None,
-) -> tuple[str, dict[str, Any], int]:
-    """``add_plan_missing_to_groceries``: the week's missing lines on the list, and
-    how many lines the week was missing (the web's "nothing is missing")."""
-    today = await kitchen.household_today(actor, household_id)
-    start = today if date_from is None else check_plan_day(js_trim(date_from), today)
-    inputs = await load_week_plan_inputs(actor, household_id, start)
-    missing = missing_for_plan(
-        inputs.plans,
-        inputs.recipes,
-        inputs.stock,
-        date_from=inputs.today,
-        days=WEEK_PLAN_DAYS,
-        foods_by_id=inputs.foods_by_id,
-    )
-    lines = pick_missing_lines(missing, food_ids)
-    structured: dict[str, list[dict[str, Any]]] = {
-        "added": [],
-        "on_list": [],
-        "unknown": [],
-        "skipped": [],
-    }
-    if not lines:
-        if not missing:
-            text = "Nothing is missing for the plan."
-        elif food_ids is not None and len(food_ids) == 0:
-            text = "No foods were chosen, so nothing was added."
-        else:
-            text = "None of those foods is missing for the plan, so nothing was added."
-        return text, structured, len(missing)
-    try:
-        result = await add_missing_to_groceries(actor, household_id, lines)
-    except kitchen.KitchenInputError as err:
-        raise ValueError(err.detail or str(err)) from err
+def _structure_added(
+    result: MissingAdded, structured: dict[str, list[dict[str, Any]]]
+) -> None:
+    """What an add-to-groceries answered, as its structured lines."""
     for line in result.added:
         structured["added"].append(
             {
@@ -9464,9 +7179,116 @@ async def add_plan_missing_counted(
             }
         )
 
+
+def _check_day(name: str, text: str) -> str:
+    """A ``from`` or ``to`` day: ``YYYY-MM-DD`` and a real calendar day."""
+    value = js_trim(text)
+    try:
+        parsed = datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        parsed = None
+    if _LOG_DAY.fullmatch(value) is None or parsed is None:
+        raise ApiError(Code.invalid_input, f"{name} must be a date (YYYY-MM-DD).")
+    return value
+
+
+async def missing_window(
+    actor: Actor, household_id: str, start: str | None, end: str | None
+) -> tuple[str, str]:
+    """The days the add-missing tool reads: ``start`` (the household's today when
+    omitted) to ``end`` (``MISSING_DEFAULT_DAYS`` days from ``start`` when omitted),
+    checked like every missing range."""
+    first = (
+        await kitchen.household_today(actor, household_id)
+        if start is None
+        else _check_day("from", start)
+    )
+    last = (
+        shift_day(first, MISSING_DEFAULT_DAYS - 1)
+        if end is None
+        else _check_day("to", end)
+    )
+    return check_missing_range(first, last)
+
+
+async def add_missing_read(
+    actor: Actor,
+    household_id: str,
+    start: str | None,
+    end: str | None,
+    food_ids: Sequence[str] | None,
+    preview: bool,
+) -> tuple[str, dict[str, Any]]:
+    """``add_missing_to_groceries``: what the recipe meals from ``start`` to ``end``
+    still need beyond the kitchen, listed (``preview``) or put on the grocery list
+    (source ``plan``, never doubling the list). ``food_ids`` keeps only those
+    missing foods. A preview also carries the household's open missing-food marks
+    (``notices``), each with the ``dismiss`` fields ``dismiss_notice`` takes."""
+    first, last = await missing_window(actor, household_id, start, end)
+    zone = await kitchen.household_timezone(actor, household_id)
+    # With no ``from`` the window opens on the household's today, so each member's
+    # days begin on their own (as the notice reads them); a ``from`` is literal.
+    missing = await missing_for_meals(
+        actor,
+        household_id,
+        first,
+        last,
+        household_days(zone) if start is None else None,
+    )
+    lines = pick_missing_lines(missing, food_ids)
+    span = first if first == last else f"{first} to {last}"
+    marks: list[dict[str, Any]] = []
+    if preview:
+        open_marks = await open_plan_notices(
+            actor, household_id, profile.today_in_tz(zone), zone
+        )
+        marks = [notice_to_wire(n) for n in open_marks]
+    structured: dict[str, Any] = {
+        "from": first,
+        "to": last,
+        "preview": preview,
+        "missing": [missing_wire(m) for m in lines],
+        "added": [],
+        "on_list": [],
+        "unknown": [],
+        "skipped": [],
+        "notices": marks,
+    }
+
     def food_tag(row: Mapping[str, Any]) -> str:
         return id_tag(row["food_id"], "food_id") if row["food_id"] else ""
 
+    if not lines:
+        if not missing:
+            text = f"Nothing is missing for the recipe meals on {span}."
+        elif food_ids is not None and len(food_ids) == 0:
+            text = "No foods were chosen, so nothing was added."
+        else:
+            text = "None of those foods is missing for the recipe meals, so nothing was added."
+        return text, structured
+    if preview:
+
+        def missing_text(m: Mapping[str, Any]) -> str:
+            amount = (
+                js_trim_end(f" {js(m['amount'])} {m['unit'] or ''}")
+                if m["amount"] is not None
+                else ""
+            )
+            return (
+                f"- {m['display_name']}{amount}"
+                f"{' (stock could not be counted)' if m['unknown'] else ''}"
+                f"{food_tag(m)}"
+            )
+
+        text = f"Missing for the recipe meals on {span}:\n" + "\n".join(
+            missing_text(m) for m in structured["missing"]
+        )
+        return text, structured
+    try:
+        result = await add_missing_to_groceries(actor, household_id, lines)
+    except kitchen.KitchenInputError as err:
+        raise ApiError(Code.invalid_input, err.detail or str(err)) from err
+    _structure_added(result, structured)
     added = structured["added"]
     listed = ", ".join(
         f"{a['display_name']}{id_tag(a['line_id'])}{food_tag(a)}"
@@ -9500,20 +7322,7 @@ async def add_plan_missing_counted(
             )
             + "."
         )
-    return "\n".join(parts), structured, len(missing)
-
-
-async def add_plan_missing_read(
-    actor: Actor,
-    household_id: str,
-    date_from: str | None,
-    food_ids: Sequence[str] | None,
-) -> tuple[str, dict[str, Any]]:
-    """``add_plan_missing_to_groceries``: the week's missing lines on the list."""
-    text, structured, _missing = await add_plan_missing_counted(
-        actor, household_id, date_from, food_ids
-    )
-    return text, structured
+    return "\n".join(parts), structured
 
 
 # ======== share links (``domain/sharing.ts``, ``sharing-document.ts``,
@@ -13354,19 +11163,6 @@ async def recipe_rows(
     )
 
 
-@dataclass(frozen=True, slots=True)
-class PlanRowSet:
-    """``/api/v1/recipes/plan-rows``: the plan entries of a span of days, the repeats
-    they are days of, and the versions and portions a plan naming people reads."""
-
-    today: str
-    timezone: str
-    plans: list[RecipePlan]
-    rules: list[PlanRule]
-    overrides: list[Override]
-    portions: list[Portion]
-
-
 async def delete_saved_items(
     actor: Actor,
     household_id: str,
@@ -13375,14 +11171,16 @@ async def delete_saved_items(
     user_id: str,
     is_owner: bool,
     notify: Notify,
-) -> tuple[Literal["applied", "already"], int]:
+) -> tuple[Literal["applied", "already"], int, list[str]]:
     """``bulkDeleteSavedItems`` with recipes: one transaction behind the batch lock,
     the foods archived and the recipes deleted as each row's Delete does. A food
     already archived counts as done, so a repeat of a mixed selection is
     ``already``; a batch mixing work with rows that are gone is refused whole, and
     so is one naming a recipe the member may not delete (a 422 with the single
     Delete's words: the list shows it in place, as TS did). Each recipe deleted
-    tells the household once the batch has committed."""
+    tells the household once the batch has committed. The third answer names the
+    foods archived and the plain foods they were filed under (read before the
+    archive unfiles them), for the caller to tell the recipes once it commits."""
     food_ids = foods.parse_bulk_ids(raw_food_ids) if raw_food_ids else []
     recipe_ids = foods.parse_bulk_ids(raw_recipe_ids)
     queue = NotifyQueue(notify)
@@ -13429,9 +11227,12 @@ async def delete_saved_items(
             else:
                 unknown += 1
         if not todo:
-            return "already", 0
+            return "already", 0, []
         if unknown:
             raise foods.FoodsInputError(foods.BULK_STALE)
+        touched = foods.archived_family(
+            food_rows[row_id] for kind, row_id in todo if kind == "food"
+        )
         for kind, row_id in todo:
             if kind == "recipe":
                 try:
@@ -13448,49 +11249,13 @@ async def delete_saved_items(
                     db, household_id, row_id, user_id, is_owner, queue.notify
                 )
     await queue.flush()
-    return "applied", len(todo)
+    return "applied", len(todo), touched
 
 
 async def household_timezone(actor: Actor, household_id: str) -> str:
     """The zone the household's days are counted in (``householdClock``)."""
     config = await household.config_wire(actor, household_id)
     return str(config["effective_timezone"])
-
-
-async def plan_rows(
-    actor: Actor, household_id: str, days: int, *, versions: bool
-) -> PlanRowSet:
-    """The entries of ``days`` days from the household's today (``listPlans``), the
-    repeats they name, and, with ``versions``, every override of a recipe some
-    entry names people for and those recipes' saved portions (what
-    ``loadPlanVersionSources`` reads, in two reads instead of one per person)."""
-    timezone = await household_timezone(actor, household_id)
-    today = await kitchen.household_today(actor, household_id)
-    db = Db(actor)
-    async with db.tx() as tx:
-        store = PlanStore(Db(actor, tx))
-        plans = await store.list_plans(
-            household_id, today, add_plan_days(today, days - 1)
-        )
-        rule_ids = [r for r in dict.fromkeys(p.rule_id for p in plans) if r]
-        rules: list[PlanRule] = []
-        for rule_id in rule_ids:
-            rule = await store.get_rule(household_id, rule_id)
-            if rule is not None:
-                rules.append(rule)
-        named = list(dict.fromkeys(p.recipe_id for p in plans if p.member_ids))
-        overrides: list[Override] = []
-        portions: list[Portion] = []
-        if versions and named:
-            overrides = [
-                override_from_row(r)
-                for r in await repo.list_overrides_for_recipes(tx, household_id, named)
-            ]
-            portions = [
-                portion_from_row(r)
-                for r in await repo.list_portions(tx, household_id, named)
-            ]
-    return PlanRowSet(today, timezone, plans, rules, overrides, portions)
 
 
 async def set_recipe_favourite(
@@ -13544,7 +11309,7 @@ async def dismiss_flagged_mention(
                 db, household_id, recipe_id, warning.key, stored=True
             )
 
-        await with_recipe_lock(db, household_id, recipe_id, body)
+        await with_recipe_lock(db, household_id, recipe_id, body, resnapshot=False)
 
 
 def _mention_fallback(food: Food) -> Quantity:
@@ -13667,92 +11432,686 @@ async def clear_fetch_refusals(
         return 1
 
 
-async def asked_plan_servings(
-    db: Db,
-    household_id: str,
-    recipe_id: str,
-    member_ids: Sequence[str],
-    servings: float | None,
-) -> float:
-    """What an Add to plan asked for: with people named, their saved portions
-    (``defaultPlanServings``), else its servings or the recipe's yield."""
-    recipe = await require_recipe(db, household_id, recipe_id)
-    if member_ids:
-        members = [m.lower() for m in member_ids]
-        portions = await _portions_of(db, household_id, recipe.id, members)
-        return default_plan_servings(recipe.yield_portions, members, portions)
-    return servings if servings is not None else recipe.yield_portions
+# ======== logging a recipe for people (``log_recipe_for_people``)
+
+MAX_LOG_PORTIONS = 999
+_LOG_DAY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
+_LOG_SLOTS = ("breakfast", "lunch", "dinner", "snack")
 
 
 @dataclass(frozen=True, slots=True)
-class SheetCook:
-    """The cook sheet's answer: ``repeat`` when this submit already ran (its meal
-    was logged, or its cook was), else what the cook took."""
+class RecipeLogged:
+    """The meals one recipe log wrote, day by day (each day's people in the order
+    given); ``log_batch_id`` is None for one day. ``deduplicated`` when the submit
+    key had already written them."""
 
-    repeat: bool
-    cooked: CookResult | None
+    meal_ids: list[str]
+    log_batch_id: str | None
+    deduplicated: bool = False
 
 
-async def cook_from_sheet(
+class _RecipeLogRacedError(Exception):
+    """A concurrent log under the same submit key won the unique index: this one
+    rolls back and answers the winner's meals."""
+
+
+def clean_submit_key(raw: str | None) -> str | None:
+    """A form's submit key as the cook sheet reads it (letters, digits, ``_``, ``-``;
+    64 at most), None when nothing is left."""
+    return re.sub(r"[^A-Za-z0-9_-]", "", raw or "")[:64] or None
+
+
+def check_submit_key(raw: str | None) -> str | None:
+    """A caller's key for one log, as stored in each meal's idempotency key
+    (``<key>:<member>:<day>``): trimmed, None when empty, at most 200 characters."""
+    key = js_trim(raw or "")
+    if not key:
+        return None
+    if len(key) > 200:
+        raise ApiError(Code.invalid_input, "The key must be 200 characters or fewer.")
+    return key
+
+
+async def add_recipe_to_grocery_for_members(
+    actor: Actor,
+    *,
+    household_id: str,
+    recipe_id: str,
+    store_id: str,
+    member_ids: Sequence[str],
+    total_portions: float | None,
+) -> GroceryAdd:
+    """``add_recipe_to_grocery``: each named member's version and portions (ids as
+    stored), what the fridge holds, and the foods they name, then the remainder on
+    the list."""
+    db = Db(actor)
+    counts = [
+        (await get_recipe_view(db, household_id, recipe_id, m)).portion_count
+        for m in member_ids
+    ]
+    async with db.tx() as tx:
+        stock = await kitchen.list_items(tx, household_id)
+    base = await db.list_ingredients(household_id, recipe_id)
+    version_foods = (
+        [
+            o.food_id
+            for o in await db.list_overrides_for_recipes(household_id, [recipe_id])
+            if o.food_id and o.user_id in member_ids
+        ]
+        if member_ids
+        else []
+    )
+
+    async def load(store: FoodsStore) -> dict[str, EffectiveFood]:
+        return await foods.effective_foods_by_ids(
+            store,
+            household_id,
+            [*(r.food_id for r in base), *version_foods, *(i.food_id for i in stock)],
+        )
+
+    catalog = await with_foods(db, load)
+    return await add_recipe_to_grocery(
+        actor,
+        household_id=household_id,
+        recipe_id=recipe_id,
+        store_id=store_id,
+        portion_counts=counts,
+        total_portions=total_portions,
+        members=[MemberPortion(u, c) for u, c in zip(member_ids, counts, strict=True)],
+        stock=stock,
+        catalog=catalog,
+    )
+
+
+async def _portions_of(
+    db: Db, household_id: str, recipe_id: str, user_ids: Iterable[str]
+) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for user_id in user_ids:
+        saved = await db.get_portion(household_id, recipe_id, user_id)
+        if saved is not None:
+            out[user_id] = saved.portion_count
+    return out
+
+
+async def saved_portions(
+    actor: Actor, household_id: str, recipe_id: str, user_ids: Sequence[str]
+) -> dict[str, float]:
+    """Each person's saved portion of the recipe (one when they have none)."""
+    saved = await _portions_of(Db(actor), household_id, recipe_id, user_ids)
+    return {u: saved.get(u, 1.0) for u in user_ids}
+
+
+def check_log_people(people: Sequence[MemberPortion]) -> list[MemberPortion]:
+    """Who a recipe is logged for, each once, with portions above 0 and at most
+    ``MAX_LOG_PORTIONS`` (the cook sheet's limit)."""
+    if not people:
+        raise ApiError(Code.invalid_input, "Pick at least one person to log it for.")
+    seen: set[str] = set()
+    out: list[MemberPortion] = []
+    for person in people:
+        user_id = person.user_id.lower()
+        if user_id in seen:
+            raise ApiError(Code.invalid_input, "List each person once.")
+        seen.add(user_id)
+        if not _finite(person.portions) or person.portions <= 0:
+            raise ApiError(Code.invalid_input, "Enter portions greater than zero.")
+        if person.portions > MAX_LOG_PORTIONS:
+            raise ApiError(
+                Code.invalid_input,
+                f"Keep it to {MAX_LOG_PORTIONS} portions or fewer.",
+            )
+        out.append(MemberPortion(user_id, person.portions))
+    return out
+
+
+async def require_household_people(
+    actor: Actor, household_id: str, people: Sequence[MemberPortion]
+) -> None:
+    """Only members of the household may be logged for (a recipe log is the one
+    write that reaches another member's log)."""
+    members = {
+        str(m["user_id"]).lower()
+        for m in await household.list_members(actor, household_id)
+    }
+    if any(p.user_id.lower() not in members for p in people):
+        raise ApiError(Code.forbidden, "Pick people who are in the household.")
+
+
+def check_log_slot(meal_type: str | None) -> str:
+    slot = js_trim(meal_type or "").lower()
+    if slot not in _LOG_SLOTS:
+        raise ApiError(
+            Code.invalid_input,
+            "meal_type must be one of breakfast, lunch, dinner or snack.",
+        )
+    return slot
+
+
+async def _log_days(
+    actor: Actor, user_id: str, day: str, through: str | None
+) -> list[profile.RangeDay]:
+    """The days one person's copy of a recipe log lands on: noon of ``day`` in
+    their zone, then each day through ``through`` at that clock time. Refused,
+    naming ``date`` or ``through``, for a day that is not a date, more than a year
+    ahead or a range over 62 days."""
+    text = js_trim(day)
+    if _LOG_DAY.fullmatch(text) is None:
+        raise ApiError(Code.invalid_input, "date must be a date (YYYY-MM-DD).")
+    tz = await nutrition.viewer_timezone(actor, user_id)
+    now_ms = clock.now_ms()
+    try:
+        parsed = profile.resolve_write_logged_at(text, tz, now_ms, allow_future=True)
+    except profile.LoggedAtError as err:
+        raise ApiError(
+            Code.invalid_input, str(err.detail).replace("logged_at", "date")
+        ) from err
+    first_ms = profile.to_ms(parsed.instant)
+    if through is None:
+        return [profile.RangeDay(text, profile.js_iso(first_ms))]
+    return profile.range_days(first_ms, through, tz, profile.date_in_tz(now_ms, tz))
+
+
+async def write_recipe_meals(
+    actor: Actor,
+    tx: Tx,
+    household_id: str,
+    recipe_id: str,
+    *,
+    people: Sequence[MemberPortion],
+    days: Mapping[str, Sequence[profile.RangeDay]],
+    meal_type: str,
+    log_batch_id: str | None,
+    key_prefix: str | None,
+) -> list[nutrition.Inserted]:
+    """The writer behind a recipe log and the cook sheet's Ate it, in the caller's
+    transaction: one meal per person per day, each snapshotted once from that
+    person's own version at their portions, then written day by day under an
+    explicit key (so two identical logs are two meals): ``<key_prefix>:<member>:<day>``
+    from a submit key, else ``batch:<batch>:<member>:<day>`` for a range, else
+    ``log:<id>``. ``days`` is each person's days (their own zone)."""
+    built: dict[str, nutrition.MealWrite] = {}
+    for person in people:
+        computed = await nutrition.meal_write_from_items(
+            actor,
+            household_id,
+            [nutrition.MealItemSpec(recipe_id=recipe_id, portions=person.portions)],
+            None,
+            person.user_id,
+        )
+        built[person.user_id] = nutrition.MealWrite(
+            description=computed.description,
+            meal_type=meal_type,
+            notes=None,
+            idempotency_key=None,
+            logged_at=None,
+            **computed.totals,
+            items=computed.items,
+            item_digest=computed.item_digest,
+        )
+    written: list[nutrition.Inserted] = []
+    for index in range(max(len(d) for d in days.values())):
+        for person in people:
+            day = days[person.user_id][index]
+            if key_prefix is not None:
+                key = f"{key_prefix}:{person.user_id}:{day.day}"
+            elif log_batch_id is not None:
+                key = f"batch:{log_batch_id}:{person.user_id}:{day.day}"
+            else:
+                key = f"log:{new_id()}"
+            written.append(
+                await nutrition.insert_keyed_in(
+                    tx,
+                    person.user_id,
+                    replace(built[person.user_id], logged_at=day.logged_at),
+                    key,
+                    log_batch_id,
+                )
+            )
+    return written
+
+
+async def _stored_log(
+    tx: Tx,
+    key: str,
+    people: Sequence[MemberPortion],
+    days: Mapping[str, Sequence[profile.RangeDay]],
+) -> RecipeLogged:
+    """The meals a submit key already wrote, day by day."""
+    found: list[tuple[str, int, dict[str, Any]]] = []
+    for person in people:
+        keys = [f"{key}:{person.user_id}:{d.day}" for d in days[person.user_id]]
+        for meal in await nutrition.meals_with_keys(tx, person.user_id, keys):
+            found.append((str(meal["logged_at"]), len(found), meal))
+    found.sort(key=lambda x: (x[0], x[1]))
+    batch = next(
+        (m.get("log_batch_id") for _, _, m in found if m.get("log_batch_id")), None
+    )
+    return RecipeLogged(
+        [str(m["id"]) for _, _, m in found],
+        None if batch is None else str(batch),
+        deduplicated=True,
+    )
+
+
+async def log_recipe_for_people(
     actor: Actor,
     household_id: str,
     recipe_id: str,
-    total_portions: float,
+    people: Sequence[MemberPortion],
     *,
-    version: str | None,
-    viewer_id: str,
-    submit_key: str | None,
-    log_serving: bool,
+    day: str,
+    through: str | None = None,
     meal_type: str,
-) -> SheetCook:
-    """The web's cook sheet (``/recipes/:id/cook/confirm``), as it ran in TS. With
-    ``log_serving`` one portion is logged to the viewer first, its idempotency key
-    ``cook:<recipe>:<submit key>`` claiming the submit (a repeat cooks nothing),
-    then the cook; a cook that fails takes that meal back out. Without it the key
-    claims the cook itself (``cook_recipe``'s ``submit_key``)."""
-    members = [MemberPortion(version, total_portions)] if version else []
-    inserted_id: str | None = None
-    if log_serving:
-        built = await nutrition.meal_write_from_items(
-            actor,
-            household_id,
-            [nutrition.MealItemSpec(recipe_id=recipe_id, portions=1)],
-            None,
-            viewer_id,
-        )
-        meal = nutrition.MealWrite(
-            description=built.description,
-            meal_type=meal_type,
-            **cast("dict[str, Any]", built.totals),
-            items=built.items,
-            item_digest=built.item_digest,
-            idempotency_key=f"cook:{recipe_id}:{submit_key}" if submit_key else None,
-        )
-        done = await nutrition.insert_meal(actor, viewer_id, meal)
-        if done.deduplicated:
-            return SheetCook(True, None)
-        inserted_id = done.meal["id"]
+    submit_key: str | None = None,
+) -> RecipeLogged:
+    """One meal per person per day for a saved recipe, in every person's log
+    (members of the household only), each built from that person's portions
+    and their version of the recipe. Two days or more share a new ``log_batch_id``.
+    One transaction holding the recipe ``for share``, so a recipe edit lands wholly
+    before or after it; every day or none. A submit key makes it a retry:
+    when the first day's key already wrote a meal, nothing is written and the
+    stored meals are answered."""
+    checked = check_log_people(people)
+    slot = check_log_slot(meal_type)
+    key = check_submit_key(submit_key)
+    await require_household_people(actor, household_id, checked)
+    days = {p.user_id: await _log_days(actor, p.user_id, day, through) for p in checked}
+    count = len(days[checked[0].user_id])
+    batch_id = new_id() if count > 1 else None
     try:
-        cooked = await cook_recipe(
-            actor,
-            household_id,
-            recipe_id,
-            total_portions,
-            members=members,
-            deduct_stock=True,
-            actor_user_id=viewer_id,
-            submit_key=None if log_serving else submit_key,
+        async with run(actor) as tx:
+            db = Db(actor, tx)
+            found = (
+                await db.get_recipe(household_id, recipe_id)
+                if repo.is_uuid(recipe_id)
+                else None
+            )
+            if found is None:
+                raise ApiError(Code.not_found, "Unknown recipe.")
+            await repo.share_recipe(tx, household_id, recipe_id)
+            if is_draft(found):
+                raise RecipeUnverifiedError(found.name)
+            if key is not None:
+                for person in checked:
+                    first = days[person.user_id][0].day
+                    if await nutrition.keys_in_use(
+                        tx, person.user_id, [f"{key}:{person.user_id}:{first}"]
+                    ):
+                        return await _stored_log(tx, key, checked, days)
+            written = await write_recipe_meals(
+                actor,
+                tx,
+                household_id,
+                recipe_id,
+                people=checked,
+                days=days,
+                meal_type=slot,
+                log_batch_id=batch_id,
+                key_prefix=key,
+            )
+            if any(w.deduplicated for w in written):
+                raise _RecipeLogRacedError
+            return RecipeLogged([str(w.meal["id"]) for w in written], batch_id)
+    except _RecipeLogRacedError:
+        if key is None:  # pragma: no cover - a keyless log never meets a stored one
+            raise
+        async with run(actor) as tx:
+            return await _stored_log(tx, key, checked, days)
+
+
+# ======== what the upcoming meals need (``upcoming_recipe_needs``)
+
+
+@dataclass(frozen=True, slots=True)
+class UpcomingRecipeMeal:
+    """One recipe item of a current member's meal in a range: the recipe, the day
+    and meal it is for, the portions and the version they were logged on (``base``,
+    else the owner's own), and the owner's own today. Nothing else of the meal."""
+
+    meal_id: str
+    owner_id: str
+    recipe_id: str
+    recipe_name: str
+    recipe_version: str | None
+    day: str
+    meal_type: str | None
+    portions: float
+    owner_today: str
+
+
+def check_missing_range(start: str, end: str) -> tuple[str, str]:
+    """A ``from``/``to`` pair of local days, ``from`` not after ``to``, within the
+    62 days one log may cover."""
+    first, last = js_trim(start), js_trim(end)
+    spans: list[int] = []
+    for name, text in (("from", first), ("to", last)):
+        try:
+            parsed = datetime.strptime(text, "%Y-%m-%d")
+        except ValueError:
+            parsed = None
+        if _LOG_DAY.fullmatch(text) is None or parsed is None:
+            raise ApiError(Code.invalid_input, f"{name} must be a date (YYYY-MM-DD).")
+        spans.append(parsed.toordinal())
+    if spans[1] >= datetime.max.toordinal():
+        # The window reads up to the day after ``to``, which year 10000 cannot name.
+        raise ApiError(Code.invalid_input, "to must be before 9999-12-31.")
+    if spans[0] > spans[1]:
+        raise ApiError(Code.invalid_input, "from must not be after to.")
+    if spans[1] - spans[0] + 1 > profile.MEAL_RANGE_MAX_DAYS:
+        raise ApiError(
+            Code.invalid_input,
+            f"from and to must be within {profile.MEAL_RANGE_MAX_DAYS} days.",
         )
+    return first, last
+
+
+def household_days(zone: str) -> nutrition.HouseholdDays:
+    """The household's calendar right now, for a window that opens on its today
+    (``upcoming_recipe_needs``): each member's days begin on their own today."""
+    return nutrition.HouseholdDays(zone, clock.now())
+
+
+async def upcoming_recipe_needs(
+    tx: Tx,
+    household_id: str,
+    start: str,
+    end: str,
+    household: nutrition.HouseholdDays | None = None,
+) -> list[UpcomingRecipeMeal]:
+    """The recipe items of current members' meals on a local day from ``start`` to
+    ``end``: one row each, the recipe's name beside it. A meal whose recipe was
+    deleted or is now a draft is left out; only recipe fields are read, so
+    another member's other foods never come back. With ``household``, ``start`` is
+    the household's today and each member's days begin on their own today, so a
+    member whose zone is behind the household's is not cut short of their evening."""
+    first, last = check_missing_range(start, end)
+    rows = await nutrition.recipe_meals_between(
+        tx, household_id, first, last, household
+    )
+    db = Db(None, tx)
+    names: dict[str, str] = {}
+    for recipe_id in dict.fromkeys(r.recipe_id for r in rows):
+        recipe = await db.get_recipe(household_id, recipe_id)
+        if recipe is not None:
+            names[recipe_id] = recipe.name
+    return [
+        UpcomingRecipeMeal(
+            r.meal_id,
+            r.owner_id,
+            r.recipe_id,
+            names[r.recipe_id],
+            r.recipe_version,
+            r.day,
+            r.meal_type,
+            r.portions,
+            r.owner_today,
+        )
+        for r in rows
+        if r.recipe_id in names
+    ]
+
+
+async def cooked_meal_ids(
+    tx: Tx, household_id: str, meals: Sequence[UpcomingRecipeMeal]
+) -> frozenset[str]:
+    """The ids of the meals the household has cooked: the stock ledger holds a
+    ``cook`` (Cooked it and Ate it write the same rows) that took what the meal
+    needs, so the meal, which still exists, needs nothing more. Two ways a cook
+    counts for a meal of its recipe.
+
+    - The cook named a meal (only Today's Cooked it, whatever day that meal is
+      on): it ticks the meals that have that meal's recipe,
+      owner-local day and ``meal_type``, and nothing else, so a cook for tomorrow's
+      dinner leaves today's meal and tomorrow's lunch as they were.
+    - The cook named none (from Recipes, Ate it, whose meals are logged now on
+      each person's own today, and rows written before cooks named a meal): it ticks the meals on the local day of its instant in their owner's
+      zone, the day cut ``nutrition.recipe_meals_between`` makes, a cook earlier or
+      later that day alike, and two meals of one recipe on one day both."""
+    if not meals:
+        return frozenset()
+    zones = await nutrition.member_zones(tx, household_id)
+    days = sorted(m.day for m in meals)
+    cooks = await repo.cook_instants(tx, household_id, days[0], days[-1])
+    owner_zones = {zones[m.owner_id] for m in meals}
+    cooked = {
+        (
+            str(c["recipe_id"]),
+            zone,
+            profile.date_in_tz(cast(int, parse_ms(str(c["created_at"]))), zone),
+        )
+        for c in cooks
+        for zone in owner_zones
+    }
+    ticked = {
+        (
+            str(c["recipe_id"]),
+            profile.date_in_tz(cast(int, parse_ms(str(c["logged_at"]))), zone),
+            None if c["meal_type"] is None else str(c["meal_type"]),
+        )
+        for c in await repo.meal_linked_cooks(tx, household_id, days[0], days[-1])
+        if (zone := zones.get(str(c["owner_id"]))) is not None
+    }
+    return frozenset(
+        m.meal_id
+        for m in meals
+        if (m.recipe_id, zones[m.owner_id], m.day) in cooked
+        or (m.recipe_id, m.day, m.meal_type) in ticked
+    )
+
+
+async def missing_for_meals(
+    actor: Actor,
+    household_id: str,
+    start: str,
+    end: str,
+    household: nutrition.HouseholdDays | None = None,
+) -> list[MissingLine]:
+    """What the recipe meals from ``start`` to ``end`` still need beyond the fridge:
+    the missing-ingredient math the week plan used, over the meals, their portions
+    summed per recipe, day and version (``base``, or each owner's own). A meal
+    already cooked that day (``cooked_meal_ids``) needs nothing. ``household`` is as
+    in ``upcoming_recipe_needs``."""
+    async with run(actor) as tx:
+        found = await upcoming_recipe_needs(tx, household_id, start, end, household)
+        cooked = await cooked_meal_ids(tx, household_id, found)
+        meals = [m for m in found if m.meal_id not in cooked]
+        if not meals:
+            return []
+        db = Db(actor, tx)
+        grouped: dict[tuple[str, str, str], list[UpcomingRecipeMeal]] = {}
+        for meal in meals:
+            version = "base" if meal.recipe_version == "base" else meal.owner_id
+            grouped.setdefault((meal.recipe_id, meal.day, version), []).append(meal)
+        recipes: dict[str, Recipe] = {}
+        bases: dict[str, list[Ingredient]] = {}
+        overrides: dict[str, list[Override]] = {}
+        for recipe_id in dict.fromkeys(m.recipe_id for m in meals):
+            recipe = await db.get_recipe(household_id, recipe_id)
+            if recipe is None or not recipe.yield_portions > 0:
+                continue
+            recipes[recipe_id] = recipe
+            bases[recipe_id] = list(await db.list_ingredients(household_id, recipe_id))
+            overrides[recipe_id] = list(
+                await db.list_overrides(household_id, recipe_id)
+            )
+        items = await kitchen.list_items(tx, household_id)
+        catalog = await foods.effective_foods_by_ids(
+            FoodsStore(tx),
+            household_id,
+            [
+                *(i.food_id for r in bases.values() for i in r if i.food_id),
+                *(o.food_id for r in overrides.values() for o in r if o.food_id),
+                *(i.food_id for i in items if i.food_id),
+            ],
+        )
+        entries: list[NeedEntry] = []
+        for (recipe_id, day, version), rows in grouped.items():
+            recipe = recipes.get(recipe_id)
+            if recipe is None:
+                continue
+            portions = js_sum(r.portions for r in rows)
+            lines = recipe_needs(
+                ingredients=bases[recipe_id],
+                yield_portions=recipe.yield_portions,
+                overrides=overrides[recipe_id] if version != "base" else [],
+                members=[] if version == "base" else [MemberPortion(version, portions)],
+                total_portions=portions,
+                recipe_id=recipe_id,
+                catalog=catalog,
+            )
+            info = MealNeed(
+                rows[0].meal_id,
+                recipe_id,
+                recipe.name,
+                day,
+                rows[0].meal_type or "snack",
+                portions,
+                None,
+                # The soonest of the owners: the meal reads as today for any of them.
+                max(r.owner_today for r in rows),
+            )
+            entries.append(NeedEntry(info, lines, 1.0))
+        stock = [StockRow(Quantity(i.amount, i.unit), i.food_id) for i in items]
+        return missing_from_needs(entries, stock, catalog)
+
+
+async def add_meal_missing_counted(
+    actor: Actor,
+    household_id: str,
+    start: str,
+    end: str,
+    food_ids: Sequence[str] | None,
+) -> tuple[dict[str, Any], int]:
+    """The missing foods of the recipe meals from ``start`` to ``end`` on the
+    grocery list (source ``plan``, never doubling the list), and how many lines were
+    missing before any was added."""
+    missing = await missing_for_meals(actor, household_id, start, end)
+    lines = pick_missing_lines(missing, food_ids)
+    structured: dict[str, list[dict[str, Any]]] = {
+        "added": [],
+        "on_list": [],
+        "unknown": [],
+        "skipped": [],
+    }
+    if not lines:
+        return structured, len(missing)
+    try:
+        result = await add_missing_to_groceries(actor, household_id, lines)
+    except kitchen.KitchenInputError as err:
+        raise ApiError(Code.invalid_input, err.detail or str(err)) from err
+    _structure_added(result, structured)
+    return structured, len(missing)
+
+
+async def recipe_eaten(
+    actor: Actor, household_id: str, recipe_id: str, extra_day: str | None
+) -> tuple[str, list[UpcomingRecipeMeal]]:
+    """Who has this recipe in a meal today and on ``extra_day`` (the cook sheet's
+    people: those who have it in the meal a Cooked it started from, and those
+    already logged today): the household's today, then one row per meal."""
+    today = await kitchen.household_today(actor, household_id)
+    days = [today]
+    if extra_day is not None:
+        text = js_trim(extra_day)
+        if _LOG_DAY.fullmatch(text) is None:
+            raise ApiError(Code.invalid_input, "date must be a date (YYYY-MM-DD).")
+        if text != today:
+            days.append(text)
+    rows: list[UpcomingRecipeMeal] = []
+    async with run(actor) as tx:
+        for day in days:
+            rows.extend(
+                m
+                for m in await upcoming_recipe_needs(tx, household_id, day, day)
+                if m.recipe_id == recipe_id.lower()
+            )
+    return today, rows
+
+
+# ======== linked edits (``resnapshot_recipe_meals``)
+
+
+async def resnapshot_recipe_meals(
+    tx: Tx, household_id: str, recipe_ids: Sequence[str]
+) -> int:
+    """Give the recipe items of meals dated today or later (each in its owner's
+    zone) the figures their recipe makes now: from the item's stored portions and
+    the version it was logged with (the owner's own, or the base for a meal logged
+    on it). Only items whose figures changed are written, and a meal's totals move
+    by that change alone, so earlier meals, other items and a hand edit of a
+    meal stay. Runs under the recipe's lock (``with_recipe_lock``); the meals are
+    locked in id order. Returns how many items changed."""
+    ids = sorted({r.lower() for r in recipe_ids if repo.is_uuid(r)})
+    if not ids:
+        return 0
+    db = Db(None, tx)
+    live: list[str] = []
+    for recipe_id in ids:
+        recipe = await db.get_recipe(household_id, recipe_id)
+        if recipe is not None and not is_draft(recipe):
+            live.append(recipe_id)
+    if not live:
+        return 0
+    items = await nutrition.future_recipe_items(tx, household_id, live, clock.now())
+    sources: dict[tuple[str, str | None, float], nutrition.RecipeMealSource | None] = {}
+    changed = 0
+    for item in items:
+        owner = None if item.recipe_version == "base" else item.owner_id
+        cache_key = (item.recipe_id, owner, item.portions)
+        if cache_key not in sources:
+            sources[cache_key] = await recipe_portion_source(
+                tx, household_id, item.recipe_id, item.portions, owner
+            )
+        source = sources[cache_key]
+        if source is None:
+            continue
+        figures = {k: source.nutrients.get(k) for k in nutrition.NUTRIENTS}
+        if await nutrition.restate_recipe_item(tx, item, figures):
+            changed += 1
+    return changed
+
+
+async def recipes_using_foods(
+    actor: Actor, household_id: str, food_ids: Sequence[str]
+) -> list[str]:
+    """The saved recipes whose lines or versions name one of these foods, or the
+    plain food one of them is a product of (a product's change reaches the recipes
+    that read the plain food through it)."""
+    async with run(actor) as tx:
+        return await repo.recipes_using_foods(tx, household_id, list(food_ids))
+
+
+async def resnapshot_after_write(
+    actor: Actor, household_id: str, recipe_ids: Sequence[str]
+) -> None:
+    """After a write that changes what recipes make (a food's nutrition, its usual
+    product, a merge): re-snapshot each recipe's future meals, one transaction per
+    recipe under its lock. The write has committed; a failure here is logged and the
+    next write touching the recipe runs it again."""
+    for recipe_id in dict.fromkeys(r for r in recipe_ids if repo.is_uuid(r)):
+        try:
+
+            async def nothing() -> None:
+                return None
+
+            await with_recipe_lock(Db(actor), household_id, recipe_id, nothing)
+        except Exception:
+            logger.exception("re-snapshot of recipe %s meals failed", recipe_id)
+
+
+async def resnapshot_for_foods(
+    actor: Actor, household_id: str, food_ids: Sequence[str]
+) -> None:
+    """``resnapshot_after_write`` for the recipes that use these foods."""
+    if not food_ids:
+        return
+    try:
+        recipe_ids = await recipes_using_foods(actor, household_id, food_ids)
     except Exception:
-        if inserted_id is not None:
-            try:
-                await nutrition.delete_meal(actor, viewer_id, str(inserted_id))
-            except Exception:
-                logging.getLogger(__name__).exception(
-                    "cook sheet: could not remove the meal after a failed cook"
-                )
-        raise
-    return SheetCook(cooked.already_cooked, cooked)
+        logger.exception("could not find the recipes using foods %s", list(food_ids))
+        return
+    await resnapshot_after_write(actor, household_id, recipe_ids)
 
 
 # Installed once everything it hands out is defined.

@@ -28,7 +28,7 @@ const chrome: AppChromeBase = {
 };
 
 function food(over: Partial<Food> & Pick<Food, "name">): Food {
-    return newFood({
+    const made = newFood({
         householdId: HH,
         kind: "food",
         name: over.name,
@@ -45,6 +45,8 @@ function food(over: Partial<Food> & Pick<Food, "name">): Food {
         ...(over.serving ? { serving: over.serving } : {}),
         ...(over.nutritionBasis ? { nutritionBasis: over.nutritionBasis } : {}),
     });
+    if (over.offSourceId !== undefined) made.offSourceId = over.offSourceId;
+    return made;
 }
 
 /**
@@ -641,6 +643,19 @@ describe("renderProductV2Page", () => {
     });
 });
 
+describe("the Open Food Facts credit", () => {
+    test("a barcode from the copy links the product, and anything else does not", () => {
+        const credited = page(
+            food({ name: "Yogurt", offSourceId: "5201054017463" }),
+        );
+        expect(credited).toContain(
+            '<p class="muted"><a href="https://world.openfoodfacts.org/product/5201054017463" target="_blank" rel="noopener noreferrer">Product data from Open Food Facts (ODbL)</a></p>',
+        );
+        const plain = page(food({ name: "Yogurt" }));
+        expect(plain).not.toContain("Product data from Open Food Facts");
+    });
+});
+
 describe("renderProductBarcodeUnknownPage", () => {
     const unknown = (over: { lookupFailed?: boolean; error?: string } = {}) =>
         renderProductBarcodeUnknownPage({
@@ -657,7 +672,7 @@ describe("renderProductBarcodeUnknownPage", () => {
         );
         expect(html).toContain("fd-detail-bar__balance");
         expect(html).toContain("9 999999 999999");
-        expect(html).toContain("Not in Open Food Facts yet");
+        expect(html).toContain("Not in the product database");
         expect(html).not.toContain("Open Food Facts does not know");
     });
 
@@ -673,7 +688,7 @@ describe("renderProductBarcodeUnknownPage", () => {
     test("lookup failure copy does not claim OFF is empty", () => {
         const html = unknown({ lookupFailed: true });
         expect(html).toContain("Could not look up this barcode");
-        expect(html).not.toContain("Not in Open Food Facts yet");
+        expect(html).not.toContain("Not in the product database");
     });
 
     test("a refused add shows the reason in place", () => {

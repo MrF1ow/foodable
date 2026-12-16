@@ -6,31 +6,30 @@ import { join } from "node:path";
 import { CALLS, type Json } from "../../../../scripts/parity/calls.js";
 import { TOOL_DOMAINS } from "../../../../scripts/parity/domains.js";
 import { TOOL_ACTIONS } from "../../src/view/lib/permissions.js";
-import { GOLDENS, json, walk } from "./golden-files.js";
+import { API_ONLY_TOOLS, GOLDENS, json, walk } from "./golden-files.js";
 import { requirements } from "./role-rules.js";
 import { SEED_KINDS, seedId } from "./spec.js";
 
-const SNAPSHOT: string[] = JSON.parse(
-    readFileSync(
-        join(
-            import.meta.dir,
-            "..",
-            "..",
-            "..",
-            "api",
-            "tests",
-            "snapshots",
-            "tools-list.snapshot.json",
+// The recorded tools: the api's snapshot less the tools only the api has.
+const SNAPSHOT: string[] = (
+    JSON.parse(
+        readFileSync(
+            join(
+                import.meta.dir,
+                "..",
+                "..",
+                "..",
+                "api",
+                "tests",
+                "snapshots",
+                "tools-list.snapshot.json",
+            ),
+            "utf8",
         ),
-        "utf8",
-    ),
-);
+    ) as string[]
+).filter((tool) => !API_ONLY_TOOLS.includes(tool));
 
 describe("the call list", () => {
-    test("the snapshot holds the 107 recorded tools", () => {
-        expect(SNAPSHOT).toHaveLength(107);
-    });
-
     test("every tool has a call that works and a call that is refused or declined", () => {
         const missing: string[] = [];
         for (const tool of SNAPSHOT) {
@@ -51,6 +50,8 @@ describe("the call list", () => {
     });
 
     test("every tool belongs to one api domain, and the map names no other tool", () => {
+        // The recorded tools: the api's 104, less the two only the api has.
+        expect(SNAPSHOT).toHaveLength(102);
         expect(Object.keys(TOOL_DOMAINS).sort()).toEqual([...SNAPSHOT].sort());
     });
 
@@ -340,7 +341,7 @@ describe("the household's delete switch Off", () => {
 
     test("every guarded tool is called by the owner with the switch Off, and refused", () => {
         const guarded = Object.keys(TOOL_ACTIONS).sort();
-        expect(guarded.length).toBe(29);
+        expect(guarded.length).toBe(27);
         const missing = guarded.filter(
             (tool) =>
                 !off.some(

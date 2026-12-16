@@ -68,6 +68,9 @@ describe("settings help v2", () => {
             html.match(/<li class="fd-item-row fd-item-row--disclosure"/g),
         ).toHaveLength(rows.length);
         expect(html).not.toContain("Glossary");
+        expect(html).toContain(
+            '<p class="muted">Contains data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>, available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">Open Database License</a>. Product data may contain errors; not medical advice.</p>',
+        );
         // The agent prompt and its copy button survive inside their row, built
         // from the Field and Button components.
         const prompt = rows.find((m) => m[1] === "recipe-drafts")!;
@@ -241,12 +244,13 @@ describe("settings help v2", () => {
         // The bell shows a green dot, never a number, and nothing is on a tab.
         expect(text("needs-attention")).toContain("green dot");
         expect(text("needs-attention")).toContain("Settings › Notifications");
-        // Only kinds that reach the inbox are listed; plan gaps do not.
+        // Only kinds that reach the inbox are listed; missing-food gaps do not.
         expect(text("needs-attention")).not.toContain(
             "what a planned recipe is missing",
         );
+        expect(text("needs-attention")).not.toContain("week plan");
         expect(text("needs-attention")).toContain(
-            "missing ingredients show on the Recipes page",
+            "missing ingredients of the recipes you have logged ahead show on the Recipes page",
         );
         // A dismissal holds while the condition lasts.
         expect(text("needs-attention")).not.toContain(

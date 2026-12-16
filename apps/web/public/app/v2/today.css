@@ -7,9 +7,12 @@
     padding-bottom: var(--space-4xl);
 }
 /* One column on the phone: the columns follow each other 32 px apart, the
-   sections inside them 24 px. */
+   sections inside them 24 px. No wrap: a wrapping column sizes its line by the
+   widest row (a long meal title), which pushes the page wider than the screen
+   instead of letting the title end in an ellipsis. */
 .fd-today-page .fd-page-layout__columns {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     gap: var(--space-md);
 }
@@ -75,6 +78,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-md);
+    min-width: 0;
 }
 .fd-today-section {
     display: flex;
@@ -86,19 +90,13 @@
     background: transparent;
     color: var(--text-secondary);
 }
-/* A row that opens the meal's or the plan's sheet. */
+/* A row that opens the meal's sheet. */
 .fd-today-section [data-fd-sheet-row] {
     cursor: pointer;
 }
 /* A row's own controls keep their pointer. */
 .fd-today-section [data-fd-sheet-row] :is(button, a, summary) {
     cursor: pointer;
-}
-
-/* "5 ingredients missing" under This week: the small Link button with a cart. */
-.fd-plan-week > .fd-btn {
-    align-self: flex-start;
-    margin-top: var(--space-md);
 }
 
 @media (min-width: 1024px) {
@@ -114,6 +112,7 @@
     }
     .fd-today-page .fd-page-layout__columns {
         flex-direction: row;
+        flex-wrap: wrap;
         align-items: flex-start;
         gap: var(--space-3xl);
     }

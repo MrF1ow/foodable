@@ -14,13 +14,7 @@ import {
     test,
 } from "bun:test";
 import { SQL } from "bun";
-import { copyYesterdayIdempotencyKey } from "../../src/view/lib/meals.js";
-import { recentHistoryStart } from "../../src/view/lib/log-search.js";
-import {
-    dateInTz,
-    todayInTz,
-    zonedDayStartUtc,
-} from "../../src/view/lib/tz.js";
+import { dateInTz } from "../../src/view/lib/tz.js";
 import {
     decodeToastFlash,
     TOAST_COOKIE,
@@ -97,10 +91,8 @@ describeDb(
         const cookies = new Map<string, string>();
 
         beforeAll(async () => {
-            // No test here may reach Open Food Facts: the kill switch is off.
             api = await startRealApi({
                 databaseUrl: getCtx().pg.url,
-                env: { FOODABLE_FLAGS: "off-lookups:off" },
             });
         }, 120_000);
 
@@ -620,155 +612,6 @@ describeDb(
                 select 1 from public.weight_log where user_id = ${member}
             `;
                 expect(rows).toHaveLength(0);
-            });
-        });
-
-        describe("Log › copy yesterday", () => {
-            const TZ = "Pacific/Kiritimati";
-
-            function at(day: string, hours: number): string {
-                return new Date(
-                    zonedDayStartUtc(day, TZ).getTime() + hours * 3_600_000,
-                ).toISOString();
-            }
-
-            test("two copy-yesterday posts write one meal, and the repeat sets no toast", async () => {
-                await setTimezone(owner, TZ);
-                const today = todayInTz(TZ);
-                const yesterday = recentHistoryStart(today, 1);
-                const egg = await seedFood({
-                    name: "Egg",
-                    calories: 160,
-                    protein_g: 12,
-                });
-                await logMeal(owner, {
-                    meal_type: "breakfast",
-                    logged_at: at(yesterday, 6),
-                    items: [{ food_id: egg, amount: 2, unit: "each" }],
-                });
-                const before = await mealCount(owner);
-                const form = { slot: "breakfast", return_to: "/" };
-                const first = await post(owner, "/log/copy-yesterday", form);
-                const second = await post(owner, "/log/copy-yesterday", form);
-                expect(first.status).toBe(303);
-                expect(second.status).toBe(303);
-                expect(toastKey(second)).toBeNull();
-                expect(await mealCount(owner)).toBe(before + 1);
-                const keyed = await getCtx().sql`
-                select 1 from public.meals
-                where user_id = ${owner}
-                  and idempotency_key = ${copyYesterdayIdempotencyKey(owner, today, "breakfast")}
-            `;
-                expect(keyed).toHaveLength(1);
-            });
-
-            test("yesterday follows the person's timezone", async () => {
-                await setTimezone(owner, TZ);
-                const today = todayInTz(TZ);
-                const yesterday = recentHistoryStart(today, 1);
-                await logMeal(owner, {
-                    meal_type: "lunch",
-                    logged_at: at(yesterday, 12),
-                    description: "Leftovers",
-                    calories: 500,
-                });
-                // Today's local midnight: any later hour of today is still in
-                // the future for the first hours of a Kiritimati day (UTC+14),
-                // and the api refuses a meal logged in the future.
-                await logMeal(owner, {
-                    meal_type: "breakfast",
-                    logged_at: at(today, 0),
-                    description: "Early today",
-                    calories: 200,
-                });
-                const res = await post(owner, "/log/copy-yesterday", {
-                    slot: "lunch",
-                    return_to: "/",
-                });
-                expect(res.status).toBe(303);
-                const rows = await getCtx().sql`
-                select description from public.meals
-                where user_id = ${owner} and meal_type = 'lunch'
-                  and logged_at >= ${zonedDayStartUtc(today, TZ).toISOString()}::timestamptz
-            `;
-                expect(
-                    rows.map((r: { description: string }) => r.description),
-                ).toEqual(["Leftovers"]);
-            });
-
-            test("nothing yesterday redirects back with the stale-hint toast", async () => {
-                const res = await post(owner, "/log/copy-yesterday", {
-                    slot: "breakfast",
-                    return_to: "/",
-                });
-                expect(res.status).toBe(303);
-                expect(res.location).toBe("/");
-                expect(toastKey(res)).toBe(
-                    "nutrition.meal.copy-yesterday.none",
-                );
-            });
-
-            test("a slot that is no meal type is a plain 400", async () => {
-                const res = await post(owner, "/log/copy-yesterday", {
-                    slot: "brunch",
-                    return_to: "/",
-                });
-                expect(res.status).toBe(400);
-                expect(res.html).toBe("Choose a meal type.");
-            });
-
-            test("a meal with no meal type is copied into the snack slot", async () => {
-                await setTimezone(owner, TZ);
-                const today = todayInTz(TZ);
-                const yesterday = recentHistoryStart(today, 1);
-                await insertMealRow(owner, {
-                    meal_type: null,
-                    logged_at: at(yesterday, 15),
-                    description: "Trail mix",
-                    calories: 180,
-                });
-                const res = await post(owner, "/log/copy-yesterday", {
-                    slot: "snack",
-                    return_to: "/",
-                });
-                expect(res.status).toBe(303);
-                const rows = await getCtx().sql`
-                select description from public.meals
-                where user_id = ${owner} and meal_type = 'snack'
-            `;
-                expect(
-                    rows.map((r: { description: string }) => r.description),
-                ).toContain("Trail mix");
-            });
-
-            test("copy yesterday reads the usual product's nutrition, as a fresh log does", async () => {
-                await setTimezone(owner, TZ);
-                const today = todayInTz(TZ);
-                const yesterday = recentHistoryStart(today, 1);
-                const plain = await seedFood({ name: "Eggs", calories: 80 });
-                const product = await seedFood({
-                    name: "Cage Free Eggs",
-                    calories: 140,
-                    generic_food_id: plain,
-                });
-                await getCtx()
-                    .sql`update public.foods set usual_product_id = ${product} where id = ${plain}`;
-                const fresh = await logMeal(owner, {
-                    meal_type: "breakfast",
-                    logged_at: at(yesterday, 7),
-                    items: [{ food_id: plain, amount: 2, unit: "each" }],
-                });
-                const res = await post(owner, "/log/copy-yesterday", {
-                    slot: "breakfast",
-                    return_to: "/",
-                });
-                expect(res.status).toBe(303);
-                const [row] = await getCtx().sql`
-                select calories from public.meals
-                where user_id = ${owner}
-                  and logged_at >= ${zonedDayStartUtc(today, TZ).toISOString()}::timestamptz
-            `;
-                expect(row.calories).toBe(fresh.meal.calories);
             });
         });
 
@@ -1667,62 +1510,6 @@ describeDb(
                 const res = await save(meal.id, { servings: "1000" });
                 expect(res.status).toBe(400);
                 expect((await mealOf(owner, meal.id))!.calories).toBe(300);
-            });
-
-            test("one quick meal copied to today keeps its servings; two merge to none", async () => {
-                await setTimezone(owner, "UTC");
-                const today = todayInTz("UTC");
-                const yesterday = recentHistoryStart(today, 1);
-                const { meal } = await logMeal(owner, {
-                    meal_type: "dinner",
-                    logged_at: `${yesterday}T18:00:00.000Z`,
-                    description: "Chili",
-                    calories: 400,
-                });
-                await post(owner, `/meals/${meal.id}/edit`, {
-                    meal_type: "dinner",
-                    logged_time: "18:00",
-                    date: yesterday,
-                    servings: "2",
-                    return_to: "/",
-                });
-                expect(
-                    (
-                        await post(owner, "/log/copy-yesterday", {
-                            slot: "dinner",
-                            return_to: "/",
-                        })
-                    ).status,
-                ).toBe(303);
-                const [single] = await getCtx().sql`
-                select calories, servings::float as servings from public.meals
-                where user_id = ${owner} and logged_at >= ${`${today}T00:00:00Z`}::timestamptz
-            `;
-                expect(single.servings).toBe(2);
-                expect(single.calories).toBe(800);
-
-                await getCtx()
-                    .sql`delete from public.meals where user_id = ${owner} and logged_at >= ${`${today}T00:00:00Z`}::timestamptz`;
-                await logMeal(owner, {
-                    meal_type: "dinner",
-                    logged_at: `${yesterday}T19:00:00.000Z`,
-                    description: "Bread",
-                    calories: 100,
-                });
-                expect(
-                    (
-                        await post(owner, "/log/copy-yesterday", {
-                            slot: "dinner",
-                            return_to: "/",
-                        })
-                    ).status,
-                ).toBe(303);
-                const [merged] = await getCtx().sql`
-                select calories, servings from public.meals
-                where user_id = ${owner} and logged_at >= ${`${today}T00:00:00Z`}::timestamptz
-            `;
-                expect(merged.servings).toBeNull();
-                expect(merged.calories).toBe(900);
             });
         });
 

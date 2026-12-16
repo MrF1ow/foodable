@@ -150,12 +150,7 @@ export function meOf(userId: string, person: FakePerson = {}) {
             : null,
         role,
         allowed_actions: role
-            ? [
-                  ...ROLE_ACTIONS[role],
-                  // The api's one new action (Settings › Flags), the owner's.
-                  // oxlint-disable-next-line foodable/no-raw-role-check -- mirrors the api's role table for a test fake
-                  ...(role === "owner" ? ["flags.manage"] : []),
-              ]
+            ? [...ROLE_ACTIONS[role]]
             : person.mayCreateHousehold
               ? ["household.create"]
               : [],

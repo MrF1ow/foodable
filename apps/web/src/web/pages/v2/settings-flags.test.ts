@@ -29,8 +29,8 @@ const FLAGS: FlagRow[] = [
         setByEnvironment: false,
     },
     {
-        name: "off-lookups",
-        why: "Open Food Facts lookups.",
+        name: "recipe-link-reader",
+        why: "Recipe link reading.",
         kind: "kill-switch",
         value: true,
         isSet: true,
@@ -57,7 +57,7 @@ describe("Settings › Flags", () => {
         expect(html).toContain(SETTINGS_FLAGS_MARKER);
         expect(html).toContain('<h1 class="fd-detail-bar__title">Flags</h1>');
         expect(html).toContain("Share links. · Temporary · Default");
-        expect(html).toContain("Open Food Facts lookups. · Kill switch · Set");
+        expect(html).toContain("Recipe link reading. · Kill switch · Set");
         const forms = [
             ...html.matchAll(
                 /<form [^>]*method="post" action="\/settings\/flags"[\s\S]*?<\/form>/g,
@@ -66,7 +66,7 @@ describe("Settings › Flags", () => {
         expect(forms).toHaveLength(2);
         expect(forms[0]).toContain('name="name" value="mcp-share-links"');
         expect(forms[0]).toContain('name="value" value="1"');
-        expect(forms[1]).toContain('name="name" value="off-lookups"');
+        expect(forms[1]).toContain('name="name" value="recipe-link-reader"');
         expect(forms[1]).toContain('name="value" value="0"');
     });
 
@@ -78,8 +78,8 @@ describe("Settings › Flags", () => {
             chrome,
             flags: [
                 {
-                    name: "off-lookups",
-                    why: "Open Food Facts lookups.",
+                    name: "recipe-link-reader",
+                    why: "Recipe link reading.",
                     kind: "kill-switch",
                     value: true,
                     isSet: true,
@@ -88,7 +88,7 @@ describe("Settings › Flags", () => {
             ],
         });
         expect(html).toContain(
-            "Open Food Facts lookups. · Kill switch · Set by the environment (FOODABLE_FLAGS)",
+            "Recipe link reading. · Kill switch · Set by the environment (FOODABLE_FLAGS)",
         );
         const toggle = /<button [^>]*role="switch"[^>]*>/.exec(html)?.[0] ?? "";
         expect(toggle).toContain('aria-checked="true"');

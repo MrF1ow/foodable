@@ -1,7 +1,7 @@
 // foodable/no-raw-role-check
 //
 // "May this person do that" is answered by one function, can() in
-// src/domain/permissions.ts, for the app and the MCP. A role compared by hand
+// src/view/lib/permissions.ts. A role compared by hand
 // (`member.role === "owner"`) is a second copy of that table that drifts from
 // the first.
 //
@@ -53,7 +53,7 @@ export default {
                 context.report({
                     node,
                     message:
-                        'Do not compare a role by hand. Ask can() from src/domain/permissions.ts. If this is a label, input validation or an owner-row lookup, mark it with "// oxlint-disable-next-line foodable/no-raw-role-check -- <why>".',
+                        'Do not compare a role by hand. Ask can() from src/view/lib/permissions.ts. If this is a label, input validation or an owner-row lookup, mark it with "// oxlint-disable-next-line foodable/no-raw-role-check -- <why>".',
                 });
             },
         };

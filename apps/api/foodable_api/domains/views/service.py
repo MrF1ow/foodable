@@ -147,8 +147,6 @@ async def today(
     week_start = sunday_week_start(day)
     week_end = nutrition.shift_local_date(week_start, 6)
     streak_start = nutrition.shift_local_date(today_, -STREAK_LOOKBACK_DAYS)
-    # A peer's day is read-only: no copy hint, so no yesterday either.
-    wants_yesterday = day == today_ and subject_id == found.user_id
     at = await notices.household_clock(actor, household_id)
 
     day_lo, day_hi = _window(day, day, tz)
@@ -158,17 +156,13 @@ async def today(
         meals = await nutrition.with_meal_items(
             tx,
             subject_id,
-            await nutrition.meals_in_window(tx, subject_id, day_lo, day_hi),
-        )
-        yesterday: list[dict[str, object]] = []
-        if wants_yesterday:
-            y_day = nutrition.shift_local_date(today_, -1)
-            y_lo, y_hi = _window(y_day, y_day, tz)
-            yesterday = await nutrition.with_meal_items(
+            await nutrition.mark_batches(
                 tx,
                 subject_id,
-                await nutrition.meals_in_window(tx, subject_id, y_lo, y_hi),
-            )
+                await nutrition.meals_in_window(tx, subject_id, day_lo, day_hi),
+                tz,
+            ),
+        )
         week_meals = await nutrition.meals_in_window(tx, subject_id, week_lo, week_hi)
         week_water = await water_service.entries_in_window(
             tx, subject_id, week_lo, week_hi
@@ -196,7 +190,6 @@ async def today(
         "today": today_,
         "household_today": at.today,
         "meals": meals,
-        "yesterday_meals": yesterday,
         "week_meals": week_meals,
         "week_water": week_water,
         "goals": standing,
@@ -288,11 +281,11 @@ async def log_history(found: Viewer, query: str, limit: int) -> tuple[bool, list
     ``limit`` of them), else every meal of the last ``RECENT_LOG_SCAN_DAYS`` local
     days for ``recentLogs`` to keep the distinct ones. ``(recent, meals)``."""
     trimmed = js_trim(query)
+    tz = await profile.user_timezone(found.actor, found.user_id)
     if trimmed:
         return False, await nutrition.search_meals(
-            found.actor, found.user_id, [trimmed], limit, ""
+            found.actor, found.user_id, [trimmed], limit, "", tz
         )
-    tz = await profile.user_timezone(found.actor, found.user_id)
     end = profile.date_in_tz(clock.now(), tz)
     start = nutrition.shift_local_date(end, -RECENT_LOG_SCAN_DAYS)
     return True, await nutrition.meals_between(
@@ -303,10 +296,10 @@ async def log_history(found: Viewer, query: str, limit: int) -> tuple[bool, list
 async def log_search_off(
     found: Viewer, household_id: str, query: str
 ) -> tuple[list[food_source.FoodResult], dict[str, str]]:
-    """Open Food Facts' products for the words (a failed lookup is none), and the
-    household food each of their barcodes is filed under."""
+    """The local copy's products for the words (none while it is not ready or a
+    read fails), and the household food each of their barcodes is filed under."""
     try:
-        hits = await food_source.search_foods_by_name(js_trim(query), [], household_id)
+        hits = await food_source.search_foods_by_name(js_trim(query), [])
     except Exception:
         hits = []
     barcodes = [str(h["barcode"]) for h in hits if h.get("barcode")]

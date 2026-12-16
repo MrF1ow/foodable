@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { describeDb, realApiAvailable } from "../support/db.js";
 import { seedFood, seedHousehold } from "../support/fixtures.js";
 import { ledgerMismatches } from "../support/ledger.js";
-import { shiftDate, utcToday } from "../support/plans.js";
+import { shiftDate, utcToday } from "../support/days.js";
 import { useRealApi } from "../support/web-db.js";
 
 process.env.OAUTH_CLIENT_ID ||= "test-client-id";

@@ -2,13 +2,6 @@
  *  still render as banners; `error` is for actions that run in the browser. */
 export type ToastKind = "success" | "info" | "warning" | "error";
 
-/**
- * The note on a grocery line the plan added at the recipe's full amount
- * because what the kitchen holds could not be counted. The domain's own notice
- * names the food and the amount, which the line already shows.
- */
-export const PLAN_UNKNOWN_LINE_NOTE = "Check what you have";
-
 export const TOASTS = {
     "fridge.item.eaten.unknown": {
         kind: "warning",
@@ -17,10 +10,6 @@ export const TOASTS = {
     "fridge.item.already-on-grocery": {
         kind: "info",
         text: "Already on the grocery list",
-    },
-    "nutrition.meal.copy-yesterday.none": {
-        kind: "info",
-        text: "Nothing to copy from yesterday",
     },
     "recipes.cooked.short": {
         kind: "warning",
@@ -31,18 +20,10 @@ export const TOASTS = {
         text: "Recipe cooked, but your kitchen had changed since the preview: {names}",
     },
     "recipes.mention.error": { kind: "error", text: "{message}" },
-    "plan.notice": { kind: "warning", text: "{message}" },
-    "plan.already": {
-        kind: "info",
-        text: "Already planned for {when}. Nothing changed: edit that plan to change its servings",
-    },
-    "plan.missing.added.unknown": {
+    "missing.notice": { kind: "warning", text: "{message}" },
+    "missing.added.unknown": {
         kind: "warning",
         text: "Added to the grocery list ({count}). Check what you have of: {names}",
-    },
-    "plan.missing.none": {
-        kind: "info",
-        text: "Nothing is missing for the plan",
     },
     "notice.added.check": {
         kind: "warning",

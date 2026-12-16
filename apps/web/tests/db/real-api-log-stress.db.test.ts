@@ -39,7 +39,6 @@ describeDb(realApiAvailable, "Today and Log forms at once", (getCtx) => {
     beforeAll(async () => {
         api = await startRealApi({
             databaseUrl: getCtx().pg.url,
-            env: { FOODABLE_FLAGS: "off-lookups:off" },
         });
     }, 120_000);
 

@@ -1,7 +1,9 @@
 import { now as clockNow } from "../../../view/lib/clock.js";
+import { newId } from "../../../view/lib/ids.js";
 import {
     formatLocalDateTime,
     guessMealType,
+    todayInTz,
     weekdayInTz,
 } from "../../../view/lib/tz.js";
 import { fromGrams, type WeightUnit } from "../../../view/lib/units.js";
@@ -69,7 +71,20 @@ const MEAL_SUBMIT_LABEL: Record<string, string> = {
     snack: "Add to snacks",
 };
 
-export type LogAmountPrefill = {
+/**
+ * The When rows of a meal sheet, as typed: Day (blank is the page's day, today
+ * unless Today shows another), Through (blank
+ * is just that day) and Time (blank is now), and the key one open sheet posts
+ * with so a range submitted twice is written once.
+ */
+export type WhenPrefill = {
+    day?: string;
+    through?: string;
+    time?: string;
+    submit_key?: string;
+};
+
+export type LogAmountPrefill = WhenPrefill & {
     name: string;
     food_id?: string;
     recipe_id?: string;
@@ -78,7 +93,6 @@ export type LogAmountPrefill = {
     unit?: string;
     unit_hints?: string[];
     meal_type?: string;
-    logged_at?: string;
     kcal_per_100g?: number | null;
     protein_per_100g?: number | null;
     carbs_per_100g?: number | null;
@@ -93,14 +107,13 @@ export type LogAmountPrefill = {
     source?: string | null;
 };
 
-export type QuickCaloriesPrefill = {
+export type QuickCaloriesPrefill = WhenPrefill & {
     calories?: number;
     protein_g?: number;
     carbs_g?: number;
     fat_g?: number;
     description?: string;
     meal_type?: string;
-    logged_at?: string;
 };
 
 export type WeighInPrefill = {
@@ -113,20 +126,13 @@ export type WeighInPrefill = {
     lastLoggedAt?: string | null;
 };
 
-/**
- * The Quick grid's "Copy yesterday" tile: the slots whose yesterday meals can
- * be copied (empty today, filled yesterday: the Today prompt's own rule) and
- * the page to come back to. Only the member's own Today knows this, so every
- * other page renders no tile.
- */
-export type CopyYesterdayOpts = {
-    slots: readonly string[];
-    returnTo: string;
-};
-
 export type RenderLogSheetsOpts = {
     timezone: string;
-    copyYesterday?: CopyYesterdayOpts;
+    /**
+     * The day the page is showing (Today's selected day): what a meal sheet's
+     * Day starts at. Blank is today.
+     */
+    day?: string;
     /** Reopen the amount sheet after a validation error. */
     amountOpenOnLoad?: boolean;
     /** Reopen search (preview shots). */
@@ -265,6 +271,84 @@ function whenSection(
     });
 }
 
+/**
+ * How many days a range covers, both ends counted: Day through Through. Null
+ * when either is not a date or Through is not after Day (the api says what is
+ * wrong with those). The submit button names it ("Add to dinner · 5 days").
+ */
+export function rangeDays(
+    day: string | undefined,
+    through: string | undefined,
+): number | null {
+    const date = /^(\d{4})-(\d{2})-(\d{2})$/;
+    const from = date.exec(day?.trim() ?? "");
+    const to = date.exec(through?.trim() ?? "");
+    if (!from || !to) return null;
+    const ms = (m: RegExpExecArray) => Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!);
+    const days = Math.round((ms(to) - ms(from)) / 86_400_000) + 1;
+    return days > 1 ? days : null;
+}
+
+function mealSubmitLabel(meal: string, when: WhenPrefill, openDay: string) {
+    const days = rangeDays(when.day || openDay, when.through);
+    const label = MEAL_SUBMIT_LABEL[meal] ?? "Log";
+    return days === null ? label : `${label} · ${days} days`;
+}
+
+/**
+ * The WHEN rows of a meal sheet: the Day it is eaten (`openDay`, the day the
+ * page is showing, unless said), the last day of a range (blank is just that day) and the Time (blank is now).
+ * Each is a native date or time box; the route turns them into the api's
+ * `logged_at` and `through`, and the api decides what they may be.
+ */
+function mealWhenSection(
+    ids: { day: string; through: string; time: string },
+    when: WhenPrefill,
+    openDay: string,
+): Html {
+    return sheetSection({
+        kind: "fields",
+        label: "When",
+        content: join([
+            field({
+                id: ids.day,
+                label: "Day",
+                name: "day",
+                type: "date",
+                value: when.day || openDay,
+            }),
+            field({
+                id: ids.through,
+                label: "Through",
+                name: "through",
+                type: "date",
+                value: when.through ?? "",
+                hint: "Blank is just that day.",
+            }),
+            field({
+                id: ids.time,
+                label: "Time",
+                name: "time",
+                type: "time",
+                value: when.time ?? "",
+                hint: "Blank is now.",
+            }),
+        ]),
+    });
+}
+
+function submitKeyField(when: WhenPrefill): string {
+    return `<input type="hidden" name="submit_key" value="${esc(when.submit_key || newId())}" data-fd-log-submit-key>`;
+}
+
+/**
+ * The person's today when the sheet was drawn. A page left open past midnight
+ * still shows that Day; the route reads a Day equal to it, with no Time, as now.
+ */
+function openedTodayField(tz: string): string {
+    return `<input type="hidden" name="opened_today" value="${esc(todayInTz(tz))}">`;
+}
+
 function errorLine(message: string | undefined): string {
     return message
         ? `<p class="fd-log-error" role="alert">${esc(message)}</p>`
@@ -321,11 +405,7 @@ function recentChips(items: typeof PREVIEW_RECENTS): string {
 /** Where "Add to groceries" lands: the Groceries tab with its add sheet open. */
 export const FD_GROCERY_ADD_HREF = "/kitchen/groceries?add=1";
 
-function quickTiles(
-    barcodeCamera: boolean,
-    copy: CopyYesterdayOpts | undefined,
-    selectedMeal: string,
-): Html {
+function quickTiles(barcodeCamera: boolean): Html {
     const tiles: Html[] = [];
     if (barcodeCamera) {
         tiles.push(
@@ -355,18 +435,6 @@ function quickTiles(
         // reads add=1).
         quickAction({ label: "Cook a recipe", icon: "pot", href: "/recipes" }),
     );
-    // Posts to the route behind Today's "Same as yesterday?" prompt, so a
-    // repeat is the same idempotent write. With no yesterday to copy in any
-    // meal there is no tile (the design's "no yesterday"); disabled while the
-    // chosen meal alone has nothing to copy; copy-yesterday.js re-points it
-    // when the meal changes.
-    if (copy && copy.slots.length > 0) {
-        tiles.push(
-            raw(
-                `<form class="fd-log-quick-form" method="post" action="/log/copy-yesterday" data-fd-copy-yesterday data-fd-copy-yesterday-slots="${esc(copy.slots.join(" "))}"><input type="hidden" name="slot" value="${esc(selectedMeal)}"><input type="hidden" name="return_to" value="${esc(copy.returnTo)}">${quickAction({ label: "Copy yesterday", icon: "copy", submit: true, disabled: !copy.slots.includes(selectedMeal), data: { "fd-copy-yesterday-button": "" } })}</form>`,
-            ),
-        );
-    }
     tiles.push(
         quickAction({
             label: "Add to groceries",
@@ -387,6 +455,7 @@ function logQuickCaloriesSheet(opts: RenderLogSheetsOpts): string {
             : guessMealType(tz);
     const calories = prefill?.calories ?? 350;
     const description = prefill?.description ?? "Quick calories";
+    const today = opts.day || todayInTz(tz);
     const formId = `${FD_LOG_QUICK_CAL_SHEET_ID}-form`;
     const macro = (name: string, label: string, value: number | undefined) =>
         field({
@@ -401,6 +470,8 @@ function logQuickCaloriesSheet(opts: RenderLogSheetsOpts): string {
         });
     const body = `${errorLine(opts.quickCaloriesError)}<form id="${formId}" class="fd-log-form" method="post" action="${FD_LOG_QUICK_POST}">
 <input type="hidden" name="return_to" value="/">
+${submitKeyField(prefill ?? {})}
+${openedTodayField(tz)}
 ${sheetSection({
     kind: "amount",
     content: stepperControl({
@@ -431,6 +502,7 @@ ${sheetSection({
     }),
 })}
 ${sheetSection({ kind: "chips", label: "Add to", content: mealChoice("meal_type", meal) })}
+${mealWhenSection({ day: "fd-log-quick-day", through: "fd-log-quick-through", time: "fd-log-quick-time" }, prefill ?? {}, today)}
 </form>`;
     return sheet({
         id: FD_LOG_QUICK_CAL_SHEET_ID,
@@ -440,7 +512,7 @@ ${sheetSection({ kind: "chips", label: "Add to", content: mealChoice("meal_type"
         actions: {
             kind: "single",
             primary: {
-                label: MEAL_SUBMIT_LABEL[meal] ?? "Log",
+                label: mealSubmitLabel(meal, prefill ?? {}, today),
                 type: "submit",
                 form: formId,
                 attrs: { "data-fd-quick-cal-submit": "" },
@@ -649,7 +721,7 @@ function logSearchSheet(opts: RenderLogSheetsOpts): string {
         variant: "link",
         size: "md",
         icon: "search",
-        label: "Search online",
+        label: "Search all products",
         attrs: {
             "data-fd-log-online": "",
             ...(showResults ? {} : { hidden: "" }),
@@ -695,7 +767,7 @@ function logSearchSheet(opts: RenderLogSheetsOpts): string {
             sheetSection({
                 kind: "tiles",
                 label: "Quick",
-                content: quickTiles(cameraOn, opts.copyYesterday, meal),
+                content: quickTiles(cameraOn),
             }),
         ]),
     );
@@ -938,15 +1010,14 @@ function logAmountSheet(opts: RenderLogSheetsOpts): string {
         MEAL_TYPES.some((t) => t.value === prefill.meal_type)
             ? prefill.meal_type!
             : guessMealType(tz);
-    const usePick = Boolean(prefill?.logged_at);
-    const loggedAt = prefill?.logged_at
-        ? datetimeLocalValue(prefill.logged_at)
-        : defaultLoggedAtLocal(tz);
+    const today = opts.day || todayInTz(tz);
     const formId = `${FD_LOG_AMOUNT_SHEET_ID}-form`;
     const body = `${errorLine(opts.amountError)}<form id="${formId}" class="fd-log-form" method="post" action="${FD_LOG_POST}">
 ${amountHiddenFields(prefill)}
 <input type="hidden" name="return_to" value="/">
 <input type="hidden" name="display_name" value="${esc(prefill?.name ?? "Food")}" data-fd-log-display-name>
+${submitKeyField(prefill ?? {})}
+${openedTodayField(tz)}
 ${sheetSection({
     kind: "amount",
     content: raw(
@@ -963,11 +1034,7 @@ ${sheetSection({
     ),
 })}
 ${sheetSection({ kind: "chips", label: "Add to", content: mealChoice("meal_type", meal) })}
-${whenSection(
-    { name: "fd_log_time_mode", hook: "fd-log-today-label" },
-    { time: "fd-log-time" },
-    { usePick, todayLabel: todayTimeLabel(tz), loggedAt },
-)}
+${mealWhenSection({ day: "fd-log-day", through: "fd-log-through", time: "fd-log-time" }, prefill ?? {}, today)}
 </form>`;
     return sheet({
         id: FD_LOG_AMOUNT_SHEET_ID,
@@ -981,7 +1048,7 @@ ${whenSection(
         actions: {
             kind: "single",
             primary: {
-                label: MEAL_SUBMIT_LABEL[meal] ?? "Log",
+                label: mealSubmitLabel(meal, prefill ?? {}, today),
                 type: "submit",
                 form: formId,
                 attrs: { "data-fd-log-submit": "" },

@@ -418,8 +418,17 @@ def moved(text: str, recorded: Run, replay: Run, held: dict[datetime, datetime])
 # ---- the database
 
 
+# Columns the api added after the TS server was recorded: the recording has no
+# value for them, so the frozen replays leave them out of every row they compare.
+_ADDED_COLUMNS = ("log_batch_id", "recipe_version")
+# Tables the recording never had. The Open Food Facts copy is seeded in every
+# test database and is not part of what those calls wrote.
+_ADDED_TABLES = ("off_products", "off_sync_state", "off_import_seen")
+
+
 def _snapshot(url: str) -> dict[str, list[str]]:
-    """Every row of every public table, as ``to_jsonb`` text."""
+    """Every row of every public table, as ``to_jsonb`` text (without the columns
+    the api added since the recording)."""
     with psycopg.connect(url, autocommit=True) as conn:
         tables = conn.execute(
             "select table_name from information_schema.tables "
@@ -429,12 +438,17 @@ def _snapshot(url: str) -> dict[str, list[str]]:
             str(t): [
                 str(r[0])
                 for r in conn.execute(
-                    sql.SQL("select to_jsonb(x)::text from public.{} x").format(
-                        sql.Identifier(str(t))
+                    sql.SQL("select (to_jsonb(x){})::text from public.{} x").format(
+                        sql.SQL("").join(
+                            sql.SQL(" - {}").format(sql.Literal(c))
+                            for c in _ADDED_COLUMNS
+                        ),
+                        sql.Identifier(str(t)),
                     )
                 ).fetchall()
             ]
             for (t,) in tables
+            if str(t) not in _ADDED_TABLES
         }
 
 

@@ -8,7 +8,6 @@ import {
     SETTINGS_SAVED_VIEW,
     SETTINGS_SCORE_VIEW,
     SETTINGS_STORES_VIEW,
-    RECIPE_WEEK_VIEW,
     TODAY_VIEW,
     apiView,
     type ViewOf,
@@ -111,10 +110,10 @@ import { fromGrams, isWeightUnit, type WeightUnit } from "../view/lib/units.js";
 import type { WeighInPrefill } from "./pages/v2/log-sheet.js";
 import {
     todayViewOf,
-    useSoonFor,
     type TodayRows,
     type TodayView,
 } from "./loaders-today.js";
+import { useSoonFor } from "../view/lib/use-soon.js";
 import { listExpiring } from "../view/lib/stock.js";
 import { renderTodayV2Page } from "./pages/v2/today.js";
 import {
@@ -127,9 +126,6 @@ import { memberOf, resolveSiteViewer } from "./middleware.js";
 import { noHouseholdPage, viewBase } from "./settings-api.js";
 import { rowId } from "./kitchen-api.js";
 import type { ApiProfile } from "../view/profile.js";
-import type { RecipesListPrefetch } from "../view/lib/notices-for.js";
-import type { WeekPlanView } from "./pages/v2/recipes-plan.js";
-import { loadTodayWeek } from "./loaders-recipes.js";
 export {
     loadCookPreview,
     renderRecipeCompareRoute,
@@ -142,10 +138,6 @@ import {
     recipesPrefetchOf,
     recipesReader,
 } from "../view/recipes.js";
-import {
-    withPlanEditDraft,
-    type PlanEditDraft,
-} from "./pages/v2/recipes-plan.js";
 import { isDismissedIn } from "../view/lib/notice-dismissals.js";
 import { groceryRestockNotices } from "../view/lib/restock.js";
 import { renderSettingsSavedV2Page } from "./pages/v2/settings-saved.js";
@@ -192,8 +184,6 @@ import { currentSiteViewer, viewerMay } from "./middleware.js";
 export type V2TodayRenderOpts = {
     openEditMealId?: string;
     editError?: string;
-    /** A plan move that failed its checks: its edit sheet opens with this. */
-    planEdit?: PlanEditDraft;
 };
 
 /** What Today shows for a day: the api's rows, the view built from them, and the shell. */
@@ -202,7 +192,6 @@ export type LoadedToday = {
     readOnly: boolean;
     todayView: TodayView;
     chrome: Awaited<ReturnType<typeof viewerChromeWithAttention>>;
-    week: WeekPlanView | undefined;
 };
 
 /**
@@ -220,17 +209,12 @@ export async function loadTodayView(
     // it refuses one outside the household.
     const member = peer ? rowId(requestedMember) : undefined;
     let view: ViewOf<typeof TODAY_VIEW>;
-    let week: WeekPlanView | undefined;
     startShell(c);
     try {
-        [view, week] = await Promise.all([
-            apiView(c, TODAY_VIEW, undefined, {
-                member,
-                date: requestedDate,
-            }),
-            // The week plan is the household's, so a peer's read-only day has none.
-            peer ? undefined : loadTodayWeekOrNone(c),
-        ]);
+        view = await apiView(c, TODAY_VIEW, undefined, {
+            member,
+            date: requestedDate,
+        });
     } catch (err) {
         if (err instanceof ApiCallError && err.status === 403) {
             return "forbidden";
@@ -247,27 +231,8 @@ export async function loadTodayView(
         pageNotices(c),
         viewerChromeWithAttention(c, rows.viewer_profile, viewerMember),
     ]);
-    const weekRows = readOnly
-        ? null
-        : (await apiView(c, RECIPE_WEEK_VIEW)).page;
-    const prefetch: RecipesListPrefetch = weekRows
-        ? recipesPrefetchOf(
-              recipeSetOf(weekRows.recipes),
-              fridgeOf(weekRows.fridge).items,
-              catalogOf(weekRows.foods),
-          )
-        : {
-              recipes: [],
-              allIngredients: [],
-              fridgeItems: [],
-              foodsById: new Map(),
-          };
-    const todayView = todayViewOf(rows, {
-        notices: notices.notices,
-        prefetch,
-        readOnly,
-    });
-    return { rows, readOnly, todayView, chrome, week };
+    const todayView = todayViewOf(rows, { notices: notices.notices });
+    return { rows, readOnly, todayView, chrome };
 }
 
 export async function renderDashboardPage(
@@ -284,7 +249,7 @@ export async function renderDashboardPage(
     const loaded = await loadTodayView(c, requestedMember, requestedDate);
     if (loaded === "forbidden") return { status: 403, html: notAllowedHtml() };
     if ("html" in loaded) return loaded;
-    const { rows, readOnly, todayView, chrome, week } = loaded;
+    const { rows, readOnly, todayView, chrome } = loaded;
     const peer = !!requestedMember && requestedMember !== c.get("userId");
 
     const weighInPrefill = weighInPrefillOf(
@@ -304,16 +269,11 @@ export async function renderDashboardPage(
     const subjectLabel = readOnly
         ? (rows.subject_name ?? undefined)
         : undefined;
-    const plan =
-        week && v2Today?.planEdit
-            ? (withPlanEditDraft(week, v2Today.planEdit) ?? week)
-            : week;
     return {
         status: 200,
         html: renderTodayV2Page({
             chrome: { ...chrome, subjectLabel },
             view: todayView,
-            plan,
             today: rows.today,
             memberQuery: peer ? requestedMember : undefined,
             logSheet: mergedLogSheet,
@@ -322,14 +282,6 @@ export async function renderDashboardPage(
             editError: v2Today?.editError,
         }),
     };
-}
-
-/** This week for Today, or none without a household (the gate page shows then). */
-async function loadTodayWeekOrNone(
-    c: Context,
-): Promise<WeekPlanView | undefined> {
-    const view = await apiView(c, RECIPE_WEEK_VIEW);
-    return view.page ? loadTodayWeek(c) : undefined;
 }
 
 function openFridgeItemId(
@@ -999,7 +951,6 @@ export type UsualAddRequest = {
               kind: "miss";
               code: string;
               lookupFailed: boolean;
-              paused?: boolean;
           }
         | { kind: "invalid"; code: string };
     type?: { values: Record<string, string> };

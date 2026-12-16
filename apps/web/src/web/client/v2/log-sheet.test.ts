@@ -50,6 +50,15 @@ type LogMacroApi = {
         container: { innerHTML: string } | null,
         m: Record<string, number | null> | null,
     ) => void;
+    submitLabelFor: (
+        mealType: string | undefined,
+        day: string | undefined,
+        through: string | undefined,
+    ) => string;
+    setSubmitLabel: (button: unknown, mealType: string, form: unknown) => void;
+    syncWhenRows: (form: unknown, submit: unknown) => void;
+    openSheet: (id: string, opener?: unknown) => void;
+    renewSubmitKeys: (root: unknown) => void;
 };
 
 type ShortcutEvent = {
@@ -1081,5 +1090,108 @@ describe("the Top bar's search field", () => {
         withInputClass(input, () => {
             expect(keyboard.focusTargetAfterClose(link, true)).toBe(link);
         });
+    });
+});
+
+test("the submit button names a range's days, both ends counted", () => {
+    expect(api.submitLabelFor("dinner", "2027-01-05", "2027-01-09")).toBe(
+        "Add to dinner · 5 days",
+    );
+    expect(api.submitLabelFor("snack", "2026-12-30", "2027-01-01")).toBe(
+        "Add to snacks · 3 days",
+    );
+});
+
+test("one day, a backwards range or no Through leaves the plain label", () => {
+    expect(api.submitLabelFor("lunch", "2027-01-05", "")).toBe("Add to lunch");
+    expect(api.submitLabelFor("lunch", "2027-01-05", "2027-01-05")).toBe(
+        "Add to lunch",
+    );
+    expect(api.submitLabelFor("lunch", "2027-01-05", "2027-01-04")).toBe(
+        "Add to lunch",
+    );
+    expect(api.submitLabelFor(undefined, undefined, undefined)).toBe(
+        "Add to dinner",
+    );
+});
+
+type StubInput = { value: string; min?: string };
+
+function whenForm(day: string, through: string, meal: string) {
+    const inputs: Record<string, StubInput> = {
+        day: { value: day },
+        through: { value: through },
+    };
+    return {
+        inputs,
+        querySelector(sel: string) {
+            const named = /^\[name="(\w+)"\]$/.exec(sel);
+            if (named) return inputs[named[1]!] ?? null;
+            if (sel === 'input[name="meal_type"]:checked')
+                return { value: meal };
+            return null;
+        },
+    };
+}
+
+test("changing Day or Through relabels the button and holds Through to Day or later", () => {
+    const form = whenForm("2027-01-05", "2027-01-08", "dinner");
+    const label = { textContent: "Add to dinner" };
+    const button = {
+        querySelector: (sel: string) =>
+            sel === ".fd-btn__label" ? label : null,
+    };
+    api.syncWhenRows(form, button);
+    expect(label.textContent).toBe("Add to dinner · 4 days");
+    expect(form.inputs.through!.min).toBe("2027-01-05");
+    form.inputs.day!.value = "2027-01-07";
+    api.syncWhenRows(form, button);
+    expect(label.textContent).toBe("Add to dinner · 2 days");
+    expect(form.inputs.through!.min).toBe("2027-01-07");
+});
+
+describe("a sheet never reuses a spent submit key", () => {
+    const spent = "11111111-1111-4111-8111-111111111111";
+    function sheetWithKey() {
+        const input = { value: spent };
+        const dialog = Object.assign(
+            new (g.HTMLDialogElement as new () => object)(),
+            {
+                open: false,
+                showModal() {
+                    this.open = true;
+                },
+                querySelectorAll(sel: string) {
+                    return sel === "[data-fd-log-submit-key]" ? [input] : [];
+                },
+            },
+        );
+        return { input, dialog };
+    }
+
+    test("opening the sheet mints a fresh key", () => {
+        const { input, dialog } = sheetWithKey();
+        g.document = {
+            ...documentStub,
+            getElementById: (id: string) =>
+                id === "fd-log-amount" ? dialog : null,
+        };
+        try {
+            api.openSheet("fd-log-amount");
+        } finally {
+            g.document = savedDocument;
+        }
+        expect(dialog.open).toBe(true);
+        expect(input.value).not.toBe(spent);
+        expect(input.value).toMatch(/^[0-9a-z-]{16,}$/);
+    });
+
+    test("two openings get two different keys", () => {
+        const { input, dialog } = sheetWithKey();
+        api.renewSubmitKeys(dialog);
+        const first = input.value;
+        api.renewSubmitKeys(dialog);
+        expect(first).not.toBe(spent);
+        expect(input.value).not.toBe(first);
     });
 });

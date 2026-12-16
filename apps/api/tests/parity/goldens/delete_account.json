@@ -116,7 +116,7 @@
                   null
                 ]
               },
-              "key": "{{id:update_plan#4/0}}"
+              "key": "{{id:remove_recipe_ingredient#1/0}}"
             }
           ]
         },
@@ -186,6 +186,7 @@
               "fiber_g": null,
               "id": "{{id:log_meal#11/0}}",
               "idempotency_key": "auto:5683f46ea4c3639f340057303e303949e9fb94d4b29a8bcbb1a4d0309b8399f8",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -204,6 +205,7 @@
               "fiber_g": 8,
               "id": "00000000-0000-4000-8000-0c0000000008",
               "idempotency_key": null,
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 07:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -222,6 +224,7 @@
               "fiber_g": 3,
               "id": "00000000-0000-4000-8000-0c0000000009",
               "idempotency_key": null,
+              "log_batch_id": null,
               "logged_at": "{{ts:-1d 18:30:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "dinner",
               "notes": null,
@@ -518,15 +521,6 @@
             }
           ],
           "updated": [
-            {
-              "changes": {
-                "actor_user_id": [
-                  "00000000-0000-4000-8000-010000000003",
-                  null
-                ]
-              },
-              "key": "00000000-0000-4000-8000-0e0000000002"
-            },
             {
               "changes": {
                 "actor_user_id": [
@@ -1045,6 +1039,16 @@
               "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "date_range_days": null,
               "error_category": null,
+              "id": "{{id:remove_recipe_ingredient#1/db1}}",
+              "mcp_session_id": null,
+              "success": true,
+              "tool_name": "remove_recipe_ingredient",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            },
+            {
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "date_range_days": null,
+              "error_category": null,
               "id": "{{id:set_household_rules#6/db1}}",
               "mcp_session_id": null,
               "success": true,
@@ -1079,16 +1083,6 @@
               "mcp_session_id": null,
               "success": true,
               "tool_name": "start_meal_import",
-              "user_id": "00000000-0000-4000-8000-010000000003"
-            },
-            {
-              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
-              "date_range_days": null,
-              "error_category": null,
-              "id": "{{id:update_plan#4/db1}}",
-              "mcp_session_id": null,
-              "success": true,
-              "tool_name": "update_plan",
               "user_id": "00000000-0000-4000-8000-010000000003"
             }
           ],

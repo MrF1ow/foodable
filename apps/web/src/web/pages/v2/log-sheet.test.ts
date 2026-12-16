@@ -7,6 +7,7 @@ import {
     isStepValid,
     logAmountUnitChips,
     logResultRow,
+    rangeDays,
     renderLogSheets,
     weighInLastSubtitle,
 } from "./log-sheet.js";
@@ -343,7 +344,105 @@ describe("renderLogSheets", () => {
         expect(sub).toBe("Generic");
     });
 
-    test("validation reopen selects pick-a-time when logged_at is set", () => {
+    test("the amount sheet's When rows are Day, Through and Time, with Day on today", () => {
+        setSystemTime(new Date("2026-12-12T15:00:00Z"));
+        try {
+            const html = renderLogSheets({ timezone: "America/New_York" });
+            const amount = html.slice(
+                html.indexOf(`id="${FD_LOG_AMOUNT_SHEET_ID}"`),
+                html.indexOf(`id="${FD_LOG_QUICK_CAL_SHEET_ID}"`),
+            );
+            expect(amount).toMatch(
+                /<input [^>]*name="day" type="date" value="2026-12-12"[^>]*>/,
+            );
+            expect(amount).toMatch(
+                /<input [^>]*name="through" type="date" value=""[^>]*>/,
+            );
+            expect(amount).toMatch(
+                /<input [^>]*name="time" type="time" value=""[^>]*>/,
+            );
+            expect(amount).toContain("Blank is just that day.");
+            expect(amount).toContain("Blank is now.");
+            // The old When chips and the date-time box are gone from a meal sheet.
+            expect(amount).not.toContain("fd_log_time_mode");
+            expect(amount).not.toContain("datetime-local");
+            expect(amount).not.toContain('name="logged_at"');
+            expect(amount).toContain('class="fd-sheet__label">When</h3>');
+        } finally {
+            setSystemTime();
+        }
+    });
+
+    test("quick calories has the same Day, Through and Time rows", () => {
+        setSystemTime(new Date("2026-12-12T15:00:00Z"));
+        try {
+            const html = renderLogSheets({ timezone: "America/New_York" });
+            const quick = html.slice(
+                html.indexOf(`id="${FD_LOG_QUICK_CAL_SHEET_ID}"`),
+                html.indexOf(`id="${FD_LOG_WEIGH_IN_SHEET_ID}"`),
+            );
+            expect(quick).toMatch(
+                /<input [^>]*name="day" type="date" value="2026-12-12"[^>]*>/,
+            );
+            expect(quick).toMatch(
+                /<input [^>]*name="through" type="date" value=""[^>]*>/,
+            );
+            expect(quick).toMatch(
+                /<input [^>]*name="time" type="time" value=""[^>]*>/,
+            );
+            expect(quick).not.toContain("datetime-local");
+        } finally {
+            setSystemTime();
+        }
+    });
+
+    test("the weigh-in sheet keeps its Today / Pick a time chips", () => {
+        const html = renderLogSheets({ timezone: "UTC" });
+        const weigh = html.slice(
+            html.indexOf(`id="${FD_LOG_WEIGH_IN_SHEET_ID}"`),
+        );
+        expect(weigh).toContain('name="fd_weigh_time_mode"');
+        expect(weigh).toContain('type="datetime-local"');
+        expect(weigh).not.toContain('name="through"');
+    });
+
+    test("each open sheet posts its own submit key, and a reopen keeps it", () => {
+        const first = renderLogSheets({ timezone: "UTC" });
+        const keys = [...first.matchAll(/name="submit_key" value="([^"]+)"/g)];
+        // The amount sheet and quick calories: one key each, never the same.
+        expect(keys.length).toBe(2);
+        expect(keys[0]![1]).not.toBe(keys[1]![1]);
+        const reopened = renderLogSheets({
+            timezone: "UTC",
+            amountOpenOnLoad: true,
+            amount: {
+                name: "Egg",
+                food_id: "egg",
+                submit_key: "key-from-first-try",
+            },
+        });
+        expect(reopened).toContain(
+            'name="submit_key" value="key-from-first-try"',
+        );
+    });
+
+    test("both meal sheets post the person's today as drawn, even on another day's page", () => {
+        setSystemTime(new Date("2026-12-12T15:00:00.000Z"));
+        try {
+            const html = renderLogSheets({
+                timezone: "America/New_York",
+                day: "2027-01-11",
+            });
+            const drawn = [
+                ...html.matchAll(/name="opened_today" value="([^"]+)"/g),
+            ].map((m) => m[1]);
+            expect(drawn).toEqual(["2026-12-12", "2026-12-12"]);
+        } finally {
+            setSystemTime();
+        }
+    });
+
+    test("a reopened range keeps its Day, Through and Time and the button names the days", () => {
         const html = renderLogSheets({
             timezone: "America/Los_Angeles",
             amountOpenOnLoad: true,
@@ -353,17 +452,39 @@ describe("renderLogSheets", () => {
                 amount: 5001,
                 unit: "g",
                 unit_hints: ["g"],
-                logged_at: "2026-11-01T09:00",
+                meal_type: "dinner",
+                day: "2027-01-05",
+                through: "2027-01-09",
+                time: "18:30",
             },
         });
-        const amount = html.slice(html.indexOf(FD_LOG_AMOUNT_SHEET_ID));
-        expect(amount).toMatch(/name="fd_log_time_mode" value="pick" checked/);
-        expect(amount).not.toMatch(
-            /name="fd_log_time_mode" value="now"[^>]*checked/,
+        const amount = html.slice(
+            html.indexOf(`id="${FD_LOG_AMOUNT_SHEET_ID}"`),
+            html.indexOf(`id="${FD_LOG_QUICK_CAL_SHEET_ID}"`),
         );
-        expect(amount).toContain('name="logged_at"');
-        expect(amount).not.toContain('name="logged_at" value=""');
-        expect(amount).toContain("data-fd-log-time-pick>");
+        expect(amount).toMatch(/name="day" type="date" value="2027-01-05"/);
+        expect(amount).toMatch(/name="through" type="date" value="2027-01-09"/);
+        expect(amount).toMatch(/name="time" type="time" value="18:30"/);
+        expect(amount).toContain("Add to dinner · 5 days");
+    });
+
+    test("a quick calories reopen keeps the range too", () => {
+        const html = renderLogSheets({
+            timezone: "UTC",
+            quickCaloriesOpenOnLoad: true,
+            quickCalories: {
+                calories: 300,
+                meal_type: "lunch",
+                day: "2027-01-05",
+                through: "2027-01-06",
+            },
+        });
+        const quick = html.slice(
+            html.indexOf(`id="${FD_LOG_QUICK_CAL_SHEET_ID}"`),
+            html.indexOf(`id="${FD_LOG_WEIGH_IN_SHEET_ID}"`),
+        );
+        expect(quick).toMatch(/name="through" type="date" value="2027-01-06"/);
+        expect(quick).toContain("Add to lunch · 2 days");
     });
 
     test("preview empty mode still shows fixture recents", () => {
@@ -382,7 +503,7 @@ describe("renderLogSheets", () => {
             previewQuery: "chick",
         });
         expect(html).toMatch(/<button[^>]*data-fd-log-online(?![^>]*hidden)/);
-        expect(html).toContain("Search online");
+        expect(html).toContain("Search all products");
     });
 
     test("preview results mode renders filter chips and search rows", () => {
@@ -485,42 +606,14 @@ describe("renderLogSheets", () => {
         });
     });
 
-    describe("Copy yesterday tile", () => {
-        const withHints = (
-            slots: string[],
-            over: Record<string, unknown> = {},
-        ) =>
-            renderLogSheets({
-                timezone: "UTC",
-                previewSearch: "empty",
-                barcodeCamera: true,
-                copyYesterday: { slots, returnTo: "/" },
-                ...over,
-            });
-
-        test("a Quick grid with no yesterday data has no such tile", () => {
-            const html = renderLogSheets({ timezone: "UTC" });
-            expect(html).not.toContain("Copy yesterday");
-            expect(html).not.toContain("/log/copy-yesterday");
+    describe("Quick grid", () => {
+        const html = renderLogSheets({
+            timezone: "UTC",
+            previewSearch: "empty",
+            barcodeCamera: true,
         });
 
-        test("posts the slot to the same route as the Today prompt", () => {
-            const html = withHints(["breakfast", "dinner"]);
-            const form = html.match(
-                /<form[^>]*data-fd-copy-yesterday[^>]*>[\s\S]*?<\/form>/,
-            )![0];
-            expect(form).toContain('method="post"');
-            expect(form).toContain('action="/log/copy-yesterday"');
-            expect(form).toContain('name="return_to" value="/"');
-            expect(form).toContain('name="slot"');
-            expect(form).toContain("Copy yesterday");
-            expect(form).toContain(
-                'data-fd-copy-yesterday-slots="breakfast dinner"',
-            );
-        });
-
-        test("follows the design order: Scan, Quick calories, Water, Weigh in, Cook, Copy yesterday, Add to groceries", () => {
-            const html = withHints(["breakfast"]);
+        test("follows the design order: Scan, Quick calories, Water, Weigh in, Cook, Add to groceries", () => {
             const grid = html.slice(html.indexOf(">Quick</h3>"));
             const order = [
                 "Scan barcode",
@@ -528,45 +621,21 @@ describe("renderLogSheets", () => {
                 "Water +250 ml",
                 "Weigh in",
                 "Cook a recipe",
-                "Copy yesterday",
                 "Add to groceries",
             ].map((label) => grid.indexOf(label));
             expect(order.every((i) => i >= 0)).toBe(true);
             expect(order).toEqual([...order].sort((a, b) => a - b));
             expect(html.match(/\bclass="fd-quick-action"/g) ?? []).toHaveLength(
-                7,
-            );
-        });
-
-        test("starts enabled when the guessed meal has a hint, disabled when not", () => {
-            // 12:00 UTC guesses lunch.
-            setSystemTime(new Date("2026-11-12T12:00:00Z"));
-            try {
-                const enabled = withHints(["lunch"]);
-                const disabled = withHints(["breakfast"]);
-                const tile = (html: string) =>
-                    html.match(
-                        /<button[^>]*data-fd-copy-yesterday-button[^>]*>/,
-                    )![0];
-                expect(tile(enabled)).not.toContain("disabled");
-                expect(enabled).toContain('name="slot" value="lunch"');
-                expect(tile(disabled)).toContain("disabled");
-            } finally {
-                setSystemTime();
-            }
-        });
-
-        test("with nothing to copy in any meal there is no tile, as in the design's no-yesterday frame", () => {
-            const html = withHints([]);
-            expect(html).not.toContain("Copy yesterday");
-            expect(html).not.toContain("/log/copy-yesterday");
-            expect(html.match(/\bclass="fd-quick-action"/g) ?? []).toHaveLength(
                 6,
             );
         });
 
+        test("has no Copy yesterday tile and posts nothing to /log/copy-yesterday", () => {
+            expect(html).not.toContain("Copy yesterday");
+            expect(html).not.toContain("copy-yesterday");
+        });
+
         test("never adds the frame's Photo of meal tile: no feature is behind it", () => {
-            const html = withHints(["breakfast"]);
             expect(html).not.toContain("Photo of meal");
         });
     });
@@ -658,5 +727,20 @@ describe("renderLogSheets", () => {
         } finally {
             setSystemTime();
         }
+    });
+});
+
+describe("rangeDays", () => {
+    test("counts both ends", () => {
+        expect(rangeDays("2027-01-05", "2027-01-09")).toBe(5);
+        expect(rangeDays("2026-12-30", "2027-01-02")).toBe(4);
+    });
+
+    test("a single day, a backwards range or a blank has no count", () => {
+        expect(rangeDays("2027-01-05", "2027-01-05")).toBeNull();
+        expect(rangeDays("2027-01-05", "2027-01-04")).toBeNull();
+        expect(rangeDays("2027-01-05", "")).toBeNull();
+        expect(rangeDays("2027-01-05", undefined)).toBeNull();
+        expect(rangeDays("soon", "2027-01-09")).toBeNull();
     });
 });

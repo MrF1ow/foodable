@@ -2,7 +2,7 @@
 
 Recipes and their ingredients, portions, imports and favourites
 (``db/recipes.ts``), each person's version of a recipe
-(``recipe_variant_overrides``), the week plan (``db/plans.ts``), share links
+(``recipe_variant_overrides``), share links
 (``db/share-links.ts``), fetch memory (``db/fetch-memory.ts``) and the social
 readers' status (``db/social-readers.ts``). Statements, locks and orderings are
 TS's, so either server reads and writes the same rows the same way.
@@ -207,6 +207,48 @@ async def hold_recipe(tx: Tx, household_id: str, recipe_id: str) -> bool:
     return bool(got)
 
 
+async def recipes_using_foods(
+    tx: Tx, household_id: str, food_ids: Sequence[str]
+) -> list[str]:
+    """The saved recipes with a line or a version row on one of these foods or on
+    the plain food one of them is a product of, in id order."""
+    ids = [f for f in food_ids if is_uuid(f)]
+    if not ids:
+        return []
+    with failing_as("list recipes using foods"):
+        got = await tx.rows(
+            "with family as (select id from public.foods where household_id = %s "
+            "and id = any(%s::uuid[]) union select generic_food_id from public.foods "
+            "where household_id = %s and id = any(%s::uuid[]) "
+            "and generic_food_id is not null) "
+            "select r.id::text as id from public.recipes r "
+            "where r.household_id = %s and r.verification <> 'unverified' "
+            "and (exists (select 1 from public.recipe_ingredients i "
+            "where i.recipe_id = r.id and i.food_id in (select id from family)) "
+            "or exists (select 1 from public.recipe_variant_overrides o "
+            "where o.recipe_id = r.id and o.food_id in (select id from family))) "
+            "order by r.id",
+            (household_id, ids, household_id, ids, household_id),
+        )
+    return [str(r["id"]) for r in got]
+
+
+async def share_recipe(tx: Tx, household_id: str, recipe_id: str) -> bool:
+    """A ``for share`` lock on the recipe row, held to the end of the transaction:
+    every writer of a recipe item takes it before it reads the recipe's numbers, so
+    a recipe edit (``for no key update``) runs wholly before or after it and its
+    re-snapshot sees the meal the writer committed. False for no such recipe."""
+    if not is_uuid(recipe_id):
+        return False
+    with failing_as("lock recipe"):
+        got = await tx.rows(
+            "select id from public.recipes where id = %s::uuid "
+            "and household_id = %s for share",
+            (recipe_id, household_id),
+        )
+    return bool(got)
+
+
 async def hold_ingredient(
     tx: Tx, household_id: str, recipe_id: str, ingredient_id: str
 ) -> bool:
@@ -359,6 +401,52 @@ async def recipe_activity(tx: Tx, household_id: str) -> list[Row]:
             "select id::text as id, coalesce(updated_at, created_at) as activity_at "
             "from public.recipes where household_id = %s",
             (household_id,),
+        )
+
+
+async def cook_instants(
+    tx: Tx, household_id: str, first_day: str, last_day: str
+) -> list[Row]:
+    """When the household's stock ledger took stock for a recipe with no meal in
+    mind (``reason = 'cook'`` and no ``meal_id``: a cook from Recipes, and rows
+    written before cooks named a meal) around the days ``first_day`` to ``last_day``
+    (``YYYY-MM-DD``): every instant from a day before ``first_day``'s UTC start to a
+    day after ``last_day``'s UTC end, which holds that local day in any zone. One
+    row ``(recipe_id, created_at)`` per distinct instant, however many ingredients
+    that cook drew."""
+    with failing_as("list recipe cooks"):
+        return await tx.rows(
+            "select distinct recipe_id::text as recipe_id, created_at "
+            "from public.stock_movements where household_id = %s::uuid "
+            "and reason = 'cook' and recipe_id is not null and meal_id is null "
+            "and created_at >= ((%s::date - 1)::timestamp at time zone 'UTC') "
+            "and created_at < ((%s::date + 2)::timestamp at time zone 'UTC')",
+            (household_id, first_day, last_day),
+        )
+
+
+async def meal_linked_cooks(
+    tx: Tx, household_id: str, first_day: str, last_day: str
+) -> list[Row]:
+    """The meals the household's cooks were taken for (``reason = 'cook'`` rows
+    that carry a ``meal_id``: only Today's Cooked it names one, the meal it started
+    from; Ate it names none) whose meal holds the cook's recipe and was logged
+    around the days ``first_day`` to ``last_day``: the window ``cook_instants``
+    reads, on the meal's own ``logged_at``, whenever the cook was pressed. One row
+    ``(recipe_id, owner_id, logged_at, meal_type)`` per distinct meal and recipe."""
+    with failing_as("list meal-linked recipe cooks"):
+        return await tx.rows(
+            "select distinct sm.recipe_id::text as recipe_id, "
+            "m.user_id::text as owner_id, m.logged_at, m.meal_type "
+            "from public.stock_movements sm "
+            "join public.meals m on m.id = sm.meal_id "
+            "join public.meal_items mi on mi.meal_id = m.id "
+            "and mi.recipe_id = sm.recipe_id "
+            "where sm.household_id = %s::uuid and sm.reason = 'cook' "
+            "and sm.recipe_id is not null "
+            "and m.logged_at >= ((%s::date - 1)::timestamp at time zone 'UTC') "
+            "and m.logged_at < ((%s::date + 2)::timestamp at time zone 'UTC')",
+            (household_id, first_day, last_day),
         )
 
 
@@ -842,265 +930,13 @@ async def lock_aligns_for_person(tx: Tx, user_id: str) -> None:
         await advisory_xact_lock_shared(tx, key)
 
 
-# ---- the week plan (``db/plans.ts``)
-
-# date::text keeps the calendar day as written, whatever the session zone.
-PLAN_COLS = (
-    "id::text as id, household_id::text as household_id, "
-    "recipe_id::text as recipe_id, date::text as date, slot, servings, "
-    "member_ids::text[] as member_ids, created_by::text as created_by, created_at"
-)
-PLAN_RULE_COLS = (
-    "id::text as id, household_id::text as household_id, "
-    "recipe_id::text as recipe_id, meal, servings, starts_on::text as starts_on, "
-    "rule, days::int[] as days, ends_on::text as ends_on, "
-    "skipped_on::text[] as skipped_on, member_ids::text[] as member_ids, "
-    "created_by::text as created_by, created_at"
-)
-# Day, then breakfast to snack, then the order they were planned in.
-PLAN_ORDER = (
-    "date, case slot when 'breakfast' then 0 when 'lunch' then 1 "
-    "when 'dinner' then 2 else 3 end, created_at, id"
-)
+# ---- the advisory key of the missing-foods write
 
 
 def plan_lock_key(operation: str, household_id: str) -> str:
-    """``planTransaction``'s key: one planning write of a kind per household."""
+    """The key of one write of a kind per household (``plan-missing`` serializes
+    the add-to-grocery of what the recipe meals are missing)."""
     return f"{operation}:{household_id}"
-
-
-async def lock_household_plans(tx: Tx, household_id: str) -> None:
-    """``lockHouseholdPlans``: the key ``planTransaction("plan-recipe")`` takes."""
-    await advisory_xact_lock(tx, plan_lock_key("plan-recipe", household_id))
-
-
-async def plan_rows_between(
-    tx: Tx, household_id: str, date_from: str, date_to: str
-) -> list[Row]:
-    return await tx.rows(
-        f"select {PLAN_COLS} from public.recipe_plans "  # noqa: S608 - fixed text
-        "where household_id = %s and date between %s::date and %s::date "
-        f"order by {PLAN_ORDER}",
-        (household_id, date_from, date_to),
-    )
-
-
-async def rule_rows_between(
-    tx: Tx, household_id: str, date_from: str, date_to: str
-) -> list[Row]:
-    """``rulesInRange``: the repeats that cover any day from ``date_from`` to
-    ``date_to``."""
-    return await tx.rows(
-        f"select {PLAN_RULE_COLS} from public.plan_rules "  # noqa: S608 - fixed text
-        "where household_id = %s and starts_on <= %s::date "
-        "and (ends_on is null or ends_on >= %s::date) order by created_at, id",
-        (household_id, date_to, date_from),
-    )
-
-
-async def locked_rule_row(tx: Tx, household_id: str, rule_id: str) -> Row | None:
-    """``lockedRule``: a repeat with its row locked."""
-    return await tx.maybe_one(
-        f"select {PLAN_RULE_COLS} from public.plan_rules "  # noqa: S608 - fixed text
-        "where household_id = %s and id = %s::uuid for update",
-        (household_id, rule_id),
-        "get plan rule",
-    )
-
-
-async def skip_rule_day(tx: Tx, household_id: str, rule_id: str, date: str) -> None:
-    await tx.execute(
-        "update public.plan_rules set skipped_on = ("
-        "select coalesce(array_agg(d order by d), '{}'::date[]) from ("
-        "select distinct d from unnest(array_append(skipped_on, %s::date)) as d"
-        ") days), updated_at = now() where household_id = %s and id = %s::uuid",
-        (date, household_id, rule_id),
-    )
-
-
-async def one_offs_from(
-    tx: Tx, household_id: str, recipe_id: str, slot: str, starts_on: str
-) -> list[Row]:
-    """``absorbOneOffs``'s read: the one-offs of a recipe and meal from a day on,
-    locked."""
-    return await tx.rows(
-        "select id::text as id, date::text as date from public.recipe_plans "
-        "where household_id = %s and recipe_id = %s::uuid and slot = %s::text "
-        "and date >= %s::date order by created_at, id for update",
-        (household_id, recipe_id, slot, starts_on),
-    )
-
-
-async def insert_plan_row(tx: Tx, row: Row) -> Row | None:
-    """A one-off made from a day of a repeat (``moveRuleDay``)."""
-    return await tx.maybe_one(
-        "insert into public.recipe_plans (id, household_id, recipe_id, date, slot, "  # noqa: S608 - fixed text
-        "servings, member_ids, created_by) values (%s::uuid, %s::uuid, %s::uuid, "
-        "%s::date, %s::text, %s::numeric, %s::uuid[], %s::uuid) "
-        f"returning {PLAN_COLS}",
-        (
-            row["id"],
-            row["household_id"],
-            row["recipe_id"],
-            row["date"],
-            row["slot"],
-            row["servings"],
-            list(row["member_ids"]),
-            row["created_by"],
-        ),
-        "move plan",
-    )
-
-
-async def insert_plan_of_saved_recipe(tx: Tx, row: Row) -> Row | None:
-    """``addPlan``'s insert: selecting from saved recipes keeps another household's
-    recipe, or a draft, from being planned (no row, no insert)."""
-    return await tx.maybe_one(
-        "insert into public.recipe_plans (id, household_id, recipe_id, date, slot, "  # noqa: S608 - fixed text
-        "servings, member_ids, created_by) select %s::uuid, r.household_id, r.id, "
-        "%s::date, %s::text, %s::numeric, %s::uuid[], %s::uuid "
-        "from public.recipes r where r.id = %s::uuid and r.household_id = %s::uuid "
-        f"and r.verification = 'verified' returning {PLAN_COLS}",
-        (
-            row["id"],
-            row["date"],
-            row["slot"],
-            row["servings"],
-            list(row["member_ids"]),
-            row["created_by"],
-            row["recipe_id"],
-            row["household_id"],
-        ),
-        "plan recipe",
-    )
-
-
-async def get_plan_row(
-    tx: Tx, household_id: str, plan_id: str, *, for_update: bool = False
-) -> Row | None:
-    lock = " for update" if for_update else ""
-    return await tx.maybe_one(
-        f"select {PLAN_COLS} from public.recipe_plans "  # noqa: S608 - fixed text
-        f"where household_id = %s and id = %s::uuid{lock}",
-        (household_id, plan_id),
-        "get plan",
-    )
-
-
-async def move_plan_row(
-    tx: Tx,
-    household_id: str,
-    plan_id: str,
-    date: str,
-    slot: str,
-    servings: float | None,
-) -> Row | None:
-    return await tx.maybe_one(
-        "update public.recipe_plans set date = %s::date, slot = %s::text, "  # noqa: S608 - fixed text
-        "servings = coalesce(%s::numeric, servings) "
-        "where household_id = %s and id = %s::uuid "
-        f"returning {PLAN_COLS}",
-        (date, slot, servings, household_id, plan_id),
-        "move plan",
-    )
-
-
-async def set_plan_servings(
-    tx: Tx, household_id: str, plan_id: str, servings: float
-) -> Row | None:
-    return await tx.maybe_one(
-        "update public.recipe_plans set servings = %s::numeric "  # noqa: S608 - fixed text
-        f"where household_id = %s and id = %s::uuid returning {PLAN_COLS}",
-        (servings, household_id, plan_id),
-        "update plan servings",
-    )
-
-
-async def delete_plan_row(tx: Tx, household_id: str, plan_id: str) -> bool:
-    got = await tx.rows(
-        "delete from public.recipe_plans where household_id = %s and id = %s::uuid "
-        "returning id",
-        (household_id, plan_id),
-    )
-    return len(got) > 0
-
-
-async def rules_of_recipe_meal(
-    tx: Tx, household_id: str, recipe_id: str, slot: str
-) -> list[Row]:
-    """Every repeat of a recipe and meal, ended ones too (``addRule``'s clash
-    check)."""
-    return await tx.rows(
-        f"select {PLAN_RULE_COLS} from public.plan_rules "  # noqa: S608 - fixed text
-        "where household_id = %s::uuid and recipe_id = %s::uuid and meal = %s::text",
-        (household_id, recipe_id, slot),
-    )
-
-
-async def insert_rule_of_saved_recipe(tx: Tx, row: Row) -> Row | None:
-    return await tx.maybe_one(
-        "insert into public.plan_rules (id, household_id, recipe_id, meal, servings, "  # noqa: S608 - fixed text
-        "starts_on, rule, days, member_ids, created_by, ends_on, skipped_on) "
-        "select %s::uuid, r.household_id, r.id, %s::text, %s::numeric, %s::date, "
-        "%s::text, %s::int[]::smallint[], %s::uuid[], %s::uuid, %s::date, "
-        "%s::text[]::date[] from public.recipes r where r.id = %s::uuid "
-        "and r.household_id = %s::uuid and r.verification = 'verified' "
-        f"returning {PLAN_RULE_COLS}",
-        (
-            row["id"],
-            row["slot"],
-            row["servings"],
-            row["starts_on"],
-            row["repeat"],
-            list(row["days"]),
-            list(row["member_ids"]),
-            row["created_by"],
-            row["ends_on"],
-            list(row["skipped_on"]),
-            row["recipe_id"],
-            row["household_id"],
-        ),
-        "plan recipe",
-    )
-
-
-async def get_rule_row(tx: Tx, household_id: str, rule_id: str) -> Row | None:
-    return await tx.maybe_one(
-        f"select {PLAN_RULE_COLS} from public.plan_rules "  # noqa: S608 - fixed text
-        "where household_id = %s and id = %s::uuid",
-        (household_id, rule_id),
-        "get plan rule",
-    )
-
-
-async def open_rule_rows(tx: Tx, household_id: str) -> list[Row]:
-    return await tx.rows(
-        f"select {PLAN_RULE_COLS} from public.plan_rules "  # noqa: S608 - fixed text
-        "where household_id = %s and ends_on is null order by created_at, id",
-        (household_id,),
-    )
-
-
-async def delete_rule_row(tx: Tx, household_id: str, rule_id: str) -> bool:
-    got = await tx.rows(
-        "delete from public.plan_rules where household_id = %s and id = %s::uuid "
-        "returning id",
-        (household_id, rule_id),
-    )
-    return len(got) > 0
-
-
-async def end_rule_row(
-    tx: Tx, household_id: str, rule_id: str, last_day: str
-) -> Row | None:
-    """Ending from a later day never brings an earlier end back."""
-    return await tx.maybe_one(
-        "update public.plan_rules set ends_on = least(coalesce(ends_on, %s::date), "  # noqa: S608 - fixed text
-        "%s::date), updated_at = now() where household_id = %s and id = %s::uuid "
-        f"returning {PLAN_RULE_COLS}",
-        (last_day, last_day, household_id, rule_id),
-        "end plan rule",
-    )
 
 
 # ======== share links (``db/share-links.ts``)

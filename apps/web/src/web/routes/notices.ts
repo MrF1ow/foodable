@@ -1,7 +1,7 @@
 /**
  * The one-tap notices of the new app: acting on a usual running low or on what
- * a planned recipe is missing, and dismissing for the household a notice the
- * inbox does not carry (what the plan is missing). Both routes only adapt: the
+ * a recipe meal is missing, and dismissing for the household a notice the
+ * inbox does not carry (what the recipe meals are missing). Both routes only adapt: the
  * api looks the notice up again for this household and does nothing for one
  * that is no longer open. Opening the weigh-in sheet needs no route (the sheet
  * is on the page).
@@ -108,7 +108,7 @@ noticeActionRoutes.post("/notices/:code/act", requireMember, async (c) => {
 
 /**
  * Dismisses an open notice in place, with the key the notice itself carries
- * (code, subject, and the plan or day the dismissal is held for), and returns
+ * (code, subject, and the week or day the dismissal is held for), and returns
  * to the page it was on. Nothing else about the notice changes.
  *
  * The dismissal is for the whole household, so it takes the same permission

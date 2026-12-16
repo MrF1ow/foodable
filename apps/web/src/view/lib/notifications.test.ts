@@ -74,7 +74,7 @@ function openRow(
 
 describe("kinds registry", () => {
     test("every kind has a spec, Allergens cannot be turned off, and only it", () => {
-        expect(NOTIFICATION_KIND_IDS).toHaveLength(7);
+        expect(NOTIFICATION_KIND_IDS).toHaveLength(6);
         for (const id of NOTIFICATION_KIND_IDS) {
             expect(NOTIFICATION_KINDS[id].id).toBe(id);
         }
@@ -96,7 +96,6 @@ describe("kinds registry", () => {
             ["running_low", "condition", "household", true],
             ["weigh_in_due", "condition", "personal", true],
             ["recipe_changes", "event", "household", false],
-            ["week_plan_changes", "event", "household", false],
             ["new_usuals", "event", "household", false],
         ]);
     });

@@ -1,4 +1,4 @@
-"""``resources/list`` and the chat widgets' ``resources/read``: the sixteen
+"""``resources/list`` and the chat widgets' ``resources/read``: the fifteen
 recorded resources in the recorded order, and each ``ui://`` widget the bytes
 ``bun run widgets:build`` wrote, as TS serves them."""
 
@@ -35,7 +35,7 @@ async def test_resources_list_is_the_recorded_one(era: str) -> None:
     async with serving(app) as client:
         res = await rpc(client, "resources/list", era=era)
     listed = parse_body(res)["result"]["resources"]
-    assert len(listed) == 16
+    assert len(listed) == 15
     assert listed == _RECORDED
 
 

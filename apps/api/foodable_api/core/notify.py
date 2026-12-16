@@ -63,9 +63,6 @@ NOTIFICATION_KINDS: Mapping[str, NotificationKind] = MappingProxyType(
         "recipe_changes": NotificationKind(
             "recipe_changes", "event", "household", False, True
         ),
-        "week_plan_changes": NotificationKind(
-            "week_plan_changes", "event", "household", False, True
-        ),
         "new_usuals": NotificationKind("new_usuals", "event", "household", False, True),
     }
 )

@@ -136,7 +136,6 @@ describe("renderShareViewPage: a bare public document", () => {
         test(`${label}: no app chrome, no session scripts, no account links`, () => {
             const html = renderShareViewPage(view);
             expect(html).not.toContain("/app.js");
-            expect(html).not.toContain("/app-v2.js");
             expect(html).not.toContain("<script");
             expect(html).not.toContain("/logout");
             expect(html).not.toContain("/settings");
@@ -144,7 +143,7 @@ describe("renderShareViewPage: a bare public document", () => {
             expect(html).not.toContain("fd-tabs");
             expect(html).not.toContain("fd-sidebar");
             expect(html).not.toContain("manifest");
-            expect(html).toContain('href="/app-v2.css');
+            expect(html).toContain('href="/app.css');
             expect(html).toContain('name="robots" content="noindex');
         });
     }

@@ -19,10 +19,11 @@ import math
 import re
 import struct
 from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import cmp_to_key
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from fastmcp.tools.base import ToolResult
 from psycopg import errors as pg_errors
@@ -42,7 +43,7 @@ from foodable_api.core.guard import (
     uncaptured_note,
     with_undo,
 )
-from foodable_api.core.ids import new_id
+from foodable_api.core.ids import is_pg_uuid, new_id
 from foodable_api.core.insights import GOAL_DAY_FIELDS
 from foodable_api.core.js_number import (
     is_integer,
@@ -426,8 +427,24 @@ def format_meal(meal: Mapping[str, Any], alcohol: Alcohol = None) -> str:
         else None,
         *(item_line(i) for i in _items(meal)),
         f"Notes: {meal['notes']}" if meal.get("notes") else None,
+        batch_line(meal),
     ]
     return "\n".join(p for p in parts if p)
+
+
+def batch_line(meal: Mapping[str, Any]) -> str | None:
+    """The line that says a meal is one day of a range (a log with ``through``):
+    its batch id and how many later days the range has. Nothing for a lone meal."""
+    batch = meal.get("log_batch_id")
+    if not batch:
+        return None
+    later = meal.get("later_in_batch")
+    tail = (
+        f"; {js(later)} later {'day' if later == 1 else 'days'} in the range"
+        if later is not None
+        else ""
+    )
+    return f"Range: log_batch_id {batch}{tail}"
 
 
 def missing_nutrient_note(meal: Mapping[str, Any]) -> str:
@@ -467,7 +484,7 @@ class MealItemSpec:
     portions: float | None = None
     new_food: bool | None = None
     logged: Mapping[str, Any] | None = field(default=None, compare=False, hash=False)
-    """The stored line this spec re-creates (Again, copy yesterday, an amount edit):
+    """The stored line this spec re-creates (Again, an amount edit):
     the fallback figures for a unit the food cannot scale, rescaled by amount."""
 
 
@@ -507,6 +524,39 @@ async def recipe_portion(
     if _recipe_portion is None:
         return None
     return await _recipe_portion(tx, household_id, recipe_id, portions, for_user_id)
+
+
+async def take_recipe_shares(
+    tx: Tx, household_id: str, recipe_ids: Iterable[str | None]
+) -> None:
+    """Take the ``for share`` lock of each distinct recipe, lowest id first: the
+    order a Saved bulk delete locks recipes in. Every writer that snapshots more
+    than one recipe item in one transaction calls this before it snapshots them in
+    item order, so it never holds a higher id while it waits on a lower one. A draft
+    is left to its own snapshot to refuse; the lock is taken before that check."""
+    for recipe_id in sorted({r for r in recipe_ids if r}, key=str.lower):
+        with suppress(MealItemsError):
+            await recipe_portion(tx, household_id, recipe_id, 1.0, None)
+
+
+def one_transaction_if_recipe(
+    actor: Actor, has_recipe: bool
+) -> AbstractAsyncContextManager[Any]:
+    """Every writer of a recipe item takes its snapshot and inserts the meal in one
+    transaction, so the recipe's ``for share`` lock (``recipe_portion``) is held
+    until the meal is stored and a recipe edit's re-snapshot finds it. The catalog
+    step (``resolve_meal_items``) runs before it opens, so a named item's new food
+    commits on its own; a write with no recipe item keeps its snapshot steps' own
+    commits too, as it always had."""
+    return run(actor) if has_recipe else nullcontext()
+
+
+def specs_have_recipe(specs: Sequence[MealItemSpec] | None) -> bool:
+    return any(js_trim(s.recipe_id or "") for s in specs or ())
+
+
+def stored_has_recipe(items: Iterable[Mapping[str, Any]] | None) -> bool:
+    return any(i.get("recipe_id") for i in items or ())
 
 
 def _round_amount(amount: float) -> float:
@@ -629,6 +679,7 @@ def snapshot_food_item(
         "unit": unit,
         "grams": grams if grams is not None else (kept[1] if kept else None),
         "portions": None,
+        "recipe_version": None,
         **nutrients,
         "sort_order": sort_order,
         "unknown": unknown,
@@ -636,8 +687,15 @@ def snapshot_food_item(
 
 
 def snapshot_recipe_item(
-    spec: MealItemSpec, source: RecipeMealSource, portions: float, sort_order: int
+    spec: MealItemSpec,
+    source: RecipeMealSource,
+    portions: float,
+    sort_order: int,
+    base: bool = False,
 ) -> dict[str, Any]:
+    """A recipe line's figures now. ``base`` is stored as the item's
+    ``recipe_version`` (``base``, or null for the person's own version), so a
+    later re-snapshot keeps a meal logged on the base recipe on it."""
     nutrients = {k: source.nutrients.get(k) for k in NUTRIENTS}
     return {
         "food_id": None,
@@ -647,6 +705,7 @@ def snapshot_recipe_item(
         "unit": None,
         "grams": None,
         "portions": portions,
+        "recipe_version": "base" if base else None,
         **nutrients,
         "sort_order": sort_order,
         "unknown": source.incomplete or _all_null(nutrients),
@@ -717,23 +776,30 @@ class ItemsWrite:
     description: str
 
 
-async def meal_write_from_items(
+@dataclass(frozen=True, slots=True)
+class ResolvedItems:
+    """The items of a meal after the catalog step: every named item is a food now."""
+
+    specs: list[MealItemSpec]
+    food_ids: list[str]
+
+
+async def resolve_meal_items(
     actor: Actor,
     household_id: str,
     items: Sequence[MealItemSpec],
     on_similar: Literal["ask", "create"] | None = None,
-    for_user_id: str | None = None,
-) -> ItemsWrite:
-    """Resolve each item through the catalog (a name finds or creates a manual
-    food), snapshot its nutrition now, and sum the totals. Raises
-    ``MealItemsError`` for a list that cannot be logged and
-    ``foods.SimilarFoodsError`` when ``on_similar`` is ``ask`` and a name is close to
-    foods the household has.
+) -> ResolvedItems:
+    """The catalog half of ``meal_write_from_items``: find each item's food (a name
+    finds or creates a manual food). Raises ``MealItemsError`` for a list that
+    cannot be logged and ``foods.SimilarFoodsError`` when ``on_similar`` is ``ask``
+    and a name is close to foods the household has.
 
-    Each catalog step commits on its own, as TS's autocommit foods store does: a
-    food created for a named item stays when a later item fails, so the next call
-    answers alike on both servers. The meal and its items are written later, in
-    one transaction of their own (``insert_meal``, ``update_meal``)."""
+    Each catalog step commits on its own, as TS's autocommit foods store does, when
+    the caller holds no transaction: a food created for a named item stays when a
+    later item fails, so the next call answers alike on both servers. A writer that
+    holds a recipe's share for its snapshot calls this first, outside that
+    transaction, so a new food is never held uncommitted behind the share."""
     if (on_similar or "create") == "ask":
         names = [
             js_trim(s.name or "")
@@ -778,16 +844,36 @@ async def meal_write_from_items(
             )
         food_ids.append(food.id)
         resolved.append(_with(spec, food_id=food.id, name=food.name))
+    return ResolvedItems(resolved, food_ids)
+
+
+async def snapshot_meal_items(
+    actor: Actor,
+    household_id: str,
+    resolved: ResolvedItems,
+    for_user_id: str | None = None,
+) -> ItemsWrite:
+    """The snapshot half of ``meal_write_from_items``: each resolved item's nutrition
+    now, summed into the totals. A recipe item takes the recipe's ``for share`` lock
+    (``recipe_portion``), and a meal of several takes them lowest recipe id first, the
+    order a Saved bulk delete locks recipes in, so the two never wait on each other.
+    Run it in the transaction that inserts the meal when the meal has a recipe item."""
+    specs = resolved.specs
     async with run(actor) as tx:
         effective = await foods.effective_foods_by_ids(
-            foods.store_of(tx), household_id, food_ids
+            foods.store_of(tx), household_id, resolved.food_ids
         )
         by_id = {fid: eff.food for fid, eff in effective.items()}
-        snapshots: list[dict[str, Any]] = []
-        if not resolved:
+        if not specs:
             raise MealItemsError("Add at least one food or recipe item.")
-        for index, spec in enumerate(resolved):
-            if spec.recipe_id:
+        sources: dict[int, tuple[float, RecipeMealSource | None] | MealItemsError] = {}
+        for index in sorted(
+            (i for i, spec in enumerate(specs) if spec.recipe_id),
+            key=lambda i: (specs[i].recipe_id or "").lower(),
+        ):
+            spec = specs[index]
+            assert spec.recipe_id is not None  # noqa: S101
+            try:
                 portions = parse_positive(spec.portions, "portion count") or 1.0
                 source = (
                     await _recipe_portion(
@@ -796,9 +882,24 @@ async def meal_write_from_items(
                     if _recipe_portion is not None
                     else None
                 )
+            except MealItemsError as error:
+                sources[index] = error
+                continue
+            sources[index] = (portions, source)
+        snapshots: list[dict[str, Any]] = []
+        for index, spec in enumerate(specs):
+            if spec.recipe_id:
+                found = sources[index]
+                if isinstance(found, MealItemsError):
+                    raise found
+                portions, source = found
                 if source is None:
                     raise MealItemsError("Unknown recipe.")
-                snapshots.append(snapshot_recipe_item(spec, source, portions, index))
+                snapshots.append(
+                    snapshot_recipe_item(
+                        spec, source, portions, index, base=for_user_id is None
+                    )
+                )
                 continue
             assert spec.food_id is not None  # noqa: S101
             food = by_id.get(spec.food_id)
@@ -813,12 +914,35 @@ async def meal_write_from_items(
             {"household_id": household_id, **{k: s[k] for k in ITEM_FIELDS}}
             for s in snapshots
         ],
-        item_digest=item_list_digest(resolved),
+        item_digest=item_list_digest(specs),
         unknown_note=f"\n\nNutrition unknown for: {', '.join(unknown)}."
         if unknown
         else "",
         description=description_from_items(snapshots),
     )
+
+
+async def meal_write_from_items(
+    actor: Actor,
+    household_id: str,
+    items: Sequence[MealItemSpec],
+    on_similar: Literal["ask", "create"] | None = None,
+    for_user_id: str | None = None,
+) -> ItemsWrite:
+    """Resolve each item through the catalog (``resolve_meal_items``: a name finds
+    or creates a manual food), snapshot its nutrition now, and sum the totals
+    (``snapshot_meal_items``). Raises ``MealItemsError`` for a list that cannot be
+    logged and ``foods.SimilarFoodsError`` when ``on_similar`` is ``ask`` and a name
+    is close to foods the household has.
+
+    Each catalog step commits on its own, as TS's autocommit foods store does, when
+    the caller holds no transaction: a food created for a named item stays when a
+    later item fails, so the next call answers alike on both servers. A caller that
+    holds one (a recipe item's share, for the snapshot and the insert together) runs
+    the two halves itself, resolving before it opens it. The meal and its items are
+    written later (``insert_meal``, ``update_meal``)."""
+    resolved = await resolve_meal_items(actor, household_id, items, on_similar)
+    return await snapshot_meal_items(actor, household_id, resolved, for_user_id)
 
 
 ITEM_FIELDS = (
@@ -829,6 +953,7 @@ ITEM_FIELDS = (
     "unit",
     "grams",
     "portions",
+    "recipe_version",
     *NUTRIENTS,
     "sort_order",
 )
@@ -894,9 +1019,21 @@ def _part(value: Any) -> str | float | None:
     return value if value is None or isinstance(value, str) else float(value)
 
 
-def meal_idempotency_key(user_id: str, meal: MealWrite, logged_at: str) -> str:
+def meal_idempotency_key(
+    user_id: str,
+    meal: MealWrite,
+    logged_at: str,
+    through: str | None = None,
+    salt: str | None = None,
+    first_day: str | None = None,
+) -> str:
     """``mealIdempotencyKey``: the content's digest, so a replayed write finds the
-    first one (the parts and their order are frozen)."""
+    first one (the parts and their order are frozen). A range's copies carry their
+    ``through`` day and the range's ``first_day`` too, so a one-day meal never
+    matches one and a range that starts later is no replay of an earlier one;
+    ``salt`` (a new
+    batch id) makes a copy's key its own, for a keyless range day whose plain key
+    an earlier identical range already holds."""
     parts: list[str | float | None] = [
         user_id,
         meal.description,
@@ -910,12 +1047,74 @@ def meal_idempotency_key(user_id: str, meal: MealWrite, logged_at: str) -> str:
     ]
     if meal.item_digest:
         parts.append(meal.item_digest)
+    if through is not None:
+        parts.append(f"through:{through}")
+    if first_day is not None:
+        parts.append(f"from:{first_day}")
+    if salt is not None:
+        parts.append(f"batch:{salt}")
     return water.derive_idempotency_key(parts)
 
 
-async def insert_meal(actor: Actor, user_id: str, write: MealWrite) -> Inserted:
-    """``insertMeal``: write the meal (and its items) unless its idempotency key
-    already wrote one, which is then returned as ``deduplicated``."""
+async def _write_meal(
+    tx: Tx,
+    user_id: str,
+    write: MealWrite,
+    meal: MealWrite,
+    logged_at: str,
+    key: str,
+    log_batch_id: str | None,
+    *,
+    look_first: bool = True,
+) -> Inserted:
+    """One meal row (and its items) in the caller's transaction, unless ``key``
+    already wrote one, which is then returned as ``deduplicated``. The insert runs
+    in a savepoint, so losing a race on the unique key leaves the transaction
+    usable. ``look_first`` is off when the caller already looked."""
+    if look_first:
+        existing = await repository.by_key(tx, user_id, key)
+        if existing is not None:
+            existing["items"] = await repository.items_of(tx, user_id, [existing["id"]])
+            return Inserted(existing, True)
+    row = {
+        "id": new_id(),
+        "user_id": user_id,
+        "description": weight.decode_escape_sequences(meal.description),
+        "meal_type": meal.meal_type,
+        **{k: getattr(meal, k) for k in NUTRIENTS},
+        "servings": math_round(meal.servings * 100) / 100
+        if meal.servings is not None and not write.items
+        else None,
+        "logged_at": logged_at,
+        "notes": weight.decode_escape_sequences(meal.notes)
+        if meal.notes is not None
+        else None,
+        "idempotency_key": key,
+        "log_batch_id": log_batch_id,
+    }
+    try:
+        async with tx.connection.transaction():
+            saved = await repository.insert(tx, row)
+    except DatabaseError as error:
+        if not isinstance(error.__cause__, pg_errors.UniqueViolation):
+            raise
+        raced = await repository.by_key(tx, user_id, key, "resolve idempotent meal")
+        if raced is None:
+            raise
+        raced["items"] = await repository.items_of(tx, user_id, [raced["id"]])
+        return Inserted(raced, True)
+    if write.items:
+        saved["items"] = await repository.replace_items(
+            tx, user_id, saved["id"], write.items, new_id
+        )
+    return Inserted(saved, False)
+
+
+async def insert_meal_in(tx: Tx, user_id: str, write: MealWrite) -> Inserted:
+    """``insertMeal`` in the caller's transaction: the cook sheet's meals share the
+    cook's, so a refused cook logs nothing. Write the meal (and its items) unless
+    its idempotency key already wrote one, which is then returned as
+    ``deduplicated``."""
     meal = replace(write, calories=_stored_integer(write.calories))
     logged_at = (
         meal.logged_at if meal.logged_at is not None else profile.js_iso(clock.now())
@@ -925,42 +1124,350 @@ async def insert_meal(actor: Actor, user_id: str, write: MealWrite) -> Inserted:
         if meal.idempotency_key is not None
         else meal_idempotency_key(user_id, meal, logged_at)
     )
+    return await _write_meal(tx, user_id, write, meal, logged_at, key, None)
+
+
+async def insert_meal(actor: Actor, user_id: str, write: MealWrite) -> Inserted:
+    """``insertMeal``: write the meal (and its items) unless its idempotency key
+    already wrote one, which is then returned as ``deduplicated``."""
     async with run(actor) as tx:
-        existing = await repository.by_key(tx, user_id, key)
-        if existing is not None:
-            existing["items"] = await repository.items_of(tx, user_id, [existing["id"]])
-            return Inserted(existing, True)
-        row = {
-            "id": new_id(),
-            "user_id": user_id,
-            "description": weight.decode_escape_sequences(meal.description),
-            "meal_type": meal.meal_type,
-            **{k: getattr(meal, k) for k in NUTRIENTS},
-            "servings": math_round(meal.servings * 100) / 100
-            if meal.servings is not None and not write.items
-            else None,
-            "logged_at": logged_at,
-            "notes": weight.decode_escape_sequences(meal.notes)
-            if meal.notes is not None
-            else None,
-            "idempotency_key": key,
-        }
-        try:
-            async with tx.connection.transaction():
-                saved = await repository.insert(tx, row)
-        except DatabaseError as error:
-            if not isinstance(error.__cause__, pg_errors.UniqueViolation):
-                raise
-            raced = await repository.by_key(tx, user_id, key, "resolve idempotent meal")
-            if raced is None:
-                raise
-            raced["items"] = await repository.items_of(tx, user_id, [raced["id"]])
-            return Inserted(raced, True)
-        if write.items:
-            saved["items"] = await repository.replace_items(
-                tx, user_id, saved["id"], write.items, new_id
+        return await insert_meal_in(tx, user_id, write)
+
+
+async def insert_keyed_in(
+    tx: Tx, user_id: str, write: MealWrite, key: str, log_batch_id: str | None
+) -> Inserted:
+    """One meal of a recipe log, written under its own explicit key in the caller's
+    transaction (the key is never derived from the content, so two identical logs
+    are two meals). ``deduplicated`` when the key already wrote one, which the
+    caller answers instead of writing."""
+    meal = replace(write, calories=_stored_integer(write.calories))
+    logged_at = (
+        meal.logged_at if meal.logged_at is not None else profile.js_iso(clock.now())
+    )
+    return await _write_meal(
+        tx, user_id, write, meal, logged_at, key, log_batch_id, look_first=False
+    )
+
+
+async def keys_in_use(tx: Tx, user_id: str, keys: Sequence[str]) -> set[str]:
+    """The idempotency keys among ``keys`` that already wrote one of the person's
+    meals."""
+    return await repository.existing_keys(tx, user_id, keys)
+
+
+async def meals_with_keys(tx: Tx, user_id: str, keys: Sequence[str]) -> list[Row]:
+    """The person's meals those keys wrote, oldest first."""
+    return await repository.meals_by_keys(tx, user_id, keys)
+
+
+@dataclass(frozen=True, slots=True)
+class RecipeMeal:
+    """One recipe item of a current member's meal: what ``upcoming_recipe_needs``
+    reads, and nothing else of the meal. ``owner_today`` is the owner's own today
+    (their zone, at the instant the household's today was read)."""
+
+    meal_id: str
+    owner_id: str
+    recipe_id: str
+    recipe_version: str | None
+    day: str
+    meal_type: str | None
+    portions: float
+    owner_today: str
+
+
+async def member_zones(tx: Tx, household_id: str) -> dict[str, str]:
+    """Each current member's zone as the api reads it everywhere
+    (``viewer_timezone``): theirs when it is one ``Intl`` takes, else UTC. A member's
+    days are cut in Python from this, never by Postgres, which reads an offset zone
+    with the opposite sign and does not know an ICU alias."""
+    return {
+        user_id: tz if tz and validate_tz(tz) else "UTC"
+        for user_id, tz in await repository.member_timezones(tx, household_id)
+    }
+
+
+@dataclass(frozen=True, slots=True)
+class HouseholdDays:
+    """Days counted from the household's own calendar: ``zone`` is the household's,
+    ``now`` the instant its today was read at."""
+
+    zone: str
+    now: datetime
+
+
+def _member_window(
+    start: str, end: str, tz: str, household: HouseholdDays | None
+) -> tuple[str, str]:
+    """A member's UTC window for ``start`` to ``end``. Plain days are the member's
+    own local days. Household days (``start`` is the household's today) are moved by
+    how far the member's calendar is from the household's right now, so the window
+    opens on the member's own today and spans as many days."""
+    if household is not None:
+        behind = (
+            datetime.fromisoformat(profile.date_in_tz(household.now, tz)).toordinal()
+            - datetime.fromisoformat(
+                profile.date_in_tz(household.now, household.zone)
+            ).toordinal()
+        )
+        start, end = profile.shift_date(start, behind), profile.shift_date(end, behind)
+    return _window(start, end, tz)
+
+
+async def recipe_meals_between(
+    tx: Tx,
+    household_id: str,
+    start: str,
+    end: str,
+    household: HouseholdDays | None = None,
+) -> list[RecipeMeal]:
+    """Every recipe item of a current member's meal on a local day (in that
+    member's own zone) from ``start`` to ``end``, in day order (a gone or draft
+    recipe is left out). With ``household``, ``start`` to ``end`` are the
+    household's days and each member's span begins on their own today
+    (``_member_window``)."""
+    zones = await member_zones(tx, household_id)
+    now = clock.now() if household is None else household.now
+    found = await repository.recipe_meals_between(
+        tx,
+        household_id,
+        [
+            (uid, *_member_window(start, end, tz, household))
+            for uid, tz in zones.items()
+        ],
+    )
+    meals = [
+        RecipeMeal(
+            str(r["meal_id"]),
+            str(r["owner_id"]),
+            str(r["recipe_id"]),
+            None if r["recipe_version"] is None else str(r["recipe_version"]),
+            ins.date_in_tz(r["logged_at"], zones[str(r["owner_id"])]),
+            None if r["meal_type"] is None else str(r["meal_type"]),
+            float(r["portions"]),
+            ins.date_in_tz(now, zones[str(r["owner_id"])]),
+        )
+        for r in found
+    ]
+    meals.sort(key=lambda meal: meal.day)  # stable: meal id, then line order
+    return meals
+
+
+async def meal_holds_recipe(
+    tx: Tx, household_id: str, meal_id: str, recipe_id: str
+) -> bool:
+    """Whether ``meal_id`` is a meal of this household that holds ``recipe_id``."""
+    return await repository.meal_holds_recipe(tx, household_id, meal_id, recipe_id)
+
+
+@dataclass(frozen=True, slots=True)
+class FutureRecipeItem:
+    """A recipe item on a meal dated today or later, as stored, with the meal
+    locked for the re-snapshot."""
+
+    item_id: str
+    meal_id: str
+    owner_id: str
+    recipe_id: str
+    recipe_version: str | None
+    portions: float
+    figures: dict[str, float | None]
+
+
+async def future_recipe_items(
+    tx: Tx, household_id: str, recipe_ids: Sequence[str], now: datetime
+) -> list[FutureRecipeItem]:
+    """The items of these recipes on current members' meals dated today or later in
+    each member's own zone (``now`` read in it). Their meals are locked ``for
+    update`` in id order first, so a hand edit of one is waited for and then read."""
+    zones = await member_zones(tx, household_id)
+    meal_ids = await repository.lock_future_recipe_meals(
+        tx,
+        recipe_ids,
+        [
+            (
+                uid,
+                profile.js_iso(
+                    profile.zoned_day_start_utc(profile.date_in_tz(now, tz), tz)
+                ),
             )
-        return Inserted(saved, False)
+            for uid, tz in zones.items()
+        ],
+    )
+    return [
+        FutureRecipeItem(
+            str(r["id"]),
+            str(r["meal_id"]),
+            str(r["user_id"]),
+            str(r["recipe_id"]),
+            None if r["recipe_version"] is None else str(r["recipe_version"]),
+            float(r["portions"]),
+            {k: _num(r.get(k)) for k in NUTRIENTS},
+        )
+        for r in await repository.recipe_items_of_meals(tx, meal_ids, recipe_ids)
+    ]
+
+
+def figures_differ(
+    old: Mapping[str, float | None], new: Mapping[str, float | None]
+) -> bool:
+    """Whether any nutrient of the recomputed item differs from the stored one."""
+    for key in NUTRIENTS:
+        a, b = old.get(key), new.get(key)
+        if a is None or b is None:
+            if a is not b:
+                return True
+        elif abs(a - b) > 1e-9:
+            return True
+    return False
+
+
+async def restate_recipe_item(
+    tx: Tx, item: FutureRecipeItem, figures: Mapping[str, float | None]
+) -> bool:
+    """Give a stored recipe item its recomputed figures and move its meal's totals
+    by that change only, so the meal's other items and a hand edit of it
+    stay. A calorie total moves by the rounded new item minus the rounded old one,
+    so it stays within 1 of a fresh sum per recipe item and never drifts further.
+    A figure the item no longer knows is the exception: null means unknown, never
+    zero, so that total is what the meal's items now sum to (``sum_item_nutrients``:
+    null when none of them knows it), as a fresh log writes it. False when nothing
+    differed."""
+    if not figures_differ(item.figures, figures):
+        return False
+    meal = await repository.by_id(tx, item.owner_id, item.meal_id)
+    if meal is None:  # pragma: no cover - the meal is locked
+        return False
+    await repository.update_item_figures(
+        tx,
+        item.item_id,
+        item.owner_id,
+        {k: figures.get(k) for k in NUTRIENTS},
+    )
+    patch: dict[str, Any] = {}
+    sums: dict[str, float | None] | None = None
+    for key in NUTRIENTS:
+        old, new = item.figures.get(key), figures.get(key)
+        if old == new or (
+            old is not None and new is not None and abs(old - new) < 1e-9
+        ):
+            continue
+        total = _num(meal.get(key))
+        if new is None:
+            if sums is None:
+                sums = sum_item_nutrients(
+                    {k: _num(row.get(k)) for k in NUTRIENTS}
+                    for row in await repository.items_of(
+                        tx, item.owner_id, [item.meal_id]
+                    )
+                )
+            known = sums[key]
+            if key == "calories":
+                stored = _stored_integer(known)
+                patch[key] = None if stored is None else max(0, int(stored))
+            else:
+                patch[key] = known
+        elif key == "calories":
+            moved = (_stored_integer(new) or 0) - (_stored_integer(old) or 0)
+            stored = _stored_integer((total or 0) + moved)
+            patch[key] = None if stored is None else max(0, int(stored))
+        else:
+            moved = new - (old or 0.0)
+            patch[key] = max(0.0, r1((total or 0.0) + moved))
+    if patch:
+        await repository.update(tx, item.owner_id, item.meal_id, patch)
+    return True
+
+
+@dataclass(frozen=True, slots=True)
+class InsertedRange:
+    """The meals of one range write, oldest day first; ``deduplicated`` when the
+    first day's key had already written them (a retry), then the stored batch."""
+
+    meals: list[Row]
+    deduplicated: bool
+
+
+async def _stored_batch(tx: Tx, user_id: str, first_key: str) -> InsertedRange:
+    """The meals a range's first-day key already wrote: its whole batch."""
+    first = await repository.by_key(tx, user_id, first_key, "resolve idempotent meal")
+    if first is None:  # pragma: no cover - the key was just seen
+        raise LookupError("resolve idempotent meal: the meal is gone")
+    batch_id = first.get("log_batch_id")
+    meals = (
+        await repository.batch_meals(tx, user_id, str(batch_id))
+        if batch_id is not None
+        else [first]
+    )
+    return InsertedRange(await repository.attach_items(tx, user_id, meals), True)
+
+
+async def insert_meal_range(
+    actor: Actor,
+    user_id: str,
+    write: MealWrite,
+    days: Sequence[profile.RangeDay],
+    through: str,
+) -> InsertedRange:
+    """One meal per day of ``days`` (two or more), each a copy of ``write`` at the
+    day's own time, all in one transaction under a new ``log_batch_id``: every day
+    or none. A copy's key is ``<idempotency_key>:<day>``, or with no key the
+    content key carrying ``through``; when the first day's key already wrote a meal,
+    nothing is written and that meal's batch is answered. A caller's key that
+    already wrote a later day only is a different request, refused. With no key
+    sent, any other overlap with an earlier identical range is no replay: the days
+    whose plain key is taken get a key salted with the new batch id, so the whole
+    range is written as fresh meals (identical meals are allowed)."""
+    meal = replace(write, calories=_stored_integer(write.calories))
+    keys = [
+        f"{write.idempotency_key}:{d.day}"
+        if write.idempotency_key is not None
+        else meal_idempotency_key(
+            user_id, meal, d.logged_at, through, first_day=days[0].day
+        )
+        for d in days
+    ]
+    batch_id = new_id()
+    async with run(actor) as tx:
+        found = await repository.existing_keys(tx, user_id, keys)
+        if keys[0] in found:
+            return await _stored_batch(tx, user_id, keys[0])
+        if found and write.idempotency_key is not None:
+            raise ApiError(
+                Code.conflict,
+                "That idempotency_key already wrote some of these days. Use a new "
+                "key for a different range.",
+            )
+        if found:
+            keys = [
+                meal_idempotency_key(
+                    user_id, meal, d.logged_at, through, batch_id, days[0].day
+                )
+                if key in found
+                else key
+                for d, key in zip(days, keys, strict=True)
+            ]
+        written: list[Row] = []
+        for index, (day, key) in enumerate(zip(days, keys, strict=True)):
+            done = await _write_meal(
+                tx,
+                user_id,
+                write,
+                meal,
+                day.logged_at,
+                key,
+                batch_id,
+                look_first=False,
+            )
+            if done.deduplicated:
+                if index == 0:
+                    return await _stored_batch(tx, user_id, key)
+                raise ApiError(
+                    Code.conflict, "A meal of this range was written by another call."
+                )
+            written.append(done.meal)
+        return InsertedRange(written, False)
 
 
 _UNSET: Any = object()
@@ -1086,11 +1593,15 @@ async def update_meal(
 @dataclass(frozen=True, slots=True)
 class Logged:
     """A meal written by ``log_meal`` or ``edit_meal``; ``notes`` are what the
-    caller is told about the figures (each starts with a blank line)."""
+    caller is told about the figures (each starts with a blank line). ``meal`` is
+    the earliest day's; ``meal_ids`` are every meal written, in date order, and
+    ``log_batch_id`` the batch of a range of two days or more."""
 
     meal: Row
     deduplicated: bool
     notes: list[str]
+    meal_ids: tuple[str, ...] = ()
+    log_batch_id: str | None = None
 
 
 def _item_notes(fields: Mapping[str, Any], computed: ItemsWrite) -> list[str]:
@@ -1110,35 +1621,124 @@ async def log_meal(
     household_id_of: Callable[[], Awaitable[str]],
     on_similar: Literal["ask", "create"] = "ask",
     base_recipe: bool = False,
+    *,
+    through: str | None = None,
 ) -> Logged:
     """Log a meal: free text as given, or built from ``items`` (foods and recipe
     portions), whose snapshot totals replace any figures in ``write``. The one
     write path behind ``log_meal``, the web's log sheet and the kitchen and recipe
     domains. ``foods.SimilarFoodsError`` when ``on_similar`` is ``ask`` and a named
     item is close to a catalog food. ``base_recipe`` logs a recipe item from the
-    household's base recipe rather than ``user_id``'s own version."""
+    household's base recipe rather than ``user_id``'s own version. ``through`` (a
+    ``YYYY-MM-DD`` day) writes one copy per day from the meal's day through it, in
+    one transaction under one ``log_batch_id``; a ``through`` equal to the day is
+    the plain one-day write."""
+    days = await _range_of(actor, user_id, write, through)
     notes: list[str] = []
-    if items:
-        computed = await meal_write_from_items(
+    household_id = await household_id_of() if items else ""
+    # The catalog commits before the recipe's share is taken; only the snapshot and
+    # the insert share one transaction.
+    resolved = (
+        await resolve_meal_items(actor, household_id, items, on_similar)
+        if items
+        else None
+    )
+    async with one_transaction_if_recipe(actor, specs_have_recipe(items)):
+        if resolved is not None:
+            computed = await snapshot_meal_items(
+                actor, household_id, resolved, None if base_recipe else user_id
+            )
+            notes = _item_notes({k: getattr(write, k) for k in NUTRIENTS}, computed)
+            write = MealWrite(
+                description=write.description or computed.description,
+                meal_type=write.meal_type,
+                notes=write.notes,
+                idempotency_key=write.idempotency_key,
+                logged_at=write.logged_at,
+                **computed.totals,
+                items=computed.items,
+                item_digest=computed.item_digest,
+            )
+        return await _write_logged(actor, user_id, write, days, through, notes)
+
+
+async def log_computed(
+    actor: Actor, user_id: str, write: MealWrite, through: str | None
+) -> Logged:
+    """A meal whose figures are already worked out (a recipe portion), written as
+    ``log_meal`` writes one: a single day, or a range with ``through``."""
+    days = await _range_of(actor, user_id, write, through)
+    return await _write_logged(actor, user_id, write, days, through, [])
+
+
+async def _write_logged(
+    actor: Actor,
+    user_id: str,
+    write: MealWrite,
+    days: list[profile.RangeDay] | None,
+    through: str | None,
+    notes: list[str],
+) -> Logged:
+    if days is not None and through is not None:
+        done = await insert_meal_range(
             actor,
-            await household_id_of(),
-            items,
-            on_similar,
-            None if base_recipe else user_id,
+            user_id,
+            replace(write, logged_at=days[0].logged_at),
+            days,
+            js_trim(through),
         )
-        notes = _item_notes({k: getattr(write, k) for k in NUTRIENTS}, computed)
-        write = MealWrite(
-            description=write.description or computed.description,
-            meal_type=write.meal_type,
-            notes=write.notes,
-            idempotency_key=write.idempotency_key,
-            logged_at=write.logged_at,
-            **computed.totals,
-            items=computed.items,
-            item_digest=computed.item_digest,
+        first = done.meals[0]
+        return Logged(
+            first,
+            done.deduplicated,
+            notes,
+            tuple(str(m["id"]) for m in done.meals),
+            None if first.get("log_batch_id") is None else str(first["log_batch_id"]),
         )
     inserted = await insert_meal(actor, user_id, write)
-    return Logged(inserted.meal, inserted.deduplicated, notes)
+    return Logged(
+        inserted.meal,
+        inserted.deduplicated,
+        notes,
+        (str(inserted.meal["id"]),),
+        None,
+    )
+
+
+def range_note(logged: Logged) -> str:
+    """What a range write adds to the tool's text: how many meals it wrote (or
+    found, on a retry), their ids in date order and the batch they share. Nothing
+    for a one-day meal."""
+    if len(logged.meal_ids) < 2:
+        return ""
+    tags = "".join(foods.id_tag(i) for i in logged.meal_ids)
+    return (
+        f"\n\n{'Found' if logged.deduplicated else 'Logged'} "
+        f"{len(logged.meal_ids)} meals in one range (log_batch_id "
+        f"{logged.log_batch_id}); the meal above is the first day's. All the "
+        f"meals, in date order:{tags}. To remove a range, delete_meal with "
+        'scope "following" on its first day.'
+    )
+
+
+async def _range_of(
+    actor: Actor, user_id: str, write: MealWrite, through: str | None
+) -> list[profile.RangeDay] | None:
+    """The days a write with ``through`` covers (None without one, and for a
+    ``through`` equal to the day: a plain one-day meal), refused when ``through``
+    is not a usable day. Read before anything is written."""
+    if through is None:
+        return None
+    tz = await viewer_timezone(actor, user_id)
+    now = clock.now()
+    first = write.logged_at if write.logged_at is not None else profile.js_iso(now)
+    days = profile.range_days(
+        profile.to_ms(profile.parse_instant(first)),
+        through,
+        tz,
+        profile.date_in_tz(now, tz),
+    )
+    return days if len(days) > 1 else None
 
 
 async def edit_meal(
@@ -1153,37 +1753,92 @@ async def edit_meal(
     are rebuilt from them (``update_meal``'s path)."""
     patch = dict(given)
     notes: list[str] = []
-    if items:
-        computed = await meal_write_from_items(
-            actor, await household_id_of(), items, None, user_id
-        )
-        notes = _item_notes(given, computed)
-        patch = {
-            **patch,
-            "description": given["description"]
-            if given.get("description") is not None
-            else computed.description,
-            **computed.totals,
-            "items": computed.items,
-            "item_digest": computed.item_digest,
-        }
-    meal = await update_meal(actor, user_id, meal_id, MealPatch(**patch))
-    return Logged(meal, False, notes)
+    household_id = await household_id_of() if items else ""
+    resolved = await resolve_meal_items(actor, household_id, items) if items else None
+    async with one_transaction_if_recipe(actor, specs_have_recipe(items)):
+        if resolved is not None:
+            computed = await snapshot_meal_items(actor, household_id, resolved, user_id)
+            notes = _item_notes(given, computed)
+            patch = {
+                **patch,
+                "description": given["description"]
+                if given.get("description") is not None
+                else computed.description,
+                **computed.totals,
+                "items": computed.items,
+                "item_digest": computed.item_digest,
+            }
+        meal = await update_meal(actor, user_id, meal_id, MealPatch(**patch))
+    return Logged(meal, False, notes, (str(meal["id"]),), None)
 
 
 async def get_meal(actor: Actor, user_id: str, meal_id: str) -> Row | None:
-    """``getMealById``: the meal with its items, or None."""
+    """``getMealById``: the meal with its items and ``later_in_batch``, or None."""
+    tz = await profile.user_timezone(actor, user_id)
     async with run(actor) as tx:
         meal = await repository.by_id(tx, user_id, meal_id)
+        if meal is None:
+            return None
+        (marked,) = await mark_batches(tx, user_id, [meal], tz)
+        return (await repository.attach_items(tx, user_id, [marked]))[0]
+
+
+type DeleteScope = Literal["one", "following"]
+
+
+async def _meals_to_delete(
+    tx: Tx, tz: str, user_id: str, meal_id: str, scope: DeleteScope
+) -> list[Row]:
+    """The person's meals a delete of ``meal_id`` takes, oldest first, **locked**
+    ``for update`` (the lock comes first, before anything is recorded or deleted):
+    that meal; and for ``following`` of a meal in a batch, every meal of the same
+    batch and person on or after that meal's local day, edited ones included. An id
+    that is no uuid, or no meal of the person's, takes nothing."""
+    if not is_pg_uuid(meal_id):
+        return []
+    meal = await repository.by_id(tx, user_id, meal_id)
     if meal is None:
-        return None
-    async with run(actor) as tx:
-        return (await repository.attach_items(tx, user_id, [meal]))[0]
+        return []
+    batch_id = meal.get("log_batch_id")
+    if scope == "one" or batch_id is None:
+        locked = await repository.lock_one(tx, user_id, meal_id)
+        return [] if locked is None else [locked]
+    # One ordered statement locks the whole batch, so two concurrent deletes of
+    # one batch take its rows in the same order and cannot deadlock.
+    batch = await repository.lock_batch(tx, user_id, str(batch_id))
+    tapped = next((m for m in batch if str(m["id"]) == meal_id), None)
+    if tapped is None:
+        return []
+    day = profile.date_in_tz(profile.parse_instant(tapped["logged_at"]), tz)
+    since = profile.zoned_day_start_utc(day, tz)
+    found = [
+        m
+        for m in batch
+        if profile.to_ms(profile.parse_instant(m["logged_at"])) >= since
+    ]
+    # Locked in id order; answered in date order.
+    found.sort(
+        key=lambda m: (
+            profile.to_ms(profile.parse_instant(m["logged_at"])),
+            str(m["id"]),
+        )
+    )
+    return found
 
 
-async def delete_meal(actor: Actor, user_id: str, meal_id: str) -> bool:
+async def delete_meal_scoped(
+    actor: Actor, user_id: str, meal_id: str, scope: DeleteScope = "one"
+) -> list[str]:
+    """Delete one of the person's meals, or with ``following`` the meal and the
+    later days of its batch, in one transaction that locks them first. The ids
+    deleted in date order; none when the meal is not the person's. (The web's
+    delete: no undo, as web deletes work.)"""
+    tz = await viewer_timezone(actor, user_id)
     async with run(actor) as tx:
-        return await repository.delete(tx, user_id, meal_id)
+        found = await _meals_to_delete(tx, tz, user_id, meal_id, scope)
+        ids = [str(m["id"]) for m in found]
+        await repository.delete_ids(tx, user_id, ids)
+    return ids
 
 
 def _window(start: str, end: str, tz: str) -> tuple[str, str]:
@@ -1192,14 +1847,41 @@ def _window(start: str, end: str, tz: str) -> tuple[str, str]:
     return lower, upper
 
 
+async def mark_batches(tx: Tx, user_id: str, meals: list[Row], tz: str) -> list[Row]:
+    """Each meal with ``later_in_batch``: how many other meals of the person's in
+    its ``log_batch_id`` a ``following`` delete takes with it, that is those on or
+    after the meal's local day (0 for a meal with no batch). The web shows "Delete
+    this and later" only above 0, and counts its confirm from it."""
+    for meal in meals:
+        meal["later_in_batch"] = 0
+    batches = sorted({str(m["log_batch_id"]) for m in meals if m.get("log_batch_id")})
+    if not batches:
+        return meals
+    days: dict[str, list[str]] = {}
+    for row in await repository.batch_times(tx, user_id, batches):
+        days.setdefault(str(row["log_batch_id"]), []).append(
+            ins.date_in_tz(row["logged_at"], tz)
+        )
+    for meal in meals:
+        if meal.get("log_batch_id"):
+            mine = ins.date_in_tz(meal["logged_at"], tz)
+            on_or_after = sum(
+                1 for day in days[str(meal["log_batch_id"])] if day >= mine
+            )
+            meal["later_in_batch"] = max(on_or_after - 1, 0)
+    return meals
+
+
 async def meals_between(
     actor: Actor, user_id: str, start: str, end: str, tz: str, *, items: bool = True
 ) -> list[Row]:
     """``getMealsInRange``: the meals from the start of local day ``start`` to the
-    end of ``end``, oldest first, with their items."""
+    end of ``end``, oldest first, with their items and ``later_in_batch``."""
     lower, upper = _window(start, end, tz)
     async with run(actor) as tx:
-        meals = await repository.in_window(tx, user_id, lower, upper)
+        meals = await mark_batches(
+            tx, user_id, await repository.in_window(tx, user_id, lower, upper), tz
+        )
     if not items:
         return meals
     async with run(actor) as tx:
@@ -1243,20 +1925,28 @@ def tokenize_query(query: str) -> list[str]:
 
 
 async def search_meals(
-    actor: Actor, user_id: str, queries: Sequence[str], limit: int, since_iso: str
+    actor: Actor,
+    user_id: str,
+    queries: Sequence[str],
+    limit: int,
+    since_iso: str,
+    tz: str,
 ) -> list[Row]:
     """``searchMeals``: meals whose description or notes hold every word of one of
-    the queries, newest first."""
+    the queries, newest first. Only past meals: a meal pre-logged after the
+    person's today is not history yet (D10), so the search ends with today."""
     tokenized = [t for t in (tokenize_query(q) for q in queries) if t]
     if not tokenized:
         return []
+    today = profile.date_in_tz(clock.now(), tz)
+    before_iso = _window(today, today, tz)[1]
     merged: list[Row] = []
     seen: set[str] = set()
     async with run(actor) as tx:
         for tokens in tokenized:
             for column in ("description", "notes"):
                 for meal in await repository.search(
-                    tx, user_id, tokens, column, limit, since_iso
+                    tx, user_id, tokens, column, limit, since_iso, before_iso
                 ):
                     if meal["id"] not in seen:
                         seen.add(meal["id"])
@@ -1427,7 +2117,6 @@ MAX_CAFFEINE_MG = 5_000
 _MAX_DESCRIPTION_CHARS = 2_000
 _MAX_NOTES_CHARS = 4_000
 _MAX_PAST_MS = 20 * 365.25 * 24 * 3600 * 1000
-_MAX_FUTURE_MS = 48 * 3600 * 1000
 _KCAL_TOLERANCE_FRACTION = 0.005
 _MEAL_TYPES = ("breakfast", "lunch", "dinner", "snack")
 _BLANK_TOKENS = frozenset({"", "-", "--", "n/a", "na", "null", "none"})
@@ -1530,7 +2219,8 @@ def resolve_logged_at(
     raw: str | None, tz: str, now_ms: float
 ) -> _Timestamp | dict[str, Any]:
     """``resolveLoggedAt``: an import row's ``logged_at`` placed in ``tz``, within
-    20 years back and 48 hours ahead; else the row's error."""
+    20 years back and the last day a meal may be logged on (a year ahead, the same
+    rule as a manual write); else the row's error."""
     parsed = profile.parse_logged_at(raw, tz)
     if isinstance(parsed, str):
         if parsed == "missing":
@@ -1551,10 +2241,10 @@ def resolve_logged_at(
             "more than 20 years in the past",
             "Check for a two-digit or mis-parsed year.",
         )
-    if t > now_ms + _MAX_FUTURE_MS:
+    if profile.beyond_future_meal_limit(parsed, tz, now_ms):
         return _bad_timestamp(
             js_trim(raw),
-            "more than 48 hours in the future",
+            "more than 365 days in the future",
             "Check for a day/month swap or a mis-parsed year.",
         )
     return _Timestamp(
@@ -2370,7 +3060,7 @@ async def search_text(
 ) -> str:
     tz = await profile.user_timezone(actor, user_id)
     since = profile.js_iso(clock.now_ms() - days * 24 * 60 * 60 * 1000)
-    meals = await search_meals(actor, user_id, queries, limit, since)
+    meals = await search_meals(actor, user_id, queries, limit, since, tz)
     if not meals:
         label = " / ".join(f'"{q}"' for q in queries)
         return (
@@ -2446,15 +3136,53 @@ async def meal_progress(
     return Progress(section, structured)
 
 
+def _empty_range_summary(
+    start: str,
+    end: str,
+    days_in_range: float,
+    display: Display,
+    goals_payload: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """The summary card's data for a range with nothing in it."""
+    alcohol = display.alcohol
+    return {
+        "start_date": start,
+        "end_date": end,
+        "logged_days": 0,
+        "days_in_range": days_in_range,
+        "drink_unit": alcohol,
+        "hidden_nutrients": list(display.hidden_nutrients),
+        "goals": goals_payload,
+        "averages": totals_payload_of(empty_totals(), alcohol, False),
+        "recorded_days": {
+            "fiber_g": 0,
+            "sugar_g": 0,
+            "alcohol_g": 0 if alcohol else None,
+            "caffeine_mg": 0,
+        },
+        "days": [],
+        "meals": [],
+    }
+
+
 async def summary_result(
     actor: Actor, user_id: str, start: str, end: str, display: Display
 ) -> ToolResult:
     """``get_nutrition_summary``: per-day progress over the range, its averages, and
     the summary card's data."""
     alcohol = display.alcohol
+    tz = await profile.user_timezone(actor, user_id)
+    today = profile.today_in_tz(tz)
+    if ins.is_calendar_date(start) and start > today:
+        span = start if start == end else f"{start} to {end}"
+        return _text(
+            f"Nothing to summarise: {span} is after today ({today}), so those days "
+            f"haven't happened yet. A summary covers days up to today, {today}.",
+            _empty_range_summary(start, end, 0, display, None),
+        )
+    end = clamp_to_today(end, today)
     diff = _date_diff(start, end)
     days_in_range: float = max(1, diff + 1) if not math.isnan(diff) else math.nan
-    tz = await profile.user_timezone(actor, user_id)
     meals = await meals_between(actor, user_id, start, end, tz)
     water_entries = await _water_between(actor, user_id, start, end, tz)
     _, for_date = await goals.goals_for_range(actor, user_id, start, end)
@@ -2462,24 +3190,7 @@ async def summary_result(
     if not meals and not water_entries:
         return _text(
             f"No meals or water logged between {start} and {end}.",
-            {
-                "start_date": start,
-                "end_date": end,
-                "logged_days": 0,
-                "days_in_range": days_in_range,
-                "drink_unit": alcohol,
-                "hidden_nutrients": list(display.hidden_nutrients),
-                "goals": goals_payload,
-                "averages": totals_payload_of(empty_totals(), alcohol, False),
-                "recorded_days": {
-                    "fiber_g": 0,
-                    "sugar_g": 0,
-                    "alcohol_g": 0 if alcohol else None,
-                    "caffeine_mg": 0,
-                },
-                "days": [],
-                "meals": [],
-            },
+            _empty_range_summary(start, end, days_in_range, display, goals_payload),
         )
     by_date = _by_date(meals, tz)
     water_by_date: dict[str, int] = {}
@@ -2560,6 +3271,13 @@ async def summary_result(
     )
 
 
+def clamp_to_today(end: str, today: str) -> str:
+    """A history read ends today at the latest: a pre-logged meal may sit ahead, but
+    a trend, a pattern or a summary never averages over days that have not
+    happened. A text that is not a calendar date is left for the reader to refuse."""
+    return today if ins.is_calendar_date(end) and end > today else end
+
+
 def shift_local_date(date: str, days: int) -> str:
     """``shiftLocalDate``: ``YYYY-MM-DD`` moved by whole days ("Invalid date string"
     for fewer than three parts, Bun's ``RangeError: Invalid Date`` for a date that
@@ -2589,7 +3307,8 @@ async def trends_result(
 ) -> ToolResult:
     alcohol = display.alcohol
     tz = profile.timezone_of(await profile.get_profile(actor, user_id)) or "UTC"
-    end = end_date if end_date is not None else profile.today_in_tz(tz)
+    today = profile.today_in_tz(tz)
+    end = clamp_to_today(end_date, today) if end_date is not None else today
     window = days if days is not None else 30
     series = max(window, 30)
     start = shift_local_date(end, -(series - 1))
@@ -2628,7 +3347,8 @@ async def patterns_text(
     actor: Actor, user_id: str, days: int | None, end_date: str | None
 ) -> str:
     tz = await profile.user_timezone(actor, user_id)
-    end = end_date if end_date is not None else profile.today_in_tz(tz)
+    today = profile.today_in_tz(tz)
+    end = clamp_to_today(end_date, today) if end_date is not None else today
     window = days if days is not None else 30
     start = shift_local_date(end, -(window - 1))
     meals = await meals_between(actor, user_id, start, end, tz)
@@ -2851,35 +3571,55 @@ async def goal_progress_result(
 
 
 async def delete_meal_as_agent(
-    caller: ToolCaller, user_id: str, meal_id: str
+    caller: ToolCaller, user_id: str, meal_id: str, scope: DeleteScope = "one"
 ) -> ToolResult | str:
     """``delete_meal``: refused when the household's or the person's switch is off;
-    undoable for 24 hours (the meal and its items) when it deletes one."""
+    undoable for 24 hours (the meal or meals and their items). The guard's order:
+    the meals are locked first, then recorded for undo, then deleted, in one
+    transaction. ``following`` takes the later days of the meal's batch too."""
+    tz = await viewer_timezone(caller.actor, user_id)
 
     async def write(
         rec: SnapshotRecorder, _household_id: str, _notify: Notify
-    ) -> DestructiveWrite[bool]:
-        meal = await get_meal(caller.actor, user_id, meal_id)
-        report = await rec.capture_cascade("meals", [{"id": meal_id}])
-        deleted = await delete_meal(caller.actor, user_id, meal_id)
-        name = (
-            f'"{meal["description"]}"' if meal and meal.get("description") else meal_id
-        )
+    ) -> DestructiveWrite[list[Row]]:
+        found = await _meals_to_delete(rec.tx, tz, user_id, meal_id, scope)
+        ids = [str(m["id"]) for m in found]
+        report = await rec.capture_cascade("meals", [{"id": i} for i in ids])
+        await repository.delete_ids(rec.tx, user_id, ids)
+        if len(found) == 1:
+            first = found[0]
+            name = f'"{first["description"]}"' if first.get("description") else meal_id
+            summary = f"Deleted meal {name}"
+        elif found:
+            first = found[0]
+            summary = (
+                f'Deleted {len(found)} meals "{first["description"]}" from '
+                f"{profile.date_in_tz(profile.parse_instant(first['logged_at']), tz)}"
+            )
+        else:
+            summary = f"Deleted meal {meal_id}"
         return DestructiveWrite(
-            value=deleted,
-            summary=f"Deleted meal {name}{uncaptured_note(report.uncaptured)}",
-            changed=deleted,
+            value=found,
+            summary=f"{summary}{uncaptured_note(report.uncaptured)}",
+            changed=bool(found),
         )
 
     done = await run_destructive(caller, "delete_meal", write, target=user_id)
     if isinstance(done, Refused):
         return done.result
-    text = (
-        f"Meal {meal_id} deleted."
-        if done.value
-        else f"No meal found with id {meal_id}."
-    )
-    return with_undo(text, done.undo)
+    ids = [str(m["id"]) for m in done.value]
+    if scope == "one":
+        text = (
+            f"Meal {meal_id} deleted." if ids else f"No meal found with id {meal_id}."
+        )
+        return with_undo(text, done.undo)
+    if not ids:
+        return f"No meal found with id {meal_id}."
+    tags = "".join(foods.id_tag(i) for i in ids)
+    return text_result(
+        with_undo(f"Deleted {_meals_word(len(ids))}.{tags}", done.undo),
+        {"deleted": len(ids), "meal_ids": ids},
+    )  # type: ignore[return-value]
 
 
 # ---------------------------------------------------------------------------
@@ -3637,9 +4377,9 @@ async def meal_times_between(
 
 # ---- relog and the edit sheet
 #
-# The Today page's meal writes: Again and copy yesterday (``relogMeal``,
-# ``relogSlotMeals`` of ``domain/meals.ts`` with ``web/routes/log-relog.ts``) and the
-# edit sheet (``domain/today-edit.ts`` with ``web/routes/today-meals.ts``).
+# The Today page's meal writes: Again (``relogMeal`` of ``domain/meals.ts`` with
+# ``web/routes/log-relog.ts``) and the edit sheet (``domain/today-edit.ts`` with
+# ``web/routes/today-meals.ts``).
 #
 # A re-log re-snapshots each food line from the catalog as it is now; a line whose
 # food was archived or deleted, or whose recipe is gone, keeps the figures it was
@@ -3648,7 +4388,16 @@ async def meal_times_between(
 
 
 MEAL_TYPES = ("breakfast", "lunch", "dinner", "snack")
-_FIELDS = ("food_id", "recipe_id", "label", "amount", "unit", "grams", "portions")
+_FIELDS = (
+    "food_id",
+    "recipe_id",
+    "label",
+    "amount",
+    "unit",
+    "grams",
+    "portions",
+    "recipe_version",
+)
 
 
 def _unit_or_g(unit: Any) -> str:
@@ -3666,7 +4415,7 @@ async def viewer_timezone(actor: Actor, user_id: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Re-logging (``relogMeal``, ``relogSlotMeals``)
+# Re-logging (``relogMeal``)
 
 
 def _relog_meal_type(raw: Any) -> str:
@@ -3721,15 +4470,27 @@ class Relogged:
     item_digest: str | None
 
 
+def item_version_owner(item: Mapping[str, Any], owner_id: str | None) -> str | None:
+    """Whose recipe version a stored recipe line is recomputed at: none (the base)
+    when it was logged on the base or no owner is known, else the owner's own."""
+    if item.get("recipe_version") == "base" or not owner_id:
+        return None
+    return owner_id
+
+
 async def _relive(
     actor: Actor,
     household_id: str,
     items: Sequence[Mapping[str, Any]],
+    owner_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Each stored line as it would be logged now, or as it was logged when its
-    food or recipe is gone (``itemCanRelive``)."""
+    food or recipe is gone (``itemCanRelive``). A recipe line keeps the version it
+    was logged at: ``base`` stays on the base, the person's own (null) is ``owner_id``'s
+    current version."""
     food_ids = [i["food_id"] for i in items if i.get("food_id")]
     async with run(actor) as tx:
+        await take_recipe_shares(tx, household_id, (i.get("recipe_id") for i in items))
         effective = await foods.effective_foods_by_ids(
             foods.store_of(tx), household_id, food_ids
         )
@@ -3738,12 +4499,19 @@ async def _relive(
             spec = _spec_from_stored(item)
             if spec.recipe_id:
                 portions = parse_positive(spec.portions, "portion count")
+                version_of = item_version_owner(item, owner_id)
                 source = await recipe_portion(
-                    tx, household_id, spec.recipe_id, portions or 1.0, None
+                    tx, household_id, spec.recipe_id, portions or 1.0, version_of
                 )
                 if source is not None:
                     out.append(
-                        snapshot_recipe_item(spec, source, portions or 1.0, index)
+                        snapshot_recipe_item(
+                            spec,
+                            source,
+                            portions or 1.0,
+                            index,
+                            base=version_of is None,
+                        )
                     )
                     continue
             elif spec.food_id:
@@ -3756,7 +4524,10 @@ async def _relive(
 
 
 async def relog_meal(
-    actor: Actor, household_id: str, meal: Mapping[str, Any]
+    actor: Actor,
+    household_id: str,
+    meal: Mapping[str, Any],
+    owner_id: str | None = None,
 ) -> Relogged:
     """``relogMeal``: a new write from a prior log (free text copies its totals)."""
     items: list[Mapping[str, Any]] = list(meal.get("items") or [])
@@ -3770,7 +4541,7 @@ async def relog_meal(
             None,
             None,
         )
-    merged = await _relive(actor, household_id, items)
+    merged = await _relive(actor, household_id, items, owner_id)
     return Relogged(
         _relog_meal_type(meal.get("meal_type")),
         description_from_items(merged),
@@ -3782,48 +4553,6 @@ async def relog_meal(
         ],
         item_list_digest([_spec_from_stored(i) for i in items]),
     )
-
-
-async def relog_slot(
-    actor: Actor, household_id: str, meals: Sequence[Mapping[str, Any]], slot: str
-) -> Relogged | None:
-    """``relogSlotMeals``: every log of a slot merged into one new log. A free-text
-    log beside item logs becomes a label-only line that keeps its totals."""
-    if not meals:
-        return None
-    flat: list[Mapping[str, Any]] = [
-        i for m in meals for i in cast(list[Mapping[str, Any]], m.get("items") or [])
-    ]
-    if not flat:
-        totals = sum_item_nutrients(_nutrients_of(m) for m in meals)
-        return Relogged(
-            slot,
-            " + ".join(str(m["description"]) for m in meals),
-            None,
-            totals,
-            None,
-            None,
-        )
-    text_items = [
-        {
-            "food_id": None,
-            "recipe_id": None,
-            "label": m["description"],
-            "amount": None,
-            "unit": None,
-            "grams": None,
-            "portions": None,
-            **_nutrients_of(m),
-        }
-        for m in meals
-        if not (m.get("items") or [])
-    ]
-    out = await relog_meal(
-        actor,
-        household_id,
-        {"meal_type": slot, "description": "", "items": [*flat, *text_items]},
-    )
-    return replace(out, meal_type=slot)
 
 
 def _write_of(
@@ -3871,36 +4600,19 @@ async def log_again(
     if day == today:
         logged_at = profile.js_iso(now)
     else:
-        iso, _ = await profile.resolve_write_timestamp(actor, user_id, day)
+        iso, _ = await profile.resolve_write_timestamp(
+            actor, user_id, day, allow_future=True
+        )
         if iso is None:  # pragma: no cover - a day always resolves
             raise MealItemsError("Could not resolve when to log this meal.")
         logged_at = iso
     key = _SUBMIT_KEY_DROP.sub("", js_trim(submit_key or ""))[:64]
-    out = await relog_meal(actor, household_id, meal)
-    write = _write_of(
-        out, logged_at, [meal], f"again:{meal['id']}:{key}" if key else None
-    )
-    return await insert_meal(actor, user_id, write)
-
-
-async def copy_yesterday(
-    actor: Actor, user_id: str, household_id: str, slot: str
-) -> Inserted | None:
-    """Copy yesterday (``/log/copy-yesterday``): yesterday's ``slot`` in the
-    person's zone, merged into one meal now. None when the slot was empty."""
-    tz = await viewer_timezone(actor, user_id)
-    now = clock.now()
-    today = profile.date_in_tz(now, tz)
-    yesterday = shift_local_date(today, -1)
-    day = await meals_between(actor, user_id, yesterday, yesterday, tz)
-    in_slot = [m for m in day if _relog_meal_type(m.get("meal_type")) == slot]
-    out = await relog_slot(actor, household_id, in_slot, slot)
-    if out is None:
-        return None
-    write = _write_of(
-        out, profile.js_iso(now), in_slot, f"copy:{user_id}:{today}:{slot}"
-    )
-    return await insert_meal(actor, user_id, write)
+    async with one_transaction_if_recipe(actor, stored_has_recipe(meal.get("items"))):
+        out = await relog_meal(actor, household_id, meal, user_id)
+        write = _write_of(
+            out, logged_at, [meal], f"again:{meal['id']}:{key}" if key else None
+        )
+        return await insert_meal(actor, user_id, write)
 
 
 # ---------------------------------------------------------------------------
@@ -4180,13 +4892,25 @@ async def _patch_from_amounts(
     amounts: Mapping[str, float],
     stored_description: str | None,
     logging_specs: Sequence[MealItemSpec] | None,
+    owner_id: str | None = None,
 ) -> dict[str, Any]:
     """``mealEditPatchFromItemAmounts``: rebuild only the lines whose amount
-    changed; untouched lines stay as logged."""
+    changed; untouched lines stay as logged. A recipe line keeps the version it was
+    logged at (``item_version_owner``)."""
     before = description_from_items(items)
     keep_description = stored_description is not None and stored_description != before
     writes: list[dict[str, Any]] = []
     digest_specs: list[MealItemSpec] = []
+    async with run(actor) as tx:
+        await take_recipe_shares(
+            tx,
+            household_id,
+            (
+                i.get("recipe_id")
+                for i in items
+                if amounts[i["id"]] != edit_item_quantity(i)
+            ),
+        )
     for index, item in enumerate(items):
         amount = amounts[item["id"]]
         prior = edit_item_quantity(item)
@@ -4205,7 +4929,12 @@ async def _patch_from_amounts(
                 else _spec_for_changed(item, amount),
                 item,
             )
-            computed = await meal_write_from_items(actor, household_id, [spec])
+            computed = await meal_write_from_items(
+                actor,
+                household_id,
+                [spec],
+                for_user_id=item_version_owner(item, owner_id),
+            )
             if not computed.items:  # pragma: no cover - one spec makes one line
                 raise MealItemsError("Could not recompute this meal item.")
             writes.append({**computed.items[0], "sort_order": item.get("sort_order")})
@@ -4258,7 +4987,6 @@ class SheetEdit:
     """The edit sheet's form, as typed (``today-meals.ts``)."""
 
     meal_type: str
-    date: str
     logged_time: str
     item_amounts: Mapping[str, str | float | None]
     servings: str | float | None
@@ -4271,13 +4999,11 @@ async def edit_from_sheet(
     meal: Row,
     form: SheetEdit,
 ) -> Row:
-    """Save the edit sheet: the slot, the time, each line's amount (only changed
-    lines are rebuilt) or a quick meal's servings. A sheet saved as it opened writes
-    nothing."""
-    day = form.date or profile.date_in_tz(
-        profile.parse_instant(meal["logged_at"]), "UTC"
-    )
+    """Save the edit sheet: the slot, the time on the meal's own local day, each
+    line's amount (only changed lines are rebuilt) or a quick meal's servings. A
+    sheet saved as it opened writes nothing. It never moves a meal to another day."""
     tz = await viewer_timezone(actor, user_id)
+    day = profile.date_in_tz(profile.parse_instant(meal["logged_at"]), tz)
     meal_type = js_trim(form.meal_type).lower()
     if meal_type not in MEAL_TYPES:
         raise MealItemsError("Choose a meal type.")
@@ -4286,8 +5012,10 @@ async def edit_from_sheet(
     )
     patch: dict[str, Any] = {"meal_type": meal_type}
     if not time_unchanged:
-        local = logged_at_from_local_time(today_date_param(day, day), form.logged_time)
-        iso, _ = await profile.resolve_write_timestamp(actor, user_id, local)
+        local = logged_at_from_local_time(day, form.logged_time)
+        iso, _ = await profile.resolve_write_timestamp(
+            actor, user_id, local, allow_future=True
+        )
         patch["logged_at"] = iso
     items: list[Mapping[str, Any]] = list(meal.get("items") or [])
     if items:
@@ -4301,11 +5029,19 @@ async def edit_from_sheet(
         digest_specs = logging if logging is not None else _specs_of_stored(items)
         unchanged = all(amounts[i["id"]] == edit_item_quantity(i) for i in items)
         if not unchanged:
-            patch.update(
-                await _patch_from_amounts(
-                    actor, household_id, items, amounts, meal["description"], logging
+            async with one_transaction_if_recipe(actor, stored_has_recipe(items)):
+                patch.update(
+                    await _patch_from_amounts(
+                        actor,
+                        household_id,
+                        items,
+                        amounts,
+                        meal["description"],
+                        logging,
+                        user_id,
+                    )
                 )
-            )
+                return await update_meal(actor, user_id, meal["id"], MealPatch(**patch))
         elif time_unchanged and meal_type == meal.get("meal_type"):
             return meal
         else:

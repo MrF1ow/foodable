@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from foodable_api.core import food_source
+from foodable_api.core import food_source, recipe_follow
 from foodable_api.core import product_score as ps
 from foodable_api.core.auth.viewer import Viewer, member_viewer
 from foodable_api.core.db import (
@@ -334,11 +334,9 @@ async def list_matches(
     household_id = _household(found)
     off_hits: list[dict[str, Any]] = []
     try:
-        # No household names, as the web's ``/api/foods/search`` passes none: the
-        # hits keep Open Food Facts' order (only the search_food tool re-ranks them).
-        off_hits = await food_source.search_foods_by_name(
-            query, [], household_id, food_source.Notice()
-        )
+        # No household names, as the web's search passes none: the copy ranks the
+        # hits, and the catalog puts the household's own foods first.
+        off_hits = await food_source.search_foods_by_name(query, [])
     except Exception:
         off_hits = []
     async with run(found.actor) as tx:
@@ -408,9 +406,10 @@ async def get_barcode_score(
     barcode: str,
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> ProductScoreOut:
-    """A barcode no household food holds asks Open Food Facts; when that lookup
-    fails (down, busy, a non-2xx answer) the answer is 502 ``lookup_failed`` with the
-    failure's words in ``detail``, which the web's barcode page shows."""
+    """A barcode no household food holds is looked up in the local copy; when that
+    lookup fails (the copy is still loading, or could not be read) the answer is 502
+    ``lookup_failed`` with the failure's words in ``detail``, which the web's barcode
+    page shows."""
     try:
         out = await service.rate_product(
             found.actor,
@@ -459,6 +458,7 @@ async def update_food(
     generic = _linked_id(given, "generic_food_id", body.generic_food_id)
     usual = _linked_id(given, "usual_product_id", body.usual_product_id)
     queue = NotifyQueue(notifier_for(found.actor, household_id, found.user_id))
+    left: str | None = None
     try:
         async with run(found.actor) as tx:
             store = FoodsStore(tx)
@@ -485,6 +485,11 @@ async def update_food(
                 return locks
 
             await service.lock_foods_until_stable(store, household_id, plan)
+            if "generic_food_id" in given or patch.archived is True:
+                # The plain food it is filed under now: archiving a product unfiles
+                # it, and the recipes reading through it are found by that food.
+                held = await service.get_food(store, household_id, fid)
+                left = None if held is None else held.generic_food_id
             purchase = _purchase_of(given, body.usual_store_id, body.usual_amount)
             if purchase is not None:
                 await service.parse_usual_purchase(store, household_id, purchase)
@@ -508,6 +513,14 @@ async def update_food(
         queue.discard()
         raise
     await queue.flush()
+    if (
+        service.patch_moves_recipes(patch)
+        or "generic_food_id" in given
+        or "usual_product_id" in given
+    ):
+        await recipe_follow.after_food_write(
+            found.actor, household_id, [fid, left, generic, usual]
+        )
     return FoodOut.model_validate(payload)
 
 
@@ -540,6 +553,9 @@ async def create_merge(
             store, household_id, body.keep_id, body.drop_id
         )
         payload = await service.food_payload_of(store, household_id, saved)
+    await recipe_follow.after_food_write(
+        found.actor, household_id, [body.keep_id, body.drop_id]
+    )
     return FoodOut.model_validate(payload)
 
 
@@ -594,6 +610,9 @@ async def set_usual_product(
         queue.discard()
         raise
     await queue.flush()
+    await recipe_follow.after_food_write(
+        found.actor, household_id, [str(food_id), product_id]
+    )
     return FoodOut.model_validate(payload)
 
 
@@ -643,6 +662,7 @@ async def create_product(
     await _require_food(found, food_id)
     household_id = _household(found)
     queue = NotifyQueue(notifier_for(found.actor, household_id, found.user_id))
+    left: str | None = None
     try:
         async with run(found.actor) as tx:
             store = FoodsStore(tx)
@@ -673,6 +693,10 @@ async def create_product(
                     )
                 else:
                     raise service.FoodsInputError("Pick a food or scan a barcode.")
+                # The plain food the product is filed under now: filing it here
+                # clears that food's usual link, and the recipes reading through
+                # it are found by that food.
+                left = picked.generic_food_id
                 product, made_usual = await service.add_product(
                     store, household_id, str(food_id), picked.id, queue.notify
                 )
@@ -681,6 +705,9 @@ async def create_product(
         queue.discard()
         raise
     await queue.flush()
+    await recipe_follow.after_food_write(
+        found.actor, household_id, [str(food_id), added.product_id, left]
+    )
     return added
 
 
@@ -701,6 +728,9 @@ async def delete_product(
         await service.remove_product(
             FoodsStore(tx), household_id, str(food_id), str(product_id)
         )
+    await recipe_follow.after_food_write(
+        found.actor, household_id, [str(food_id), str(product_id)]
+    )
 
 
 def _purchase_of(
@@ -733,6 +763,10 @@ async def create_scan(
         scan = await service.resolve_scan(
             FoodsStore(tx), _household(found), body.barcode
         )
+    # A product Open Food Facts filled (its nutrition) moves the recipes that read it.
+    await recipe_follow.after_food_write(
+        found.actor, _household(found), [scan.product_id]
+    )
     return UsualScan.model_validate(service.scan_out(scan))
 
 
@@ -749,6 +783,7 @@ async def create_usual(
 ) -> UsualAdded:
     """A refusal is a 422 whose ``field`` names the sheet's input it is about."""
     household_id = _household(found)
+    left: str | None = None
     for attempt in (1, 2):
         queue = NotifyQueue(notifier_for(found.actor, household_id, found.user_id))
         try:
@@ -756,6 +791,12 @@ async def create_usual(
                 store = FoodsStore(tx)
                 if body.from_product is not None:
                     entry = body.from_product
+                    # The plain food the product is filed under now: making it
+                    # another food's usual clears that food's usual link.
+                    held = await service.get_food(
+                        store, household_id, str(entry.product_id)
+                    )
+                    left = None if held is None else held.generic_food_id
                     food = await service.add_usual_from_product(
                         store,
                         household_id,
@@ -818,6 +859,7 @@ async def create_usual(
                 raise
             continue
         await queue.flush()
+        await recipe_follow.after_food_write(found.actor, household_id, [food.id, left])
         return UsualAdded(food_id=food.id)
     raise AssertionError("unreachable")
 
@@ -833,8 +875,10 @@ async def delete_usual(
     food_id: UUID,
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> None:
+    household_id = _household(found)
     async with run(found.actor) as tx:
-        await service.remove_usual(FoodsStore(tx), _household(found), str(food_id))
+        await service.remove_usual(FoodsStore(tx), household_id, str(food_id))
+    await recipe_follow.after_food_write(found.actor, household_id, [str(food_id)])
 
 
 @router.get(
@@ -976,6 +1020,8 @@ async def resolve_barcode(
         food = await service.find_or_create_food_by_barcode(
             FoodsStore(tx), household_id, body.barcode
         )
+    # A food Open Food Facts filled (its nutrition) moves the recipes that read it.
+    await recipe_follow.after_food_write(found.actor, household_id, [food.id])
     return BarcodeResolved(food_id=food.id)
 
 
@@ -1022,6 +1068,9 @@ async def create_pair_merge(
             store, household_id, str(body.keep_id), str(body.drop_id), body.picks
         )
         payload = await service.food_payload_of(store, household_id, saved)
+    await recipe_follow.after_food_write(
+        found.actor, household_id, [str(body.keep_id), str(body.drop_id)]
+    )
     return FoodOut.model_validate(payload)
 
 
@@ -1041,7 +1090,7 @@ async def create_saved_archive(
     ``recipe.delete_any``, anyone's)."""
     if body.recipe_ids is not None:
         household_id = _household(found)
-        status, count = await recipes_service.delete_saved_items(
+        status, count, touched = await recipes_service.delete_saved_items(
             found.actor,
             household_id,
             body.food_ids,
@@ -1050,9 +1099,12 @@ async def create_saved_archive(
             can(found.user_id, found.role, "recipe.delete_any").ok,
             notifier_for(found.actor, household_id, found.user_id),
         )
+        await recipe_follow.after_food_write(found.actor, household_id, touched)
         return BulkDone(status=status, count=count)
+    household_id = _household(found)
     async with run(found.actor) as tx:
-        status, count = await service.archive_saved_foods(
-            FoodsStore(tx), _household(found), body.food_ids
+        status, count, touched = await service.archive_saved_foods(
+            FoodsStore(tx), household_id, body.food_ids
         )
+    await recipe_follow.after_food_write(found.actor, household_id, touched)
     return BulkDone(status=status, count=count)

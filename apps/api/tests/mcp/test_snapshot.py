@@ -25,8 +25,8 @@ SNAPSHOT = (
 )
 NAMES: list[str] = json.loads(SNAPSHOT.read_text("utf-8"))
 # What ``mcp.test.ts`` budgets: JSON.stringify(tools).length and tools.length.
-TOOLS_LIST_MAX_CHARS = 237539
-TOOLS_LIST_MAX_COUNT = 107
+TOOLS_LIST_MAX_CHARS = 237503
+TOOLS_LIST_MAX_COUNT = 104
 SHARING_TOOLS = frozenset(
     {
         "create_share_link",
@@ -60,7 +60,7 @@ async def _listed(era: str, flags: frozenset[str]) -> list[dict[str, Any]]:
 
 def test_the_declared_tool_order_is_the_snapshot() -> None:
     assert list(TOOL_ORDER) == NAMES
-    assert len(NAMES) == 107
+    assert len(NAMES) == 104
 
 
 @pytest.mark.parametrize("era", ERAS)
@@ -73,7 +73,7 @@ async def test_tools_list_names_and_order_match_the_snapshot(era: str) -> None:
 async def test_with_every_flag_off_the_sharing_tools_are_gone(era: str) -> None:
     tools = await _listed(era, frozenset())
     assert [t["name"] for t in tools] == [n for n in NAMES if n not in SHARING_TOOLS]
-    assert len(tools) == 103
+    assert len(tools) == 100
 
 
 def _js_length(text: str) -> int:

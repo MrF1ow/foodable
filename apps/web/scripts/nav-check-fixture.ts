@@ -1,7 +1,7 @@
 /**
  * Fixture server for check:nav: the household app's pages rendered with
  * fixture data in the shell, light and dark, and served next to the real
- * /app.css, /app.js and the shell's own /app-v2.css and /app-v2.js, so Turbo
+ * /app.css and /app.js, so Turbo
  * navigation can be driven in a browser without a database. The widget
  * equivalent is scripts/widget-harness.ts.
  *
@@ -50,12 +50,7 @@ import {
 import { renderShareViewPage } from "../src/web/pages/share-view.js";
 import { LOGIN, LOGIN_ERRORS } from "../src/copy/login.js";
 import { field } from "../src/web/components/v2/field.js";
-import {
-    getAppCss,
-    getAppJs,
-    getAppV2Css,
-    getAppV2Js,
-} from "../src/widgets.js";
+import { getAppCss, getAppJs } from "../src/widgets.js";
 import { defaultViewerFlags } from "../src/view/lib/flags.js";
 import {
     buildPreviewTrendsPageData,
@@ -65,7 +60,6 @@ import {
     buildPreviewTodayPageData,
     renderTodayV2Page,
 } from "../src/web/pages/v2/today.js";
-import { buildWeekPlanView } from "../src/web/pages/v2/recipes-plan.js";
 import { renderCookPreviewRegion } from "../src/web/pages/v2/recipes-page-cook.js";
 import {
     renderRecipeDetailV2Page,
@@ -552,55 +546,6 @@ function householdPage(chrome: ReturnType<typeof fixtureChrome>) {
         duplicatePairs: [],
         refCounts: new Map(),
     } as never);
-}
-
-/** This week on Today: a one-off dinner and a day of a weekly repeat. Moved,
- * the one-off sits on the day after the repeat's day, so a save re-orders the
- * two rows and each row ends up under the other's sheet. */
-function fixtureWeekPlan(moved = false, three = false) {
-    const plan = (
-        id: string,
-        recipeId: string,
-        date: string,
-        ruleId?: string,
-    ) => ({
-        id,
-        householdId: "hh",
-        recipeId,
-        date,
-        slot: "dinner" as const,
-        servings: 2,
-        createdBy: null,
-        createdAt: "2026-11-09T10:00:00.000Z",
-        ...(ruleId ? { ruleId } : {}),
-    });
-    const recipe = (id: string, name: string) => ({
-        id,
-        name,
-        yieldPortions: 2,
-        ingredients: [
-            {
-                displayName: "Kidney beans",
-                foodId: "f-beans",
-                quantity: { amount: 400, unit: "g" },
-            },
-        ],
-    });
-    return buildWeekPlanView({
-        today: "2026-11-10",
-        plans: [
-            plan("pl1", "r-salmon", moved ? "2026-11-12" : "2026-11-10"),
-            plan("rule:rl1:2026-11-11", "r-chili", "2026-11-11", "rl1"),
-            ...(three ? [plan("pl3", "r-tacos", "2026-11-12")] : []),
-        ],
-        recipes: [
-            recipe("r-salmon", "Salmon, rice & spinach"),
-            recipe("r-chili", "Beef chili"),
-            recipe("r-tacos", "Chicken thigh tacos"),
-        ],
-        stock: [],
-        foodsById: new Map(),
-    });
 }
 
 /**
@@ -1121,7 +1066,6 @@ function fixtureRecipesList(
         filters: [],
         totalCount: 3,
         cards: fixtureRecipeCards(),
-        week: fixtureWeekPlan(),
         sharedImportEnabled: true,
         ...extra,
     });
@@ -1280,7 +1224,7 @@ function fixtureComparePage(chrome: unknown): string {
 function fixtureRecipePage(
     chrome: unknown,
     opts: {
-        open?: "plan" | "cook";
+        open?: "cook" | "log";
         share?: boolean;
         draft?: boolean;
         /** The draft is the importer's first landing after the import (`?imported=1`): the leave guard is on. */
@@ -1502,8 +1446,21 @@ function fixtureRecipePage(
             preview: draft
                 ? { ...FIXTURE_COOK_PREVIEW, shortfalls: [] }
                 : FIXTURE_COOK_PREVIEW,
-            slot: "dinner",
-            viewerName: "Ethan",
+            people: [
+                {
+                    memberId: "u-ethan",
+                    name: "Ethan",
+                    portions: 1,
+                    checked: true,
+                },
+                { memberId: "u-mia", name: "Mia", portions: 1, checked: true },
+                {
+                    memberId: "u-sam",
+                    name: "Sam",
+                    portions: 1,
+                    checked: false,
+                },
+            ],
             version:
                 opts.version === "base"
                     ? undefined
@@ -1514,15 +1471,24 @@ function fixtureRecipePage(
             submitKey: "fixture",
             open: opts.open === "cook",
         };
-        view.plan = {
+        view.log = {
             recipeId: recipe.id,
             recipeName: recipe.name,
-            yieldPortions: recipe.yieldPortions,
             today: "2026-11-10",
             date: "2026-11-10",
+            through: "",
             slot: "dinner",
-            servings: recipe.yieldPortions,
-            open: opts.open === "plan",
+            people: [
+                {
+                    memberId: "u-ethan",
+                    name: "Ethan",
+                    portions: 1,
+                    checked: true,
+                },
+                { memberId: "u-mia", name: "Mia", portions: 1, checked: true },
+            ],
+            submitKey: "fixture",
+            open: opts.open === "log",
         };
     }
     return renderRecipeDetailV2Page(view);
@@ -1534,10 +1500,9 @@ async function pages(
 ): Promise<Record<string, string>> {
     const chrome = fixtureChrome(theme, unread);
     return {
-        nutrition: renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            plan: fixtureWeekPlan(),
-        }),
+        nutrition: renderTodayV2Page(
+            buildPreviewTodayPageData(chrome as never, "2026-11-10"),
+        ),
         // `barcode-camera` off: the log sheet draws no Scan barcode tile, no
         // barcode button and no scan link.
         "nutrition-camera-off": renderTodayV2Page({
@@ -1548,11 +1513,6 @@ async function pages(
                 } as never,
                 "2026-11-10",
             ),
-            plan: fixtureWeekPlan(),
-        }),
-        "nutrition-plan-moved": renderTodayV2Page({
-            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
-            plan: fixtureWeekPlan(true),
         }),
         // /foods/f-chicken: a product with a serving from its piece weight,
         // stock in the fridge and no score, built here so the page exists
@@ -1701,13 +1661,9 @@ async function pages(
                 (c) => (c.recipe as { id: string }).id === "r-alfredo",
             ),
         }),
-        "recipes-pick": fixtureRecipesList(chrome, { planDate: "2026-11-12" }),
         // A share link pasted in the search field that failed: the card
         // answers right under the field (403910).
         "recipes-failed-link": fixtureRecipesList(chrome, {
-            // Three planned cards are wider than the phone: the row scrolls
-            // inside its own box, never the page.
-            week: fixtureWeekPlan(false, true),
             sharedImport: {
                 error: "That share link doesn't work any more",
                 reason: "Revoked, expired, or not a recipe link",
@@ -1718,7 +1674,6 @@ async function pages(
         // The same failure from the Import from another Foodable box: it
         // answers inside the open box.
         "recipes-failed-box": fixtureRecipesList(chrome, {
-            week: fixtureWeekPlan(false, true),
             importUrl:
                 "https://kitchen.example/s/q7Wm4xTz2LpR9vYb1KcN8dFhJ3sGaE5uOiXt6ZeBnVw",
             sharedImport: {
@@ -1732,8 +1687,8 @@ async function pages(
         }),
         // The recipe page, and the pages its sheets and states lead to.
         recipe: fixtureRecipePage(chrome),
-        "recipe-plan": fixtureRecipePage(chrome, { open: "plan" }),
         "recipe-cook": fixtureRecipePage(chrome, { open: "cook" }),
+        "recipe-log": fixtureRecipePage(chrome, { open: "log" }),
         "recipe-share-off": fixtureRecipePage(chrome, { share: false }),
         // Whose version: the base, Mia's, and a member (no Compare versions).
         "recipe-base": fixtureRecipePage(chrome, { version: "base" }),
@@ -1981,8 +1936,6 @@ async function pages(
 // them as a tracked-element mismatch and full-reloads.
 await getAppCss();
 await getAppJs();
-await getAppV2Css();
-await getAppV2Js();
 
 // Two renders of every page: with the bell's dot (something unread) and
 // without it (the inbox was opened), as the server answers before and after.
@@ -2016,12 +1969,12 @@ const ROUTE_BASE: Record<string, string> = {
     "/kitchen/usuals?camera=off": "usuals-camera-off",
     "/recipes": "recipes",
     "/recipes?filter=protein": "recipes-protein",
-    "/recipes?plan_date=2026-11-12": "recipes-pick",
     "/recipes?failed=1": "recipes-failed-link",
     "/recipes?failed=box": "recipes-failed-box",
     "/recipes?share=off": "recipes-share-off",
     "/recipes/r-alfredo": "recipe",
     "/recipes/r-alfredo?cook=1": "recipe-cook",
+    "/recipes/r-alfredo?log=1": "recipe-log",
     "/recipes/r-alfredo?share=off": "recipe-share-off",
     "/recipes/r-alfredo?member=base": "recipe-base",
     "/recipes/r-alfredo?member=u-mia": "recipe-mia",
@@ -2031,8 +1984,6 @@ const ROUTE_BASE: Record<string, string> = {
     "/recipes/r-draft?imported=1": "recipe-draft-landing",
     "/recipes/r-draft?theirs=1": "recipe-draft",
     "/recipes/r-draft?saved=1": "recipe-saved",
-    "/recipes/r-alfredo?plan=1": "recipe-plan",
-    "/recipes/r-alfredo?plan=1&date=2026-11-12": "recipe-plan",
     "/trends": "trends",
     "/settings": "settings",
     "/settings/account": "settings-account",
@@ -2171,7 +2122,6 @@ async function loginDocument(
             state === "invite" ? invite : "",
         )
         .replaceAll("{{APP_CSS_HREF}}", () => widgets.appStylesheetHref())
-        .replaceAll("{{APP_V2_CSS_HREF}}", () => widgets.appV2StylesheetHref())
         .replaceAll("{{APP_JS_HREF}}", () => widgets.appScriptHref());
 }
 
@@ -2253,29 +2203,13 @@ const server = Bun.serve({
                 inboxUnread,
             });
         }
-        if (
-            path === "/app.css" ||
-            path === "/app.js" ||
-            path === "/app-v2.css" ||
-            path === "/app-v2.js"
-        ) {
+        if (path === "/app.css" || path === "/app.js") {
             const css = path.endsWith(".css");
-            const v2 = path.startsWith("/app-v2.");
             const widgets = await import("../src/widgets.js");
-            const body = v2
-                ? css
-                    ? await getAppV2Css()
-                    : await getAppV2Js()
-                : css
-                  ? await getAppCss()
-                  : await getAppJs();
-            const href = v2
-                ? css
-                    ? widgets.appV2StylesheetHref()
-                    : widgets.appV2ScriptHref()
-                : css
-                  ? widgets.appStylesheetHref()
-                  : widgets.appScriptHref();
+            const body = css ? await getAppCss() : await getAppJs();
+            const href = css
+                ? widgets.appStylesheetHref()
+                : widgets.appScriptHref();
             const v = url.searchParams.get("v");
             const expected = new URL(`http://x${href}`).searchParams.get("v");
             const cache =
@@ -2549,11 +2483,6 @@ const server = Bun.serve({
             let file = routeHtmlFile(
                 ROUTE_BASE[destKey] ? destKey : destKey.split("?")[0]!,
             );
-            if (path === "/recipes/plan/pl1/move") {
-                // Like the route: the one-off is moved a day on, and Today
-                // lists it after the repeat's day.
-                file = file.replace(/^nutrition-/, "nutrition-plan-moved-");
-            }
             let html = applyAccountTheme(
                 await fileHtml(file, destKey + "#post"),
             );

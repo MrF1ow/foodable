@@ -64,10 +64,7 @@ await getAppJs();
 function loginAppHead(title: string): string {
     return appHead(title, "system", "page")
         .replace(/href="[^"]*app\.css[^"]*"/, 'href="{{APP_CSS_HREF}}"')
-        .replace(/src="[^"]*app\.js[^"]*"/, 'src="{{APP_JS_HREF}}"')
-        .concat(
-            '\n<link rel="stylesheet" href="{{APP_V2_CSS_HREF}}" data-turbo-track="reload" />',
-        );
+        .replace(/src="[^"]*app\.js[^"]*"/, 'src="{{APP_JS_HREF}}"');
 }
 
 function renderDoc(doc: LoginDoc): string {
@@ -83,7 +80,7 @@ function renderDoc(doc: LoginDoc): string {
         .replace("{terms}", () => esc(doc.termsLinkText))
         .replace("{privacy}", () => esc(doc.privacyLinkText));
 
-    // Styled by /app.css and /app-v2.css with the app's own <head> (appHead).
+    // Styled by /app.css with the app's own <head> (appHead).
     // No data-theme on <html>: login always follows the OS theme. The line
     // under the name is {{CONNECT_HINT}}: the tagline, or "Sign in to
     // connect <host>" when an agent is signing in. The `/approve` form keeps

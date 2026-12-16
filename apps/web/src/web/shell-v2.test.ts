@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { FIXTURE_APP_CHROME_FLAGS } from "../test-support/chrome-flags.js";
 import { THEME_COLOR } from "@foodable/tokens";
-import { getAppCss, getAppJs, getAppV2Css, getAppV2Js } from "../widgets.js";
+import { getAppCss, getAppJs } from "../widgets.js";
 import { FD_ICON_PATHS } from "./components/fd-icons.js";
 import {
     FD_LOG_HREF,
@@ -637,19 +637,17 @@ describe("the shell", () => {
 });
 
 describe("head and theme chrome", () => {
-    test("four tracked assets, old pair first", () => {
+    test("two tracked assets, the stylesheet first", () => {
         const head = between(v2Html(), /<head>/, "</head>");
         const tags = [
             ...head.matchAll(/<(?:link rel="stylesheet"|script) [^>]*>/g),
         ].map((m) => m[0]);
-        expect(tags.length).toBe(4);
+        expect(tags.length).toBe(2);
         for (const tag of tags) {
             expect(tag).toContain('data-turbo-track="reload"');
         }
         expect(tags[0]).toMatch(/href="\/app\.css/);
-        expect(tags[1]).toMatch(/href="\/app-v2\.css/);
-        expect(tags[2]).toMatch(/src="\/app\.js/);
-        expect(tags[3]).toMatch(/src="\/app-v2\.js/);
+        expect(tags[1]).toMatch(/src="\/app\.js/);
     });
 
     test("page-coloured browser chrome", () => {
@@ -682,14 +680,9 @@ describe("head and theme chrome", () => {
     });
 
     test("hashed hrefs once the assets are warmed", async () => {
-        await Promise.all([
-            getAppCss(),
-            getAppJs(),
-            getAppV2Css(),
-            getAppV2Js(),
-        ]);
+        await Promise.all([getAppCss(), getAppJs()]);
         const head = between(v2Html(), /<head>/, "</head>");
-        for (const href of ["app.css", "app-v2.css", "app.js", "app-v2.js"]) {
+        for (const href of ["app.css", "app.js"]) {
             expect(head).toMatch(
                 new RegExp(`/${href.replace(".", "\\.")}\\?v=[0-9a-f]{12}"`),
             );

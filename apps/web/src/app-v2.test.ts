@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import {
-    APP_V2_JS_SOURCES,
-    appV2ScriptHref,
-    appV2StylesheetHref,
-    getAppV2Css,
-    getAppV2Js,
+    APP_JS_SOURCES,
+    appScriptHref,
+    appStylesheetHref,
+    getAppCss,
+    getAppJs,
     getScannerWasm,
     getScannerZxingJs,
     getWidgetHtml,
@@ -46,21 +46,30 @@ function undefinedVarRefs(css: string): string[] {
     return [...missing].sort();
 }
 
-describe("/app-v2.css", () => {
+describe("/app.css (the shell partials)", () => {
     test("a sheet's post-only form takes no gap in the body, as frame 403448", async () => {
-        const css = await getAppV2Css();
+        const css = await getAppCss();
         expect(css).toMatch(
             /\.fd-sheet-body > form:not\(:has\(:not\(input\[type="hidden"\]\)\)\) \{\s*display: none;/,
         );
     });
 
     test("every var() without a fallback references a property defined in the bundle", async () => {
-        const css = await getAppV2Css();
-        expect(undefinedVarRefs(css)).toEqual([]);
+        // The shell's own part of the bundle (from its tokens on): it defines
+        // every property its partials read. (The base rules ahead of it,
+        // legacy.css, read --fs-xs and --fs-sm, which nothing defines; they
+        // were that way before the two stylesheets became one.)
+        const css = await getAppCss();
+        const shell = css.slice(
+            css.indexOf(
+                readFileSync("./public/app/v2/tokens.css", "utf8").trim(),
+            ),
+        );
+        expect(undefinedVarRefs(shell)).toEqual([]);
     });
 
     test("assembles tokens first, then the shell partial, with no unresolved include", async () => {
-        const css = await getAppV2Css();
+        const css = await getAppCss();
         expect(css).not.toContain("/*@include");
         const tokens = readFileSync("./public/app/v2/tokens.css", "utf8");
         const shell = readFileSync("./public/app/v2/shell.css", "utf8");
@@ -86,10 +95,8 @@ describe("/app-v2.css", () => {
     });
 
     test("is content-hashed", async () => {
-        const css = await getAppV2Css();
-        expect(appV2StylesheetHref()).toBe(
-            `/app-v2.css?v=${await shortHash(css)}`,
-        );
+        const css = await getAppCss();
+        expect(appStylesheetHref()).toBe(`/app.css?v=${await shortHash(css)}`);
     });
 
     test("the shell partial uses tokens, never a literal colour", () => {
@@ -105,7 +112,7 @@ describe("/app-v2.css", () => {
         // /app.css gives every `.native button` min-height: 44px (zero
         // specificity). A circle that only sets width and height 32px renders
         // 32 x 44: a tall oval. Each one resets both minimums and stays square.
-        const css = (await getAppV2Css()).replace(/\/\*[\s\S]*?\*\//g, "");
+        const css = (await getAppCss()).replace(/\/\*[\s\S]*?\*\//g, "");
         for (const selector of [".fd-icon-btn", ".fd-star"]) {
             const at = css.indexOf(`${selector} {`);
             expect(at, selector).toBeGreaterThanOrEqual(0);
@@ -221,19 +228,27 @@ describe("/app-v2.css", () => {
     });
 });
 
-describe("/app-v2.js", () => {
+describe("/app.js (the shell client files)", () => {
     test("is valid JS, one IIFE per listed source, content-hashed", async () => {
-        const js = await getAppV2Js();
+        const js = await getAppJs();
         expect((js.match(/^\(function \(\) \{/gm) ?? []).length).toBe(
-            APP_V2_JS_SOURCES.length,
+            APP_JS_SOURCES.length,
         );
         // Parses; never run.
         expect(() => new Function(js)).not.toThrow();
-        expect(appV2ScriptHref()).toBe(`/app-v2.js?v=${await shortHash(js)}`);
+        expect(appScriptHref()).toBe(`/app.js?v=${await shortHash(js)}`);
     });
 
-    test("carries no Turbo (app.js has it) and registers through FoodableApp", async () => {
-        const js = await getAppV2Js();
+    test("the shell client files carry no Turbo and register through FoodableApp", async () => {
+        // The shell's own files (client/v2/), without the Turbo bundle and the
+        // shared primitives that come ahead of them in /app.js.
+        const js = (
+            await Promise.all(
+                APP_JS_SOURCES.filter((path) =>
+                    path.startsWith("./src/web/client/v2/"),
+                ).map((path) => Bun.file(path).text()),
+            )
+        ).join("\n");
         expect(js).toContain("window.FoodableApp.onLoad(");
         expect(js).not.toContain("Turbo.start");
         // +~1.8 KB amount Enter helpers, step-any stepping, listbox rows;
@@ -297,10 +312,11 @@ describe("/app-v2.js", () => {
         // +~1.4 KB Usuals: a pull-down that sets a field of its form (unit, store), the unit naming the stepper, the product picker's search, and the Add a usual views.
         // +~3.1 KB Usuals: Add a usual offers the amount the food already has (a scan's choices, a typed name), and its food search asks the server when no listed food matches.
         // +~1.4 KB Usuals: Weeks between shows for Every N weeks only, and Type it hides the tiles; Calories by day opens on the newest day.
-        // +~8.8 KB Plan sheet: the Starts row's month picker (a month at a time, the pick written into the row and its field), the Repeat pull-down showing the weekday chips for Pick days, and a draft's page asking "Discard this recipe?" before a link leaves it.
+        // +~1.8 KB The leave guard: a draft's page asks "Discard this recipe?" before a link leaves it.
         // +~2.7 KB The leave guard also holds a Turbo visit and a form that would leave the importer's landing, and a discard clears Turbo's cache.
         // +~2.5 KB Menu: a panel inside a sheet is placed in the part of the screen above the keyboard (visual viewport, else the window), again whenever that changes, and the `<details>` menu is placed the same way inside a sheet.
-        expect(js.length).toBeLessThan(240_000);
+        // +~2.9 KB Recipe sheets: the Log sheet's Log for N follows who is ticked and its Day and Through rows read the day picked; the cook sheet's chips turn each person's hidden field on and off.
+        expect(js.length).toBeLessThan(238_000);
         expect(js).not.toContain("readBarcodes");
         expect(js).not.toContain("prepareZXingModule");
     });
@@ -329,11 +345,11 @@ describe("chat widgets never get the app shell", () => {
     // Widgets share the Theme token names with the shell by design (their own
     // generated shared/v2/tokens.css), but never the shell's fd- components or
     // its stylesheet.
-    test("no widget carries fd- classes or the app-v2 stylesheet", async () => {
+    test("no widget carries fd- classes or the app stylesheet", async () => {
         for (const key of Object.keys(WIDGET_TEMPLATES)) {
             const html = await getWidgetHtml(key);
             expect(html, key).not.toMatch(/\bfd-[a-z]/);
-            expect(html, key).not.toContain("app-v2");
+            expect(html, key).not.toContain("/app.css");
         }
     });
 });
@@ -1122,33 +1138,20 @@ describe("autosave.js whole forms", () => {
     });
 });
 
-describe("the plan sheets' rows", () => {
-    test("the open calendar adds no padding of its own, so Starts, the calendar and Meal sit evenly 12px apart", async () => {
-        const css = (await getAppV2Css()).replace(/\/\*[\s\S]*?\*\//g, "");
-        expect(css).toMatch(
-            /\.fd-plan-form \.fd-month-picker\s*\{\s*padding-block:\s*0;\s*\}/,
-        );
-        // The section's own gap is the shared 12px between its blocks.
-        expect(css).toMatch(
-            /\.fd-sheet__content\s*\{[^}]*gap:\s*var\(--space-md\)/,
-        );
-    });
-});
-
 describe("app-wide rules (app-rules.css, the last partial)", () => {
     const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
     const rules = readFileSync("./public/app/v2/app-rules.css", "utf8");
     const V2_DIR = "./public/app/v2";
 
     test("is the last partial of the bundle, after every other one", async () => {
-        const css = await getAppV2Css();
+        const css = await getAppCss();
         const at = css.indexOf(rules.trim());
         expect(at).toBeGreaterThan(0);
         expect(css.slice(at).trim()).toBe(rules.trim());
         // Every other partial comes before it, so it wins every tie.
         for (const name of readdirSync(V2_DIR)) {
             if (!name.endsWith(".css") || name === "app-rules.css") continue;
-            if (name === "app-v2.css") continue;
+            if (name === "app.css") continue;
             const text = readFileSync(`${V2_DIR}/${name}`, "utf8").trim();
             expect(css.indexOf(text), name).toBeGreaterThanOrEqual(0);
             expect(css.indexOf(text), name).toBeLessThan(at);
@@ -1156,7 +1159,7 @@ describe("app-wide rules (app-rules.css, the last partial)", () => {
     });
 
     test("hides the scroll bar on every element, in Chromium and in WebKit, and keeps scrolling", async () => {
-        const css = strip(await getAppV2Css());
+        const css = strip(await getAppCss());
         const tail = css.slice(css.indexOf(strip(rules).trim()));
         expect(tail).toMatch(/(?:^|\n)\*\s*\{\s*scrollbar-width:\s*none;\s*\}/);
         expect(tail).toMatch(
@@ -1167,21 +1170,21 @@ describe("app-wide rules (app-rules.css, the last partial)", () => {
     });
 
     test("clears the tap highlight on the root", async () => {
-        const css = strip(await getAppV2Css());
+        const css = strip(await getAppCss());
         expect(css).toMatch(
             /html\s*\{\s*-webkit-tap-highlight-color:\s*transparent;\s*\}/,
         );
     });
 
     test("takes the outline off anything that has or contains focus, whatever draws it", async () => {
-        const css = strip(await getAppV2Css());
+        const css = strip(await getAppCss());
         expect(css).toMatch(
             /:focus,\s*:focus-visible,\s*:focus-within\s*\{\s*outline:\s*none\s*!important;\s*\}/,
         );
     });
 
     test("beats the legacy form ring (form.css, seg.css, app.css) with the same selectors, later", async () => {
-        const css = strip(await getAppV2Css());
+        const css = strip(await getAppCss());
         const tail = css.slice(css.indexOf(strip(rules).trim()));
         // The legacy rules draw a 3 px accent shadow and an accent border on
         // :focus-visible for these selectors; each is named again here, later.
@@ -1208,7 +1211,7 @@ describe("app-wide rules (app-rules.css, the last partial)", () => {
     });
 
     test("the box-shadow reset leaves an fd- control's resting outline alone (.fd-pill-chip)", async () => {
-        const css = strip(await getAppV2Css());
+        const css = strip(await getAppCss());
         const tail = css.slice(css.indexOf(strip(rules).trim()));
         const reset = tail.slice(
             tail.indexOf(":is(\n"),
@@ -1243,7 +1246,14 @@ describe("app-wide rules (app-rules.css, the last partial)", () => {
             /(?:^|[\s;])(?:outline(?!:\s*(?:none|0)\s*(?:!important)?\s*(?:;|$))|outline-(?:color|style|width|offset)|box-shadow|border[a-z-]*color|background(?:-color)?|color)\s*:/m;
         const offenders: string[] = [];
         for (const name of readdirSync(V2_DIR)) {
-            if (!name.endsWith(".css") || name === "app-rules.css") continue;
+            // legacy.css is the old base layer: its focus rules (and form.css's)
+            // are overridden by app-rules.css, which comes after them.
+            if (
+                !name.endsWith(".css") ||
+                name === "app-rules.css" ||
+                name === "legacy.css"
+            )
+                continue;
             const text = strip(readFileSync(`${V2_DIR}/${name}`, "utf8"));
             for (const m of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
                 const selector = m[1]!;
@@ -1269,7 +1279,7 @@ describe("app-wide rules (app-rules.css, the last partial)", () => {
 
 describe("new component rules that must beat the page's own", () => {
     async function rule(selector: string): Promise<string> {
-        const css = (await getAppV2Css()).replace(/\/\*[\s\S]*?\*\//g, "");
+        const css = (await getAppCss()).replace(/\/\*[\s\S]*?\*\//g, "");
         const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         const blocks = [
             ...css.matchAll(

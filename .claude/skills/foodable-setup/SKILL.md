@@ -24,7 +24,7 @@ Ask these questions together, in one message:
 1. Do you have a **GitHub** account? (Required. Your copy of the repo is what you deploy from.)
 2. Do you have a **Railway** account? (Required. It runs the app's three services and the database. After the trial it needs a paid plan; send them to <https://railway.com/pricing> instead of quoting a price.)
 3. Do you want your own **domain**, like `food.example.com`? If so, is it on **Cloudflare**? (Optional. Without one you get a free `something.up.railway.app` address, and that is enough to go live.)
-4. Which **email** should go in the Open Food Facts contact string? (For barcode lookups. It is sent to Open Food Facts with each request, nowhere else.)
+4. Which **email** should go in the Open Food Facts contact string? (The production api sends it when it downloads the product copy, nowhere else.)
 5. Which **AI apps** will connect: Claude, ChatGPT, Claude Code, Grok, a bot?
 6. Is this **a new household**, or are you moving data from an older Foodable or nutrition-mcp database?
 
@@ -188,7 +188,7 @@ The MCP address is `https://<domain>/mcp`. Each app signs in through the Foodabl
 - **Grok CLI and other local agents:** add an HTTP MCP server with the same URL. Loopback OAuth callbacks are already allowed.
 - **A bot or another server:** the owner rotates the household token in Settings, then Household, copies it once, and gives the bot `Authorization: Bearer nt_hh_…`. If the bot uses OAuth instead, its callback URL goes in `ALLOWED_REDIRECT_URIS`.
 
-To test it, ask the agent to "show my fridge" or "log a glass of water". If it finds 103 Foodable tools, it worked.
+To test it, ask the agent to "show my fridge" or "log a glass of water". If it finds 100 Foodable tools, it worked.
 
 ## Step 9: Add people and wrap up
 
@@ -210,6 +210,6 @@ To test it, ask the agent to "show my fridge" or "log a glass of water". If it f
 | "Too many redirects" on the custom domain             | Cloudflare SSL/TLS is on Flexible. Set it to Full.                                                                                    |
 | Error 526 on the custom domain                        | SSL/TLS is on Full (strict). Set it to Full.                                                                                          |
 | Second person can't sign up                           | Working as intended. The owner adds them in Settings, then Household.                                                                 |
-| Barcode lookups fail                                  | `OFF_USER_AGENT` is missing or isn't in the form `Foodable (email)`.                                                                  |
+| Barcode lookups fail                                  | The copy is not ready yet, or `OFF_USER_AGENT` is missing or isn't in the form `Foodable (email)`, so the download cannot start.      |
 | Meal widget shows an empty "Foodable" card            | No nutrition goals are set yet. Set goals first.                                                                                      |
 | `railway login --browserless` link never showed up    | It ran in the foreground and the code expired. Rerun it in the background and show the URL right away.                                |

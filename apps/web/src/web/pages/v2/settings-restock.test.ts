@@ -69,7 +69,7 @@ describe("restock labels", () => {
         });
         expect(read).not.toContain('action="/settings/household/restock"');
         expect(read).not.toContain("data-fd-menu");
-        expect(read).not.toContain('type="time"');
+        expect(read).not.toContain('name="restock_time"');
         expect(read).toContain("Weekly restock");
         expect(read).toContain(">On<");
         // The time reads like the Day beside it: 6:30 PM, not 18:30.

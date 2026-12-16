@@ -15,7 +15,7 @@ import psycopg
 import pytest
 from psycopg import sql
 
-from foodable_api.core import db
+from foodable_api.core import db, food_source
 from foodable_api.core import product_score as ps
 from foodable_api.core.actor import UserActor
 from foodable_api.core.db import Pools, run
@@ -2134,15 +2134,16 @@ async def test_typed_in_nutrition_with_a_serving_never_asks_for_a_basis(
     assert look.count == 0
 
 
-async def test_an_off_empty_miss_is_not_looked_up_for_a_serving_it_will_never_have(
-    bare: RealDb,
-) -> None:
+async def test_an_old_miss_stamp_does_not_block_a_fill(bare: RealDb) -> None:
     await _old_filled(
-        off_quality=service.off_quality_miss_stamp("2026-11-01T00:00:00.000Z")
+        # A miss stamp an older build wrote: a fetch time and nothing else.
+        off_quality=FoodQuality(fetched_at="2026-11-01T00:00:00.000Z")
     )
     look = _Lookups(_hit)
-    await _scan(look)
-    assert look.count == 0
+    food = await _scan(look)
+    assert look.count == 1
+    assert food.serving is not None
+    assert food.nutrition_basis == "100ml"
 
 
 # ---- a barcode food OFF gives no millilitre or gram serving
@@ -2227,12 +2228,49 @@ async def test_a_barcode_food_with_typed_in_values_is_never_looked_up_for_a_basi
     assert food.nutrition_basis is None
 
 
-async def test_a_null_lookup_on_an_off_empty_miss_does_not_repeat(bare: RealDb) -> None:
-    await _old_filled(off_quality=service.off_quality_miss_stamp(_iso_now()))
+async def test_a_miss_writes_no_stamp_so_a_later_scan_looks_again(bare: RealDb) -> None:
+    stamped = "2026-11-01T00:00:00.000Z"
+    await _old_filled(off_quality=FoodQuality(fetched_at=stamped))
     look = _Lookups(None)
-    for _ in range(5):
-        await _scan(look)
-    assert look.count == 0
+    food = await _scan(look)
+    for _ in range(4):
+        food = await _scan(look)
+    assert look.count == 5
+    assert food.off_quality is not None
+    assert food.off_quality.fetched_at.startswith("2026-11-01")
+
+
+async def test_a_known_food_is_returned_unchanged_while_the_copy_loads(
+    bare: RealDb,
+) -> None:
+    known = await _scanned()
+
+    def loading() -> Any:
+        raise food_source.OffCopyNotReadyError()
+
+    look = _Lookups(loading)
+    food = await _scan(look)
+    assert look.count == 1
+    assert (food.id, food.off_quality, food.calories) == (known.id, None, None)
+
+
+@pytest.mark.parametrize(
+    ("error", "words"),
+    [
+        (food_source.OffCopyNotReadyError, food_source.STILL_LOADING),
+        (food_source.OffReadError, food_source.READ_FAILED),
+    ],
+    ids=["loading", "read-failed"],
+)
+async def test_an_unknown_barcode_says_why_the_lookup_failed(
+    bare: RealDb, error: type[food_source.OffLookupError], words: str
+) -> None:
+    def fail() -> Any:
+        raise error()
+
+    with pytest.raises(service.FoodsInputError) as refused:
+        await _scan(_Lookups(fail), barcode="4006381333931")
+    assert str(refused.value) == words
 
 
 # ---- a typed-in edit is not relabelled by the next OFF refresh

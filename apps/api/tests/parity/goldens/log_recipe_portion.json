@@ -100,19 +100,6 @@
               {
                 "alcohol_g": 0,
                 "caffeine_mg": null,
-                "calories": 353,
-                "carbs_g": 22.2,
-                "date": null,
-                "description": "1 portion Chicken fried rice",
-                "fat_g": 11,
-                "fiber_g": 0.9,
-                "meal_type": "dinner",
-                "protein_g": 38.5,
-                "sugar_g": 0.3
-              },
-              {
-                "alcohol_g": 0,
-                "caffeine_mg": null,
                 "calories": 143,
                 "carbs_g": 0.7,
                 "date": null,
@@ -122,6 +109,19 @@
                 "meal_type": "lunch",
                 "protein_g": 12.6,
                 "sugar_g": 0.4
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 353,
+                "carbs_g": 22.2,
+                "date": null,
+                "description": "1 portion Chicken fried rice",
+                "fat_g": 11,
+                "fiber_g": 0.9,
+                "meal_type": "dinner",
+                "protein_g": 38.5,
+                "sugar_g": 0.3
               }
             ],
             "similar_foods": [],
@@ -161,6 +161,7 @@
               "portions": 1,
               "protein_g": 38.5,
               "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 0.3,
               "unit": null,
@@ -180,6 +181,7 @@
               "fiber_g": 0.9,
               "id": "{{id:log_recipe_portion#1/0}}",
               "idempotency_key": "auto:066dbd5b0139166697844a87e7cbbcf02429686dae353bd175874e1a45ff6993",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "dinner",
               "notes": null,
@@ -579,6 +581,19 @@
               {
                 "alcohol_g": null,
                 "caffeine_mg": null,
+                "calories": 353,
+                "carbs_g": 22.2,
+                "date": null,
+                "description": "1 portion Chicken fried rice",
+                "fat_g": 11,
+                "fiber_g": 0.9,
+                "meal_type": "lunch",
+                "protein_g": 38.5,
+                "sugar_g": 0.3
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
                 "calories": 317,
                 "carbs_g": 41.8,
                 "date": null,
@@ -595,12 +610,12 @@
             "totals": {
               "alcohol_g": null,
               "caffeine_mg": 80,
-              "calories": 467,
-              "carbs_g": 63.8,
-              "fat_g": 14.4,
-              "fiber_g": 1.4,
-              "protein_g": 14.6,
-              "sugar_g": 4.1,
+              "calories": 820,
+              "carbs_g": 86,
+              "fat_g": 25.4,
+              "fiber_g": 2.3,
+              "protein_g": 53.1,
+              "sugar_g": 4.4,
               "water_ml": 0
             }
           }
@@ -627,6 +642,7 @@
               "portions": 1,
               "protein_g": 10.6,
               "recipe_id": "00000000-0000-4000-8000-090000000003",
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 4.1,
               "unit": null,
@@ -646,6 +662,7 @@
               "fiber_g": 1.4,
               "id": "{{id:log_recipe_portion#7/0}}",
               "idempotency_key": "auto:d94bbfabf71b2ceb29ff4c3b9e12f5a56dc49550f68f777a3bb2491c5881c09d",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "breakfast",
               "notes": null,
@@ -702,7 +719,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal logged:\n[id: {{id:log_recipe_portion#8/0}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: 0.001 portions Chicken fried rice\nCalories: 0\nProtein: 0g\nCarbs: 0g\nFat: 0g\nFiber: 0g\nSugar: 0g\nItem: Chicken fried rice (0.001 portions) — 0.3 kcal\n\nDaily progress ({{date:+0}}):\nCalories: 3080 / 2300 kcal (134%, 780 kcal over)\nProtein: 186 / 160g (116%, 26g over)\nCarbs: 299.7 / 250g (120%, 49.7g over)\nFat: 78.5 / 70g (112%, 8.5g over)\nFiber: 14.4 / 30g (48%, 15.6g to go)\nSugar: 38.4 / 50g limit (77%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 2391 / 2500 ml (96%, 109 ml to go)",
+              "text": "Meal logged:\n[id: {{id:log_recipe_portion#8/0}}]\nTime: {{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: 0.001 portions Chicken fried rice\nCalories: 0\nProtein: 0g\nCarbs: 0g\nFat: 0g\nFiber: 0g\nSugar: 0g\nItem: Chicken fried rice (0.001 portions) — 0.3 kcal\n\nDaily progress ({{date:+0}}):\nCalories: 3457 / 2300 kcal (150%, 1157 kcal over)\nProtein: 240.7 / 160g (150%, 80.7g over)\nCarbs: 315.2 / 250g (126%, 65.2g over)\nFat: 85.8 / 70g (123%, 15.8g over)\nFiber: 12.5 / 30g (42%, 17.5g to go)\nSugar: 31 / 50g limit (62%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 2391 / 2500 ml (96%, 109 ml to go)",
               "type": "text"
             }
           ],
@@ -781,6 +798,71 @@
               {
                 "alcohol_g": 0,
                 "caffeine_mg": null,
+                "calories": 0,
+                "carbs_g": 0,
+                "date": null,
+                "description": "0.001 portions Chicken fried rice",
+                "fat_g": 0,
+                "fiber_g": 0,
+                "meal_type": "snack",
+                "protein_g": 0,
+                "sugar_g": 0
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 143,
+                "carbs_g": 0.7,
+                "date": null,
+                "description": "Egg salad",
+                "fat_g": 9.5,
+                "fiber_g": 0,
+                "meal_type": "lunch",
+                "protein_g": 12.6,
+                "sugar_g": 0.4
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 371,
+                "carbs_g": 75,
+                "date": null,
+                "description": "100 g Pasta",
+                "fat_g": 1.5,
+                "fiber_g": 3.2,
+                "meal_type": "dinner",
+                "protein_g": 13,
+                "sugar_g": 2.7
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 364,
+                "carbs_g": 71.9,
+                "date": null,
+                "description": "1 portion Pasta pomodoro",
+                "fat_g": 2.2,
+                "fiber_g": 3.8,
+                "meal_type": "lunch",
+                "protein_g": 13.2,
+                "sugar_g": 3.6
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
+                "calories": 528,
+                "carbs_g": 33.2,
+                "date": null,
+                "description": "1.5 portions Chicken fried rice",
+                "fat_g": 16.3,
+                "fiber_g": 1.3,
+                "meal_type": "lunch",
+                "protein_g": 57.7,
+                "sugar_g": 0.5
+              },
+              {
+                "alcohol_g": 0,
+                "caffeine_mg": null,
                 "calories": 353,
                 "carbs_g": 22.2,
                 "date": null,
@@ -807,32 +889,6 @@
               {
                 "alcohol_g": 0,
                 "caffeine_mg": null,
-                "calories": 143,
-                "carbs_g": 0.7,
-                "date": null,
-                "description": "Egg salad",
-                "fat_g": 9.5,
-                "fiber_g": 0,
-                "meal_type": "lunch",
-                "protein_g": 12.6,
-                "sugar_g": 0.4
-              },
-              {
-                "alcohol_g": 0,
-                "caffeine_mg": null,
-                "calories": 515,
-                "carbs_g": 89.6,
-                "date": null,
-                "description": "1 portion Pasta pomodoro",
-                "fat_g": 11.2,
-                "fiber_g": 7,
-                "meal_type": "lunch",
-                "protein_g": 16.2,
-                "sugar_g": 11.5
-              },
-              {
-                "alcohol_g": 0,
-                "caffeine_mg": null,
                 "calories": 400,
                 "carbs_g": 0,
                 "date": null,
@@ -842,32 +898,6 @@
                 "meal_type": "lunch",
                 "protein_g": 0,
                 "sugar_g": 0
-              },
-              {
-                "alcohol_g": 0,
-                "caffeine_mg": null,
-                "calories": 371,
-                "carbs_g": 75,
-                "date": null,
-                "description": "100 g Pasta",
-                "fat_g": 1.5,
-                "fiber_g": 3.2,
-                "meal_type": "dinner",
-                "protein_g": 13,
-                "sugar_g": 2.7
-              },
-              {
-                "alcohol_g": 0,
-                "caffeine_mg": null,
-                "calories": 0,
-                "carbs_g": 0,
-                "date": null,
-                "description": "0.001 portions Chicken fried rice",
-                "fat_g": 0,
-                "fiber_g": 0,
-                "meal_type": "snack",
-                "protein_g": 0,
-                "sugar_g": 0
               }
             ],
             "similar_foods": [],
@@ -875,12 +905,12 @@
             "totals": {
               "alcohol_g": 0,
               "caffeine_mg": 0,
-              "calories": 3080,
-              "carbs_g": 299.7,
-              "fat_g": 78.5,
-              "fiber_g": 14.4,
-              "protein_g": 186,
-              "sugar_g": 38.4,
+              "calories": 3457,
+              "carbs_g": 315.2,
+              "fat_g": 85.8,
+              "fiber_g": 12.5,
+              "protein_g": 240.7,
+              "sugar_g": 31,
               "water_ml": 2391
             }
           }
@@ -907,6 +937,7 @@
               "portions": 0.001,
               "protein_g": 0,
               "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 0,
               "unit": null,
@@ -926,6 +957,7 @@
               "fiber_g": 0,
               "id": "{{id:log_recipe_portion#8/0}}",
               "idempotency_key": "auto:60a092e04a06aa825246211c7bcc41799154f879c5f2f7a9a0dfe73013bcdfd2",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "snack",
               "notes": null,
@@ -1109,6 +1141,7 @@
               "portions": 1,
               "protein_g": 38.5,
               "recipe_id": "00000000-0000-4000-8000-090000000001",
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 0.3,
               "unit": null,
@@ -1128,6 +1161,7 @@
               "fiber_g": 0.9,
               "id": "{{id:log_recipe_portion#9/0}}",
               "idempotency_key": "auto:da8b3e435b5737c7172fbd714e71fc155d89ca3be718c351690795fb668a7d7c",
+              "log_batch_id": null,
               "logged_at": "{{ts:-1d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "snack",
               "notes": null,
@@ -1228,28 +1262,15 @@
               {
                 "alcohol_g": null,
                 "caffeine_mg": null,
-                "calories": 333,
-                "carbs_g": 46.2,
+                "calories": 353,
+                "carbs_g": 22.2,
                 "date": null,
-                "description": "1 portion Pancakes",
+                "description": "1 portion Chicken fried rice",
                 "fat_g": 11,
-                "fiber_g": 1.5,
-                "meal_type": "dinner",
-                "protein_g": 10.8,
-                "sugar_g": 3.3
-              },
-              {
-                "alcohol_g": null,
-                "caffeine_mg": null,
-                "calories": 317,
-                "carbs_g": 41.8,
-                "date": null,
-                "description": "1 portion Pancakes",
-                "fat_g": 11.4,
-                "fiber_g": 1.4,
-                "meal_type": "breakfast",
-                "protein_g": 10.6,
-                "sugar_g": 4.1
+                "fiber_g": 0.9,
+                "meal_type": "lunch",
+                "protein_g": 38.5,
+                "sugar_g": 0.3
               },
               {
                 "alcohol_g": null,
@@ -1263,6 +1284,32 @@
                 "meal_type": "snack",
                 "protein_g": 3.9,
                 "sugar_g": 1.1
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 333,
+                "carbs_g": 46.2,
+                "date": null,
+                "description": "1 portion Pancakes",
+                "fat_g": 11,
+                "fiber_g": 1.5,
+                "meal_type": "breakfast",
+                "protein_g": 10.8,
+                "sugar_g": 3.3
+              },
+              {
+                "alcohol_g": null,
+                "caffeine_mg": null,
+                "calories": 333,
+                "carbs_g": 46.2,
+                "date": null,
+                "description": "1 portion Pancakes",
+                "fat_g": 11,
+                "fiber_g": 1.5,
+                "meal_type": "dinner",
+                "protein_g": 10.8,
+                "sugar_g": 3.3
               }
             ],
             "similar_foods": [],
@@ -1270,12 +1317,12 @@
             "totals": {
               "alcohol_g": null,
               "caffeine_mg": 80,
-              "calories": 913,
-              "carbs_g": 132.4,
-              "fat_g": 26,
-              "fiber_g": 3.9,
-              "protein_g": 29.3,
-              "sugar_g": 8.5,
+              "calories": 1282,
+              "carbs_g": 159,
+              "fat_g": 36.6,
+              "fiber_g": 4.9,
+              "protein_g": 68,
+              "sugar_g": 8,
               "water_ml": 0
             }
           }
@@ -1302,6 +1349,7 @@
               "portions": 0.25,
               "protein_g": 3.9,
               "recipe_id": "00000000-0000-4000-8000-090000000002",
+              "recipe_version": null,
               "sort_order": 0,
               "sugar_g": 1.1,
               "unit": null,
@@ -1321,6 +1369,7 @@
               "fiber_g": 1,
               "id": "{{id:log_recipe_portion#10/0}}",
               "idempotency_key": "auto:827abdbdcdcacb8f4af8c99f62341bc4aed06db1f3be8ba0ecbf8279c5e22892",
+              "log_batch_id": null,
               "logged_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
               "meal_type": "snack",
               "notes": null,
@@ -1387,7 +1436,11 @@
             ]
           },
           "logged_at": {
-            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+            "type": "string"
+          },
+          "through": {
+            "description": "Log the same portion on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Omit it for a single meal. With no logged_at the range starts today.",
             "type": "string"
           },
           "target_member": {
@@ -1849,7 +1902,11 @@
             ]
           },
           "logged_at": {
-            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+            "type": "string"
+          },
+          "through": {
+            "description": "Log the same portion on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Omit it for a single meal. With no logged_at the range starts today.",
             "type": "string"
           },
           "target_member": {
@@ -2317,7 +2374,11 @@
             ]
           },
           "logged_at": {
-            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+            "type": "string"
+          },
+          "through": {
+            "description": "Log the same portion on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Omit it for a single meal. With no logged_at the range starts today.",
             "type": "string"
           },
           "target_member": {
@@ -2786,7 +2847,11 @@
             ]
           },
           "logged_at": {
-            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+            "type": "string"
+          },
+          "through": {
+            "description": "Log the same portion on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Omit it for a single meal. With no logged_at the range starts today.",
             "type": "string"
           },
           "target_member": {
@@ -3248,7 +3313,11 @@
             ]
           },
           "logged_at": {
-            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out.",
+            "description": "When this actually happened (defaults to now). Accepts a full ISO 8601 timestamp with an offset or Z (\"2026-01-05T08:30:00+02:00\"), an offset-less local time (\"2026-01-05T08:30\"), or a bare date (\"2026-01-05\", anchored at local noon). Offset-less values are resolved in the user's saved timezone, so pass the local time exactly as the user gives it and do NOT convert it to UTC yourself. Do NOT ask the user what time it is. If you don't know the current date or time, omit this field entirely and the server stamps the entry with the current time. Only supply it for an entry that happened at some other moment, and call get_current_time if you need the user's local clock to work that moment out. A meal may be logged on any past day and on any day up to a year ahead (to pre-log it).",
+            "type": "string"
+          },
+          "through": {
+            "description": "Log the same portion on every day from the logged_at day through this day (YYYY-MM-DD, both ends included, at most 62 days): one meal per day at the same local time, all sharing one batch that \"Delete this and later\" removes together. Omit it for a single meal. With no logged_at the range starts today.",
             "type": "string"
           },
           "target_member": {

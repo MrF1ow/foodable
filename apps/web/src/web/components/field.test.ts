@@ -27,7 +27,7 @@ test("no page or component hand-writes a visible <label for>", async () => {
 });
 
 test("form spacing never pulls a control up with a negative margin", async () => {
-    const css = await Bun.file("public/app/app.css").text();
+    const css = await Bun.file("public/app/v2/legacy.css").text();
     expect(css).not.toMatch(/margin[\w-]*:\s*calc\(var\(--gap-label\)\s*-/);
     expect(css).not.toMatch(/label:has\(\s*\+/);
 });

@@ -1,5 +1,5 @@
 // The recipe pages' rows from the api, as the TS types the page builders
-// and the pure recipe and plan functions read. The api sends raw rows
+// and the pure recipe functions read. The api sends raw rows
 // (`/api/v1/views/recipe-pages/*`); the readers below answer the store reads those
 // functions make from these rows alone, in the api's order, so a page is worked
 // out exactly as it was from the TS stores. A write through a reader is a bug:
@@ -8,14 +8,6 @@ import type { ApiSchemas } from "@foodable/contract";
 import type { EffectiveFood, Food, FoodReads } from "./lib/foods.js";
 import type { FridgeItem, FridgeSnapshot, FridgeReads } from "./lib/fridge.js";
 import type { RecipesListPrefetch } from "./lib/notices-for.js";
-import type { PlanRepeat, RecipePlan } from "./lib/plan.js";
-import {
-    loadPlanVersionSources,
-    planRecipesOf,
-    plansOfSavedRecipes,
-    versionFoodIds,
-    type PlanRecipe,
-} from "./lib/plan-week.js";
 import type {
     RecipeImport,
     RecipeProblemCode,
@@ -35,7 +27,6 @@ import type {
 import { effectiveFoodsOf, type Catalog } from "./kitchen.js";
 
 export type ApiRecipeRows = ApiSchemas["RecipeRows"];
-export type ApiPlanRows = ApiSchemas["PlanRows"];
 
 export function recipeOf(row: ApiSchemas["RecipeRow"]): Recipe {
     return {
@@ -128,21 +119,6 @@ export function importOf(row: ApiSchemas["ImportRow"]): RecipeImport {
     };
 }
 
-export function planOf(row: ApiSchemas["PlanRow"]): RecipePlan {
-    return {
-        id: row.id,
-        householdId: row.household_id,
-        recipeId: row.recipe_id,
-        date: row.date,
-        slot: row.slot,
-        servings: row.servings,
-        memberIds: row.member_ids,
-        createdBy: row.created_by ?? null,
-        createdAt: row.created_at,
-        // A one-off plan has no `ruleId` at all, as the TS store read it.
-        ...(row.rule_id ? { ruleId: row.rule_id } : {}),
-    };
-}
 /** The recipe rows of a view, as the TS types. */
 export type RecipeSet = {
     /** Saved recipes by name, then drafts by name. */
@@ -175,7 +151,7 @@ export function savedRecipesOf(set: RecipeSet): Recipe[] {
 }
 
 /**
- * What the recipe suggestions read ("use soon", Today's slot ideas): the saved
+ * What the recipe suggestions read ("use soon"): the saved
  * recipes, every ingredient, the fridge's items and the ingredients' foods, as
  * the household's notices read used to hand them over.
  */
@@ -280,92 +256,4 @@ export function fridgeReader(snapshot: FridgeSnapshot): FridgeReads {
         listLocations: async () => snapshot.locations,
         listItems: async () => snapshot.items,
     });
-}
-
-/** What the week plan is worked out from (`loadWeekPlanInputs`). */
-export type WeekPlanRows = {
-    today: string;
-    plans: RecipePlan[];
-    recipes: PlanRecipe[];
-    stock: {
-        quantity: { amount: number; unit: string } | null;
-        foodId: string | null;
-    }[];
-    foodsById: Map<string, EffectiveFood>;
-    plannedIngredients: RecipeIngredient[];
-    savedRecipes: { id: string; name: string }[];
-    rules: Map<string, { repeat: PlanRepeat; days: number[] }>;
-};
-
-/**
- * `loadWeekPlanInputs` over a view's rows: the week's plans on saved recipes,
- * what they need, the stock and the foods they name. With nothing planned it is
- * empty, the saved recipes included, as the TS reader left it.
- */
-export async function weekPlanRowsOf(input: {
-    week: ApiPlanRows;
-    recipes: RecipeSet;
-    fridge: FridgeSnapshot;
-    catalog: Catalog;
-}): Promise<WeekPlanRows> {
-    const listed = input.week.plans.map(planOf);
-    const today = input.week.today;
-    if (listed.length === 0) {
-        return {
-            today,
-            plans: listed,
-            recipes: [],
-            stock: [],
-            foodsById: new Map(),
-            plannedIngredients: [],
-            savedRecipes: [],
-            rules: new Map(),
-        };
-    }
-    const allRecipes = savedRecipesOf(input.recipes);
-    const allIngredients = input.recipes.ingredients;
-    const plans = plansOfSavedRecipes(listed, allRecipes);
-    const portions = input.week.portions.map(portionOf);
-    const versions = await loadPlanVersionSources(
-        {
-            recipes: recipesReader({ ...input.recipes, portions }),
-            variants: variantsReader(input.week.overrides.map(overrideOf)),
-        },
-        "",
-        plans,
-        allIngredients,
-    );
-    const recipes = planRecipesOf(plans, allRecipes, allIngredients, versions);
-    const rules = new Map<string, { repeat: PlanRepeat; days: number[] }>();
-    const named = new Set(plans.flatMap((p) => (p.ruleId ? [p.ruleId] : [])));
-    for (const rule of input.week.rules) {
-        if (named.has(rule.id)) {
-            rules.set(rule.id, { repeat: rule.repeat, days: rule.days });
-        }
-    }
-    const planned = new Set(plans.map((p) => p.recipeId));
-    const plannedIngredients = allIngredients.filter((row) =>
-        planned.has(row.recipeId),
-    );
-    const foodsById = effectiveFoodsOf(input.catalog, [
-        ...plannedIngredients.map((row) => row.foodId),
-        ...versionFoodIds(versions),
-        ...input.fridge.items.map((item) => item.foodId),
-    ]);
-    return {
-        today,
-        plans,
-        recipes,
-        stock: input.fridge.items.map((item) => ({
-            quantity: item.quantity,
-            foodId: item.foodId,
-        })),
-        foodsById,
-        plannedIngredients,
-        savedRecipes: allRecipes.map((recipe) => ({
-            id: recipe.id,
-            name: recipe.name,
-        })),
-        rules,
-    };
 }

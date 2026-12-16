@@ -197,6 +197,19 @@ def _meal(real: RealDb, meal_id: str, description: str, at: str) -> None:
     )
 
 
+async def test_the_copy_search_answers_products_and_none_while_not_ready(
+    seeded: RealDb,
+) -> None:
+    path = "/api/v1/views/log-pages/search/off?q=cola"
+    (ready,) = await get_all(seeded, OWNER_ID, path)
+    assert ready.status_code == 200, ready.text
+    assert [h["barcode"] for h in ready.json()["hits"]] == ["5449000000996"]
+    seeded.execute("update public.off_sync_state set ready = false where id = 1")
+    (loading,) = await get_all(seeded, OWNER_ID, path)
+    assert loading.status_code == 200, loading.text
+    assert loading.json() == {"hits": [], "barcode_food_ids": {}}
+
+
 SOUP = "00000000-0000-4000-8000-0e0000000001"
 BREAD = "00000000-0000-4000-8000-0e0000000002"
 OLD = "00000000-0000-4000-8000-0e0000000003"
@@ -432,19 +445,18 @@ async def test_the_recent_log_ends_on_the_person_s_local_today(
     assert [m["id"] for m in page["history"]] == [early]
 
 
-async def test_only_the_viewer_s_own_today_reads_yesterday_s_meals(
+async def test_the_recipe_pages_carry_no_week_and_the_week_page_is_gone(
     seeded: RealDb, at_now: None
 ) -> None:
-    """Yesterday's meals feed the copy-yesterday hints, which only the viewer's
-    own today shows (d3bb0311 read them for ``viewingToday && !readOnly``); another
-    day or a peer's day reads none."""
-    mine = _log(seeded, 1, "2026-12-01T12:00:00Z")
-    _log(seeded, 2, "2026-12-01T12:00:00Z", MEMBER_ID)
-    own_today = await _page(seeded, TODAY)
-    assert [m["id"] for m in own_today["yesterday_meals"]] == [mine]
-    own_other_day = await _page(seeded, f"{TODAY}?date=2026-11-30")
-    assert own_other_day["yesterday_meals"] == []
-    peer_today = await _page(seeded, f"{TODAY}?member={MEMBER_ID}")
-    assert peer_today["yesterday_meals"] == []
-    peer_today_as_member = await _page(seeded, f"{TODAY}?member={OWNER_ID}", MEMBER_ID)
-    assert peer_today_as_member["yesterday_meals"] == []
+    """The week plan is retired: the recipe list has no ``week``, a recipe's page no
+    ``upcoming``, and ``/recipe-pages/week`` no longer answers."""
+    listing, one, week = await get_all(
+        seeded,
+        OWNER_ID,
+        "/api/v1/views/recipe-pages/list",
+        f"/api/v1/views/recipe-pages/recipes/{SOUP}",
+        "/api/v1/views/recipe-pages/week",
+    )
+    assert (listing.status_code, one.status_code, week.status_code) == (200, 200, 404)
+    assert "week" not in listing.json()["page"]
+    assert "upcoming" not in one.json()["page"]
