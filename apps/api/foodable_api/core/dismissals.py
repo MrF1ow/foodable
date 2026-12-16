@@ -19,6 +19,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
+from foodable_api.core import request_reads
+from foodable_api.core.actor import Actor
 from foodable_api.core.db import Tx
 from foodable_api.core.ids import new_id
 
@@ -118,6 +120,18 @@ async def list_for_household(tx: Tx, household_id: str) -> list[Dismissal]:
         (household_id,),
     )
     return [_from_row(row) for row in found]
+
+
+async def list_for_household_once(
+    actor: Actor, tx: Tx, household_id: str
+) -> list[Dismissal]:
+    """``list_for_household``, read once for a person inside ``request_reads``."""
+    return await request_reads.once_list(
+        actor,
+        household_id,
+        request_reads.DISMISSALS,
+        lambda: list_for_household(tx, household_id),
+    )
 
 
 async def insert(
