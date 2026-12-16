@@ -338,8 +338,6 @@ const MEDIUM_EXACT: Readonly<Record<string, string>> = {
     "apps/web/src/web/client/v2/share-link.test.ts": "web",
     "apps/web/src/web/client/v2/copy-address.js": "web",
     "apps/web/src/web/client/v2/copy-address.test.ts": "web",
-    "apps/web/src/web/client/v2/copy-yesterday.js": "web",
-    "apps/web/src/web/client/v2/copy-yesterday.test.ts": "web",
     "apps/web/public/app/v2/settings.css": "web",
     "apps/web/public/app/v2/stores.css": "web",
     "apps/web/src/web/client/v2/stores.js": "web",

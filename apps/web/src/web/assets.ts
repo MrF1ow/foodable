@@ -93,7 +93,6 @@ export const APP_JS_SOURCES = [
     "./src/web/client/v2/stores.js",
     "./src/web/client/v2/share-link.js",
     "./src/web/client/v2/copy-address.js",
-    "./src/web/client/v2/copy-yesterday.js",
     "./src/web/client/v2/avatar-upload.js",
     "./src/web/client/v2/avatar-fallback.js",
     "./src/web/client/v2/autosave.js",

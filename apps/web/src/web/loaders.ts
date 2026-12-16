@@ -231,10 +231,7 @@ export async function loadTodayView(
         pageNotices(c),
         viewerChromeWithAttention(c, rows.viewer_profile, viewerMember),
     ]);
-    const todayView = todayViewOf(rows, {
-        notices: notices.notices,
-        readOnly,
-    });
+    const todayView = todayViewOf(rows, { notices: notices.notices });
     return { rows, readOnly, todayView, chrome };
 }
 

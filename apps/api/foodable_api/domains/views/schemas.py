@@ -351,7 +351,7 @@ class MealRow(BaseModel):
 
 class TodayPage(BaseModel):
     """Today for one member and day (``loadToday``): the selected day's meals with
-    their items, yesterday's when the day is today, the Sunday week's meals
+    their items, the Sunday week's meals
     (without items), water and goals, and the local dates with a log in the last
     400 days. ``date`` is the day asked for, or the member's today when that is
     not a real date. ``subject_name`` is set when the viewer reads a peer's day."""
@@ -364,7 +364,6 @@ class TodayPage(BaseModel):
     today: str
     household_today: str
     meals: list[MealRow]
-    yesterday_meals: list[MealRow]
     week_meals: list[MealRow]
     week_water: list[WaterEntry]
     goals: Goals | None
