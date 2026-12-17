@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 from functools import cmp_to_key
 from typing import Any, Literal, cast
 
-from foodable_api.core import clock, js_date
+from foodable_api.core import clock, js_date, request_reads
 from foodable_api.core import dismissals as dismissals_store
 from foodable_api.core import insights as ins
 from foodable_api.core.actor import Actor
@@ -33,6 +33,7 @@ from foodable_api.core.dismissals import (
     dismissed_key_set,
     key_string,
     list_for_household,
+    list_for_household_once,
     lookup_dismissal_key,
     normalize_pair_ids,
 )
@@ -476,6 +477,17 @@ def _merge_recipe_allergen(found: list[Condition], n: Condition) -> None:
     same.params = params
 
 
+async def _latest_weigh_ins(actor: Actor, tx: Tx, household_id: str) -> list[Any]:
+    """Each member's latest weigh-in, read once for a person inside
+    ``request_reads``."""
+    return await request_reads.once_list(
+        actor,
+        household_id,
+        request_reads.WEIGH_INS,
+        lambda: repo.latest_weigh_ins(tx, household_id),
+    )
+
+
 async def household_conditions(
     actor: Actor, household_id: str, at: HouseholdClock
 ) -> list[Condition]:
@@ -484,11 +496,11 @@ async def household_conditions(
     ``noticesFor``'s order."""
     today, tz = at.today, at.timezone
     async with run(actor) as tx:
-        items = await kitchen.list_items(tx, household_id)
-        lines = await kitchen.list_lines(tx, household_id)
-        grocery = await kitchen.grocery_context(tx, household_id)
+        items = await kitchen.list_items_once(actor, tx, household_id)
+        lines = await kitchen.list_lines_once(actor, tx, household_id)
+        grocery = await kitchen.grocery_context_once(actor, tx, household_id)
         listed = await foods.list_foods(foods.store_of(tx), household_id)
-        latest = await repo.latest_weigh_ins(tx, household_id)
+        latest = await _latest_weigh_ins(actor, tx, household_id)
         members = await kitchen.allergen_members(tx, household_id)
     raw: list[Condition] = [
         _from_notice(n) for n in kitchen.fridge_notices(items, today, grocery)
@@ -2344,16 +2356,17 @@ async def page_notices(
     today, tz = at.today, at.timezone
     db = recipes.Db(actor)
     async with run(actor) as tx:
-        dismissals = await list_for_household(tx, household_id)
-        items = await kitchen.list_items(tx, household_id)
-        lines = await kitchen.list_lines(tx, household_id)
-        grocery = await kitchen.grocery_context(tx, household_id)
+        dismissals = await list_for_household_once(actor, tx, household_id)
+        items = await kitchen.list_items_once(actor, tx, household_id)
+        lines = await kitchen.list_lines_once(actor, tx, household_id)
+        grocery = await kitchen.grocery_context_once(actor, tx, household_id)
         store = foods.store_of(tx)
         listed = await foods.list_foods(store, household_id)
         pairs = await foods.open_possible_duplicates(store, household_id)
-        latest = await repo.latest_weigh_ins(tx, household_id)
-    recipe_rows = await db.list_recipes(household_id)
-    all_ingredients = await db.list_household_ingredients(household_id)
+        latest = await _latest_weigh_ins(actor, tx, household_id)
+        # Plain reads, in the transaction already open (``db`` joins it).
+        recipe_rows = await db.list_recipes(household_id)
+        all_ingredients = await db.list_household_ingredients(household_id)
     async with run(actor) as tx:
         catalog = await foods.effective_foods_by_ids(
             foods.store_of(tx),

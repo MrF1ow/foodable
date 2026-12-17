@@ -36,7 +36,7 @@ from functools import cmp_to_key
 from types import EllipsisType
 from typing import Any, Literal, cast
 
-from foodable_api.core import clock, recipe_follow
+from foodable_api.core import clock, recipe_follow, request_reads
 from foodable_api.core.actor import Actor
 from foodable_api.core.collation import locale_compare, sort_key
 from foodable_api.core.db import Tx, lock_until_stable, run, widen_set
@@ -557,6 +557,16 @@ async def lock_items(tx: Tx, household_id: str, ids: Sequence[str]) -> None:
 
 async def list_items(tx: Tx, household_id: str) -> list[Item]:
     return [item_from_row(r) for r in await repo.list_items(tx, household_id)]
+
+
+async def list_items_once(actor: Actor, tx: Tx, household_id: str) -> list[Item]:
+    """``list_items``, read once for a person inside ``request_reads``."""
+    return await request_reads.once_list(
+        actor,
+        household_id,
+        request_reads.FRIDGE_ITEMS,
+        lambda: list_items(tx, household_id),
+    )
 
 
 async def update_item(tx: Tx, item: Item) -> Item | None:
@@ -1347,6 +1357,18 @@ async def grocery_context(tx: Tx, household_id: str) -> GroceryContext:
     listed = await foods.list_foods(FoodsStore(tx), household_id)
     return GroceryContext(
         lines, {f.id: FoodRef(f.id, f.generic_food_id) for f in listed}
+    )
+
+
+async def grocery_context_once(
+    actor: Actor, tx: Tx, household_id: str
+) -> GroceryContext:
+    """``grocery_context``, read once for a person inside ``request_reads``."""
+    return await request_reads.once_one(
+        actor,
+        household_id,
+        request_reads.GROCERY_CONTEXT,
+        lambda: grocery_context(tx, household_id),
     )
 
 
@@ -2446,6 +2468,16 @@ def prefs_from_json(raw: Any) -> Prefs:
 
 async def list_lines(tx: Tx, household_id: str) -> list[Line]:
     return [line_from_row(r) for r in await repo.list_lines(tx, household_id)]
+
+
+async def list_lines_once(actor: Actor, tx: Tx, household_id: str) -> list[Line]:
+    """``list_lines``, read once for a person inside ``request_reads``."""
+    return await request_reads.once_list(
+        actor,
+        household_id,
+        request_reads.GROCERY_LINES,
+        lambda: list_lines(tx, household_id),
+    )
 
 
 async def list_stores(tx: Tx, household_id: str) -> list[Store]:

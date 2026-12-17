@@ -74,7 +74,7 @@ from foodable_api.core.dismissals import (
     dismissed_key_set,
     dismissed_on,
     key_string,
-    list_for_household,
+    list_for_household_once,
 )
 from foodable_api.core.errors import CONCURRENT_CHANGE, ApiError, Code
 from foodable_api.core.guard import (
@@ -7077,9 +7077,11 @@ async def open_plan_notices(
     ``include_dismissed`` (``dismissNotice`` looks a mark up that way)."""
     db = Db(actor)
     async with db.tx() as tx:
-        dismissed = dismissed_key_set(await list_for_household(tx, household_id))
+        dismissed = dismissed_key_set(
+            await list_for_household_once(actor, tx, household_id)
+        )
         listed = await foods.list_foods(FoodsStore(tx), household_id)
-        lines = await kitchen.list_lines(tx, household_id)
+        lines = await kitchen.list_lines_once(actor, tx, household_id)
     missing = await missing_for_meals(
         actor,
         household_id,
@@ -11935,7 +11937,7 @@ async def missing_for_meals(
             overrides[recipe_id] = list(
                 await db.list_overrides(household_id, recipe_id)
             )
-        items = await kitchen.list_items(tx, household_id)
+        items = await kitchen.list_items_once(actor, tx, household_id)
         catalog = await foods.effective_foods_by_ids(
             FoodsStore(tx),
             household_id,

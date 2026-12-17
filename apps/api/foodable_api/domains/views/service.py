@@ -6,7 +6,7 @@ import logging
 from dataclasses import asdict
 from datetime import date, datetime
 
-from foodable_api.core import clock, food_source
+from foodable_api.core import clock, food_source, request_reads
 from foodable_api.core import insights as ins
 from foodable_api.core.auth.viewer import Viewer
 from foodable_api.core.db import run
@@ -39,7 +39,16 @@ async def notifications_unread(found: Viewer, household_id: str, now: datetime) 
 async def shell(found: Viewer, household_id: str) -> dict[str, object]:
     """The shell's reads: the household's notices (which bring its stored
     notifications up to date first, so the bell's dot reads after them), its name,
-    members and pictures. What does not wait on the sync is read beside it."""
+    members and pictures. What does not wait on the sync is read beside it.
+
+    The members and what the sync lists (the fridge, the grocery lines, the
+    dismissals, the weigh-ins) are read once for this person and shown from there
+    (``request_reads``); the notifications and the bell's choices never are."""
+    with request_reads.request_reads(found.actor, household_id):
+        return await _shell(found, household_id)
+
+
+async def _shell(found: Viewer, household_id: str) -> dict[str, object]:
     at = await notices.household_clock(found.actor, household_id)
 
     async def after_sync() -> tuple[notices.PageNotices, bool]:
@@ -72,11 +81,9 @@ async def shell(found: Viewer, household_id: str) -> dict[str, object]:
         except Exception:
             return {}
 
-    (shown, unread), members, avatars = await asyncio.gather(
-        after_sync(),
-        household.list_members(found.actor, household_id),
-        pictures(),
-    )
+    # The members first: the sync reads them too, and asks for them from here.
+    members = await household.list_members(found.actor, household_id)
+    (shown, unread), avatars = await asyncio.gather(after_sync(), pictures())
     return {
         "household_name": found.household_name or "",
         "member_count": len(members),

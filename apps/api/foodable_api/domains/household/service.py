@@ -22,7 +22,7 @@ from typing import Any, Final, Literal, cast
 
 import psycopg
 
-from foodable_api.core import clock, person_removal
+from foodable_api.core import clock, person_removal, request_reads
 from foodable_api.core.actor import Actor, SystemActor, UserActor
 from foodable_api.core.auth import accounts
 from foodable_api.core.auth.bearer import HOUSEHOLD_TOKEN_PREFIX
@@ -467,8 +467,7 @@ async def _plurals(tx: Tx, household_id: str) -> bool:
 
 async def _owner_timezone(actor: Actor, household_id: str) -> str | None:
     """``getHouseholdOwnerProfile``'s timezone, read as the caller."""
-    async with run(actor) as tx:
-        members = await repository.list_members(tx, household_id)
+    members = await list_members(actor, household_id)
     owner = next((m for m in members if m["role"] == "owner"), None)
     if owner is None:
         return None
@@ -650,9 +649,16 @@ def _member(row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 async def list_members(actor: Actor, household_id: str) -> list[dict[str, Any]]:
-    async with run(actor) as tx:
-        found = await repository.list_members(tx, household_id)
-    return [_member(r) for r in found]
+    async def read() -> list[dict[str, Any]]:
+        async with run(actor) as tx:
+            found = await repository.list_members(tx, household_id)
+        return [_member(r) for r in found]
+
+    # Read once for a person inside ``request_reads``; the members are shared, so
+    # no caller changes one.
+    return await request_reads.once_list(
+        actor, household_id, request_reads.MEMBERS, read
+    )
 
 
 def members_text(members: Sequence[Mapping[str, Any]]) -> str:
