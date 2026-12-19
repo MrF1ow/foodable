@@ -287,7 +287,25 @@ Each service reads only its own; `.env.example` describes every name, and `deplo
 
 Barcode and name lookups read a local copy of Open Food Facts in the same Postgres. They do not call Open Food Facts. The production api (`APP_ENV=production`, jobs on) downloads the export for `OFF_REGION` and then the deltas. A local stack and the tests stay empty unless a parity run loads fixtures from `FOODABLE_PARITY_OFF_DIR`.
 
-A real `us` import (2026-12-14) kept 1.01 M products in 1.7 GB, indexes included, and took 28 minutes; every region streams the whole 14 GB dump. At about 1.65 KB a product, `europe` (2.5 to 3.5 M products) needs about 4 to 6 GB and `all` (4.85 M) about 8 GB. A Railway Hobby volume is 5 GB, so `all` does not fit and `europe` may not: check the volume's free space before you change the region. Change the region in one deploy. The next run replaces the copy. Clear `ready` or empty `off_products` only when the log shows no `off-sync` run in progress.
+### Disk space
+
+The `us` copy is the default and the one to plan for. Measured on a live deploy on 2026-12-19, five days after its first import:
+
+| What                                  | Size                                     |
+| ------------------------------------- | ---------------------------------------- |
+| Products kept                         | 1.02 M                                   |
+| `off_products` table                  | 1,357 MB                                 |
+| Its indexes                           | 164 MB                                   |
+| Its TOAST (long product JSON)         | 121 MB                                   |
+| **The copy in all**                   | **1,642 MB (about 1.7 GB)**              |
+| The whole database, household data in | 1,660 MB                                 |
+| The Postgres volume (`df`)            | 1.9 GB used of 4.6 GB (Railway's "5 GB") |
+
+So the copy is nearly all of the database: one household's own data is tens of MB. The rest of the volume is Postgres's own files and WAL. Have **3 GB free before the first import**; afterwards about 2.7 GB stays free on a 5 GB volume.
+
+The download is streamed and never stored: every region reads the whole 14 GB dump, but only the kept products reach the disk. The first import took 28 minutes. The weekly full run and the 6-hourly deltas rewrite only products that changed, so the copy grows slowly after that. The `off-sync: full import … size=<bytes>` log line gives the copy's current size.
+
+The other regions are rough estimates at about 1.65 KB a product: `europe` (2.5 to 3.5 M products) about 4 to 6 GB and `all` (4.85 M) about 8 GB, so `all` does not fit a 5 GB volume and `europe` may not. Check the free space before you change the region. Change the region in one deploy. The next run replaces the copy. Clear `ready` or empty `off_products` only when the log shows no `off-sync` run in progress.
 
 A run stops itself after 6 hours and starts over from the beginning at its next try: there is no checkpoint. An `all` import that takes longer than 6 hours therefore never finishes, and restarts every time. If the log shows `failed …: timed out after 6 h` for a region, set `OFF_REGION` back to a smaller one.
 
