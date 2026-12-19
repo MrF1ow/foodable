@@ -3,8 +3,14 @@ import {
     blastFloor,
     checkBranch,
     classifyPath,
+    HIGH_EXACT,
+    HIGH_PREFIXES,
     isPolicyPath,
     lintPr,
+    LOW_REPO_EXACT,
+    LOW_REPO_PREFIXES,
+    MEDIUM_EXACT,
+    MEDIUM_PREFIXES,
     POLICY_PATHS,
     parseTitle,
     SCOPES,
@@ -90,6 +96,76 @@ describe("classifyPath mapped", () => {
             }
         }
         expect(unmapped).toEqual([]);
+    });
+
+    test("every exact path and prefix in the blast tables matches a tracked file", () => {
+        const proc = Bun.spawnSync(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+            { cwd: import.meta.dir + "/../.." },
+        );
+        const files = proc.stdout.toString().split("\n").filter(Boolean);
+        const fileSet = new Set(files);
+
+        const missingExact = [
+            ...[...HIGH_EXACT].map((p) => ["HIGH_EXACT", p] as const),
+            ...Object.keys(MEDIUM_EXACT).map(
+                (p) => ["MEDIUM_EXACT", p] as const,
+            ),
+            ...[...LOW_REPO_EXACT].map((p) => ["LOW_REPO_EXACT", p] as const),
+        ]
+            .filter(([, p]) => !fileSet.has(p))
+            .map(([table, p]) => `${table}: ${p}`);
+        expect(
+            missingExact,
+            "Remove deleted or moved paths from the blast tables in scripts/conventions/conventions.ts.",
+        ).toEqual([]);
+
+        const emptyPrefixes = [
+            ...HIGH_PREFIXES.map((p) => ["HIGH_PREFIXES", p] as const),
+            ...MEDIUM_PREFIXES.map(
+                ({ prefix }) => ["MEDIUM_PREFIXES", prefix] as const,
+            ),
+            ...LOW_REPO_PREFIXES.map((p) => ["LOW_REPO_PREFIXES", p] as const),
+        ]
+            .filter(
+                ([, prefix]) =>
+                    !files.some((f) => f === prefix || f.startsWith(prefix)),
+            )
+            .map(([table, prefix]) => `${table}: ${prefix}`);
+        expect(
+            emptyPrefixes,
+            "Remove prefixes in scripts/conventions/conventions.ts that match no tracked file.",
+        ).toEqual([]);
+    });
+
+    test("every exact entry in MEDIUM_EXACT and LOW_REPO_EXACT is reachable in classifyPath", () => {
+        const shadowedMedium = Object.entries(MEDIUM_EXACT)
+            .filter(([p, area]) => {
+                const c = classifyPath(p);
+                return c.level !== "medium" || c.area !== area;
+            })
+            .map(([p, area]) => {
+                const c = classifyPath(p);
+                return `MEDIUM_EXACT[${p}] (${area}) shadowed by ${c.level}:${c.area}`;
+            });
+        expect(
+            shadowedMedium,
+            "Do not list .test.ts, .md, or higher-precedence files in MEDIUM_EXACT; classifyPath already routes them before MEDIUM_EXACT.",
+        ).toEqual([]);
+
+        const shadowedLow = [...LOW_REPO_EXACT]
+            .filter((p) => {
+                const c = classifyPath(p);
+                return c.level !== "low" || c.area !== "repo";
+            })
+            .map((p) => {
+                const c = classifyPath(p);
+                return `LOW_REPO_EXACT[${p}] shadowed by ${c.level}:${c.area}`;
+            });
+        expect(
+            shadowedLow,
+            "Do not list .md, .test.ts, or higher-precedence files in LOW_REPO_EXACT; classifyPath already routes them before LOW_REPO_EXACT.",
+        ).toEqual([]);
     });
 
     test("the production rehearsal script is high", () => {
