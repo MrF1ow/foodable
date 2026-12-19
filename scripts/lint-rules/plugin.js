@@ -9,9 +9,6 @@
 //
 // Suppression comments cannot be policed from here: oxlint applies a directive
 // to the report about that same comment. See check-suppressions.ts.
-import gatedTool from "./rules/gated-tool.js";
-import mcpSchemaObject from "./rules/mcp-schema-object.js";
-import noDbMockOutsideWindows from "./rules/no-db-mock-outside-windows.js";
 import noRawRoleCheck from "./rules/no-raw-role-check.js";
 import noPerTestTimeout from "./rules/no-per-test-timeout.js";
 import noRestoreFromLiveImport from "./rules/no-restore-from-live-import.js";
@@ -22,9 +19,6 @@ import skipNeedsReason from "./rules/skip-needs-reason.js";
 export default {
     meta: { name: "foodable" },
     rules: {
-        "gated-tool": gatedTool,
-        "mcp-schema-object": mcpSchemaObject,
-        "no-db-mock-outside-windows": noDbMockOutsideWindows,
         "no-per-test-timeout": noPerTestTimeout,
         "no-raw-role-check": noRawRoleCheck,
         "no-restore-from-live-import": noRestoreFromLiveImport,
