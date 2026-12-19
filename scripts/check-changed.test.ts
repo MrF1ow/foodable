@@ -55,7 +55,7 @@ const FILES = [
     "apps/web/tests/db/today-view.db.test.ts",
     "apps/web/tests/db/recipes-log.db.test.ts",
     "apps/web/tests/support/db.db.test.ts",
-    "apps/web/src/flags.test.ts",
+    "apps/web/src/web/route-map.test.ts",
     "apps/web/src/web/routes/fridge.test.ts",
     "apps/web/src/web/routes/fridge.ts",
     "apps/web/src/db/household-stores.contract.test.ts",
@@ -154,8 +154,8 @@ describe("changedChecks", () => {
             "test",
             "apps/web/src/db/household-stores.contract.test.ts",
             "apps/web/src/domain/fridge.test.ts",
-            "apps/web/src/flags.test.ts",
             "apps/web/src/mcp.test.ts",
+            "apps/web/src/web/route-map.test.ts",
             "apps/web/src/web/routes/fridge.test.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
@@ -267,7 +267,7 @@ describe("changedChecks", () => {
     });
 
     test("a source file with no mapped test falls back to the full suite", () => {
-        // src/flags.test.ts scans every source file, but does not cover it
+        // src/web/route-map.test.ts scans every source file, but does not cover it
         expect(byId(run(["apps/web/src/domain/units.ts"]), "test").cmd).toEqual(
             ["bun", "run", "test"],
         );
@@ -280,7 +280,7 @@ describe("changedChecks", () => {
             "bun",
             "run",
             "test",
-            "apps/web/src/flags.test.ts",
+            "apps/web/src/web/route-map.test.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
         ]);
@@ -399,7 +399,7 @@ describe("changedChecks", () => {
             "bun",
             "run",
             "test",
-            "apps/web/src/flags.test.ts",
+            "apps/web/src/web/route-map.test.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
         ]);
@@ -414,7 +414,7 @@ describe("changedChecks", () => {
             "bun",
             "run",
             "test",
-            "apps/web/src/flags.test.ts",
+            "apps/web/src/web/route-map.test.ts",
             "scripts/conventions/conventions.test.ts",
             "scripts/conventions/skills.test.ts",
         ]);
@@ -921,6 +921,26 @@ describe("changedChecks: the role table", () => {
         );
         expect(byId(checks, "test").cmd).toContain(
             "apps/web/src/view/lib/permissions.test.ts",
+        );
+    });
+});
+
+describe("changedChecks: the flag registry", () => {
+    test("the api's flag module runs the web flag-registry test", () => {
+        const checks = changedChecks(["apps/api/foodable_api/core/flags.py"], {
+            files: ["apps/web/src/view/lib/flags.test.ts"],
+        });
+        expect(byId(checks, "test").cmd).toContain(
+            "apps/web/src/view/lib/flags.test.ts",
+        );
+    });
+
+    test("the web's flag module runs docs-drift.test.ts", () => {
+        const checks = changedChecks(["apps/web/src/view/lib/flags.ts"], {
+            files: ["apps/web/src/docs-drift.test.ts"],
+        });
+        expect(byId(checks, "test").cmd).toContain(
+            "apps/web/src/docs-drift.test.ts",
         );
     });
 });

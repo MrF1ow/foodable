@@ -1,18 +1,41 @@
 // The flags the web renders with. The api evaluates every flag for the
 // viewer (`GET /api/v1/me`, and the viewer embedded in each page view); the web
-// keeps only the names and each flag's fallback, for a context no api answer
-// reached (a route a test mounts alone). Pure: no database, no platform.
+// keeps the names, scopes and each flag's fallback, for a context no api answer
+// reached (a route a test mounts alone) and for the test fake. Pure: no database,
+// no platform.
+
+export type FlagScope = "ui" | "api";
 
 type FlagKind = "temporary" | "kill-switch";
 
-type FlagDef = { kind: FlagKind; fallback: boolean };
+type FlagDef = {
+    scopes: readonly FlagScope[];
+    kind: FlagKind;
+    fallback: boolean;
+};
 
-/** The flag registry's names and fallbacks; the api's registry is the source. */
+/** The flag registry's names, scopes and fallbacks; the api's registry is the source. */
 export const FLAGS = {
-    "recipe-link-reader": { kind: "kill-switch", fallback: true },
-    "barcode-camera": { kind: "kill-switch", fallback: true },
-    "restock-runner": { kind: "kill-switch", fallback: true },
-    "mcp-share-links": { kind: "temporary", fallback: false },
+    "recipe-link-reader": {
+        scopes: ["api"],
+        kind: "kill-switch",
+        fallback: true,
+    },
+    "barcode-camera": {
+        scopes: ["ui"],
+        kind: "kill-switch",
+        fallback: true,
+    },
+    "restock-runner": {
+        scopes: ["api"],
+        kind: "kill-switch",
+        fallback: true,
+    },
+    "mcp-share-links": {
+        scopes: ["ui", "api"],
+        kind: "temporary",
+        fallback: false,
+    },
 } as const satisfies Record<string, FlagDef>;
 
 export type FlagName = keyof typeof FLAGS;
