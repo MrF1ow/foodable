@@ -189,7 +189,7 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
         // docs-drift.test.ts reads docs/agents/app-styling.md, the shipped app CSS, .env.example
         // and the flag table.
         {
-            when: /^(docs\/agents\/app-styling\.md|\.env\.example|apps\/web\/public\/app\/.+\.css|apps\/web\/src\/flags\.ts)$/,
+            when: /^(docs\/agents\/app-styling\.md|\.env\.example|apps\/web\/public\/app\/.+\.css|apps\/web\/src\/view\/lib\/flags\.ts)$/,
             tests: /^apps\/web\/src\/docs-drift\.test\.ts$/,
         },
         // railway-iac.test.ts evaluates deploy/railway/railway.ts with the pinned
@@ -249,6 +249,12 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             when: /^apps\/api\/foodable_api\/core\/permissions\.py$/,
             tests: /^apps\/web\/src\/view\/lib\/permissions\.test\.ts$/,
         },
+        // flags.test.ts reads the api's flag registry from disk. No import
+        // crosses from TypeScript to that Python module.
+        {
+            when: /^apps\/api\/foodable_api\/core\/flags\.py$/,
+            tests: /^apps\/web\/src\/view\/lib\/flags\.test\.ts$/,
+        },
         // no-raw-role-check.test.ts reads the lint rule's message, which names
         // the permissions module to use.
         {
@@ -264,7 +270,7 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
         // ---- scanners that read every source file
         {
             when: /^(apps\/web\/(src|scripts)|scripts)\/.+\.(ts|js)$/,
-            tests: /^apps\/web\/src\/(flags|web\/route-map)\.test\.ts$/,
+            tests: /^apps\/web\/src\/web\/route-map\.test\.ts$/,
             incidental: true,
         },
         {
