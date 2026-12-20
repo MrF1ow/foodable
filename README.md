@@ -76,10 +76,10 @@ bun run format          # bun fmt, 4-space indent (needs Bun 1.4.4 or newer)
 
 The login page `apps/web/public/login.html` is generated. After editing `apps/web/src/copy/login.ts` or `apps/web/scripts/site-partials.ts`, run `bun run gen:all`.
 
-## Forked from nutrition-mcp
-
-Foodable is a fork of [akutishevsky/nutrition-mcp](https://github.com/akutishevsky/nutrition-mcp). The original is a hosted nutrition MCP server. This fork keeps that nutrition work and is turning it into a household food platform.
-
 ## License
 
 [MIT](LICENSE)
+
+---
+
+Originally inspired by [akutishevsky/nutrition-mcp](https://github.com/akutishevsky/nutrition-mcp).
