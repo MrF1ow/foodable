@@ -970,7 +970,7 @@ COOK_RECIPE_SPEC = tool_spec(
 CREATE_RECIPE_SPEC = tool_spec(
     "create_recipe",
     title="Create Recipe",
-    description="Create a household recipe with a cook yield. The caller is the creator.",
+    description="Create a household recipe without ingredients (add_recipe_ingredient adds them). yield_portions: portions per batch. The caller is the creator.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
@@ -1166,7 +1166,7 @@ CREATE_SHARE_LINK_SPEC = tool_spec(
 DELETE_RECIPE_SPEC = tool_spec(
     "delete_recipe",
     title="Delete Recipe",
-    description="Delete a recipe. Only the creator or the household owner may delete.",
+    description="Delete a saved recipe with its ingredients (for a draft, discard_recipe_draft). Only the creator or the household owner may delete.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": True,

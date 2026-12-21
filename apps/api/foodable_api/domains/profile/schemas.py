@@ -232,7 +232,7 @@ SET_WEIGHT_UNIT_SPEC = tool_spec(
 SET_WIDGET_DISPLAY_SPEC = tool_spec(
     "set_widget_display",
     title="Set Widget Display",
-    description="Enable or disable the in-chat visual widgets (nutrition dashboard, goal progress, meal-logged rings, trends, weight charts). When disabled, the same tools still return their full text and data — just no rendered widget. Widgets are enabled by default. Note: hosts read the widget list when a session connects, so the change takes effect in new conversations; an already-open chat may keep showing widgets until it reconnects.",
+    description="Enable or disable the in-chat widgets (the cards and charts some tools render). When disabled, the same tools still return their full text and data — just no rendered widget. Widgets are enabled by default. Note: hosts read the widget list when a session connects, so the change takes effect in new conversations; an already-open chat may keep showing widgets until it reconnects.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,

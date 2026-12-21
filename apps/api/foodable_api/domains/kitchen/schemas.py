@@ -977,7 +977,7 @@ CHECK_GROCERY_LINE_SPEC = tool_spec(
 CLEAR_CHECKED_GROCERY_LINES_SPEC = tool_spec(
     "clear_checked_grocery_lines",
     title="Clear Checked Grocery Lines",
-    description="Remove every checked grocery line.",
+    description="Remove every checked grocery line without stocking the fridge; to stock them, use put_away_grocery_lines.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": True,
@@ -1213,7 +1213,7 @@ CREATE_STORE_SPEC = tool_spec(
 DELETE_FRIDGE_ITEM_SPEC = tool_spec(
     "delete_fridge_item",
     title="Delete Fridge Item",
-    description="Remove one fridge item.",
+    description="Remove one fridge item as a stock correction. For food eaten or thrown out, use eat_fridge_item or discard_fridge_item.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": True,
@@ -3643,7 +3643,7 @@ MOVE_GROCERY_LINES_SPEC = tool_spec(
 PUT_AWAY_GROCERY_LINES_SPEC = tool_spec(
     "put_away_grocery_lines",
     title="Put Away Grocery Lines",
-    description="Move grocery lines into the fridge as a purchase. Defaults to each food's last-used location. Optional product_food_ids maps each grocery line id to the product actually bought (defaults to the food's usual product). Optional amounts gives the real quantity for each line (required for to-taste lines that only carry a placeholder on the list). line_ids stays a plain list for backward compatibility. Deletes the lines. Clear checked stays for lines you do not want stocked.",
+    description="Move grocery lines into the fridge as a purchase. Defaults to each food's last-used location. Optional product_food_ids maps each grocery line id to the product actually bought (defaults to the food's usual product). Optional amounts gives the real quantity for each line (required for to-taste lines that only carry a placeholder on the list). Deletes the lines. For lines you do not want stocked, use clear_checked_grocery_lines.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
@@ -4198,7 +4198,7 @@ SET_STORE_SECTIONS_SPEC = tool_spec(
 UPDATE_FRIDGE_ITEM_SPEC = tool_spec(
     "update_fridge_item",
     title="Update Fridge Item",
-    description="Change a fridge item's quantity and/or move it to another location.",
+    description="Change a fridge item's quantity and/or move it to another location. `amount` is the new total, above zero, not a change.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,

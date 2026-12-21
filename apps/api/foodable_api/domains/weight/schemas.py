@@ -91,7 +91,7 @@ class WeightUpdate(BaseModel):
 LOG_WEIGHT_SPEC = tool_spec(
     "log_weight",
     title="Log Weight",
-    description="Log a body-weight measurement. Provide the number in `weight` and its `unit` ('kg' or 'lb'); if you omit the unit, the user's saved preference is used, and if they have no preference set yet the call fails asking you to specify one. IMPORTANT: do NOT convert units yourself — pass the value in whatever unit the user stated and set `unit` accordingly. The server stores weight canonically and converts as needed. Multiple weigh-ins per day are allowed.",
+    description="Log a body-weight measurement. Provide the number in `weight` and its `unit` ('kg' or 'lb'); if you omit the unit, the user's saved preference is used, and if they have no preference set yet the call fails asking you to specify one. Pass the value in the unit the user stated and set `unit` to match; the server converts. Multiple weigh-ins per day are allowed.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
@@ -272,7 +272,7 @@ GET_WEIGHT_SPEC = tool_spec(
 UPDATE_WEIGHT_SPEC = tool_spec(
     "update_weight",
     title="Update Weight Entry",
-    description="Update fields of an existing weight entry. Provide `unit` alongside `weight` (defaults to the user's preferred unit); do NOT convert units yourself.",
+    description="Update fields of an existing weight entry. Provide `unit` alongside `weight` (defaults to the user's preferred unit); the server converts.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
