@@ -5,13 +5,11 @@ description: Open or update a Foodable pull request with CI checks, conventional
 
 # Foodable pull request
 
-Use when opening or updating a pull request.
-
 ## Checks
 
 Run, in order:
 
-1. `bun run gen:all`
+1. `bun run gen:all` (fresh worktree, login or token changes)
 2. `bun run check:changed` (format, lint, typecheck and the tests CI's `checks` and `api-tests` jobs run for your changes; `--all` runs everything)
 3. `bun run pr:check body.md [--title "<title>"]` (title: the open PR's, else the last commit's; branch, sections, blast floor)
 
