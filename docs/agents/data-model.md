@@ -18,6 +18,8 @@ The same row also stores OFF product-quality columns: Nutri-Score, NOVA, Green-S
 - `off_quality` null means never looked up; an all-null quality with a `fetched_at` means OFF had nothing for that barcode.
 - Additive risk tiers are derived on read from the generated table in `apps/web/src/view/lib/additive-risk.ts` (`apps/web/scripts/gen-additive-risk.ts`) and its api twin in the foods domain.
 - Quality writes go through `set_food_quality`, which updates only those columns.
+- The api scores quality: `score` (0 to 100, or null) and `score_label` (`good`, `middling`, `poor` or `not_enough_data`) are on the catalog's food rows, the product page's rows, Open Food Facts search hits and `get_food`. They use the viewer's own score settings, else the household's default (the household token has no settings of its own). `food_badge` (`domains/foods/service.py`) holds the rule, over `score_product` (`core/product_score.py`).
+- A plain food takes the score of its live usual product (not archived, filed under it), the same product its nutrition reads through, and has none when that product has no quality data; with no usual product it uses its own. A supply, and a food with no quality data or too little of it, has `score` null and `not_enough_data`.
 
 ## The Open Food Facts copy
 

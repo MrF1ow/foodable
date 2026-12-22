@@ -4510,9 +4510,10 @@ def scored_catalog(catalog: FoodCatalog, weights: Mapping[str, float]) -> FoodCa
 def hit_badge(
     hit: Mapping[str, Any], weights: Mapping[str, float]
 ) -> tuple[int | None, str]:
-    """An Open Food Facts hit's ``(score, label)`` from the quality it carries. The
-    grades are read again as the hit was made (``food_source.quality_from_off``), so a
-    value that is no grade or group counts as unknown and never fails the page."""
+    """An Open Food Facts hit's ``(score, label)`` from the quality it carries. Each
+    grade and group is cleaned with the same ``food_source.normalize_*`` functions
+    that ``food_source.quality_from_off`` uses, so a value that is no grade or group
+    counts as unknown and never fails the page."""
     quality = hit.get("quality")
     if not isinstance(quality, Mapping):
         return ps.badge_of(None, weights)

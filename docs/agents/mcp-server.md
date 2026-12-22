@@ -43,7 +43,7 @@ mcp.add_tool(LOG_WATER_SPEC.tool(LogWaterArgs, log_water))
 
 `apps/api/tests/snapshots/tools-list.snapshot.json` pins the names and order of `tools/list` with every flag on: 104 tools. With every flag off it is the same list less the four `mcp-share-links` tools (100), which is what production lists until the owner switches that flag on in Settings › Flags. `tests/mcp/test_snapshot.py` holds both lists, `TOOL_ORDER` and the size budget. The snapshot is a contract: a PR that changes it says so in its **Contracts** section.
 
-The size budget is `TOOLS_LIST_MAX_CHARS` (237,503 characters of `JSON.stringify(tools)`) with every flag on, the same in both eras. The list now measures 237,379 for its 104 tools, so 124 characters are free: `get_food`'s `score` and `score_label` took 116 of the 240 that were left. A tool or a description that grows the list is measured against it before the PR, and the characters it takes are said in the PR.
+The size budget is `TOOLS_LIST_MAX_CHARS` (237,503 characters of `JSON.stringify(tools)`) with every flag on, the same in both eras. It is the household token's list, which is what `tests/mcp/test_snapshot.py` measures. The list now measures 237,379 for its 104 tools, so 124 characters are free: `get_food`'s `score` and `score_label` took 116 of the 240 that were left. A tool or a description that grows the list is measured against it before the PR, and the characters it takes are said in the PR.
 
 ### Adding, renaming or removing a tool
 
