@@ -2189,6 +2189,15 @@ async def test_a_log_over_days_shares_one_batch_and_a_single_day_has_none(
     assert one.json()["log_batch_id"] is None
 
 
+class _Ahead:
+    """A day this many days after the day the test runs on, so no refusal below
+    depends on a calendar date that ages out (the server reads the same clock, in
+    each person's zone: a date a few days past a limit stays past it)."""
+
+    def __init__(self, days: int) -> None:
+        self.days = days
+
+
 _REFUSED: list[tuple[str, dict[str, Any], int, str]] = [
     ("no people", {"people": []}, 422, "Pick at least one person"),
     (
@@ -2247,19 +2256,20 @@ _REFUSED: list[tuple[str, dict[str, Any], int, str]] = [
     ("through in words", {"through": "later"}, 422, "through must be a date"),
     (
         "a range over 62 days",
-        {"through": "2027-03-01"},
+        # From the default first day, tomorrow: 71 days.
+        {"through": _Ahead(71)},
         422,
         "through must be within 62 days",
     ),
     (
         "a first day over a year ahead",
-        {"date": "2028-12-14", "through": "2028-12-15"},
+        {"date": _Ahead(400), "through": _Ahead(401)},
         422,
         "date is more than a year ahead",
     ),
     (
         "a last day over a year ahead",
-        {"date": "2027-12-10", "through": "2027-12-20"},
+        {"date": _Ahead(360), "through": _Ahead(368)},
         422,
         "through is more than a year ahead",
     ),
@@ -2277,7 +2287,11 @@ async def test_a_recipe_log_refuses_what_it_cannot_place_and_stores_nothing(
 ) -> None:
     _seed(kitchen)
     rid = (await omelette(kitchen))["id"]
-    res = await _log(kitchen, rid, **change)
+    sent = {
+        key: plan_day(value.days) if isinstance(value, _Ahead) else value
+        for key, value in change.items()
+    }
+    res = await _log(kitchen, rid, **sent)
     assert res.status_code == status, (what, res.text)
     if detail:
         assert detail in res.json()["detail"], (what, res.text)
