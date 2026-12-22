@@ -11,7 +11,7 @@ import { Context } from "hono";
 import { randomUUID } from "node:crypto";
 import { setApiFetchForTests } from "../web/api.js";
 import { ROLE_ACTIONS, type PermissionRole } from "../view/lib/permissions.js";
-import { FLAGS, type FlagName } from "../view/lib/flags.js";
+import { FLAGS, type FlagName, type FlagScope } from "../view/lib/flags.js";
 
 export const TEST_SESSION_PREFIX = "test.";
 
@@ -131,14 +131,20 @@ export type FakePerson = {
     mayCreateHousehold?: boolean;
 };
 
-const UI_FLAGS: readonly FlagName[] = ["barcode-camera", "mcp-share-links"];
-
 /** The `/me` the api answers for `person`: its role's actions, every flag. */
 export function meOf(userId: string, person: FakePerson = {}) {
     const role = person.household ? (person.role ?? "member") : null;
     const value = (name: FlagName) =>
         person.flags?.[name] ?? FLAGS[name].fallback;
     const all = Object.keys(FLAGS) as FlagName[];
+    const scoped = (scope: FlagScope) =>
+        Object.fromEntries(
+            all
+                .filter((n) =>
+                    (FLAGS[n].scopes as readonly FlagScope[]).includes(scope),
+                )
+                .map((n) => [n, value(n)]),
+        );
     return {
         user: {
             id: userId,
@@ -155,12 +161,8 @@ export function meOf(userId: string, person: FakePerson = {}) {
               ? ["household.create"]
               : [],
         flags: {
-            ui: Object.fromEntries(UI_FLAGS.map((n) => [n, value(n)])),
-            api: Object.fromEntries(
-                all
-                    .filter((n) => n !== "barcode-camera")
-                    .map((n) => [n, value(n)]),
-            ),
+            ui: scoped("ui"),
+            api: scoped("api"),
         },
         settings: {},
     };
