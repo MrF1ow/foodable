@@ -1,13 +1,19 @@
 """``/api/v1/views``: each view is its parts, read with one ``viewer()``."""
 
+import json
+import os
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from foodable_api.core import product_score as ps
 from foodable_api.core.auth import viewer as viewer_module
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.clock import PARITY_NOW_ENV
+from foodable_api.domains.foods import service as foods
 from tests.core.conftest import (
+    ADMIN_ID,
     HOUSEHOLD_ID,
     LONER_ID,
     MEMBER_ID,
@@ -460,3 +466,656 @@ async def test_the_recipe_pages_carry_no_week_and_the_week_page_is_gone(
     assert (listing.status_code, one.status_code, week.status_code) == (200, 200, 404)
     assert "week" not in listing.json()["page"]
     assert "upcoming" not in one.json()["page"]
+
+
+# ---- The score on each row a badge is drawn from
+#
+# The score on each food and product row a page draws a badge from, and on the
+# Open Food Facts hits of the log search: the api works it out per request for the
+# viewer's settings, so a page never has to.
+
+YOGURT = "00000000-0000-4000-8000-1a0000000001"  # a, 1, b, no additives
+MIX = "00000000-0000-4000-8000-1a0000000002"  # c, 3, nothing else known
+BARE = "00000000-0000-4000-8000-1a0000000003"  # no quality data at all
+SALT = "00000000-0000-4000-8000-1a0000000004"  # a supply with quality data
+MILK = "00000000-0000-4000-8000-1a0000000005"  # plain food, usual product BRAND
+BRAND = "00000000-0000-4000-8000-1a0000000006"  # its product: c, 3
+OATS = "00000000-0000-4000-8000-1a0000000007"  # plain food, no usual, own a, 1, b
+RICE = "00000000-0000-4000-8000-1a0000000008"  # plain food a, 1, b; usual archived
+OLD_RICE = "00000000-0000-4000-8000-1a0000000009"  # archived product: c, 3
+TEA = "00000000-0000-4000-8000-1a000000000a"  # plain food, usual filed elsewhere
+STRAY = "00000000-0000-4000-8000-1a000000000b"  # its usual: a product of OATS
+RECIPE = "00000000-0000-4000-8000-1a1000000001"
+
+# What each food scores for each preset: ``(score, label)``.
+BALANCED = {
+    YOGURT: (96, "good"),
+    MIX: (43, "middling"),
+    BARE: (None, "not_enough_data"),
+    SALT: (None, "not_enough_data"),
+    MILK: (43, "middling"),  # its usual product's, not its own
+    BRAND: (43, "middling"),
+    OATS: (96, "good"),  # a plain food with no usual shows its own
+    RICE: (96, "good"),  # the usual is archived: its own
+    TEA: (96, "good"),  # the usual is not filed under it: its own
+    STRAY: (43, "middling"),
+}
+PLANET = {
+    YOGURT: (85, "good"),
+    MIX: (None, "not_enough_data"),  # the environment part is the half of the weight
+    MILK: (None, "not_enough_data"),
+}
+
+
+type QualityTuple = tuple[str | None, int | None, str | None, list[str] | None]
+
+
+def _food(
+    real: RealDb,
+    food_id: str,
+    name: str,
+    *,
+    kind: str = "food",
+    quality: QualityTuple | None = None,
+    generic: str | None = None,
+    archived: bool = False,
+) -> None:
+    nutriscore, nova, eco, additives = quality or (None, None, None, None)
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, nutriscore_grade, nova_group, ecoscore_grade, "
+        "additives_tags, off_quality_fetched_at, archived_at) "
+        "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+        "case when %s then now() end, case when %s then now() end)",
+        (
+            food_id,
+            HOUSEHOLD_ID,
+            kind,
+            name,
+            name.lower(),
+            generic,
+            nutriscore,
+            nova,
+            eco,
+            additives,
+            quality is not None,  # quality exists once it has been fetched
+            archived,
+        ),
+    )
+
+
+def _usual(real: RealDb, plain: str, product: str) -> None:
+    real.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (product, plain)
+    )
+
+
+@pytest.fixture
+def catalog(seeded: RealDb) -> RealDb:
+    """One food of each kind a badge is drawn from."""
+    full: QualityTuple = ("a", 1, "b", [])
+    part: QualityTuple = ("c", 3, None, None)
+    _food(seeded, YOGURT, "Yogurt", quality=full)
+    _food(seeded, MIX, "Trail mix", quality=part)
+    _food(seeded, BARE, "Bare")
+    _food(seeded, SALT, "Salt", kind="supply", quality=full)
+    _food(seeded, MILK, "Milk")
+    _food(seeded, BRAND, "Brand milk", quality=part, generic=MILK)
+    _usual(seeded, MILK, BRAND)
+    _food(seeded, OATS, "Oats", quality=full)
+    _food(seeded, RICE, "Rice", quality=full)
+    _food(seeded, OLD_RICE, "Old rice", quality=part, generic=RICE, archived=True)
+    _usual(seeded, RICE, OLD_RICE)
+    _food(seeded, STRAY, "Stray", quality=part, generic=OATS)
+    _food(seeded, TEA, "Tea", quality=full)
+    _usual(seeded, TEA, STRAY)
+    return seeded
+
+
+def _badges(page: dict[str, Any]) -> dict[str, tuple[int | None, str]]:
+    return {
+        row["id"]: (row["score"], row["score_label"])
+        for row in [*page["foods"]["foods"], *page["foods"]["extra"]]
+    }
+
+
+def _recipe(real: RealDb) -> None:
+    real.execute(
+        "insert into public.recipes (id, household_id, creator_id, name, "
+        "yield_portions) values (%s, %s, %s, 'Porridge', 2)",
+        (RECIPE, HOUSEHOLD_ID, OWNER_ID),
+    )
+
+
+# Every page a badge is drawn from: the Kitchen's fridge, groceries and usuals,
+# Settings' saved foods, the recipe list and a recipe, and the log search.
+PAGES = {
+    "fridge": "/api/v1/views/kitchen-pages/fridge",
+    "groceries": "/api/v1/views/kitchen-pages/groceries",
+    "usuals": "/api/v1/views/kitchen-pages/usuals",
+    "saved": "/api/v1/views/settings/saved",
+    "recipes": "/api/v1/views/recipe-pages/list",
+    "recipe": f"/api/v1/views/recipe-pages/recipes/{RECIPE}",
+    "log search": "/api/v1/views/log-pages/search?q=yogurt",
+}
+
+
+@pytest.mark.parametrize("name", sorted(PAGES))
+async def test_each_page_scores_its_foods_for_the_viewer(
+    catalog: RealDb, name: str
+) -> None:
+    _recipe(catalog)
+    page = await _page(catalog, PAGES[name])
+    got = _badges(page)
+    assert {food: got[food] for food in BALANCED} == BALANCED
+
+
+@pytest.mark.parametrize("name", sorted(PAGES))
+async def test_a_page_scores_only_the_rows_it_already_returned(
+    catalog: RealDb, name: str
+) -> None:
+    """The score is two fields on the rows a page already carried: the same foods in
+    the same order, the same aliases and barcodes, every other field of each row
+    as the catalog route answers it for the same viewer."""
+    _recipe(catalog)
+    page = await _page(catalog, PAGES[name])
+    (catalog_answer,) = await get_all(catalog, OWNER_ID, "/api/v1/foods/food-rows")
+    assert catalog_answer.status_code == 200, catalog_answer.text
+    catalog_rows = catalog_answer.json()
+
+    def without_score(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [
+            {k: v for k, v in row.items() if k not in ("score", "score_label")}
+            for row in rows
+        ]
+
+    assert without_score(page["foods"]["foods"]) == without_score(catalog_rows["foods"])
+    assert page["foods"]["aliases"] == catalog_rows["aliases"]
+    assert page["foods"]["barcoded_food_ids"] == catalog_rows["barcoded_food_ids"]
+    assert set(page["foods"]["foods"][0]) == {*catalog_rows["foods"][0]}
+    # ... and the rows carry their scores, not a default.
+    assert _badges(page)[YOGURT] == BALANCED[YOGURT]
+    assert _badges(page)[MILK] == BALANCED[MILK]
+
+
+async def test_a_food_with_no_quality_data_has_no_score(catalog: RealDb) -> None:
+    got = _badges(await _page(catalog, PAGES["fridge"]))
+    assert got[BARE] == (None, "not_enough_data")
+
+
+async def test_a_supply_has_no_score_whatever_its_data(catalog: RealDb) -> None:
+    got = _badges(await _page(catalog, PAGES["fridge"]))
+    assert got[SALT] == (None, "not_enough_data")
+
+
+async def test_a_plain_food_reads_its_usual_product_and_not_its_own(
+    catalog: RealDb,
+) -> None:
+    # Milk has no data of its own: it is the brand's c, 3 that it is scored by.
+    got = _badges(await _page(catalog, PAGES["fridge"]))
+    assert got[MILK] == got[BRAND] == (43, "middling")
+    # A usual with no data leaves the plain food with none, whatever the plain
+    # food's own data: the product is what the household buys.
+    catalog.execute(
+        "update public.foods set nutriscore_grade = null, nova_group = null, "
+        "ecoscore_grade = null, additives_tags = null where id = %s",
+        (BRAND,),
+    )
+    got = _badges(await _page(catalog, PAGES["fridge"]))
+    assert got[MILK] == got[BRAND] == (None, "not_enough_data")
+
+
+async def test_a_plain_food_with_no_usual_shows_its_own_score(
+    catalog: RealDb,
+) -> None:
+    got = _badges(await _page(catalog, PAGES["usuals"]))
+    assert got[OATS] == (96, "good")
+
+
+async def test_the_archived_foods_a_page_still_names_are_scored_too(
+    catalog: RealDb,
+) -> None:
+    """An archived food in ``extra`` (a recipe still names it) is a row a badge is
+    drawn from, so it is scored like the live ones, and a plain food whose usual
+    product is archived keeps its own score."""
+    _recipe(catalog)
+    catalog.execute(
+        "insert into public.recipe_ingredients (household_id, recipe_id, kind, "
+        "display_name, amount, unit, food_id) "
+        "values (%s, %s, 'food', 'Old rice', 1, 'each', %s)",
+        (HOUSEHOLD_ID, RECIPE, OLD_RICE),
+    )
+    page = await _page(catalog, PAGES["recipes"])
+    extra = {row["id"]: row for row in page["foods"]["extra"]}
+    assert extra[OLD_RICE]["score"] == 43
+    assert _badges(page)[RICE] == (96, "good")
+
+
+# ---- the viewer's settings
+
+
+@pytest.mark.parametrize("name", sorted(PAGES))
+async def test_a_person_s_own_preset_changes_the_score(
+    catalog: RealDb, name: str
+) -> None:
+    _recipe(catalog)
+    catalog.execute(
+        "insert into public.member_score_settings (user_id, household_id, preset) "
+        "values (%s, %s, 'planet')",
+        (MEMBER_ID, HOUSEHOLD_ID),
+    )
+    # Planet: the same foods, scored with the environment at half the weight.
+    mine = _badges(await _page(catalog, PAGES[name], MEMBER_ID))
+    assert {food: mine[food] for food in PLANET} == PLANET
+    # The owner has no row: Balanced, as before.
+    owner = _badges(await _page(catalog, PAGES[name], OWNER_ID))
+    assert owner[YOGURT] == (96, "good")
+    assert owner[MIX] == (43, "middling")
+
+
+async def test_a_custom_weighting_changes_the_score(catalog: RealDb) -> None:
+    weights = {"nutrition": 0, "processing": 100, "additives": 0, "environment": 0}
+    catalog.execute(
+        "insert into public.member_score_settings (user_id, household_id, preset, "
+        "weights) values (%s, %s, 'custom', %s::jsonb)",
+        (ADMIN_ID, HOUSEHOLD_ID, json.dumps(weights)),
+    )
+    got = _badges(await _page(catalog, PAGES["groceries"], ADMIN_ID))
+    # Only the processing part counts: NOVA 1 is the top, NOVA 3 is low.
+    assert got[YOGURT][0] == 100
+    low = got[MIX][0]
+    assert low is not None
+    assert low < 43
+
+
+async def test_the_household_default_scores_a_person_with_no_choice_of_their_own(
+    catalog: RealDb,
+) -> None:
+    catalog.execute(
+        "update public.households set household_preferences = %s::jsonb where id = %s",
+        (
+            json.dumps({"score.default": {"preset": "planet", "weights": None}}),
+            HOUSEHOLD_ID,
+        ),
+    )
+    got = _badges(await _page(catalog, PAGES["usuals"]))
+    assert {food: got[food] for food in PLANET} == PLANET
+    # A person who chose "household" is on it, too; one who chose Balanced is not.
+    catalog.execute(
+        "insert into public.member_score_settings (user_id, household_id, preset) "
+        "values (%s, %s, 'balanced')",
+        (MEMBER_ID, HOUSEHOLD_ID),
+    )
+    own = _badges(await _page(catalog, PAGES["usuals"], MEMBER_ID))
+    assert own[MIX] == (43, "middling")
+
+
+async def test_the_score_is_worked_out_with_one_read_of_the_settings(
+    catalog: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The settings are read once for the page, not once for each row."""
+    from foodable_api.domains.foods import repository
+
+    reads: list[str] = []
+    read = repository.member_score_settings
+
+    async def counted(*args: Any, **kwargs: Any) -> Any:
+        reads.append("read")
+        return await read(*args, **kwargs)
+
+    monkeypatch.setattr(repository, "member_score_settings", counted)
+    page = await _page(catalog, PAGES["fridge"])
+    assert len(reads) == 1
+    # The one read scored every row of the page, not only the first.
+    got = _badges(page)
+    assert {food: got[food] for food in BALANCED} == BALANCED
+
+
+# ---- a food's product page
+
+
+async def test_a_product_page_reads_the_settings_once(
+    catalog: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page scores its rows and builds its score section from one read of the
+    viewer's settings: one read of the household's default, as before rows were scored.
+    (Each member's own row is read once more, to rate the product for them.)"""
+    from foodable_api.domains.foods import repository
+
+    reads: list[str] = []
+    read = repository.household_score_default
+
+    async def counted(*args: Any, **kwargs: Any) -> Any:
+        reads.append("read")
+        return await read(*args, **kwargs)
+
+    monkeypatch.setattr(repository, "household_score_default", counted)
+    (res,) = await get_all(
+        catalog, OWNER_ID, f"/api/v1/foods/foods/{BRAND}/product-page"
+    )
+    assert res.status_code == 200, res.text
+    assert len(reads) == 1
+    page = res.json()
+    assert page["food"]["score"] == 43
+    assert page["score"] is not None
+
+
+async def test_a_product_page_scores_the_food_and_its_plain_food(
+    catalog: RealDb,
+) -> None:
+    page = await _page(catalog, f"/api/v1/views/kitchen-pages/products/{BRAND}")
+    item = page["product"]
+    assert (item["food"]["score"], item["food"]["score_label"]) == (43, "middling")
+    # The plain food it is filed under reads this product, its usual.
+    assert (item["plain"]["score"], item["plain"]["score_label"]) == (43, "middling")
+
+
+async def test_a_plain_food_page_with_no_usual_shows_its_own_score(
+    catalog: RealDb,
+) -> None:
+    page = await _page(catalog, f"/api/v1/views/kitchen-pages/products/{OATS}")
+    assert page["product"]["food"]["score"] == 96
+    assert page["product"]["plain"] is None
+
+
+async def _catalog_route_badges(
+    real: RealDb, user_id: str
+) -> dict[str, tuple[int | None, str]]:
+    (res,) = await get_all(real, user_id, "/api/v1/foods/food-rows")
+    assert res.status_code == 200, res.text
+    return {r["id"]: (r["score"], r["score_label"]) for r in res.json()["foods"]}
+
+
+@pytest.mark.parametrize("user_id", [OWNER_ID, MEMBER_ID])
+async def test_the_food_rows_route_scores_each_row_as_the_pages_do(
+    catalog: RealDb, user_id: str
+) -> None:
+    """``/foods/food-rows`` (the past-meal rows the web draws a badge from) answers
+    the badge a page answers for the same viewer, for each preset."""
+    catalog.execute(
+        "insert into public.member_score_settings (user_id, household_id, preset) "
+        "values (%s, %s, 'planet')",
+        (MEMBER_ID, HOUSEHOLD_ID),
+    )
+    rows = await _catalog_route_badges(catalog, user_id)
+    assert rows == {
+        k: v
+        for k, v in _badges(await _page(catalog, PAGES["fridge"], user_id)).items()
+        if k in rows
+    }
+    expected = PLANET if user_id == MEMBER_ID else BALANCED
+    assert {food: rows[food] for food in expected} == expected
+
+
+@pytest.mark.parametrize("user_id", [OWNER_ID, MEMBER_ID])
+@pytest.mark.parametrize("food", [f for f in BALANCED if f != OLD_RICE])
+async def test_a_product_page_scores_its_food_as_the_catalog_does(
+    catalog: RealDb, food: str, user_id: str
+) -> None:
+    """Whatever the page is for: a plain food with a live usual (Milk), one whose
+    usual is archived or filed elsewhere (Rice, Tea), a product (Brand milk) and
+    its plain food all carry the badge the catalog gives the same food."""
+    catalog.execute(
+        "insert into public.member_score_settings (user_id, household_id, preset) "
+        "values (%s, %s, 'planet')",
+        (MEMBER_ID, HOUSEHOLD_ID),
+    )
+    expected = await _catalog_route_badges(catalog, user_id)
+    page = await _page(catalog, f"/api/v1/views/kitchen-pages/products/{food}", user_id)
+    shown = page["product"]["food"]
+    assert (shown["score"], shown["score_label"]) == expected[food]
+    plain = page["product"]["plain"]
+    if plain is not None:
+        assert (plain["score"], plain["score_label"]) == expected[plain["id"]]
+
+
+async def test_the_product_page_route_itself_is_scored_for_the_viewer(
+    catalog: RealDb,
+) -> None:
+    (res,) = await get_all(
+        catalog, OWNER_ID, f"/api/v1/foods/foods/{MILK}/product-page"
+    )
+    assert res.status_code == 200, res.text
+    food = res.json()["food"]
+    assert (food["score"], food["score_label"]) == (43, "middling")
+
+
+async def test_a_plain_food_page_with_a_live_usual_shows_the_usual_s_score(
+    catalog: RealDb,
+) -> None:
+    page = await _page(catalog, f"/api/v1/views/kitchen-pages/products/{MILK}")
+    assert page["product"]["plain"] is None
+    assert page["product"]["food"]["score"] == 43
+    assert page["product"]["food"]["score_label"] == "middling"
+
+
+async def test_a_product_with_no_quality_data_has_none_on_its_page(
+    catalog: RealDb,
+) -> None:
+    page = await _page(catalog, f"/api/v1/views/kitchen-pages/products/{BARE}")
+    food = page["product"]["food"]
+    assert (food["score"], food["score_label"]) == (None, "not_enough_data")
+
+
+# ---- Open Food Facts hits
+
+
+COLA = "5449000000996"
+
+
+async def test_a_hit_from_the_copy_carries_the_score_its_quality_earns(
+    seeded: RealDb,
+) -> None:
+    (answer,) = await get_all(
+        seeded, OWNER_ID, "/api/v1/views/log-pages/search/off?q=cola"
+    )
+    assert answer.status_code == 200, answer.text
+    [hit] = answer.json()["hits"]
+    assert hit["barcode"] == COLA
+    assert isinstance(hit["score"], int)
+    assert 0 <= hit["score"] <= 100
+    assert hit["score_label"] in {"good", "middling", "poor"}
+    # The same quality scored for another weighting gives another number.
+    seeded.execute(
+        "insert into public.member_score_settings (user_id, household_id, preset) "
+        "values (%s, %s, 'planet')",
+        (MEMBER_ID, HOUSEHOLD_ID),
+    )
+    (planet,) = await get_all(
+        seeded, MEMBER_ID, "/api/v1/views/log-pages/search/off?q=cola"
+    )
+    [hit_for_planet] = planet.json()["hits"]
+    assert hit_for_planet["score"] != hit["score"]
+
+
+async def test_no_hits_while_the_copy_is_not_ready_has_no_scores(
+    seeded: RealDb,
+) -> None:
+    seeded.execute("update public.off_sync_state set ready = false where id = 1")
+    (answer,) = await get_all(
+        seeded, OWNER_ID, "/api/v1/views/log-pages/search/off?q=cola"
+    )
+    assert answer.json() == {"hits": [], "barcode_food_ids": {}}
+
+
+# ---- The score golden
+#
+# The score of every product the app preview draws, and a few more, for each way of
+# weighting it: the api's answer, kept in ``tests/fixtures/product_scores.json``.
+#
+# The web still works scores out itself (``apps/web/src/view/lib/product-score.ts``) and
+# ``apps/web/tests/parity/product-score.test.ts`` runs it over this same file, so the
+# two stay equal until the web only draws what the api says. The file is the api's
+# answer: a change to it is read in review, and the test fails when the api answers
+# anything else. To write it again after a change meant to move a score:
+#
+#     WRITE_SCORE_GOLDEN=1 bun run api:test tests/domains/views/test_routes.py -k golden
+
+GOLDEN = Path(__file__).parents[2] / "fixtures" / "product_scores.json"
+WRITE = "WRITE_SCORE_GOLDEN"
+
+type QualityData = dict[str, Any]
+
+
+def _quality(
+    nutriscore: str | None,
+    nova: int | None,
+    eco: str | None,
+    additives: list[str] | None,
+) -> QualityData:
+    return {
+        "nutriscore_grade": nutriscore,
+        "nova_group": nova,
+        "ecoscore_grade": eco,
+        "additives_tags": additives,
+    }
+
+
+# The foods the app preview draws a product from, by the preview's own ids, then foods
+# that fill in what they leave out: the best and the worst, an additive of each tier, one grade.
+FOODS: list[dict[str, Any]] = [
+    {
+        "id": "f-product-full",
+        "name": "Greek yogurt, plain 2%",
+        "quality": _quality("a", 1, "b", []),
+    },
+    {
+        "id": "f-product-partial",
+        "name": "Trail mix",
+        "quality": _quality("c", 3, None, None),
+    },
+    {"id": "f-product-none", "name": "Spice blend", "quality": None},
+    {"id": "f-product-serving", "name": "Half & Half", "quality": None},
+    {
+        "id": "best",
+        "name": "Best of everything",
+        "quality": _quality("a", 1, "a-plus", []),
+    },
+    {
+        "id": "worst",
+        "name": "Worst of everything",
+        "quality": _quality("e", 4, "f", ["en:e250", "en:e621"]),
+    },
+    {
+        "id": "additives-of-each-tier",
+        "name": "An additive of each tier",
+        "quality": _quality("b", 2, "c", ["en:e150d", "en:e330", "en:e250"]),
+    },
+    {
+        "id": "one-grade",
+        "name": "One grade only",
+        "quality": _quality("c", None, None, None),
+    },
+    {
+        "id": "one-group",
+        "name": "One group only",
+        "quality": _quality(None, 4, None, None),
+    },
+    {
+        "id": "one-additive",
+        "name": "One additive only",
+        "quality": _quality(None, None, None, ["en:e330"]),
+    },
+    {
+        "id": "nothing-known",
+        "name": "A row with nothing in it",
+        "quality": _quality(None, None, None, None),
+    },
+]
+
+WEIGHTS: dict[str, dict[str, float]] = {
+    **{name: dict(weights) for name, weights in ps.SCORE_PRESETS.items()},
+    "custom-processing-only": {
+        "nutrition": 0,
+        "processing": 100,
+        "additives": 0,
+        "environment": 0,
+    },
+    "custom-three-parts": {
+        "nutrition": 33,
+        "processing": 33,
+        "additives": 34,
+        "environment": 0,
+    },
+}
+
+
+def _uuid(n: int) -> str:
+    return f"00000000-0000-4000-8000-1d00000000{n:02d}"
+
+
+def _seed(real: RealDb) -> None:
+    for n, food in enumerate(FOODS):
+        quality: QualityData | None = food["quality"]
+        q = quality or {}
+        real.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "nutriscore_grade, nova_group, ecoscore_grade, additives_tags, "
+            "off_quality_fetched_at) values (%s, %s, 'food', %s, %s, %s, %s, %s, %s, "
+            "case when %s then now() end)",
+            (
+                _uuid(n),
+                HOUSEHOLD_ID,
+                food["name"],
+                food["name"].lower(),
+                q.get("nutriscore_grade"),
+                q.get("nova_group"),
+                q.get("ecoscore_grade"),
+                q.get("additives_tags"),
+                quality is not None,
+            ),
+        )
+
+
+def _choose(real: RealDb, name: str, weights: dict[str, float]) -> None:
+    custom = name not in ps.SCORE_PRESETS
+    real.execute("delete from public.member_score_settings")
+    real.execute(
+        "insert into public.member_score_settings (user_id, household_id, preset, "
+        "weights) values (%s, %s, %s, %s::jsonb)",
+        (
+            OWNER_ID,
+            HOUSEHOLD_ID,
+            "custom" if custom else name,
+            json.dumps(weights) if custom else None,
+        ),
+    )
+
+
+async def _answers(real: RealDb) -> dict[str, dict[str, dict[str, Any]]]:
+    """Each food's score and label under each weighting, as the fridge page draws its
+    badges, and as the same quality scores when it comes in as a search hit."""
+    _seed(real)
+    got: dict[str, dict[str, dict[str, Any]]] = {f["id"]: {} for f in FOODS}
+    for name, weights in WEIGHTS.items():
+        _choose(real, name, weights)
+        (answer,) = await get_all(real, OWNER_ID, "/api/v1/views/kitchen-pages/fridge")
+        assert answer.status_code == 200, answer.text
+        rows = {r["id"]: r for r in answer.json()["page"]["foods"]["foods"]}
+        for n, food in enumerate(FOODS):
+            row = rows[_uuid(n)]
+            badge = {"score": row["score"], "label": row["score_label"]}
+            quality: QualityData | None = food["quality"]
+            hit = {} if quality is None else {"quality": {**quality, "fetched_at": "x"}}
+            score, label = foods.hit_badge(hit, weights)
+            assert {"score": score, "label": label} == badge, (food["id"], name)
+            got[food["id"]][name] = badge
+    return got
+
+
+async def test_the_score_of_every_preview_product_is_the_golden_s(
+    seeded: RealDb,
+) -> None:
+    got = {
+        "weights": WEIGHTS,
+        "foods": FOODS,
+        "scores": await _answers(seeded),
+    }
+    if os.environ.get(WRITE) == "1":
+        # The file is under ``tests/fixtures/``, which ``bun fmt`` skips, so this
+        # layout is the committed one.
+        GOLDEN.write_text(json.dumps(got, indent=4, ensure_ascii=False) + "\n")
+    assert got == json.loads(GOLDEN.read_text()), (
+        f"the api scores differently from {GOLDEN.name}: if that is meant, write it "
+        f"again with {WRITE}=1 and read the diff"
+    )

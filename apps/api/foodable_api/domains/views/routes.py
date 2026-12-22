@@ -281,7 +281,9 @@ async def get_kitchen_fridge(
         recipes.list_recipe_rows(None, found=found),
     )
     # ``extra``: the archived foods a recipe still names, for "use soon".
-    catalog = await foods.list_food_rows(_named_foods(recipe_rows, None), found)
+    catalog = await foods.scored_food_catalog(
+        _named_foods(recipe_rows, None), found, score.weights
+    )
     return KitchenFridgeView(
         viewer=who,
         page=KitchenFridgePage(
@@ -326,7 +328,7 @@ async def get_kitchen_groceries(
         for row in [*grocery.lines, *fridge.items]
         if row.food_id is not None
     ]
-    catalog = await foods.list_food_rows(named, found)
+    catalog = await foods.scored_food_catalog(named, found, score.weights)
     return KitchenGroceriesView(
         viewer=who,
         page=KitchenGroceriesPage(
@@ -362,7 +364,10 @@ async def get_kitchen_usuals(
     return KitchenUsualsView(
         viewer=who,
         page=KitchenUsualsPage(
-            profile=mine, foods=catalog, grocery=grocery, settings=settings
+            profile=mine,
+            foods=catalog,
+            grocery=grocery,
+            settings=settings,
         ),
     )
 
@@ -428,7 +433,11 @@ async def get_settings_saved(
     )
     return SettingsSavedView(
         viewer=who,
-        page=SettingsSavedPage(profile=mine, foods=catalog, recipes=recipe_rows),
+        page=SettingsSavedPage(
+            profile=mine,
+            foods=catalog,
+            recipes=recipe_rows,
+        ),
     )
 
 
@@ -777,7 +786,7 @@ async def get_log_search(
         kitchen.list_fridge_rows(found),
         foods.get_own_score_settings(found),
     )
-    catalog = await foods.list_food_rows([], found)
+    catalog = await foods.scored_food_catalog([], found, score.weights)
     tz = await profile_service.user_timezone(found.actor, found.user_id)
     return LogSearchView(
         viewer=who,

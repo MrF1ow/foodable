@@ -1974,8 +1974,10 @@ describeDb(
             test("a Saved bulk delete that loses a lock race says try again in place", async () => {
                 // Another session holds one of the two foods, the delete locks the
                 // other and waits for it, then that session wants the first: a
-                // deadlock the delete loses (it waited first), which the api
-                // answers 409 and the form shows in place, never a gate page.
+                // deadlock the delete loses, which the api answers 409 and the
+                // form shows in place, never a gate page. Postgres breaks the
+                // cycle on the side whose wait times out first, so this side
+                // waits ten times longer than the api's default second.
                 const { sql, pg } = getCtx();
                 const milk = await seedFood(sql, householdId, { name: "Milk" });
                 const [low, high] = [eggs, milk].sort();
@@ -1984,6 +1986,9 @@ describeDb(
                 // Its own connection: the test's pool is the web's too.
                 const other = new SQL(pg.url);
                 await other.begin(async (tx) => {
+                    await tx`set local deadlock_timeout = '10s'`;
+                    const [{ pid: held }] =
+                        await tx`select pg_backend_pid() as pid`;
                     await tx`select 1 from public.foods where id = ${high} for update`;
                     const sent = Promise.resolve(
                         app.request("http://x/settings/saved/bulk/delete", {
@@ -1996,13 +2001,15 @@ describeDb(
                             ]).toString(),
                         }),
                     ).then(answer);
-                    // Until the delete waits for the food this session holds.
+                    // Ask for the first food only once the delete holds the other
+                    // and is blocked on the one this side holds: nothing else.
                     let waiting = 0;
                     while (waiting === 0) {
                         const [row] = await sql`
                             select count(*)::int as n from pg_stat_activity
                             where datname = current_database()
-                            and wait_event_type = 'Lock'`;
+                            and wait_event_type = 'Lock'
+                            and ${held}::int = any(pg_blocking_pids(pid))`;
                         waiting = row.n;
                     }
                     await tx`select 1 from public.foods where id = ${low} for update`;

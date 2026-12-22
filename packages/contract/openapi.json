@@ -1616,6 +1616,21 @@
                             }
                         ]
                     },
+                    "score": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Score"
+                    },
+                    "score_label": {
+                        "title": "Score Label",
+                        "type": "string"
+                    },
                     "sugar_g": {
                         "anyOf": [
                             {
@@ -1701,7 +1716,9 @@
                     "products",
                     "effective",
                     "quality",
-                    "notices"
+                    "notices",
+                    "score",
+                    "score_label"
                 ],
                 "title": "FoodDetailOut",
                 "type": "object"
@@ -2744,6 +2761,22 @@
                             }
                         ],
                         "title": "Saturated Fat G"
+                    },
+                    "score": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Score"
+                    },
+                    "score_label": {
+                        "default": "not_enough_data",
+                        "title": "Score Label",
+                        "type": "string"
                     },
                     "serving": {
                         "anyOf": [
@@ -15662,7 +15695,7 @@
         },
         "/api/v1/foods/food-rows": {
             "get": {
-                "description": "``also`` names foods to return even when archived (in ``extra``).",
+                "description": "``also`` names foods to return even when archived (in ``extra``). Each row\ncarries ``score`` and ``score_label`` for the viewer's score settings.",
                 "operationId": "foods_list_food_rows",
                 "parameters": [
                     {

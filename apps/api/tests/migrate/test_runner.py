@@ -7,6 +7,7 @@ runner adds: the whole-run advisory lock, and the ledger bytes the Bun runner wr
 
 import asyncio
 import re
+import sys
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
@@ -658,6 +659,11 @@ async def test_after_dropping_two_ledger_rows_a_re_run_re_applies_them_cleanly(
 
 # ---- keepalives: a runner that vanished must not hold the lock for hours -----------
 
+# macOS has no TCP_USER_TIMEOUT, so Postgres reports ``tcp_user_timeout`` as 0 there
+# whatever the client asks for; Linux holds the 60000 ms the client sets.
+USER_TIMEOUT = "0" if sys.platform == "darwin" else "60000"
+
+
 SETTINGS_FILE = (
     "create table public.keepalive_probe as select "
     "current_setting('tcp_keepalives_idle') as idle, "
@@ -678,7 +684,7 @@ async def test_the_run_asks_the_server_to_probe_its_client(
         empty_url,
         "select idle, every, count, user_timeout, check_every"
         " from public.keepalive_probe",
-    ) == [("30", "10", "3", "60000", "2s")]
+    ) == [("30", "10", "3", USER_TIMEOUT, "2s")]
 
 
 async def test_a_setting_the_server_refuses_is_logged_and_the_rest_still_apply(
@@ -700,7 +706,7 @@ async def test_a_setting_the_server_refuses_is_logged_and_the_rest_still_apply(
     assert "tcp_no_such_setting" in caplog.text
     assert rows(
         empty_url, "select idle, every, count, user_timeout from public.keepalive_probe"
-    ) == [("30", "10", "3", "60000")]
+    ) == [("30", "10", "3", USER_TIMEOUT)]
 
 
 async def test_a_run_does_not_leave_the_keepalives_on_the_pool_connection(

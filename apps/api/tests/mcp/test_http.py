@@ -9,6 +9,7 @@ import threading
 from collections.abc import AsyncGenerator
 from typing import Any
 
+import jsonschema
 import pytest
 from starlette.requests import Request
 
@@ -565,3 +566,45 @@ async def test_pre_logged_meals_read_back_and_their_missing_foods_go_on_the_list
     assert kitchen.rows(
         "select display_name, source from public.grocery_lines order by display_name"
     ) == [("Eggs", "plan"), ("Milk", "plan")]
+
+
+@pytest.mark.parametrize("era", ERAS)
+@pytest.mark.parametrize("user_id", [None, OWNER_ID], ids=["household token", "person"])
+async def test_a_numeric_get_food_score_meets_the_tool_s_output_schema_over_http(
+    kitchen: RealDb, era: str, user_id: str | None
+) -> None:
+    """A food with quality data answers an integer ``score`` and a ``score_label``;
+    the structured content passes the output schema ``tools/list`` advertises to that
+    caller, in each protocol era."""
+    kitchen.execute(
+        "update public.foods set nutriscore_grade = 'a', nova_group = 1, "
+        "ecoscore_grade = 'b', additives_tags = '{}', "
+        "off_quality_fetched_at = now() where id = %s",
+        (EGGS,),
+    )
+
+    async def caller(_: Request) -> McpViewer:
+        if user_id is None:
+            return McpViewer(
+                kind="household",
+                widgets=True,
+                goals=True,
+                actor=HouseholdActor(HOUSEHOLD_ID),
+            )
+        return McpViewer(
+            kind="user",
+            widgets=True,
+            goals=True,
+            actor=UserActor(user_id, HOUSEHOLD_ID),
+        )
+
+    app = create_app(_settings(kitchen), viewer_resolver=caller)
+    async with served(app, kitchen) as client:
+        listed = await result(client, "tools/list", era=era)
+        (tool,) = [t for t in listed["tools"] if t["name"] == "get_food"]
+        answered = await _tool(client, era, "get_food", {"food_id": EGGS})
+    structured = answered["structuredContent"]
+    assert isinstance(structured["score"], int)
+    assert structured["score"] == 96
+    assert structured["score_label"] == "good"
+    jsonschema.validate(structured, tool["outputSchema"])

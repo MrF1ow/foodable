@@ -12,6 +12,7 @@ the job's lock, and the scheduler stops a run whose lock connection died.
 import asyncio
 import contextlib
 import logging
+import sys
 from datetime import timedelta
 
 import psycopg
@@ -664,6 +665,11 @@ async def test_a_job_s_own_timeout_error_is_a_failure_and_keeps_the_lock(
         await second.stop()
 
 
+# macOS has no TCP_USER_TIMEOUT, so Postgres reports ``tcp_user_timeout`` as 0 there
+# whatever the client asks for; Linux holds the 60000 ms the client sets.
+USER_TIMEOUT = "0" if sys.platform == "darwin" else "60000"
+
+
 async def test_the_lock_connection_has_tcp_keepalives(real_db: RealDb) -> None:
     job, _ = counting_job("keepalive-check")
     scheduler = Scheduler([job], real_db.owner_url)
@@ -678,7 +684,7 @@ async def test_the_lock_connection_has_tcp_keepalives(real_db: RealDb) -> None:
             "current_setting('tcp_user_timeout'), "
             "current_setting('client_connection_check_interval')"
         )
-        assert await cursor.fetchone() == ("30", "10", "3", "60000", "2s")
+        assert await cursor.fetchone() == ("30", "10", "3", USER_TIMEOUT, "2s")
         info = connection.info.get_parameters()
         assert info["keepalives"] == "1"
         assert info["keepalives_idle"] == "30"

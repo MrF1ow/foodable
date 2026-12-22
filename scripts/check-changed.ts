@@ -220,6 +220,16 @@ export const TEST_RULES: { when: RegExp; tests: RegExp; incidental?: true }[] =
             when: /^(scripts\/parity\/|apps\/api\/tests\/(parity|fixtures)\/|apps\/web\/tests\/parity\/)/,
             tests: /^apps\/web\/tests\/parity\/.+\.test\.ts$/,
         },
+        // The contract's schema test reads openapi.json. The score parity test
+        // reads the app preview's source, to find the foods it draws.
+        {
+            when: /^packages\/contract\/openapi\.json$/,
+            tests: /^packages\/contract\/src\/schema\.test\.ts$/,
+        },
+        {
+            when: /^apps\/web\/scripts\/app-preview\.ts$/,
+            tests: /^apps\/web\/tests\/parity\/product-score\.test\.ts$/,
+        },
         // The Bun migrate runner's tests read every migration file and
         // bootstrap.sql from disk (no import reaches a .sql file).
         {

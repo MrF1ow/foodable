@@ -78,6 +78,8 @@
             ],
             "protein_g": 12.6,
             "quality": null,
+            "score": null,
+            "score_label": "not_enough_data",
             "sugar_g": 0.4,
             "usual_amount": null,
             "usual_product_id": null,
@@ -922,6 +924,17 @@
               ],
               "additionalProperties": false
             }
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "score_label": {
+            "type": "string"
           }
         },
         "required": [
@@ -953,7 +966,9 @@
           "products",
           "effective",
           "quality",
-          "notices"
+          "notices",
+          "score",
+          "score_label"
         ],
         "additionalProperties": false
       }
@@ -1715,6 +1730,17 @@
               ],
               "additionalProperties": false
             }
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "score_label": {
+            "type": "string"
           }
         },
         "required": [
@@ -1746,7 +1772,9 @@
           "products",
           "effective",
           "quality",
-          "notices"
+          "notices",
+          "score",
+          "score_label"
         ],
         "additionalProperties": false
       }
@@ -2508,6 +2536,17 @@
               ],
               "additionalProperties": false
             }
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "score_label": {
+            "type": "string"
           }
         },
         "required": [
@@ -2539,7 +2578,9 @@
           "products",
           "effective",
           "quality",
-          "notices"
+          "notices",
+          "score",
+          "score_label"
         ],
         "additionalProperties": false
       }
@@ -3301,6 +3342,17 @@
               ],
               "additionalProperties": false
             }
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "score_label": {
+            "type": "string"
           }
         },
         "required": [
@@ -3332,7 +3384,9 @@
           "products",
           "effective",
           "quality",
-          "notices"
+          "notices",
+          "score",
+          "score_label"
         ],
         "additionalProperties": false
       }
@@ -4094,6 +4148,17 @@
               ],
               "additionalProperties": false
             }
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "score_label": {
+            "type": "string"
           }
         },
         "required": [
@@ -4125,7 +4190,9 @@
           "products",
           "effective",
           "quality",
-          "notices"
+          "notices",
+          "score",
+          "score_label"
         ],
         "additionalProperties": false
       }

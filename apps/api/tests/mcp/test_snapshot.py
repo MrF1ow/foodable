@@ -86,3 +86,12 @@ async def test_all_flags_on_tools_list_stays_within_the_size_budget(era: str) ->
     tools = await _listed(era, frozenset(FLAGS))
     assert len(tools) <= TOOLS_LIST_MAX_COUNT
     assert _js_length(json_stringify(tools)) <= TOOLS_LIST_MAX_CHARS
+
+
+def test_the_budget_the_docs_state_is_the_budget_the_test_holds() -> None:
+    """The note in ``docs/agents/mcp-server.md`` names the cap and the tool count
+    this file holds the list to, so a change to a tool's text is measured against
+    the number the page says."""
+    note = (repo_root() / "docs" / "agents" / "mcp-server.md").read_text("utf-8")
+    assert f"{TOOLS_LIST_MAX_CHARS:,}" in note
+    assert f"{TOOLS_LIST_MAX_COUNT} tools" in note

@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from foodable_api.core.mcp import tool_spec
+from foodable_api.core.product_score import NOT_ENOUGH_DATA
 from foodable_api.core.tool_context import PersonArgs, ToolArgs
 from foodable_api.core.zod import Boolean, CoerceNumber, ZodString, ZodUuid
 
@@ -291,6 +292,13 @@ class FoodRow(BaseModel):
     archived_at: str | None
     created_at: str
     updated_at: str
+    # The badge for the viewer's score settings, set by the catalog (``/food-rows``
+    # and the views) and the product page: the score 0 to 100 (null for a food with
+    # no quality data or too little of it) and its label (``good``, ``middling``,
+    # ``poor`` or ``not_enough_data``). An answer that carries a row without scoring
+    # it leaves them at these values.
+    score: int | None = None
+    score_label: str = NOT_ENOUGH_DATA
 
 
 class FoodCatalog(BaseModel):
@@ -355,6 +363,9 @@ class FoodDetailOut(FoodOut):
     effective: EffectiveNutritionOut
     quality: FoodQualityOut | None
     notices: list[dict[str, Any]]
+    # The viewer's badge for the food: 0 to 100 or null, and its label.
+    score: int | None
+    score_label: str
 
 
 class FoodList(BaseModel):
@@ -1231,6 +1242,12 @@ GET_FOOD_SPEC = tool_spec(
                         "additionalProperties": False,
                     },
                 },
+                "score": {
+                    "type": ["integer", "null"],
+                    "minimum": 0,
+                    "maximum": 100,
+                },
+                "score_label": {"type": "string"},
             },
             "required": [
                 "id",
@@ -1262,6 +1279,8 @@ GET_FOOD_SPEC = tool_spec(
                 "effective",
                 "quality",
                 "notices",
+                "score",
+                "score_label",
             ],
             "additionalProperties": False,
         },
@@ -1672,6 +1691,12 @@ GET_FOOD_SPEC = tool_spec(
                         "additionalProperties": False,
                     },
                 },
+                "score": {
+                    "type": ["integer", "null"],
+                    "minimum": 0,
+                    "maximum": 100,
+                },
+                "score_label": {"type": "string"},
             },
             "required": [
                 "id",
@@ -1703,6 +1728,8 @@ GET_FOOD_SPEC = tool_spec(
                 "effective",
                 "quality",
                 "notices",
+                "score",
+                "score_label",
             ],
             "additionalProperties": False,
         },
