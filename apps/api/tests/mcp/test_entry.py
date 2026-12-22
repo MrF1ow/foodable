@@ -476,6 +476,51 @@ def _without_api_only(messages: list[Any]) -> list[Any]:
     return kept
 
 
+# What ``get_food`` answers beyond the recording: the food's score for the caller's
+# settings and its label. The recording is TS's; this is the one change since.
+_GET_FOOD_SCORE: dict[str, Any] = {
+    "score": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
+    "score_label": {"type": "string"},
+}
+
+
+def _with_get_food_score(messages: list[Any]) -> list[Any]:
+    """A recorded ``tools/list`` with the score ``get_food``'s output now carries
+    (``_GET_FOOD_SCORE``, last in its properties and in ``required``)."""
+    changed: list[Any] = []
+    for message in messages:
+        if not isinstance(message, dict):
+            changed.append(message)
+            continue
+        entry = cast("dict[str, Any]", message)
+        result = entry.get("result")
+        listed_tools = (
+            cast("dict[str, Any]", result).get("tools")
+            if isinstance(result, dict)
+            else None
+        )
+        if isinstance(listed_tools, list):
+            listed: list[dict[str, Any]] = []
+            for tool in cast("list[dict[str, Any]]", listed_tools):
+                if tool.get("name") == "get_food":
+                    schema = cast("dict[str, Any]", tool["outputSchema"])
+                    tool = {
+                        **tool,
+                        "outputSchema": {
+                            **schema,
+                            "properties": {**schema["properties"], **_GET_FOOD_SCORE},
+                            "required": [*schema["required"], *_GET_FOOD_SCORE],
+                        },
+                    }
+                listed.append(tool)
+            entry = {
+                **entry,
+                "result": {**cast("dict[str, Any]", result), "tools": listed},
+            }
+        changed.append(entry)
+    return changed
+
+
 @pytest.mark.parametrize("name", list(CASES))
 async def test_mcp_answers_a_request_as_typescript_does(
     name: str, ts: dict[str, Answer]
@@ -497,8 +542,8 @@ async def test_mcp_answers_a_request_as_typescript_does(
     if want.status == 200:
         # A served answer: the same messages (the two servers order a result's keys
         # differently).
-        assert _without_api_only(_messages(got.text)) == _running_version(
-            _messages(want.body)
+        assert _without_api_only(_messages(got.text)) == _with_get_food_score(
+            _running_version(_messages(want.body))
         )
     else:
         assert got.text == want.body

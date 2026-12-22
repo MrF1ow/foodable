@@ -2,13 +2,20 @@
 remove-usual (capture, refusal, undo), the merge's repointing, the OFF quality
 columns and Open Food Facts served only from the fixtures."""
 
-from typing import Any
+import json
+import urllib.parse
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, cast
 
 import pytest
 
 from foodable_api.core import food_source, recipe_follow
+from foodable_api.core import product_score as ps
 from foodable_api.core.actor import HouseholdActor, UserActor
+from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.guard import undo_agent_action
+from foodable_api.domains.foods import service
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
@@ -18,6 +25,8 @@ from tests.core.conftest import (
     OTHER_OWNER_ID,
     OWNER_ID,
     RealDb,
+    auth_app,
+    served,
 )
 from tests.domains.foods.conftest import (
     COLA,
@@ -427,3 +436,536 @@ async def test_a_refused_guarded_tool_tells_the_recipes_nothing(
     refused = await call_tool(MEMBER, "remove_usual", {"food_id": EGGS})
     assert "Your agents can delete is Off" in text(refused)
     assert told == []
+
+
+# ---- The score a food answers
+#
+# The score a food answers: ``get_food``'s ``score`` and ``score_label`` (the tool
+# and its REST route, which answer the same), the rule that picks the row whose quality
+# a badge reads, and the badge of an Open Food Facts hit.
+YOGURT = "00000000-0000-4000-8000-1b0000000001"  # a, 1, b, no additives
+MIX = "00000000-0000-4000-8000-1b0000000002"  # c, 3, nothing else known
+BARE = "00000000-0000-4000-8000-1b0000000003"  # no quality data at all
+SALT = "00000000-0000-4000-8000-1b0000000004"  # a supply with quality data
+PLAIN_MILK = "00000000-0000-4000-8000-1b0000000005"  # plain food, usual product BRAND
+BRAND = "00000000-0000-4000-8000-1b0000000006"
+PLAIN = "00000000-0000-4000-8000-1b0000000007"  # plain food, no usual, no numbers
+OATS = "00000000-0000-4000-8000-1b0000000008"  # plain food, no usual, own a, 1, b
+BLANK = "00000000-0000-4000-8000-1b0000000009"  # plain food, usual has no data
+NOTHING = "00000000-0000-4000-8000-1b000000000a"  # the usual product, no data
+ARCHIVED = "00000000-0000-4000-8000-1b000000000b"  # plain food, usual archived
+GONE = "00000000-0000-4000-8000-1b000000000c"  # the archived usual: c, 3
+
+NOT_ENOUGH = (None, "not_enough_data")
+type Quality = tuple[str | None, int | None, str | None, list[str] | None]
+FULL: Quality = ("a", 1, "b", [])
+PART: Quality = ("c", 3, None, None)
+
+
+def _scored_food(
+    real: RealDb,
+    food_id: str,
+    name: str,
+    *,
+    kind: str = "food",
+    quality: Quality | None = None,
+    generic: str | None = None,
+    archived: bool = False,
+    nutrition: bool = False,
+) -> None:
+    nutriscore, nova, eco, additives = quality or (None, None, None, None)
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, nutriscore_grade, nova_group, ecoscore_grade, "
+        "additives_tags, off_quality_fetched_at, archived_at, calories) "
+        "values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+        "case when %s then now() end, case when %s then now() end, %s)",
+        (
+            food_id,
+            HOUSEHOLD_ID,
+            kind,
+            name,
+            name.lower(),
+            generic,
+            nutriscore,
+            nova,
+            eco,
+            additives,
+            quality is not None,  # quality exists once it has been fetched
+            archived,
+            100 if nutrition else None,
+        ),
+    )
+
+
+def _usual(real: RealDb, plain: str, product: str) -> None:
+    real.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (product, plain)
+    )
+
+
+@pytest.fixture
+def scored(seeded: RealDb) -> RealDb:
+    _scored_food(seeded, YOGURT, "Yogurt", quality=FULL, nutrition=True)
+    _scored_food(seeded, MIX, "Trail mix", quality=PART, nutrition=True)
+    _scored_food(seeded, BARE, "Bare", nutrition=True)
+    _scored_food(seeded, SALT, "Salt", kind="supply", quality=FULL)
+    _scored_food(seeded, PLAIN_MILK, "Milk plain")
+    _scored_food(seeded, BRAND, "Brand milk", quality=PART, generic=PLAIN_MILK)
+    _usual(seeded, PLAIN_MILK, BRAND)
+    _scored_food(seeded, PLAIN, "Plain")
+    _scored_food(seeded, OATS, "Oats", quality=FULL)
+    _scored_food(seeded, BLANK, "Blank", quality=FULL)
+    _scored_food(seeded, NOTHING, "Nothing", generic=BLANK)
+    _usual(seeded, BLANK, NOTHING)
+    _scored_food(seeded, ARCHIVED, "Archived", quality=FULL)
+    _scored_food(seeded, GONE, "Gone", quality=PART, generic=ARCHIVED, archived=True)
+    _usual(seeded, ARCHIVED, GONE)
+    return seeded
+
+
+def _planet_for(real: RealDb, user_id: str) -> None:
+    real.execute(
+        "insert into public.member_score_settings (user_id, household_id, preset) "
+        "values (%s, %s, 'planet')",
+        (user_id, HOUSEHOLD_ID),
+    )
+
+
+async def _answer(actor: UserActor | HouseholdActor, food_id: str) -> dict[str, Any]:
+    result = await call_tool(actor, "get_food", {"food_id": food_id})
+    assert result.get("isError") is not True, text(result)
+    return result["structuredContent"]
+
+
+def _badge(answer: Mapping[str, Any]) -> tuple[int | None, str]:
+    return answer["score"], answer["score_label"]
+
+
+async def _rest(
+    real: RealDb, path: str, user_id: str = OWNER_ID
+) -> tuple[int, dict[str, Any]]:
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", await create_session(user_id, None, None))
+        answer = await client.get(path)
+    return answer.status_code, answer.json()
+
+
+# ---- get_food
+
+
+async def test_get_food_answers_the_score_its_quality_earns(scored: RealDb) -> None:
+    assert _badge(await _answer(OWNER, YOGURT)) == (96, "good")
+    assert _badge(await _answer(OWNER, MIX)) == (43, "middling")
+
+
+async def test_the_rest_route_answers_the_same_score_as_the_tool(
+    scored: RealDb,
+) -> None:
+    for food in (YOGURT, MIX, BARE, SALT, PLAIN_MILK, PLAIN, OATS):
+        status, body = await _rest(scored, f"/api/v1/foods/foods/{food}")
+        assert status == 200, body
+        assert _badge(body) == _badge(await _answer(OWNER, food)), food
+
+
+async def test_a_person_s_own_settings_change_the_score_get_food_answers(
+    scored: RealDb,
+) -> None:
+    _planet_for(scored, MEMBER_ID)
+    # Planet puts half the weight on the environment: a food with no ecoscore has
+    # too little data left to score.
+    assert _badge(await _answer(MEMBER, MIX)) == NOT_ENOUGH
+    assert _badge(await _answer(MEMBER, YOGURT)) == (85, "good")
+    assert _badge(await _answer(OWNER, MIX)) == (43, "middling")
+    status, body = await _rest(scored, f"/api/v1/foods/foods/{MIX}", MEMBER_ID)
+    assert (status, _badge(body)) == (200, NOT_ENOUGH)
+
+
+async def test_the_household_token_scores_for_the_household_default(
+    scored: RealDb,
+) -> None:
+    # It has no settings of its own: Balanced, then whatever the household chose.
+    assert _badge(await _answer(BOT, MIX)) == (43, "middling")
+    scored.execute(
+        "update public.households set household_preferences = %s::jsonb where id = %s",
+        (
+            json.dumps({"score.default": {"preset": "planet", "weights": None}}),
+            HOUSEHOLD_ID,
+        ),
+    )
+    assert _badge(await _answer(BOT, MIX)) == NOT_ENOUGH
+    # A person who has made no choice of their own is on it too.
+    assert _badge(await _answer(OWNER, MIX)) == NOT_ENOUGH
+
+
+async def test_a_plain_food_is_scored_by_its_usual_product(scored: RealDb) -> None:
+    got = await _answer(OWNER, PLAIN_MILK)
+    assert _badge(got) == _badge(await _answer(OWNER, BRAND)) == (43, "middling")
+
+
+async def test_a_plain_food_with_no_usual_shows_its_own_score(scored: RealDb) -> None:
+    assert _badge(await _answer(OWNER, OATS)) == (96, "good")
+
+
+async def test_a_plain_food_whose_usual_is_archived_shows_its_own_score(
+    scored: RealDb,
+) -> None:
+    assert _badge(await _answer(OWNER, ARCHIVED)) == (96, "good")
+
+
+# What has no score: a product with no quality data, a supply, and a plain food with
+# no numbers at all, whatever the person's settings.
+
+
+@pytest.mark.parametrize(
+    "food",
+    [BARE, SALT, PLAIN, BLANK, NOTHING],
+    ids=[
+        "a product with no quality data",
+        "a supply with quality data",
+        "a plain food with no numbers at all",
+        "a plain food whose usual product has no quality data",
+        "that product",
+    ],
+)
+async def test_what_has_no_quality_data_has_no_score(scored: RealDb, food: str) -> None:
+    for actor in (OWNER, MEMBER, BOT):
+        assert _badge(await _answer(actor, food)) == NOT_ENOUGH
+    status, body = await _rest(scored, f"/api/v1/foods/foods/{food}")
+    assert (status, _badge(body)) == (200, NOT_ENOUGH)
+    page = await _rest(scored, "/api/v1/views/kitchen-pages/fridge")
+    row = {r["id"]: r for r in page[1]["page"]["foods"]["foods"]}[food]
+    assert (row["score"], row["score_label"]) == NOT_ENOUGH
+
+
+# ---- the rule that picks the row a badge reads
+
+
+@dataclass(frozen=True)
+class Row:
+    id: str
+    kind: str = "food"
+    generic_food_id: str | None = None
+    usual_product_id: str | None = None
+    archived_at: str | None = None
+    off_quality: ps.ScoreQuality | None = None
+
+
+GOOD = ps.ScoreQuality("a", 1, "b", [])
+MEH = ps.ScoreQuality("c", 3, None, None)
+BALANCED = ps.SCORE_PRESETS["balanced"]
+
+
+def _by_id(*rows: Row) -> dict[str, Row]:
+    return {row.id: row for row in rows}
+
+
+def test_a_food_reads_its_own_quality_unless_it_has_a_usual_product() -> None:
+    plain = Row("p", off_quality=GOOD)
+    assert service.badge_source(plain, _by_id(plain)) is plain
+
+
+def test_a_plain_food_reads_its_usual_product_found_live_and_filed_under_it() -> None:
+    product = Row("u", generic_food_id="p", off_quality=MEH)
+    plain = Row("p", usual_product_id="u", off_quality=GOOD)
+    assert service.badge_source(plain, _by_id(plain, product)) is product
+
+
+@pytest.mark.parametrize(
+    "usual",
+    [
+        Row("u", generic_food_id="p", archived_at="2026-01-01", off_quality=MEH),
+        Row("u", generic_food_id="other", off_quality=MEH),
+        Row("u", off_quality=MEH),
+    ],
+    ids=["archived", "filed under another food", "filed under no food"],
+)
+def test_a_usual_that_is_not_live_and_filed_under_the_food_leaves_it_its_own(
+    usual: Row,
+) -> None:
+    plain = Row("p", usual_product_id="u", off_quality=GOOD)
+    assert service.badge_source(plain, _by_id(plain, usual)) is plain
+
+
+def test_a_usual_product_that_is_not_among_the_rows_leaves_the_food_its_own() -> None:
+    plain = Row("p", usual_product_id="missing", off_quality=GOOD)
+    assert service.badge_source(plain, _by_id(plain)) is plain
+
+
+def test_a_product_reads_its_own_even_when_it_names_a_usual() -> None:
+    # Only a plain food reads through; a product (it has a plain food) never does,
+    # not even from a row that is filed under it.
+    under = Row("o", generic_food_id="u", off_quality=MEH)
+    product = Row("u", generic_food_id="p", usual_product_id="o", off_quality=GOOD)
+    assert service.badge_source(product, _by_id(product, under)) is product
+
+
+def test_a_supply_has_no_row_to_read() -> None:
+    supply = Row("s", kind="supply", off_quality=GOOD)
+    assert service.badge_source(supply, _by_id(supply)) is None
+    assert service.food_badge(supply, _by_id(supply), BALANCED) == NOT_ENOUGH
+
+
+def test_a_food_badge_is_the_score_of_the_row_it_reads() -> None:
+    product = Row("u", generic_food_id="p", off_quality=MEH)
+    plain = Row("p", usual_product_id="u", off_quality=GOOD)
+    got = service.food_badge(plain, _by_id(plain, product), BALANCED)
+    assert got == (43, "middling")
+    assert got == ps.badge_of(MEH, BALANCED)
+
+
+def test_no_quality_is_no_score_and_too_little_is_no_score() -> None:
+    assert ps.badge_of(None, BALANCED) == NOT_ENOUGH
+    assert ps.badge_of(ps.ScoreQuality(), BALANCED) == NOT_ENOUGH
+    assert ps.score_quality_from(None) is None
+
+
+def test_the_badge_of_a_quality_is_what_score_product_answers() -> None:
+    for quality in (GOOD, MEH, ps.ScoreQuality("e", 4, "f", [])):
+        for weights in ps.SCORE_PRESETS.values():
+            scored = ps.score_product(quality, weights)
+            assert ps.badge_of(quality, weights) == (scored.score, scored.label)
+
+
+# ---- Open Food Facts hits
+
+
+def _hit(**quality: Any) -> dict[str, Any]:
+    return {"barcode": "1", "quality": {"fetched_at": "2026-01-01", **quality}}
+
+
+def test_a_hit_is_scored_by_the_quality_it_carries() -> None:
+    hit = _hit(
+        nutriscore_grade="a", nova_group=1, ecoscore_grade="b", additives_tags=[]
+    )
+    assert service.hit_badge(hit, BALANCED) == (96, "good")
+    assert service.hit_badge(hit, ps.SCORE_PRESETS["planet"]) == (85, "good")
+
+
+def test_a_hit_with_no_quality_has_no_score() -> None:
+    assert service.hit_badge({"barcode": "1"}, BALANCED) == NOT_ENOUGH
+    assert service.hit_badge({"barcode": "1", "quality": None}, BALANCED) == NOT_ENOUGH
+    assert service.hit_badge(_hit(), BALANCED) == NOT_ENOUGH
+
+
+# ---- additive: nothing a reader of the answers had is removed or renamed
+
+# What ``get_food`` answered before it carried a score.
+BEFORE = {
+    "id", "kind", "name", "brand", "default_unit", "grams_per_each", "grams_per_ml",
+    "calories", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g", "alcohol_g",
+    "caffeine_mg", "nutrition_source", "allergens", "aliases", "barcodes",
+    "archived", "generic_food_id", "usual_product_id", "usual_store_id",
+    "usual_amount", "usual_unit", "products", "effective", "quality", "notices",
+}  # fmt: skip
+
+
+async def test_get_food_keeps_every_field_it_had_and_adds_the_two_of_the_score(
+    scored: RealDb,
+) -> None:
+    got = await _answer(OWNER, YOGURT)
+    assert set(got) == BEFORE | {"score", "score_label"}
+    status, body = await _rest(scored, f"/api/v1/foods/foods/{YOGURT}")
+    assert status == 200
+    assert set(body) == BEFORE | {"score", "score_label"}
+
+
+async def test_the_catalog_row_a_page_loaded_before_the_release_reads_is_unchanged(
+    scored: RealDb,
+) -> None:
+    """A row keeps every field; the score is two more at its end. The model's own
+    defaults are "no score", and ``/food-rows`` answers each row's real badge."""
+    from foodable_api.domains.foods.schemas import FoodRow
+
+    fields = list(FoodRow.model_fields)
+    assert fields[-2:] == ["score", "score_label"]
+    assert FoodRow.model_fields["score"].get_default() is None
+    assert FoodRow.model_fields["score_label"].get_default() == "not_enough_data"
+    status, body = await _rest(scored, "/api/v1/foods/food-rows")
+    assert status == 200, body
+    got = {r["id"]: (r["score"], r["score_label"]) for r in body["foods"]}
+    assert got[YOGURT] == (96, "good")
+    assert got[BARE] == NOT_ENOUGH
+    assert all(set(r) >= {"score", "score_label"} for r in body["foods"])
+
+
+# ---- every printed value of each kind, as the input of the surfaces that take it
+
+IDS = [
+    "",
+    "0",
+    "-1",
+    "not-a-uuid",
+    "00000000-0000-0000-0000-000000000000",
+    "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+    "id with space",
+    "../x",
+    "a" * 200,
+]
+# What each answers: the status of the REST route and of the product page's view,
+# and whether the tool's error says the food is unknown (a well-formed id) or the id
+# could not be read. Never an error of the server's.
+IDS_SEEN = {
+    "": (404, 404, "invalid"),
+    "0": (422, 422, "invalid"),
+    "-1": (422, 422, "invalid"),
+    "not-a-uuid": (422, 422, "invalid"),
+    "00000000-0000-0000-0000-000000000000": (404, 200, "unknown"),
+    "3F2504E0-4F89-11D3-9A0C-0305E82C3301": (404, 200, "unknown"),
+    "id with space": (422, 422, "invalid"),
+    "../x": (404, 404, "invalid"),
+    "a" * 200: (422, 422, "invalid"),
+}
+
+
+async def test_every_printed_id_is_a_plain_refusal_where_a_food_id_is_taken(
+    scored: RealDb,
+) -> None:
+    assert set(IDS) == set(IDS_SEEN)
+    for value in IDS:
+        rest_status, view_status, tool_says = IDS_SEEN[value]
+        quoted = urllib.parse.quote(value, safe="")
+        got, _ = await _rest(scored, f"/api/v1/foods/foods/{quoted}")
+        assert got == rest_status, repr(value)
+        got, body = await _rest(
+            scored, f"/api/v1/views/kitchen-pages/products/{quoted}"
+        )
+        assert got == view_status, repr(value)
+        if got == 200:
+            assert body["page"]["product"] is None, repr(value)  # the 404 page
+        result = await call_tool(OWNER, "get_food", {"food_id": value})
+        assert result["isError"] is True, repr(value)
+        want = "Unknown food." if tool_says == "unknown" else "Failed to load food"
+        assert want in text(result), repr(value)
+
+
+NUMBERS = [
+    "",
+    "0",
+    "-0",
+    "-1",
+    "007",
+    " 7 ",
+    "0.1",
+    "1,5",
+    "1e9",
+    "9007199254740993",
+    "NaN",
+    "Infinity",
+    "٣",
+]
+
+
+def test_every_printed_number_as_a_hit_s_processing_group_is_read_as_a_group_or_none() -> (
+    None
+):
+    """The quality of a hit is read again as it was made (``parseFloat`` for text):
+    a ``nova_group`` that is not 1, 2, 3 or 4 counts as unknown, the same as a hit
+    with none, and never fails the page."""
+    base: dict[str, Any] = {
+        "nutriscore_grade": "a",
+        "ecoscore_grade": "b",
+        "additives_tags": [],
+    }
+    without = service.hit_badge(_hit(**base, nova_group=None), BALANCED)
+    group_one = service.hit_badge(_hit(**base, nova_group=1), BALANCED)
+    assert without == (94, "good")
+    assert group_one == (96, "good")
+    # "1,5" is read as ``parseFloat`` reads it, up to the comma: group 1.
+    reads_as_one = {"1,5"}
+    for value in NUMBERS:
+        got = service.hit_badge(_hit(**base, nova_group=value), BALANCED)
+        assert got == (group_one if value in reads_as_one else without), repr(value)
+    # A group that is one counts, as a number or as text.
+    for group in (1, 1.0, "1", " 1 "):
+        got = service.hit_badge(_hit(**base, nova_group=group), BALANCED)
+        assert got == group_one, group
+
+
+def test_every_printed_number_as_a_stored_weight_leaves_the_balanced_default() -> None:
+    """A custom choice whose weights are not all whole numbers from 0 to 100 is no
+    choice (Balanced), so a stored weight that is text never reaches the score."""
+    for value in NUMBERS:
+        weights = {
+            "nutrition": value,
+            "processing": 25,
+            "additives": 20,
+            "environment": 15,
+        }
+        row = ps.MemberScoreSettings(
+            "custom", cast("Mapping[str, float]", weights), True, True
+        )
+        settings = ps.viewer_score_settings(row, None)
+        assert settings.weights == dict(BALANCED), repr(value)
+
+
+async def test_every_printed_number_stored_as_a_weight_scores_a_page_as_balanced(
+    scored: RealDb,
+) -> None:
+    for value in NUMBERS:
+        scored.execute("delete from public.member_score_settings")
+        weights = {
+            "nutrition": value,
+            "processing": 25,
+            "additives": 20,
+            "environment": 15,
+        }
+        scored.execute(
+            "insert into public.member_score_settings (user_id, household_id, preset, "
+            "weights) values (%s, %s, 'custom', %s::jsonb)",
+            (MEMBER_ID, HOUSEHOLD_ID, json.dumps(weights)),
+        )
+        assert _badge(await _answer(MEMBER, YOGURT)) == (96, "good"), repr(value)
+
+
+TEXTS = [
+    "",
+    " ",
+    "a\nb",
+    "tab\there",
+    "a\u0000b",
+    "👩‍👩‍👧",
+    "אבג",
+    "<script>",
+    "'; --",
+    "x" * 10000,
+]
+
+
+async def test_every_printed_text_as_the_search_words_is_answered_with_hits_or_none(
+    scored: RealDb,
+) -> None:
+    # What the words can find carries its badge ...
+    status, body = await _rest(scored, "/api/v1/views/log-pages/search/off?q=cola")
+    assert status == 200, body
+    [hit] = body["hits"]
+    assert set(hit) >= {"score", "score_label"}
+    # ... and no printed text fails the page, whether it finds anything or not.
+    for value in TEXTS:
+        quoted = urllib.parse.quote(value, safe="")
+        status, body = await _rest(
+            scored, f"/api/v1/views/log-pages/search/off?q={quoted}"
+        )
+        assert status == 200, (repr(value[:20]), body)
+        for hit in body["hits"]:
+            assert set(hit) >= {"score", "score_label"}
+        status, body = await _rest(scored, f"/api/v1/views/log-pages/search?q={quoted}")
+        assert status == 200, repr(value[:20])
+
+
+async def test_every_printed_text_as_a_food_name_is_scored_like_any_other(
+    scored: RealDb,
+) -> None:
+    names = [t for t in TEXTS if t.strip() and "\u0000" not in t and len(t) < 500]
+    for n, name in enumerate(names):
+        _scored_food(
+            scored,
+            f"00000000-0000-4000-8000-1c00000000{n:02d}",
+            name,
+            quality=FULL,
+        )
+    status, body = await _rest(scored, "/api/v1/views/kitchen-pages/fridge")
+    assert status == 200, body
+    rows = {r["name"]: r for r in body["page"]["foods"]["foods"]}
+    for name in names:
+        assert (rows[name]["score"], rows[name]["score_label"]) == (96, "good"), name

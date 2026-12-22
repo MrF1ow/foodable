@@ -1052,6 +1052,17 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "score": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100
+            },
+            "score_label": {
+              "type": "string"
             }
           },
           "required": [
@@ -1083,7 +1094,9 @@
             "products",
             "effective",
             "quality",
-            "notices"
+            "notices",
+            "score",
+            "score_label"
           ],
           "additionalProperties": false
         }
@@ -1836,6 +1849,17 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "score": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100
+            },
+            "score_label": {
+              "type": "string"
             }
           },
           "required": [
@@ -1867,7 +1891,9 @@
             "products",
             "effective",
             "quality",
-            "notices"
+            "notices",
+            "score",
+            "score_label"
           ],
           "additionalProperties": false
         }

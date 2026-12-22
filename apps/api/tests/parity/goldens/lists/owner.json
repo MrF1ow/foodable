@@ -443,7 +443,7 @@
     "revoke_share_link",
     "import_shared_recipe"
   ],
-  "tools_list_chars": 228519,
-  "tools_list_sha256": "aa45cfa4ef9d65027f8bfe296d5dc268fa83d7bba9edd5fa5806bec70abc6e14",
+  "tools_list_chars": 228635,
+  "tools_list_sha256": "add70db631ad9033e567bd3e56d9f0c33baf81d66041cf4b9239cda9c9bb8791",
   "viewer": "owner"
 }

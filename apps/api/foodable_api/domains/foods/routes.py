@@ -1,7 +1,7 @@
 """``/api/v1/foods``: the household catalog, product scores and the Usuals list
 (what the web's product pages, ``/api/foods/search`` and Usuals read and write)."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -46,7 +46,6 @@ from foodable_api.domains.foods.schemas import (
     FoodMergeCreate,
     FoodOut,
     FoodPairMergeCreate,
-    FoodRow,
     HouseholdScoreDefaultUpdate,
     PossibleDuplicates,
     ProductAdd,
@@ -125,11 +124,6 @@ async def list_foods(
     )
 
 
-def food_row(food: service.Food) -> FoodRow:
-    """A catalog food as ``FoodRow`` carries it."""
-    return FoodRow.model_validate(food, from_attributes=True)
-
-
 async def read_catalog(
     tx: Tx, household_id: str, also: Sequence[str] = ()
 ) -> FoodCatalog:
@@ -156,10 +150,10 @@ async def read_catalog(
     if usual:
         extra += list((await service.foods_by_ids(store, household_id, usual)).values())
     return FoodCatalog(
-        foods=[food_row(f) for f in listed],
+        foods=[service.food_row(f) for f in listed],
         aliases=aliases,
         barcoded_food_ids=sorted(barcoded),
-        extra=[food_row(f) for f in extra],
+        extra=[service.food_row(f) for f in extra],
     )
 
 
@@ -173,9 +167,26 @@ async def list_food_rows(
     also: list[UUID] = Query(default_factory=list[UUID]),  # noqa: B008
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> FoodCatalog:
-    """``also`` names foods to return even when archived (in ``extra``)."""
+    """``also`` names foods to return even when archived (in ``extra``). Each row
+    carries ``score`` and ``score_label`` for the viewer's score settings."""
+    return await scored_food_catalog(also, found)
+
+
+async def scored_food_catalog(
+    also: Sequence[UUID | str],
+    found: Viewer,
+    weights: Mapping[str, float] | None = None,
+) -> FoodCatalog:
+    """The catalog with each row scored for the viewer: by ``weights`` when the
+    caller has read them, else by the settings read here in the same transaction."""
+    household_id = _household(found)
     async with run(found.actor) as tx:
-        return await read_catalog(tx, _household(found), [str(i) for i in also])
+        catalog = await read_catalog(tx, household_id, [str(i) for i in also])
+        if weights is None:
+            weights = (
+                await service.resolved_score_settings(tx, household_id, found.user_id)
+            ).weights
+    return service.scored_catalog(catalog, weights)
 
 
 def _choice(choice: ps.ScoreChoice | None) -> ScoreChoiceOut | None:
@@ -190,11 +201,7 @@ async def read_score_settings(
 ) -> ScoreSettingsOut:
     """``scoreSettingsForViewer``: the member's row, the household's default and what
     they resolve to."""
-    row = await repo.member_score_settings(tx, household_id, user_id)
-    default = ps.parse_score_choice(
-        await repo.household_score_default(tx, household_id)
-    )
-    stored = ps.member_score_settings_from_row(row) if row else None
+    stored, default = await service.score_choices(tx, household_id, user_id)
     settings = ps.viewer_score_settings(stored, default)
     member = (
         None
@@ -361,8 +368,11 @@ async def get_food(
     async with run(found.actor) as tx:
         store = FoodsStore(tx)
         dismissed = dismissed_key_set(await list_for_household(tx, household_id))
+        weights = (
+            await service.resolved_score_settings(tx, household_id, found.user_id)
+        ).weights
         payload = await service.get_food_payload(
-            store, household_id, str(food_id), dismissed
+            store, household_id, str(food_id), dismissed, weights
         )
     return FoodDetailOut.model_validate(payload)
 
@@ -946,12 +956,29 @@ async def get_product_page(
             if food.generic_food_id
             else None
         )
+        settings = await service.resolved_score_settings(
+            tx, household_id, found.user_id
+        )
+        shown, shown_plain = await service.scored_product_rows(
+            tx,
+            household_id,
+            food,
+            service.food_row(plain)
+            if plain is not None and not plain.archived_at
+            else None,
+            settings.weights,
+        )
     score = await service.product_page_score(
-        found.actor, household_id, food, found.user_id, await _shows_alcohol(found)
+        found.actor,
+        household_id,
+        food,
+        found.user_id,
+        settings,
+        await _shows_alcohol(found),
     )
     return ProductPageOut(
-        food=food_row(food),
-        plain=food_row(plain) if plain is not None and not plain.archived_at else None,
+        food=shown,
+        plain=shown_plain,
         barcodes=barcodes,
         score=None if score is None else ProductPageScore.model_validate(score),
     )
@@ -1043,7 +1070,9 @@ async def list_possible_duplicates(
     return PossibleDuplicates(
         pairs=[
             DuplicatePairOut(
-                subject=food_row(p.subject), related=food_row(p.related), rule=p.rule
+                subject=service.food_row(p.subject),
+                related=service.food_row(p.related),
+                rule=p.rule,
             )
             for p in pairs
         ],

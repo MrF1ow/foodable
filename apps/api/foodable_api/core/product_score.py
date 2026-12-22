@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Literal, cast
+from typing import Any, Final, Literal, Protocol, cast
 
 from foodable_api.core.js_number import (
     js_sum,
@@ -285,6 +285,9 @@ def _configured(weights: Mapping[str, float], part: str) -> float:
     return w if w > 0 else 0
 
 
+NOT_ENOUGH_DATA: Final = "not_enough_data"
+
+
 def score_product(quality: ScoreQuality, weights: Mapping[str, float]) -> ProductScore:
     """``scoreProduct``: the weighted 0-100 score, or not_enough_data when under
     half the configured weight has data."""
@@ -308,7 +311,7 @@ def score_product(quality: ScoreQuality, weights: Mapping[str, float]) -> Produc
         or known_configured / total_configured < _MIN_KNOWN_WEIGHT_SHARE
     ):
         return ProductScore(
-            None, "not_enough_data", breakdown, parts_used, len(SCORE_PARTS), missing
+            None, NOT_ENOUGH_DATA, breakdown, parts_used, len(SCORE_PARTS), missing
         )
     weighted = 0.0
     for part, value, configured in usable:
@@ -322,6 +325,55 @@ def score_product(quality: ScoreQuality, weights: Mapping[str, float]) -> Produc
     return ProductScore(
         score, _score_label(score), breakdown, parts_used, len(SCORE_PARTS), missing
     )
+
+
+class AdditiveRead(Protocol):
+    """An additive as a food keeps it: its tag and the risk tier it was filed under."""
+
+    @property
+    def tag(self) -> str: ...
+    @property
+    def risk(self) -> str | None: ...
+
+
+class QualityRead(Protocol):
+    """The Open Food Facts quality a score reads, as a food row, a stored food or an
+    Open Food Facts hit keeps it."""
+
+    @property
+    def nutriscore_grade(self) -> str | None: ...
+    @property
+    def nova_group(self) -> int | None: ...
+    @property
+    def ecoscore_grade(self) -> str | None: ...
+    @property
+    def additives(self) -> Sequence[AdditiveRead] | None: ...
+
+
+def score_quality_from(quality: QualityRead | None) -> ScoreQuality | None:
+    """What ``score_product`` reads of a food's quality; ``None`` for no quality."""
+    if quality is None:
+        return None
+    return ScoreQuality(
+        nutriscore_grade=quality.nutriscore_grade,
+        nova_group=quality.nova_group,
+        ecoscore_grade=quality.ecoscore_grade,
+        additives=None
+        if quality.additives is None
+        else [ScoreAdditive(a.tag, a.risk) for a in quality.additives],
+    )
+
+
+def badge_of(
+    quality: ScoreQuality | None, weights: Mapping[str, float]
+) -> tuple[int | None, str]:
+    """The two fields a badge is drawn from, ``(score, label)``: the score 0 to 100
+    and ``good``, ``middling`` or ``poor`` by it, or ``(None, "not_enough_data")``
+    for a product with no quality data or too little of it."""
+    if quality is None:
+        return None, NOT_ENOUGH_DATA
+    scored = score_product(quality, weights)
+    return scored.score, scored.label
 
 
 # ---------------------------------------------------------------------------

@@ -168,7 +168,8 @@ export interface paths {
         };
         /**
          * Every live food with all its columns, its aliases and its barcodes
-         * @description ``also`` names foods to return even when archived (in ``extra``).
+         * @description ``also`` names foods to return even when archived (in ``extra``). Each row
+         *     carries ``score`` and ``score_label`` for the viewer's score settings.
          */
         get: operations["foods_list_food_rows"];
         put?: never;
@@ -3554,6 +3555,10 @@ export interface components {
             /** Protein G */
             protein_g: number | null;
             quality: components["schemas"]["FoodQualityOut"] | null;
+            /** Score */
+            score: number | null;
+            /** Score Label */
+            score_label: string;
             /** Sugar G */
             sugar_g: number | null;
             /** Usual Amount */
@@ -3837,6 +3842,13 @@ export interface components {
             restock_when_low: boolean;
             /** Saturated Fat G */
             saturated_fat_g: number | null;
+            /** Score */
+            score?: number | null;
+            /**
+             * Score Label
+             * @default not_enough_data
+             */
+            score_label: string;
             serving: components["schemas"]["ServingRow"] | null;
             /** Sugar G */
             sugar_g: number | null;

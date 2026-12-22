@@ -146,10 +146,20 @@ async def get_food(args: GetFoodArgs) -> object:
 
     async def handle() -> ToolResult:
         household_id = await ctx.caller_household_id()
-        async with run(ctx.actor) as tx:
+        actor = ctx.actor
+        async with run(actor) as tx:
             dismissed = dismissed_key_set(await list_for_household(tx, household_id))
+            # The score is the caller's own (a household token has none: the
+            # household's default), as ``rate_product`` weighs it.
+            weights = (
+                await service.resolved_score_settings(
+                    tx,
+                    household_id,
+                    actor.user_id if isinstance(actor, UserActor) else None,
+                )
+            ).weights
             payload = await service.get_food_payload(
-                FoodsStore(tx), household_id, args.food_id, dismissed
+                FoodsStore(tx), household_id, args.food_id, dismissed, weights
             )
         return _text(service.get_food_text(payload), payload)
 

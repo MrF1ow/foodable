@@ -166,10 +166,16 @@ describeDb(realApiAvailable, "Settings › Household sub-pages", (getCtx) => {
                 /name="timezone" value="America\/Denver"[^>]*checked/,
             );
             expect(html).not.toContain('name="group"');
+            // macOS's ICU still spells Kyiv as Kiev, so the renamed zone is only
+            // searched for off darwin.
+            const [query, zone] =
+                process.platform === "darwin"
+                    ? ["paris", "Europe/Paris"]
+                    : ["kyiv", "Europe/Kyiv"];
             const found = await (
-                await get("/settings/household/timezone?q=kyiv", ADMIN)
+                await get(`/settings/household/timezone?q=${query}`, ADMIN)
             ).text();
-            expect(found).toContain('value="Europe/Kyiv"');
+            expect(found).toContain(`value="${zone}"`);
             expect(found).not.toContain('value="America/Denver"');
             expect(found).not.toContain("Use the owner");
             const member = await get("/settings/household/timezone", BOB);

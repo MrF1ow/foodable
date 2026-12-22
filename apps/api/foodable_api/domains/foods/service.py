@@ -29,7 +29,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import cmp_to_key, lru_cache
-from typing import Any, Literal, NoReturn, cast
+from typing import Any, Literal, NoReturn, Protocol, cast
 
 from psycopg import errors as pg_errors
 
@@ -80,6 +80,7 @@ from foodable_api.core.quantity import (
 )
 from foodable_api.domains.foods import repository as repo
 from foodable_api.domains.foods.repository import FoodLock, FoodsStore
+from foodable_api.domains.foods.schemas import FoodCatalog, FoodRow
 from foodable_api.domains.goals import service as goals_service
 from foodable_api.domains.household import repository as household_repo
 from foodable_api.domains.nutrition import service as nutrition
@@ -3697,8 +3698,14 @@ def get_food_text(payload: Mapping[str, Any]) -> str:
 
 
 async def get_food_payload(
-    store: FoodsStore, household_id: str, food_id: str, dismissed: set[str]
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    dismissed: set[str],
+    weights: Mapping[str, float],
 ) -> dict[str, Any]:
+    """``get_food``'s answer; ``score`` and ``score_label`` are the food's badge for
+    ``weights`` (``food_badge``)."""
     food = await find_food_by_id(store, household_id, food_id)
     aliases = await store.list_aliases(household_id, food.id)
     barcodes = await store.list_barcodes(household_id, food.id)
@@ -3707,12 +3714,15 @@ async def get_food_payload(
     catalog = {row.id: row for row in listed}
     eff = effective.get(food.id) or effective_food(food, catalog)
     notices = await food_duplicate_notices(store, household_id, food.id, dismissed)
+    score, score_label = food_badge(food, catalog, weights)
     return {
         **food_payload(food, aliases, barcodes),
         "products": family_products(food, listed),
         "effective": effective_payload(eff),
         "quality": quality_payload(food.off_quality),
         "notices": notices,
+        "score": score,
+        "score_label": score_label,
     }
 
 
@@ -4388,17 +4398,164 @@ def usual_line(row: Mapping[str, Any]) -> str:
 # rate_product (``mcp/tools/product-score.ts``)
 
 
-def score_quality_of(quality: FoodQuality | None) -> ps.ScoreQuality | None:
-    if quality is None:
+class BadgeRow(Protocol):
+    """What a food keeps of where its badge is read from: a stored food or a row
+    of the catalog."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def kind(self) -> str: ...
+    @property
+    def generic_food_id(self) -> str | None: ...
+    @property
+    def usual_product_id(self) -> str | None: ...
+    @property
+    def archived_at(self) -> str | None: ...
+    @property
+    def off_quality(self) -> ps.QualityRead | None: ...
+
+
+def badge_source[F: BadgeRow](food: F, by_id: Mapping[str, F]) -> F | None:
+    """The row whose quality a food's badge reads: a plain food with a usual product
+    reads that product's (the one its nutrition reads through, ``effective_food``'s
+    rule), any other food its own, and a supply none. ``by_id`` holds the rows to
+    look the usual product up in; one that is not there, is archived or is not filed
+    under the food leaves the food its own."""
+    if food.kind == "supply":
         return None
-    return ps.ScoreQuality(
-        nutriscore_grade=quality.nutriscore_grade,
-        nova_group=quality.nova_group,
-        ecoscore_grade=quality.ecoscore_grade,
-        additives=None
-        if quality.additives is None
-        else [ps.ScoreAdditive(a.tag, a.risk) for a in quality.additives],
+    if food.generic_food_id or not food.usual_product_id:
+        return food
+    usual = by_id.get(food.usual_product_id)
+    if usual is None or usual.archived_at or usual.generic_food_id != food.id:
+        return food
+    return usual
+
+
+def food_badge[F: BadgeRow](
+    food: F, by_id: Mapping[str, F], weights: Mapping[str, float]
+) -> tuple[int | None, str]:
+    """A food's ``(score, label)`` for the viewer's weights; a supply, a food with no
+    quality data and one with too little of it answer ``(None, "not_enough_data")``."""
+    source = badge_source(food, by_id)
+    return ps.badge_of(
+        ps.score_quality_from(source.off_quality) if source is not None else None,
+        weights,
     )
+
+
+def food_row(food: Food) -> FoodRow:
+    """A catalog food as ``FoodRow`` carries it."""
+    return FoodRow.model_validate(food, from_attributes=True)
+
+
+async def food_row_by_id(tx: Tx, household_id: str, food_id: str) -> FoodRow | None:
+    """One food as a ``FoodRow``, archived or not; ``None`` when there is none."""
+    food = await get_food(FoodsStore(tx), household_id, food_id)
+    return None if food is None else food_row(food)
+
+
+def scored_foods(
+    rows: Sequence[FoodRow],
+    by_id: Mapping[str, FoodRow],
+    weights: Mapping[str, float],
+) -> list[FoodRow]:
+    """The rows with their ``score`` and ``score_label`` for the viewer's ``weights``
+    (``food_badge``): a plain food reads its usual product in ``by_id``, a supply and
+    a food with no quality data have no score."""
+    out: list[FoodRow] = []
+    for row in rows:
+        score, label = food_badge(row, by_id, weights)
+        out.append(row.model_copy(update={"score": score, "score_label": label}))
+    return out
+
+
+async def scored_product_rows(
+    tx: Tx,
+    household_id: str,
+    food: Food,
+    plain: FoodRow | None,
+    weights: Mapping[str, float],
+) -> tuple[FoodRow, FoodRow | None]:
+    """A product page's food and the plain food it is filed under, scored for the
+    viewer. A plain food reads its usual product: the row the page already read when
+    it is there, else one read here."""
+    rows = [food_row(food)] if plain is None else [food_row(food), plain]
+    by_id = {row.id: row for row in rows}
+    asked = {
+        row.usual_product_id
+        for row in rows
+        if row.usual_product_id and not row.generic_food_id
+    } - by_id.keys()
+    for food_id in sorted(asked):
+        usual = await food_row_by_id(tx, household_id, food_id)
+        if usual is not None:
+            by_id[usual.id] = usual
+    scored = scored_foods(rows, by_id, weights)
+    return scored[0], scored[1] if plain is not None else None
+
+
+def scored_catalog(catalog: FoodCatalog, weights: Mapping[str, float]) -> FoodCatalog:
+    """A catalog's foods and the archived ones a page still names, each scored for
+    the viewer; the usual product of either is looked up in both."""
+    by_id = {row.id: row for row in [*catalog.foods, *catalog.extra]}
+    return catalog.model_copy(
+        update={
+            "foods": scored_foods(catalog.foods, by_id, weights),
+            "extra": scored_foods(catalog.extra, by_id, weights),
+        }
+    )
+
+
+def hit_badge(
+    hit: Mapping[str, Any], weights: Mapping[str, float]
+) -> tuple[int | None, str]:
+    """An Open Food Facts hit's ``(score, label)`` from the quality it carries. The
+    grades are read again as the hit was made (``food_source.quality_from_off``), so a
+    value that is no grade or group counts as unknown and never fails the page."""
+    quality = hit.get("quality")
+    if not isinstance(quality, Mapping):
+        return ps.badge_of(None, weights)
+    q = cast("Mapping[str, Any]", quality)
+    tags = _text_array(q.get("additives_tags"))
+    return ps.badge_of(
+        ps.ScoreQuality(
+            nutriscore_grade=food_source.normalize_nutriscore(
+                q.get("nutriscore_grade")
+            ),
+            nova_group=food_source.normalize_nova(q.get("nova_group")),
+            ecoscore_grade=food_source.normalize_ecoscore(q.get("ecoscore_grade")),
+            additives=None
+            if tags is None
+            else [ps.ScoreAdditive(t, additive_risk(t)) for t in tags],
+        ),
+        weights,
+    )
+
+
+async def score_choices(
+    tx: Tx, household_id: str, user_id: str | None
+) -> tuple[ps.MemberScoreSettings | None, ps.ScoreChoice | None]:
+    """What a person's score settings are read from: their own row (``None`` for no
+    row, or for a household token, which has none) and the household's default."""
+    row = (
+        await repo.member_score_settings(tx, household_id, user_id)
+        if user_id is not None
+        else None
+    )
+    default = ps.parse_score_choice(
+        await repo.household_score_default(tx, household_id)
+    )
+    return (ps.member_score_settings_from_row(row) if row else None), default
+
+
+async def resolved_score_settings(
+    tx: Tx, household_id: str, user_id: str | None
+) -> ps.ViewerScoreSettings:
+    """The settings a person's scores use: their own choice, else the household's
+    default, else Balanced. Read once for a request; ``None`` takes the household's."""
+    stored, default = await score_choices(tx, household_id, user_id)
+    return ps.viewer_score_settings(stored, default)
 
 
 def allergen_tags_for_food(food: Food) -> list[str] | None:
@@ -4556,7 +4713,7 @@ def rate_product_not_found(product: dict[str, Any], preset: str) -> dict[str, An
         "found": False,
         "product": product,
         "score": None,
-        "label": "not_enough_data",
+        "label": ps.NOT_ENOUGH_DATA,
         "preset": preset,
         "preset_label": ps.SCORE_PRESET_LABELS[preset],
         "breakdown": _empty_breakdown(),
@@ -4632,7 +4789,7 @@ def rate_product_output(
         "found": True,
         "product": rated.product,
         "score": scored.score if scored else None,
-        "label": scored.label if scored else "not_enough_data",
+        "label": scored.label if scored else ps.NOT_ENOUGH_DATA,
         "preset": preset,
         "preset_label": ps.SCORE_PRESET_LABELS[preset],
         "breakdown": breakdown,
@@ -4739,7 +4896,7 @@ async def _food_rating(
             "name": food.name,
             "brand": food.brand,
         },
-        quality=score_quality_of(food.off_quality),
+        quality=ps.score_quality_from(food.off_quality),
         sugar_g=food.sugar_g,
         saturated_fat_g=food.saturated_fat_g,
         off_levels=food.off_nutrient_levels,
@@ -4767,17 +4924,7 @@ async def rate_product(
     ``score_for`` picks the weights; ``None`` is the household default."""
     async with run(actor) as tx:
         members = await _rate_members(tx, household_id, only_member)
-        row = (
-            await repo.member_score_settings(tx, household_id, score_for)
-            if score_for is not None
-            else None
-        )
-        default = ps.parse_score_choice(
-            await repo.household_score_default(tx, household_id)
-        )
-    settings = ps.viewer_score_settings(
-        ps.member_score_settings_from_row(row) if row else None, default
-    )
+        settings = await resolved_score_settings(tx, household_id, score_for)
 
     async def output(rated: RatedProduct) -> dict[str, Any]:
         checked = [
@@ -4826,7 +4973,7 @@ async def rate_product(
                 "name": hit["name"],
                 "brand": hit.get("brand"),
             },
-            quality=score_quality_of(food_quality_from_hit(hit)),
+            quality=ps.score_quality_from(food_quality_from_hit(hit)),
             sugar_g=catalog["sugar_g"],
             saturated_fat_g=catalog["saturated_fat_g"],
             off_levels=filter_off_nutrient_levels(hit.get("nutrient_levels")),
@@ -5292,23 +5439,18 @@ async def product_page_score(
     household_id: str,
     food: Food,
     viewer_id: str,
+    settings: ps.ViewerScoreSettings,
     shows_alcohol: bool,
 ) -> dict[str, Any] | None:
-    """``loadProductScoreSection``: the viewer's weights, and each member's check from
-    the catalog row alone (no Open Food Facts read), with only the viewer's day held
-    against their goals. ``None`` when the food has too little to score."""
+    """``loadProductScoreSection``: the viewer's weights (``settings``, which the page
+    has read), and each member's check from the catalog row alone (no Open Food Facts
+    read), with only the viewer's day held against their goals. ``None`` when the
+    food has too little to score."""
     async with run(actor) as tx:
-        row = await repo.member_score_settings(tx, household_id, viewer_id)
-        default = ps.parse_score_choice(
-            await repo.household_score_default(tx, household_id)
-        )
-        settings = ps.viewer_score_settings(
-            ps.member_score_settings_from_row(row) if row else None, default
-        )
-        quality = score_quality_of(food.off_quality)
+        quality = ps.score_quality_from(food.off_quality)
         if quality is None:
             return None
-        if ps.score_product(quality, settings.weights).label == "not_enough_data":
+        if ps.score_product(quality, settings.weights).label == ps.NOT_ENOUGH_DATA:
             return None
         members = await _rate_members(tx, household_id, None)
     remaining = await _member_remaining(actor, viewer_id, shows_alcohol)

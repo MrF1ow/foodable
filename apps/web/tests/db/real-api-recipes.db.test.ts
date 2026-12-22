@@ -1307,8 +1307,13 @@ describeDb(
                 const other = new SQL(pg.url);
                 // The delete locks the recipe, then the food; this holds the
                 // food and then asks for the recipe, so the two cross and
-                // Postgres breaks the cycle on the side that waited first.
+                // Postgres breaks the cycle on the side whose wait times out
+                // first. This side waits ten times longer than the api's
+                // default second, so the delete is always the one broken.
                 await other.begin(async (tx) => {
+                    await tx`set local deadlock_timeout = '10s'`;
+                    const [{ pid: held }] =
+                        await tx`select pg_backend_pid() as pid`;
                     await tx`select 1 from public.foods where id = ${salt} for update`;
                     const sent = Promise.resolve(
                         app.request("http://x/settings/saved/bulk/delete", {
@@ -1321,12 +1326,15 @@ describeDb(
                             ]).toString(),
                         }),
                     ).then(answer);
+                    // Ask for the recipe only once the delete holds it and is
+                    // blocked on the food this side holds: nothing else.
                     let waiting = 0;
                     while (waiting === 0) {
                         const [row] = await sql`
                             select count(*)::int as n from pg_stat_activity
                             where datname = current_database()
-                            and wait_event_type = 'Lock'`;
+                            and wait_event_type = 'Lock'
+                            and ${held}::int = any(pg_blocking_pids(pid))`;
                         waiting = row.n;
                     }
                     await tx`select 1 from public.recipes where id = ${mine} for update`;

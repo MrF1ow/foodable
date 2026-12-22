@@ -223,7 +223,7 @@ _SCORE_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "off" / "sc
 def _fixture_score(name: str) -> ps.ProductScore:
     product = json.loads((_SCORE_FIXTURES / f"{name}.json").read_text())["product"]
     hit = {"quality": food_source.quality_from_off(product, "2026-11-09T12:00:00.000Z")}
-    quality = service.score_quality_of(service.food_quality_from_hit(hit))
+    quality = ps.score_quality_from(service.food_quality_from_hit(hit))
     assert quality is not None
     return ps.score_product(quality, ps.SCORE_PRESETS["balanced"])
 

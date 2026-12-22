@@ -9,6 +9,7 @@ import contextlib
 import json
 import logging
 import re
+import sys
 import time
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -843,6 +844,11 @@ async def test_rls_sweep_an_app_actor_reaches_only_its_own_household(
     assert changed == []
 
 
+# macOS has no TCP_USER_TIMEOUT, so Postgres reports ``tcp_user_timeout`` as 0 there
+# whatever the client asks for; Linux holds the 60000 ms the client sets.
+USER_TIMEOUT = "0" if sys.platform == "darwin" else "60000"
+
+
 # ---- TCP keepalives: a replica cut off mid-run frees its locks ----
 
 
@@ -864,7 +870,7 @@ async def test_every_pool_connection_has_tcp_keepalives_both_ways(pools: Pools) 
                 "idle": "30",
                 "interval": "10",
                 "count": "3",
-                "user_timeout": "60000",
+                "user_timeout": USER_TIMEOUT,
                 "check": "2s",
             }
             info = conn.info.get_parameters()

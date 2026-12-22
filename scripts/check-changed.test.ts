@@ -52,6 +52,8 @@ const FILES = [
     "scripts/conventions/conventions.test.ts",
     "scripts/conventions/skills.test.ts",
     "apps/web/tests/parity/goldens.test.ts",
+    "apps/web/tests/parity/product-score.test.ts",
+    "packages/contract/src/schema.test.ts",
     "apps/web/tests/db/today-view.db.test.ts",
     "apps/web/tests/db/recipes-log.db.test.ts",
     "apps/web/tests/support/db.db.test.ts",
@@ -318,6 +320,26 @@ describe("changedChecks", () => {
         ]) {
             const cmd = byId(run([path]), "test").cmd;
             expect(cmd).toContain("apps/web/tests/parity/goldens.test.ts");
+        }
+    });
+
+    test("the files the score and contract tests read map to those tests", () => {
+        const reads: [string, string][] = [
+            [
+                "apps/api/tests/fixtures/product_scores.json",
+                "apps/web/tests/parity/product-score.test.ts",
+            ],
+            [
+                "apps/web/scripts/app-preview.ts",
+                "apps/web/tests/parity/product-score.test.ts",
+            ],
+            [
+                "packages/contract/openapi.json",
+                "packages/contract/src/schema.test.ts",
+            ],
+        ];
+        for (const [path, test] of reads) {
+            expect(byId(run([path]), "test").cmd).toContain(test);
         }
     });
 

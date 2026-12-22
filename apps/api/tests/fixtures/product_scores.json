@@ -1,0 +1,439 @@
+{
+    "weights": {
+        "balanced": {
+            "nutrition": 40,
+            "processing": 25,
+            "additives": 20,
+            "environment": 15
+        },
+        "health_first": {
+            "nutrition": 60,
+            "processing": 15,
+            "additives": 20,
+            "environment": 5
+        },
+        "less_processed": {
+            "nutrition": 20,
+            "processing": 50,
+            "additives": 25,
+            "environment": 5
+        },
+        "planet": {
+            "nutrition": 25,
+            "processing": 15,
+            "additives": 10,
+            "environment": 50
+        },
+        "custom-processing-only": {
+            "nutrition": 0,
+            "processing": 100,
+            "additives": 0,
+            "environment": 0
+        },
+        "custom-three-parts": {
+            "nutrition": 33,
+            "processing": 33,
+            "additives": 34,
+            "environment": 0
+        }
+    },
+    "foods": [
+        {
+            "id": "f-product-full",
+            "name": "Greek yogurt, plain 2%",
+            "quality": {
+                "nutriscore_grade": "a",
+                "nova_group": 1,
+                "ecoscore_grade": "b",
+                "additives_tags": []
+            }
+        },
+        {
+            "id": "f-product-partial",
+            "name": "Trail mix",
+            "quality": {
+                "nutriscore_grade": "c",
+                "nova_group": 3,
+                "ecoscore_grade": null,
+                "additives_tags": null
+            }
+        },
+        {
+            "id": "f-product-none",
+            "name": "Spice blend",
+            "quality": null
+        },
+        {
+            "id": "f-product-serving",
+            "name": "Half & Half",
+            "quality": null
+        },
+        {
+            "id": "best",
+            "name": "Best of everything",
+            "quality": {
+                "nutriscore_grade": "a",
+                "nova_group": 1,
+                "ecoscore_grade": "a-plus",
+                "additives_tags": []
+            }
+        },
+        {
+            "id": "worst",
+            "name": "Worst of everything",
+            "quality": {
+                "nutriscore_grade": "e",
+                "nova_group": 4,
+                "ecoscore_grade": "f",
+                "additives_tags": [
+                    "en:e250",
+                    "en:e621"
+                ]
+            }
+        },
+        {
+            "id": "additives-of-each-tier",
+            "name": "An additive of each tier",
+            "quality": {
+                "nutriscore_grade": "b",
+                "nova_group": 2,
+                "ecoscore_grade": "c",
+                "additives_tags": [
+                    "en:e150d",
+                    "en:e330",
+                    "en:e250"
+                ]
+            }
+        },
+        {
+            "id": "one-grade",
+            "name": "One grade only",
+            "quality": {
+                "nutriscore_grade": "c",
+                "nova_group": null,
+                "ecoscore_grade": null,
+                "additives_tags": null
+            }
+        },
+        {
+            "id": "one-group",
+            "name": "One group only",
+            "quality": {
+                "nutriscore_grade": null,
+                "nova_group": 4,
+                "ecoscore_grade": null,
+                "additives_tags": null
+            }
+        },
+        {
+            "id": "one-additive",
+            "name": "One additive only",
+            "quality": {
+                "nutriscore_grade": null,
+                "nova_group": null,
+                "ecoscore_grade": null,
+                "additives_tags": [
+                    "en:e330"
+                ]
+            }
+        },
+        {
+            "id": "nothing-known",
+            "name": "A row with nothing in it",
+            "quality": {
+                "nutriscore_grade": null,
+                "nova_group": null,
+                "ecoscore_grade": null,
+                "additives_tags": null
+            }
+        }
+    ],
+    "scores": {
+        "f-product-full": {
+            "balanced": {
+                "score": 96,
+                "label": "good"
+            },
+            "health_first": {
+                "score": 99,
+                "label": "good"
+            },
+            "less_processed": {
+                "score": 99,
+                "label": "good"
+            },
+            "planet": {
+                "score": 85,
+                "label": "good"
+            },
+            "custom-processing-only": {
+                "score": 100,
+                "label": "good"
+            },
+            "custom-three-parts": {
+                "score": 100,
+                "label": "good"
+            }
+        },
+        "f-product-partial": {
+            "balanced": {
+                "score": 43,
+                "label": "middling"
+            },
+            "health_first": {
+                "score": 47,
+                "label": "middling"
+            },
+            "less_processed": {
+                "score": 38,
+                "label": "poor"
+            },
+            "planet": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-processing-only": {
+                "score": 33,
+                "label": "poor"
+            },
+            "custom-three-parts": {
+                "score": 42,
+                "label": "middling"
+            }
+        },
+        "f-product-none": {
+            "balanced": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "health_first": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "less_processed": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "planet": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-processing-only": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-three-parts": {
+                "score": null,
+                "label": "not_enough_data"
+            }
+        },
+        "f-product-serving": {
+            "balanced": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "health_first": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "less_processed": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "planet": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-processing-only": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-three-parts": {
+                "score": null,
+                "label": "not_enough_data"
+            }
+        },
+        "best": {
+            "balanced": {
+                "score": 100,
+                "label": "good"
+            },
+            "health_first": {
+                "score": 100,
+                "label": "good"
+            },
+            "less_processed": {
+                "score": 100,
+                "label": "good"
+            },
+            "planet": {
+                "score": 100,
+                "label": "good"
+            },
+            "custom-processing-only": {
+                "score": 100,
+                "label": "good"
+            },
+            "custom-three-parts": {
+                "score": 100,
+                "label": "good"
+            }
+        },
+        "worst": {
+            "balanced": {
+                "score": 8,
+                "label": "poor"
+            },
+            "health_first": {
+                "score": 8,
+                "label": "poor"
+            },
+            "less_processed": {
+                "score": 10,
+                "label": "poor"
+            },
+            "planet": {
+                "score": 4,
+                "label": "poor"
+            },
+            "custom-processing-only": {
+                "score": 0,
+                "label": "poor"
+            },
+            "custom-three-parts": {
+                "score": 14,
+                "label": "poor"
+            }
+        },
+        "additives-of-each-tier": {
+            "balanced": {
+                "score": 62,
+                "label": "middling"
+            },
+            "health_first": {
+                "score": 66,
+                "label": "middling"
+            },
+            "less_processed": {
+                "score": 61,
+                "label": "middling"
+            },
+            "planet": {
+                "score": 58,
+                "label": "middling"
+            },
+            "custom-processing-only": {
+                "score": 67,
+                "label": "middling"
+            },
+            "custom-three-parts": {
+                "score": 60,
+                "label": "middling"
+            }
+        },
+        "one-grade": {
+            "balanced": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "health_first": {
+                "score": 50,
+                "label": "middling"
+            },
+            "less_processed": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "planet": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-processing-only": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-three-parts": {
+                "score": null,
+                "label": "not_enough_data"
+            }
+        },
+        "one-group": {
+            "balanced": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "health_first": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "less_processed": {
+                "score": 0,
+                "label": "poor"
+            },
+            "planet": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-processing-only": {
+                "score": 0,
+                "label": "poor"
+            },
+            "custom-three-parts": {
+                "score": null,
+                "label": "not_enough_data"
+            }
+        },
+        "one-additive": {
+            "balanced": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "health_first": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "less_processed": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "planet": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-processing-only": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-three-parts": {
+                "score": null,
+                "label": "not_enough_data"
+            }
+        },
+        "nothing-known": {
+            "balanced": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "health_first": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "less_processed": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "planet": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-processing-only": {
+                "score": null,
+                "label": "not_enough_data"
+            },
+            "custom-three-parts": {
+                "score": null,
+                "label": "not_enough_data"
+            }
+        }
+    }
+}

@@ -3,8 +3,10 @@ page, read the way ``web/attention.ts`` read it from the TS stores."""
 
 import asyncio
 import logging
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from datetime import date, datetime
+from typing import Any
 
 from foodable_api.core import clock, food_source, request_reads
 from foodable_api.core import insights as ins
@@ -24,6 +26,21 @@ from foodable_api.domains.water import service as water_service
 from foodable_api.domains.weight import service as weight
 
 logger = logging.getLogger("foodable.views")
+
+
+# ---- the badge on each food and product row
+
+
+def scored_hits(
+    hits: Sequence[Mapping[str, Any]], weights: Mapping[str, float]
+) -> list[dict[str, Any]]:
+    """Open Food Facts hits with the ``score`` and ``score_label`` their quality
+    earns for the viewer's ``weights``."""
+    out: list[dict[str, Any]] = []
+    for hit in hits:
+        score, label = foods.hit_badge(hit, weights)
+        out.append({**hit, "score": score, "score_label": label})
+    return out
 
 
 async def notifications_unread(found: Viewer, household_id: str, now: datetime) -> bool:
@@ -304,7 +321,8 @@ async def log_search_off(
     found: Viewer, household_id: str, query: str
 ) -> tuple[list[food_source.FoodResult], dict[str, str]]:
     """The local copy's products for the words (none while it is not ready or a
-    read fails), and the household food each of their barcodes is filed under."""
+    read fails), each with its badge for the viewer's score settings, and the
+    household food each of their barcodes is filed under."""
     try:
         hits = await food_source.search_foods_by_name(js_trim(query), [])
     except Exception:
@@ -312,4 +330,7 @@ async def log_search_off(
     barcodes = [str(h["barcode"]) for h in hits if h.get("barcode")]
     async with run(found.actor) as tx:
         owners = await foods.barcode_food_ids(tx, household_id, barcodes)
-    return hits, owners
+        weights = (
+            await foods.resolved_score_settings(tx, household_id, found.user_id)
+        ).weights
+    return scored_hits(hits, weights), owners

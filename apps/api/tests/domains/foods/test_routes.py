@@ -613,8 +613,11 @@ async def test_a_food_reads_through_its_typed_model_with_nothing_dropped(
     res = await call(seeded, MEMBER_ID, "GET", f"/api/v1/foods/foods/{food}")
     assert res.status_code == 200, res.text
     async with run(UserActor(MEMBER_ID, HOUSEHOLD_ID)) as tx:
+        weights = (
+            await service.resolved_score_settings(tx, HOUSEHOLD_ID, MEMBER_ID)
+        ).weights
         payload = await service.get_food_payload(
-            FoodsStore(tx), HOUSEHOLD_ID, food, set()
+            FoodsStore(tx), HOUSEHOLD_ID, food, set(), weights
         )
     assert res.json() == json.loads(json.dumps(payload))
 

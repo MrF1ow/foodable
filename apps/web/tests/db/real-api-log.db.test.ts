@@ -1371,8 +1371,10 @@ describeDb(
             test("a lost lock race says try again in the sheet, never a gate page", async () => {
                 // Another session holds the egg; the edit updates the meal, then
                 // waits for the egg; that session then wants the meal: a deadlock
-                // the edit loses (it waited first). The api answers 409 and the
-                // sheet shows it in place.
+                // the edit loses, which the api answers 409 and the sheet shows in
+                // place. Postgres breaks the cycle on the side whose wait times out
+                // first, so this side waits ten times longer than the api's default
+                // second, and asks for the meal only once the edit is blocked on it.
                 const { sql, pg } = getCtx();
                 const egg = await seedFood({ name: "Egg", calories: 160 });
                 const { meal } = await logMeal(owner, {
@@ -1383,48 +1385,44 @@ describeDb(
                 const cookie = await cookieOf(owner);
                 let res: Answer | undefined;
                 const other = new SQL(pg.url);
-                try {
-                    await other.begin(async (tx) => {
-                        await tx`select 1 from public.foods where id = ${egg} for update`;
-                        const sent = Promise.resolve(
-                            app.request(`http://x/meals/${meal.id}/edit`, {
-                                method: "POST",
-                                headers: { ...FORM, cookie },
-                                body: new URLSearchParams(
-                                    editForm({
-                                        meal_type: "lunch",
-                                        [`item_amount_${meal.items[0]!.id}`]:
-                                            "3",
-                                    }),
-                                ).toString(),
-                            }),
-                        ).then(answer);
-                        let waiting = 0;
-                        while (waiting === 0) {
-                            const [row] = await sql`
+                await other.begin(async (tx) => {
+                    await tx`set local deadlock_timeout = '10s'`;
+                    const [{ pid: held }] =
+                        await tx`select pg_backend_pid() as pid`;
+                    await tx`select 1 from public.foods where id = ${egg} for update`;
+                    const sent = Promise.resolve(
+                        app.request(`http://x/meals/${meal.id}/edit`, {
+                            method: "POST",
+                            headers: { ...FORM, cookie },
+                            body: new URLSearchParams(
+                                editForm({
+                                    meal_type: "lunch",
+                                    [`item_amount_${meal.items[0]!.id}`]: "3",
+                                }),
+                            ).toString(),
+                        }),
+                    ).then(answer);
+                    let waiting = 0;
+                    while (waiting === 0) {
+                        const [row] = await sql`
                             select count(*)::int as n from pg_stat_activity
-                            where datname = current_database() and wait_event_type = 'Lock'`;
-                            waiting = row.n as number;
-                        }
-                        await tx`select 1 from public.meals where id = ${meal.id} for update`;
-                        res = await sent;
-                    });
-                } catch {
-                    // This session may be the one Postgres picks; then the edit wins.
-                }
+                            where datname = current_database()
+                            and wait_event_type = 'Lock'
+                            and ${held}::int = any(pg_blocking_pids(pid))`;
+                        waiting = row.n as number;
+                    }
+                    await tx`select 1 from public.meals where id = ${meal.id} for update`;
+                    res = await sent;
+                });
                 await other.close();
-                if (res?.status === 400) {
-                    expect(res.html).toContain(
-                        "Someone else changed this at the same time. Try again.",
-                    );
-                    expect(res.html).toContain("fd-sheet");
-                    expect(
-                        (await mealOf(owner, meal.id))!.items[0]!.amount,
-                    ).toBe(1);
-                } else {
-                    // The other session lost instead: the edit went through.
-                    expect(res?.status).toBe(303);
-                }
+                expect(res?.status).toBe(400);
+                expect(res?.html).toContain(
+                    "Someone else changed this at the same time. Try again.",
+                );
+                expect(res?.html).toContain("fd-sheet");
+                expect((await mealOf(owner, meal.id))!.items[0]!.amount).toBe(
+                    1,
+                );
             });
         });
 
