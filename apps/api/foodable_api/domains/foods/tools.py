@@ -459,6 +459,11 @@ async def merge_foods(args: MergeFoodsArgs) -> object:
             rec: SnapshotRecorder, household_id: str, _notify: Notify
         ) -> DestructiveWrite[dict[str, Any]]:
             store = FoodsStore(rec.tx)
+            # The app's lock order: the foods, then the kitchen rows filed under the
+            # dropped one. Taken before anything is read, so a write that holds the
+            # dropped food and waits for one of its items cannot deadlock with the
+            # merge repointing those items.
+            await service.lock_merge(store, household_id, args.keep_id, args.drop_id)
             keep = await service.get_food(store, household_id, args.keep_id)
             drop = await service.get_food(store, household_id, args.drop_id)
             # An unknown food is the merge's own error to raise.
