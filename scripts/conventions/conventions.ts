@@ -331,8 +331,6 @@ export const MEDIUM_PREFIXES: Readonly<
 > = [
     // The recipe pages, captions and posts the api's import tests read too.
     { prefix: "apps/web/src/view/lib/fixtures/", area: "recipes" },
-    { prefix: "apps/web/src/view/lib/__fixtures__/off/", area: "foods" },
-    { prefix: "apps/web/src/view/lib/__snapshots__/", area: "foods" },
     // The pure helpers the pages render with (moved out of the TS server).
     { prefix: "apps/web/src/view/lib/", area: "web" },
     // The web's db tests' harness: a real api on a throwaway database.

@@ -33,11 +33,6 @@ import { dateInTz, formatLocalDateTime } from "../../view/lib/tz.js";
 import { nutritionScaleAmount } from "../../view/lib/food-quantity.js";
 import { resolvePortion } from "../../view/lib/log-macro-format.js";
 import { foodLogFactors, unitHintsForLog } from "../../view/lib/log-search.js";
-import {
-    foodDisplayScore,
-    offHitDisplayScore,
-} from "../../view/lib/product-screen.js";
-import type { ScoreWeights } from "../../view/lib/product-score.js";
 import { MAX_CALORIES, MAX_MACRO_G } from "../../view/lib/nutrition.js";
 import {
     formatWeight,
@@ -75,7 +70,7 @@ import { safeReturnPath } from "../usual-products-path.js";
 import { apiProfile } from "../settings-api.js";
 import { requireMember, siteMember } from "../middleware.js";
 import { rowId } from "../kitchen-api.js";
-import { catalogOf, fridgeOf, scoreSettingsOf } from "../../view/kitchen.js";
+import { catalogOf, fridgeOf } from "../../view/kitchen.js";
 import {
     foodsReader,
     fridgeReader,
@@ -114,10 +109,16 @@ function trimSources(result: LogSearchResult, limit: number): LogSearchResult {
     return { groups };
 }
 
+/** The badge a row shows: the api's score, none when the api sent none. */
+function scoreFields(
+    score: number | null | undefined,
+): { product_score: number } | Record<string, never> {
+    return score != null ? { product_score: score } : {};
+}
+
 function historyItemFromMeal(
     meal: Meal,
     foodsById: Map<string, Food>,
-    weights: ScoreWeights,
 ): LogSearchSourceItem {
     const items = meal.items ?? [];
     const base: LogSearchSourceItem = {
@@ -149,7 +150,6 @@ function historyItemFromMeal(
     }
     if (line.food_id) {
         const food = foodsById.get(line.food_id);
-        const score = food ? foodDisplayScore(food, weights) : null;
         return {
             ...base,
             food_id: line.food_id,
@@ -160,7 +160,7 @@ function historyItemFromMeal(
             protein_per_100g: food?.proteinG ?? null,
             carbs_per_100g: food?.carbsG ?? null,
             fat_per_100g: food?.fatG ?? null,
-            ...(score != null ? { product_score: score } : {}),
+            ...scoreFields(food?.score),
         };
     }
     return base;
@@ -222,12 +222,8 @@ function recentDistinct(meals: readonly Meal[], limit: number): Meal[] {
     return out;
 }
 
-function offToSource(
-    hit: FoodResult,
-    weights: ScoreWeights,
-): LogSearchSourceItem {
+function offToSource(hit: FoodResult): LogSearchSourceItem {
     const per100 = catalogNutritionFromOff(hit);
-    const score = offHitDisplayScore(hit, weights);
     return {
         kind: "off",
         id: hit.source,
@@ -244,7 +240,7 @@ function offToSource(
         protein_per_100g: per100.proteinG,
         carbs_per_100g: per100.carbsG,
         fat_per_100g: per100.fatG,
-        ...(score != null ? { product_score: score } : {}),
+        ...scoreFields(hit.score),
     };
 }
 
@@ -274,8 +270,7 @@ function splitOffByHouseholdBarcode(
     return { kept, householdFoodIds };
 }
 
-function foodToSource(row: Food, weights: ScoreWeights): LogSearchSourceItem {
-    const score = foodDisplayScore(row, weights);
+function foodToSource(row: Food): LogSearchSourceItem {
     return {
         kind: "food",
         id: row.id,
@@ -288,7 +283,7 @@ function foodToSource(row: Food, weights: ScoreWeights): LogSearchSourceItem {
         protein_per_100g: row.proteinG,
         carbs_per_100g: row.carbsG,
         fat_per_100g: row.fatG,
-        ...(score != null ? { product_score: score } : {}),
+        ...scoreFields(row.score),
     };
 }
 
@@ -306,11 +301,8 @@ export async function logSearchSourcesOf(input: {
 }): Promise<{
     sources: LogSearchSources;
     foodsById: Map<string, Food>;
-    /** The viewer's weights: every score badge in these results uses them. */
-    weights: ScoreWeights;
 }> {
     const { page, householdId, userId, query } = input;
-    const { weights } = scoreSettingsOf(page.score);
     const catalog = catalogOf(page.foods);
     const listed = catalog.foods;
     const foodsById = new Map(listed.map((row) => [row.id, row]));
@@ -319,7 +311,7 @@ export async function logSearchSourcesOf(input: {
     const picked = page.recent ? recentDistinct(meals, input.limit) : meals;
     const history = await Promise.all(
         picked
-            .map((meal) => historyItemFromMeal(meal, foodsById, weights))
+            .map((meal) => historyItemFromMeal(meal, foodsById))
             .map((item) =>
                 enrichHistoryItem(
                     item,
@@ -332,13 +324,11 @@ export async function logSearchSourcesOf(input: {
     );
     // An empty query shows recent meals only: nothing else to load.
     if (!query.trim()) {
-        return { sources: { history }, foodsById, weights };
+        return { sources: { history }, foodsById };
     }
 
     const aliasMap = await foodsReader(catalog).listAllAliases(householdId);
-    const food = matchFoodsByWords(query, listed, aliasMap).map((row) =>
-        foodToSource(row, weights),
-    );
+    const food = matchFoodsByWords(query, listed, aliasMap).map(foodToSource);
 
     const saved = await listRecipes(recipes, householdId);
     const recipe: LogSearchSourceItem[] = [];
@@ -375,7 +365,6 @@ export async function logSearchSourcesOf(input: {
         const foodRow = item.foodId
             ? (foodsById.get(item.foodId) ?? null)
             : null;
-        const score = foodRow ? foodDisplayScore(foodRow, weights) : null;
         stock.push({
             kind: "stock",
             id: item.id,
@@ -390,11 +379,11 @@ export async function logSearchSourcesOf(input: {
             fat_per_100g: foodRow?.fatG ?? null,
             stock_amount: item.quantity.amount,
             stock_unit: item.quantity.unit,
-            ...(score != null ? { product_score: score } : {}),
+            ...scoreFields(foodRow?.score),
         });
     }
 
-    return { sources: { food, recipe, history, stock }, foodsById, weights };
+    return { sources: { food, recipe, history, stock }, foodsById };
 }
 
 function countHouseholdHits(sources: LogSearchSources, query: string): number {
@@ -478,31 +467,28 @@ logRoutes.get("/api/log/search", requireMember, async (c) => {
         for (const id of householdFoodIds) {
             const row = built.foodsById.get(id);
             if (row && !listed.has(id)) {
-                food.push(foodToSource(row, built.weights));
+                food.push(foodToSource(row));
             }
         }
         sources = { ...sources, food };
-        if (kept.length > 0)
-            sources.off = kept.map((hit) => offToSource(hit, built.weights));
+        if (kept.length > 0) sources.off = kept.map(offToSource);
     }
 
     const merged = mergeLogResults(sources, q);
     return c.json(trimSources(merged, limit));
 });
 
-/** The rows a log prefill or a past meal's row reads: catalog, recipes, score. */
+/** The rows a log prefill or a past meal's row reads: the scored catalog and recipes. */
 async function logRows(c: Context) {
     const api = webApi(c);
-    const [foods, recipes, score] = await Promise.all([
+    const [foods, recipes] = await Promise.all([
         unwrap(api.GET("/api/v1/foods/food-rows")),
         unwrap(api.GET("/api/v1/recipes/recipe-rows")),
-        unwrap(api.GET("/api/v1/foods/score-settings/me")),
     ]);
     const catalog = catalogOf(foods);
     return {
         foodsById: new Map(catalog.foods.map((row) => [row.id, row])),
         recipes: recipesReader(recipeSetOf(recipes)),
-        weights: scoreSettingsOf(score).weights,
     };
 }
 
@@ -531,7 +517,7 @@ logRoutes.get("/api/log/meal/:id", requireMember, async (c) => {
     }
     const rows = await logRows(c);
     const item = await enrichHistoryItem(
-        historyItemFromMeal(meal, rows.foodsById, rows.weights),
+        historyItemFromMeal(meal, rows.foodsById),
         member.householdId,
         member.userId,
         rows.foodsById,

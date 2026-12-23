@@ -10,6 +10,7 @@ import {
     type ApiProfile,
 } from "./profile.js";
 import { viewerFlagsFromApi } from "./viewer-flags.js";
+import { foodOf, type ApiFoodRow } from "./kitchen.js";
 
 function profile(patch: Partial<ApiProfile> = {}): ApiProfile {
     return {
@@ -116,5 +117,51 @@ describe("the viewer's flags", () => {
             mcpShareLinks: true,
         } as ViewerFlags);
         expect(flags.mcpShareLinks).toBe(false);
+    });
+});
+
+describe("a catalog row's badge as the api sent it", () => {
+    function row(patch: Record<string, unknown>): ApiFoodRow {
+        return {
+            id: "f1",
+            household_id: "h1",
+            kind: "food",
+            name: "Milk",
+            normalized_name: "milk",
+            default_unit: "g",
+            allergens: [],
+            restock_paused: false,
+            restock_when_low: false,
+            created_at: "2026-01-01T00:00:00.000Z",
+            updated_at: "2026-01-01T00:00:00.000Z",
+            off_quality: null,
+            ...patch,
+        } as unknown as ApiFoodRow;
+    }
+
+    test("the score and its label are copied, never worked out from the quality", () => {
+        // Quality that would score well on its own: the page still draws the
+        // api's 43, which is the plain food's usual product's.
+        const food = foodOf(
+            row({
+                score: 43,
+                score_label: "middling",
+                off_quality: {
+                    nutriscore_grade: "a",
+                    nova_group: 1,
+                    ecoscore_grade: "a",
+                    additives: [],
+                    fetched_at: "2026-01-01T00:00:00.000Z",
+                },
+            }),
+        );
+        expect(food.score).toBe(43);
+        expect(food.scoreLabel).toBe("middling");
+    });
+
+    test("a row the api sent no score on has none, and no label to read as not enough data", () => {
+        const food = foodOf(row({}));
+        expect(food.score).toBeNull();
+        expect(food.scoreLabel).toBeNull();
     });
 });

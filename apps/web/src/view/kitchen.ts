@@ -9,6 +9,7 @@ import {
     type EffectiveFood,
     type Food,
     type FoodQuality,
+    type NutrientLevel,
     type NutritionBasis,
     type NutritionSource,
     type RestockSchedule,
@@ -24,14 +25,7 @@ import type {
     GroceryLineSource,
     GrocerySnapshot,
 } from "./lib/grocery.js";
-import type {
-    NutrientLevel,
-    ScoreChoice,
-    ScoreChoicePreset,
-    ScoreWeights,
-} from "./lib/product-score.js";
 import type { AllergenCode, StoreRule } from "./lib/rules.js";
-import type { ViewerScoreSettings } from "./lib/score-settings.js";
 import type {
     GroceryPreferences,
     GrocerySection,
@@ -44,6 +38,30 @@ export type ApiFridgeRows = ApiSchemas["FridgeRows"];
 export type ApiGroceryRows = ApiSchemas["GroceryRows"];
 export type ApiHouseholdRules = ApiSchemas["HouseholdRules"];
 export type ApiScoreSettings = ApiSchemas["ScoreSettingsOut"];
+
+export type ScorePart =
+    "nutrition" | "processing" | "additives" | "environment";
+export type ScoreWeights = Record<ScorePart, number>;
+export type ScoreChoicePreset =
+    "balanced" | "health_first" | "less_processed" | "planet" | "custom";
+
+/** A way of weighting the score: a named preset, or four custom weights. */
+export type ScoreChoice = {
+    preset: ScoreChoicePreset;
+    /** Set only for `custom`; a preset carries its own weights. */
+    weights: ScoreWeights | null;
+};
+
+export type ViewerScoreSettings = {
+    /** The member's own choice; null when they follow the household. */
+    member: ScoreChoice | null;
+    householdDefault: ScoreChoice | null;
+    weights: ScoreWeights;
+    /** Which preset the weights come from: the one a viewer would call theirs. */
+    preset: ScoreChoicePreset;
+    warnTraces: boolean;
+    compareGoals: boolean;
+};
 
 /** A catalog row as the TS catalog type has it. */
 export function foodOf(row: ApiFoodRow): Food {
@@ -117,6 +135,8 @@ export function foodOf(row: ApiFoodRow): Food {
                   fetchedAt: quality.fetched_at,
               } as FoodQuality)
             : null,
+        score: row.score ?? null,
+        scoreLabel: row.score_label ?? null,
         createdBy: row.created_by ?? null,
         archivedAt: row.archived_at ?? null,
         createdAt: row.created_at,

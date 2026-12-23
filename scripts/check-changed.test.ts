@@ -52,7 +52,7 @@ const FILES = [
     "scripts/conventions/conventions.test.ts",
     "scripts/conventions/skills.test.ts",
     "apps/web/tests/parity/goldens.test.ts",
-    "apps/web/tests/parity/product-score.test.ts",
+    "apps/web/tests/parity/preview-scores.test.ts",
     "packages/contract/src/schema.test.ts",
     "apps/web/tests/db/today-view.db.test.ts",
     "apps/web/tests/db/recipes-log.db.test.ts",
@@ -327,11 +327,11 @@ describe("changedChecks", () => {
         const reads: [string, string][] = [
             [
                 "apps/api/tests/fixtures/product_scores.json",
-                "apps/web/tests/parity/product-score.test.ts",
+                "apps/web/tests/parity/preview-scores.test.ts",
             ],
             [
                 "apps/web/scripts/app-preview.ts",
-                "apps/web/tests/parity/product-score.test.ts",
+                "apps/web/tests/parity/preview-scores.test.ts",
             ],
             [
                 "packages/contract/openapi.json",

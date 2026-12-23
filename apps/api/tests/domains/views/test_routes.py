@@ -943,11 +943,11 @@ async def test_no_hits_while_the_copy_is_not_ready_has_no_scores(
 # The score of every product the app preview draws, and a few more, for each way of
 # weighting it: the api's answer, kept in ``tests/fixtures/product_scores.json``.
 #
-# The web still works scores out itself (``apps/web/src/view/lib/product-score.ts``) and
-# ``apps/web/tests/parity/product-score.test.ts`` runs it over this same file, so the
-# two stay equal until the web only draws what the api says. The file is the api's
-# answer: a change to it is read in review, and the test fails when the api answers
-# anything else. To write it again after a change meant to move a score:
+# The web only draws the api's score and works none out itself.
+# ``apps/web/tests/parity/preview-scores.test.ts`` checks the scores the app preview
+# states by hand against this same file. The file is the api's answer: a change to it
+# is read in review, and the test fails when the api answers anything else. To write
+# it again after a change meant to move a score:
 #
 #     WRITE_SCORE_GOLDEN=1 bun run api:test tests/domains/views/test_routes.py -k golden
 

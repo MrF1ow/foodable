@@ -10,7 +10,11 @@ import {
     setSystemTime,
     test,
 } from "bun:test";
-import { fakeApi, testSessionCookie } from "../../test-support/fake-api.js";
+import {
+    fakeApi,
+    installFakeApi,
+    testSessionCookie,
+} from "../../test-support/fake-api.js";
 
 process.env.OAUTH_CLIENT_ID ||= "test-client-id";
 process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret";
@@ -324,5 +328,190 @@ describe("where a logged meal lands", () => {
             return_to: "/kitchen/fridge",
         });
         expect(res.headers.get("location")).toBe("/kitchen/fridge");
+    });
+});
+
+describe("the log search draws the api's badge", () => {
+    const emptyPage = {
+        rate_limit: 30,
+        rate_remaining: 29,
+        timezone: NY,
+        recent: false,
+        history: [],
+        foods: {
+            foods: [],
+            aliases: [],
+            barcoded_food_ids: [],
+            extra: [],
+        },
+        recipes: {
+            recipes: [],
+            ingredients: [],
+            overrides: [],
+            portions: [],
+            imports: [],
+            favourite_ids: [],
+        },
+        fridge: { today: "2026-12-12", locations: [], items: [] },
+        // The viewer's weights stay in the answer; the web draws none of them.
+        score: {
+            member: null,
+            household_default: null,
+            weights: { nutrition: 40, processing: 30, additives: 20, eco: 10 },
+            preset: "balanced",
+            warn_traces: true,
+            compare_goals: false,
+        },
+    };
+
+    function hit(name: string, barcode: string, score: number | null) {
+        return {
+            name,
+            brand: "Brand",
+            barcode,
+            source: "openfoodfacts",
+            serving: null,
+            calories: 100,
+            protein_g: 1,
+            carbs_g: 10,
+            fat_g: 2,
+            fiber_g: null,
+            sugar_g: null,
+            alcohol_g: null,
+            // The best grades there are: whatever the web worked out from these
+            // would be far above the api's number.
+            nutriscore_grade: "a",
+            nova_group: 1,
+            ...(score == null ? {} : { score, score_label: "poor" }),
+        };
+    }
+
+    test("a hit is badged with the score the api sent, not one worked out from its grades", async () => {
+        // The fake is installed here too, so the test also answers when it runs on its own.
+        installFakeApi();
+        apiForLog();
+        fakeApi.on("GET", "/api/v1/views/log-pages/search", () => ({
+            json: { page: emptyPage },
+        }));
+        fakeApi.on("GET", "/api/v1/views/log-pages/search/off", () => ({
+            json: {
+                hits: [
+                    hit("Scored cookie", "111", 37),
+                    hit("Unscored cookie", "222", null),
+                ],
+                barcode_food_ids: {},
+            },
+        }));
+        const res = await app.request("http://test/api/log/search?q=cookie", {
+            headers: { cookie: testSessionCookie(ALICE) },
+        });
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as {
+            groups: {
+                kind: string;
+                items: { name: string; product_score?: number }[];
+            }[];
+        };
+        const items = body.groups.find((g) => g.kind === "off")?.items ?? [];
+        expect(
+            items.find((i) => i.name === "Scored cookie")?.product_score,
+        ).toBe(37);
+        expect(
+            items.find((i) => i.name === "Unscored cookie"),
+        ).not.toHaveProperty("product_score");
+    });
+    test("a stock row is badged with the score the api sent for its food", async () => {
+        installFakeApi();
+        apiForLog();
+        const yogurt = "44444444-4444-4444-8444-444444444444";
+        // An archived food is skipped by the food group, so the fridge item that
+        // names it is what the search offers: as a stock row.
+        const food = {
+            id: yogurt,
+            household_id: HOUSEHOLD.id,
+            kind: "food",
+            name: "Greek yogurt",
+            normalized_name: "greek yogurt",
+            brand: null,
+            default_unit: "g",
+            grams_per_each: null,
+            grams_per_ml: null,
+            serving: null,
+            nutrition_basis: null,
+            calories: 59,
+            protein_g: 10,
+            carbs_g: null,
+            fat_g: null,
+            fiber_g: null,
+            sugar_g: null,
+            saturated_fat_g: null,
+            alcohol_g: null,
+            caffeine_mg: null,
+            nutrition_source: null,
+            off_nutrient_levels: null,
+            allergens: [],
+            off_source_id: null,
+            generic_food_id: null,
+            usual_product_id: null,
+            usual_store_id: null,
+            usual_amount: null,
+            restock_schedule: null,
+            restock_every_weeks: null,
+            restock_paused: false,
+            restock_when_low: false,
+            restock_low_level: null,
+            last_restocked_on: null,
+            usual_added_at: null,
+            off_quality: null,
+            score: 0,
+            score_label: "poor",
+            created_by: null,
+            archived_at: "2026-12-01T00:00:00Z",
+            created_at: "2026-11-01T00:00:00Z",
+            updated_at: "2026-11-01T00:00:00Z",
+        };
+        const page = {
+            ...emptyPage,
+            foods: { ...emptyPage.foods, foods: [food] },
+            fridge: {
+                today: "2026-12-12",
+                locations: [],
+                items: [
+                    {
+                        id: "55555555-5555-4555-8555-555555555555",
+                        household_id: HOUSEHOLD.id,
+                        location_id: "66666666-6666-4666-8666-666666666666",
+                        kind: "food",
+                        display_name: "Greek yogurt",
+                        amount: 2,
+                        unit: "each",
+                        food_id: yogurt,
+                        purchased_on: null,
+                        opened_on: null,
+                        expires_on: null,
+                    },
+                ],
+            },
+        };
+        fakeApi.on("GET", "/api/v1/views/log-pages/search", () => ({
+            json: { page },
+        }));
+        fakeApi.on("GET", "/api/v1/views/log-pages/search/off", () => ({
+            json: { hits: [], barcode_food_ids: {} },
+        }));
+        const res = await app.request("http://test/api/log/search?q=greek", {
+            headers: { cookie: testSessionCookie(ALICE) },
+        });
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as {
+            groups: {
+                kind: string;
+                items: { food_id?: string; product_score?: number }[];
+            }[];
+        };
+        expect(body.groups.map((g) => g.kind)).toEqual(["stock"]);
+        const row = body.groups[0]!.items.find((i) => i.food_id === yogurt);
+        // 0 is a score: the badge is drawn, not left off as no score.
+        expect(row?.product_score).toBe(0);
     });
 });

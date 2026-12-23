@@ -2,6 +2,7 @@ import { test, expect } from "bun:test";
 import type { FoodResult } from "./food-result.js";
 import {
     catalogNutritionFromOff,
+    foodFromRow,
     isUsualGroceryLine,
     matchFoodsByWords,
     newFood,
@@ -275,4 +276,28 @@ test("isUsualGroceryLine: an archived generic or food gives no usual", () => {
             genericOf: () => undefined,
         }),
     ).toBe(false);
+});
+
+test("foodFromRow keeps only Open Food Facts' low, moderate and high levels", () => {
+    const row = (levels: unknown) =>
+        foodFromRow({
+            id: "f1",
+            household_id: HH,
+            kind: "food",
+            name: "Cola",
+            normalized_name: "cola",
+            off_nutrient_levels: levels,
+        } as never);
+    // Case and padding are tidied; a word that is not a level is dropped.
+    expect(
+        row({
+            sugars: " HIGH ",
+            "saturated-fat": "unknown",
+            salt: 3,
+        }).offNutrientLevels,
+    ).toEqual({ sugars: "high" });
+    // Nothing valid left is no levels at all.
+    expect(row({ sugars: "very high" }).offNutrientLevels).toBeNull();
+    expect(row(["low"]).offNutrientLevels).toBeNull();
+    expect(row(null).offNutrientLevels).toBeNull();
 });
