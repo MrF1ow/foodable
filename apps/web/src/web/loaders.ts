@@ -15,7 +15,7 @@ import {
 import {
     allergenMembersOf,
     catalogOf,
-    effectiveFoodsOf,
+    effectiveFoodsNamed,
     foodOf,
     fridgeOf,
     groceryOf,
@@ -38,10 +38,10 @@ import {
 } from "./pages/v2/settings-score.js";
 import { formatQuantityDisplayParts } from "./display-quantity.js";
 import {
-    effectiveFoodsByIds,
     isUsualGroceryLine,
     matchFoodsByWords,
     usualProductRows,
+    type EffectiveFood,
     type Food,
     type PossibleDuplicatePair,
 } from "../view/lib/foods.js";
@@ -470,7 +470,7 @@ function kitchenGroceryLineMeta(
     line: GroceryLineView,
     ctx: {
         allFoods: Food[];
-        catalog: Awaited<ReturnType<typeof effectiveFoodsByIds>>;
+        catalog: ReadonlyMap<string, EffectiveFood>;
         memberAllergens: import("../view/lib/grocery.js").GroceryAllergenMember[];
         storeName: string;
         sectionName: string;
@@ -553,7 +553,7 @@ export async function renderGroceryListPage(
         list.push(row);
         productsByPlain.set(row.genericFoodId, list);
     }
-    const catalog = effectiveFoodsOf(foodCatalog, [
+    const catalog = effectiveFoodsNamed(foodCatalog, [
         ...snapshot.lines.map((line) => line.foodId),
         ...fridge.items.map((item) => item.foodId),
     ]);

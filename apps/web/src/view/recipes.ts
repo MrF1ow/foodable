@@ -24,7 +24,7 @@ import type {
     RecipePortion,
     RecipeReads,
 } from "./lib/recipes.js";
-import { effectiveFoodsOf, type Catalog } from "./kitchen.js";
+import { effectiveFoodsNamed, type Catalog } from "./kitchen.js";
 
 export type ApiRecipeRows = ApiSchemas["RecipeRows"];
 
@@ -164,7 +164,7 @@ export function recipesPrefetchOf(
         recipes: savedRecipesOf(set),
         allIngredients: set.ingredients,
         fridgeItems,
-        foodsById: effectiveFoodsOf(
+        foodsById: effectiveFoodsNamed(
             catalog,
             set.ingredients.map((row) => row.foodId),
         ),
