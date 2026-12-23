@@ -1,8 +1,11 @@
 """The Open Food Facts copy: one hourly job, production only.
 
 The job streams OFF's dump and delta files, keeps the region's products, and
-writes them unchanged into ``off_products``. Lookups never call OFF. A local
-or test api does not register the job, so it never downloads those files.
+writes them into ``off_products``: the fields in ``_KEEP`` unchanged, plus a
+``concept`` when a product's ingredients are one known thing. Each full import
+also downloads OFF's ingredients taxonomy into ``off_concepts``. Lookups never
+call OFF. A local or test api does not register the job, so it never downloads
+those files.
 """
 
 from __future__ import annotations
@@ -15,10 +18,18 @@ import re
 import threading
 import time
 import zlib
-from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Mapping
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from typing import Literal, LiteralString, cast
 from urllib.parse import urljoin, urlsplit
 
@@ -30,6 +41,7 @@ from foodable_api.core.db import Tx, run
 from foodable_api.core.food_source import normalize_barcode, off_key
 from foodable_api.core.jobs import Job, JobLockLostError
 from foodable_api.core.js_text import JS_WS_BODY
+from foodable_api.domains.foods.service import plural_free_food_key
 
 log = logging.getLogger("foodable.off_sync")
 
@@ -38,6 +50,16 @@ type OffSyncStage = Literal["index", "download", "parse", "write", "delete"]
 
 DUMP_URL = "https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz"
 DELTA_BASE = "https://static.openfoodfacts.org/data/delta/"
+TAXONOMY_URL = "https://static.openfoodfacts.org/data/taxonomies/ingredients.json"
+# What the copy keeps of a product. A change to ``_KEEP`` or to how ``concept`` is
+# worked out raises it, and the next tick rewrites every row.
+KEPT_VERSION = 1
+# The real taxonomy is about 4 MB with about 6,900 entries.
+MAX_TAXONOMY_BYTES = 16 * 1024 * 1024
+MIN_TAXONOMY_ENTRIES = 1000
+MAX_TAXONOMY_TEXT = 200
+# The longest real chain, a concept and all its ancestors, has 22 tags.
+MAX_CONCEPT_TAGS = 64
 UPSERT_BATCH = 1000
 DELETE_BATCH = 5000
 MAX_LINE_BYTES = 4 * 1024 * 1024
@@ -126,6 +148,7 @@ _KEEP = (
     "traces_tags",
     "ingredients_analysis_tags",
     "labels_tags",
+    "categories_tags",
     "countries_tags",
     "obsolete",
     "last_modified_t",
@@ -164,6 +187,9 @@ class ImportSummary:
     unknown_schema: int
     size_bytes: int
     took_s: float
+    # Whether every row was written, and how many products now have a concept.
+    rewrote: bool = False
+    with_concept: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,6 +209,7 @@ class _State:
     last_checked_at: datetime | None
     row_count: int | None
     retry_at: datetime | None
+    kept_version: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,6 +224,18 @@ class _Row:
     code: str
     product: dict[str, object]
     modified: int
+    concept: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Concept:
+    """One entry of OFF's ingredients taxonomy, as ``off_concepts`` keeps it."""
+
+    id: str
+    name_en: str | None
+    folded: str
+    folded_slug: str
+    parents: tuple[str, ...]
 
 
 @dataclass
@@ -304,8 +343,22 @@ async def _tick(transport: httpx.BaseTransport | None) -> None:
     now = clock.wall()
     if state.retry_at is not None and state.retry_at > now:
         return
-    if not state.ready or state.region != _region or _weekly_due(state, now):
-        await _recorded(_full_import(_region, transport))
+    rewrite_owed = state.kept_version < KEPT_VERSION
+    if (
+        not state.ready
+        or state.region != _region
+        or rewrite_owed
+        or _weekly_due(state, now)
+    ):
+        try:
+            await _recorded(_full_import(_region, transport))
+        except SyncError as err:
+            # OFF named a wait: nothing more is asked of it, delta files included.
+            if err.retry_after is not None:
+                raise
+            if not (rewrite_owed and state.ready and state.region == _region):
+                raise
+            await _deltas_while_rewrite_waits(now, transport)
         return
     if not _deltas_due(state, now):
         return
@@ -313,6 +366,20 @@ async def _tick(transport: httpx.BaseTransport | None) -> None:
     if _cursor_stale(listed, state.delta_cursor) and _gap_open(state, now):
         await _recorded(_full_import(_region, transport))
         return
+    await _recorded(_apply_files(_region, listed, transport))
+
+
+async def _deltas_while_rewrite_waits(
+    now: datetime, transport: httpx.BaseTransport | None
+) -> None:
+    """A copy that is ready and in the right region takes its due delta files while
+    the forced rewrite keeps failing. Its failure stays recorded, so it still waits."""
+    # Recording the failure drops a lost lock. This read raises it, before the
+    # deltas ask OFF for anything.
+    state = await _load_state()
+    if not _deltas_due(state, now):
+        return
+    listed = await _recorded(_index(transport))
     await _recorded(_apply_files(_region, listed, transport))
 
 
@@ -370,8 +437,12 @@ async def _full_import(
     region_changed = state.region != region
     baseline = state.row_count or 0
     same_region = state.region == region
-    await _execute("truncate public.off_import_seen")
+    # A copy kept in an older shape is rewritten whole, from the new taxonomy.
+    rewrite = state.kept_version < KEPT_VERSION
+    parents = await _taxonomy_for_import(rewrite, transport)
+    # Loading the taxonomy leaves the stage at its own write.
     _stage.set("download")
+    await _execute("truncate public.off_import_seen")
     stats = _ParseStats()
     stop = threading.Event()
     await _stream(
@@ -382,6 +453,8 @@ async def _full_import(
         stats,
         region,
         seen=True,
+        parents=parents,
+        rewrite=rewrite,
     )
     stats.saw = await _count("public.off_import_seen")
     _log_bad(stats.bad)
@@ -399,11 +472,14 @@ async def _full_import(
     await _execute("truncate public.off_import_seen")
     now = clock.wall()
     row_count = await _count("public.off_products")
+    # Only a rewrite writes a version, so a reset made while a weekly import ran stays.
+    kept_version = KEPT_VERSION if rewrite else 0
     async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
         await tx.execute(
             "update public.off_sync_state set ready = true, region = %s, "
             "row_count = %s, last_full_at = %s, last_checked_at = null, "
-            "delta_cursor = %s, last_run_at = %s, last_error = %s, retry_at = null "
+            "delta_cursor = %s, last_run_at = %s, last_error = %s, retry_at = null, "
+            "kept_version = greatest(kept_version, %s) "
             "where id = 1",
             (
                 region,
@@ -412,19 +488,23 @@ async def _full_import(
                 stats.max_modified,
                 now,
                 skip,
+                kept_version,
             ),
         )
     size = await _table_size()
+    with_concept = await _concept_count()
     took = time.monotonic() - started
     log.info(
         "off-sync: full import region=%s kept=%s deleted=%s unknown_schema=%s "
-        "size=%s took=%s",
+        "size=%s took=%s rewrite=%s with_concept=%s",
         region,
         stats.saw,
         deleted,
         stats.unknown_schema,
         size,
         f"{took:.3f}",
+        rewrite,
+        with_concept,
     )
     if first_ready or region_changed:
         await _report_missing()
@@ -435,6 +515,8 @@ async def _full_import(
         unknown_schema=stats.unknown_schema,
         size_bytes=size,
         took_s=took,
+        rewrote=rewrite,
+        with_concept=with_concept,
     )
 
 
@@ -453,6 +535,7 @@ async def _apply_files(
     deleted = 0
     unknown = 0
     bad = 0
+    parents = await _stored_parents() if files else {}
     for item in files:
         _stage.set("download")
         stats = _ParseStats()
@@ -466,6 +549,7 @@ async def _apply_files(
             stats,
             region,
             seen=False,
+            parents=parents,
             out_of_region=out_of_region,
         )
         _stage.set("delete")
@@ -483,10 +567,13 @@ async def _apply_files(
     now = clock.wall()
     row_count = await _count("public.off_products")
     async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
+        # A wait still running belongs to a failed rewrite, which these files do not end.
         await tx.execute(
             "update public.off_sync_state set row_count = %s, last_checked_at = %s, "
-            "last_run_at = %s, last_error = null, retry_at = null where id = 1",
-            (row_count, now, now),
+            "last_run_at = %s, "
+            "last_error = case when retry_at > %s then last_error end, "
+            "retry_at = case when retry_at > %s then retry_at end where id = 1",
+            (row_count, now, now, now, now),
         )
     log.info(
         "off-sync: deltas files=%s upserted=%s deleted=%s unknown_schema=%s",
@@ -509,6 +596,8 @@ async def _stream(
     region: Region,
     *,
     seen: bool,
+    parents: Mapping[str, Sequence[str]],
+    rewrite: bool = False,
     out_of_region: list[str] | None = None,
 ) -> None:
     loop = asyncio.get_running_loop()
@@ -518,7 +607,16 @@ async def _stream(
     def worker() -> None:
         try:
             _download(
-                url, stage, transport, stop, loop, queue, stats, region, out_of_region
+                url,
+                stage,
+                transport,
+                stop,
+                loop,
+                queue,
+                stats,
+                region,
+                out_of_region,
+                parents,
             )
             _handoff(loop, queue, stop, _DONE)
         except BaseException as err:
@@ -533,7 +631,7 @@ async def _stream(
             if item is _DONE or isinstance(item, BaseException):
                 break
             if isinstance(item, list):
-                await _upsert(cast("list[_Row]", item), seen=seen)
+                await _upsert(cast("list[_Row]", item), seen=seen, rewrite=rewrite)
     finally:
         stop.set()
         await asyncio.to_thread(thread.join, 30)
@@ -554,6 +652,7 @@ def _download(
     stats: _ParseStats,
     region: Region,
     out_of_region: list[str] | None,
+    parents: Mapping[str, Sequence[str]],
 ) -> None:
     batch: list[_Row] = []
     # A delta file is small, so it counts its distinct codes here; a full import
@@ -586,7 +685,7 @@ def _download(
                 if stop.is_set():
                     return
                 row, out_code = _read_line(
-                    line, region, stats, prefilter=out_of_region is None
+                    line, region, stats, parents, prefilter=out_of_region is None
                 )
                 if out_code is not None:
                     emit(None, out_code)
@@ -601,7 +700,12 @@ def _download(
 
 
 def _read_line(
-    line: bytes, region: Region, stats: _ParseStats, *, prefilter: bool
+    line: bytes,
+    region: Region,
+    stats: _ParseStats,
+    parents: Mapping[str, Sequence[str]],
+    *,
+    prefilter: bool,
 ) -> tuple[_Row | None, str | None]:
     """``(row, out_of_region_code)``. A skipped line is ``(None, None)``."""
     if line.endswith(b"\r"):
@@ -645,7 +749,8 @@ def _read_line(
         return None, None
     if not in_region(document, region):
         return None, code
-    return _Row(code, _cut(document), modified), None
+    concept = concept_of(document.get("ingredients_tags"), parents)
+    return _Row(code, _cut(document), modified, concept), None
 
 
 def _log_bad(count: int) -> None:
@@ -712,6 +817,258 @@ def _dedupe(rows: list[_Row]) -> list[_Row]:
         if previous is None or row.modified >= previous.modified:
             by_code[row.code] = row
     return list(by_code.values())
+
+
+# ---------------------------------------------------------------------------
+# Concepts
+
+
+def concept_of(
+    ingredients_tags: object, parents: Mapping[str, Sequence[str]]
+) -> str | None:
+    """The one concept a product's ingredients are, or None.
+
+    ``parents`` maps each known concept to its parents in the taxonomy. A tag
+    that is not a string is ignored; a string that is not a known concept makes
+    the answer none, so a concept is never guessed. Otherwise it is the one tag
+    that has every other tag among its ancestors (a product whose ingredients
+    are ``en:oat-flakes``, ``en:oat`` and ``en:cereal`` is ``en:oat-flakes``).
+    No such tag, or two of them (a cycle in the taxonomy), is none."""
+    if not isinstance(ingredients_tags, list):
+        return None
+    tags: dict[str, None] = {}
+    for tag in cast("list[object]", ingredients_tags):
+        if not isinstance(tag, str):
+            continue
+        if tag not in parents:
+            return None
+        tags[tag] = None
+        if len(tags) > MAX_CONCEPT_TAGS:
+            return None
+    found: str | None = None
+    for candidate in tags:
+        ancestors = _ancestors(candidate, parents)
+        if all(tag == candidate or tag in ancestors for tag in tags):
+            if found is not None:
+                return None
+            found = candidate
+    return found
+
+
+def _ancestors(tag: str, parents: Mapping[str, Sequence[str]]) -> set[str]:
+    """Every concept above ``tag``. A concept is walked once, so a cycle in the
+    taxonomy ends the walk instead of running it for ever."""
+    visited: set[str] = set()
+    pending = list(parents.get(tag, ()))
+    while pending:
+        current = pending.pop()
+        if current in visited:
+            continue
+        visited.add(current)
+        pending.extend(parents.get(current, ()))
+    return visited
+
+
+def parse_taxonomy(body: bytes) -> list[Concept]:
+    """The usable entries of OFF's ingredients taxonomy, read as data only.
+
+    Every value is type-checked: an entry whose value is not an object, or that
+    holds a NUL or a lone surrogate, is dropped; a name or a parent that is not
+    usable text is left out of its entry. A file that is not a JSON object, or
+    leaves fewer than ``MIN_TAXONOMY_ENTRIES`` entries, is refused."""
+    try:
+        parsed = cast("object", json.loads(body))
+    except json.JSONDecodeError, RecursionError, ValueError:
+        raise SyncError("download", "concepts: the taxonomy is not JSON") from None
+    if not isinstance(parsed, dict):
+        raise SyncError("download", "concepts: the taxonomy is not a JSON object")
+    concepts: list[Concept] = []
+    for key, value in cast("dict[object, object]", parsed).items():
+        concept = _concept(key, value)
+        if concept is not None:
+            concepts.append(concept)
+    if len(concepts) < MIN_TAXONOMY_ENTRIES:
+        raise SyncError(
+            "download",
+            f"concepts: the taxonomy has {len(concepts)} usable entries, "
+            f"under {MIN_TAXONOMY_ENTRIES}",
+        )
+    return concepts
+
+
+def _concept(key: object, value: object) -> Concept | None:
+    if not isinstance(key, str) or not isinstance(value, dict):
+        return None
+    entry = cast("dict[object, object]", value)
+    if _unusable(key) or not key.strip() or len(key) > MAX_TAXONOMY_TEXT:
+        return None
+    name = _english_name(entry.get("name"))
+    raw_parents = entry.get("parents")
+    parents: dict[str, None] = {}
+    if isinstance(raw_parents, list):
+        for parent in cast("list[object]", raw_parents):
+            if not isinstance(parent, str):
+                continue
+            if _unusable(parent):
+                return None
+            if parent.strip() and len(parent) <= MAX_TAXONOMY_TEXT:
+                parents[parent] = None
+    if name is False:
+        return None
+    slug = key.split(":", 1)[1] if ":" in key else key
+    folded_slug = _fold(slug.replace("-", " "))
+    name_en = name or None
+    folded = (_fold(name_en) if name_en else "") or folded_slug
+    return Concept(key, name_en, folded, folded_slug, tuple(parents))
+
+
+def _english_name(value: object) -> str | Literal[False]:
+    """The trimmed English name, ``""`` when there is none worth keeping, or
+    False for a name that cannot be stored (it makes its entry corrupt)."""
+    if not isinstance(value, dict):
+        return ""
+    name = cast("dict[object, object]", value).get("en")
+    if not isinstance(name, str):
+        return ""
+    if _unusable(name):
+        return False
+    name = name.strip()
+    return name if len(name) <= MAX_TAXONOMY_TEXT else ""
+
+
+def _unusable(text: str) -> bool:
+    """Text Postgres cannot hold: a NUL, or a lone surrogate."""
+    if "\x00" in text:
+        return True
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
+def _fold(text: str) -> str:
+    """A name folded as a food's name is: the one key the name match compares."""
+    return plural_free_food_key(text)
+
+
+async def load_concepts(
+    *, transport: httpx.BaseTransport | None = None
+) -> dict[str, tuple[str, ...]]:
+    """Download OFF's ingredients taxonomy and replace ``off_concepts`` with it in
+    one transaction. Returns each concept's parents. Any failure raises a
+    ``SyncError`` and leaves the table as it was."""
+    _stage.set("download")
+    body = await asyncio.to_thread(_fetch_taxonomy, transport)
+    concepts = await asyncio.to_thread(parse_taxonomy, body)
+    rows = json.dumps(
+        [
+            {
+                "id": concept.id,
+                "name_en": concept.name_en,
+                "folded": concept.folded,
+                "folded_slug": concept.folded_slug,
+                "parents": list(concept.parents),
+            }
+            for concept in concepts
+        ],
+        ensure_ascii=True,
+    )
+    _stage.set("write")
+    async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
+        await tx.execute("delete from public.off_concepts")
+        await tx.execute(
+            "insert into public.off_concepts "
+            "(id, name_en, folded, folded_slug, parents) "
+            "select r.id, r.name_en, r.folded, r.folded_slug, "
+            "array(select jsonb_array_elements_text(r.parents)) "
+            "from jsonb_to_recordset(%s::jsonb) "
+            "as r(id text, name_en text, folded text, folded_slug text, "
+            "parents jsonb)",
+            (rows,),
+        )
+    log.info("off-sync: concepts loaded=%s", len(concepts))
+    return {concept.id: concept.parents for concept in concepts}
+
+
+def _fetch_taxonomy(transport: httpx.BaseTransport | None) -> bytes:
+    try:
+        return _read_taxonomy(transport)
+    except SyncError as err:
+        raise SyncError(
+            err.stage, f"concepts: {err}", retry_after=err.retry_after
+        ) from err
+    except Exception as err:
+        # A refused connection, a timeout or a broken answer stops it like an
+        # HTTP error does.
+        raise SyncError("download", f"concepts: {type(err).__name__}: {err}") from err
+
+
+def _taxonomy_client(transport: httpx.BaseTransport | None) -> httpx.Client:
+    return httpx.Client(
+        transport=transport,
+        timeout=HTTP_TIMEOUT,
+        follow_redirects=False,
+    )
+
+
+def _read_taxonomy(transport: httpx.BaseTransport | None) -> bytes:
+    over = f"taxonomy is over {MAX_TAXONOMY_BYTES // (1024 * 1024)} MiB"
+    with _taxonomy_client(transport) as client:
+        response = _open(
+            client,
+            TAXONOMY_URL,
+            "download",
+            headers={"Accept-Encoding": "identity"},
+        )
+        try:
+            declared = response.headers.get("content-length")
+            length = (
+                int(declared)
+                if declared and declared.isascii() and declared.isdigit()
+                else None
+            )
+            if length is not None and length > MAX_TAXONOMY_BYTES:
+                raise SyncError("download", over)
+            body = bytearray()
+            for chunk in response.iter_bytes(READ_CHUNK):
+                body.extend(chunk)
+                if len(body) > MAX_TAXONOMY_BYTES:
+                    raise SyncError("download", over)
+            encoded = response.headers.get("content-encoding", "identity")
+        finally:
+            response.close()
+    if length is not None and encoded == "identity" and len(body) != length:
+        raise SyncError(
+            "download", f"taxonomy stream ended short: {len(body)} of {length}"
+        )
+    return bytes(body)
+
+
+async def _stored_parents() -> dict[str, tuple[str, ...]]:
+    """The taxonomy as the last successful load left it."""
+    async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
+        found = await tx.fetch("select id, parents from public.off_concepts")
+    return {
+        str(row["id"]): tuple(str(parent) for parent in row["parents"]) for row in found
+    }
+
+
+async def _taxonomy_for_import(
+    rewrite: bool, transport: httpx.BaseTransport | None
+) -> dict[str, tuple[str, ...]]:
+    """The taxonomy a full import works out concepts from. A taxonomy that cannot
+    be loaded stops a rewrite, which would otherwise write every product without
+    its concept; a weekly import goes on with the taxonomy already stored (none, if
+    no load has ever finished, which leaves its changed products without a
+    concept)."""
+    try:
+        return await load_concepts(transport=transport)
+    except SyncError as err:
+        log.warning("off-sync: concepts failed: %s", _scrub(err))
+        if rewrite:
+            raise
+    return await _stored_parents()
 
 
 def _gunzip_lines(
@@ -801,7 +1158,12 @@ def _content_length(response: httpx.Response, stage: OffSyncStage) -> int:
     return int(raw)
 
 
-def _open(client: httpx.Client, url: str, stage: OffSyncStage) -> httpx.Response:
+def _open(
+    client: httpx.Client,
+    url: str,
+    stage: OffSyncStage,
+    headers: Mapping[str, str] | None = None,
+) -> httpx.Response:
     if not _user_agent:
         raise SyncError(stage, "OFF_USER_AGENT is unset")
     current = url
@@ -814,7 +1176,7 @@ def _open(client: httpx.Client, url: str, stage: OffSyncStage) -> httpx.Response
                 f"redirect is not https: {parts.scheme}://{parts.netloc}{parts.path}",
             )
         request = client.build_request(
-            "GET", current, headers={"User-Agent": _user_agent}
+            "GET", current, headers={**(headers or {}), "User-Agent": _user_agent}
         )
         response = client.send(request, stream=True)
         if response.status_code in {301, 302, 303, 307, 308}:
@@ -825,26 +1187,32 @@ def _open(client: httpx.Client, url: str, stage: OffSyncStage) -> httpx.Response
                 raise SyncError(stage, "too many redirects")
             current = urljoin(current, location)
             continue
-        if response.status_code == 429:
-            retry_after = _retry_after(response.headers.get("retry-after"))
-            response.close()
-            raise SyncError(stage, "HTTP 429", retry_after=retry_after)
         if not 200 <= response.status_code < 300:
             status = response.status_code
+            retry_after = _retry_after(response.headers.get("retry-after"))
             response.close()
-            raise SyncError(stage, f"HTTP {status}")
+            raise SyncError(stage, f"HTTP {status}", retry_after=retry_after)
         return response
 
 
 def _retry_after(raw: str | None) -> float | None:
+    """The wait a ``Retry-After`` names, in seconds: it is a count of them or a date.
+    None when it names none, or one already over."""
     if raw is None:
         return None
     text = raw.strip()
-    if not text.isascii() or not text.isdigit():
-        return None
-    seconds = int(text)
     cap = int(MAX_RETRY_AFTER.total_seconds())
-    return float(min(seconds, cap))
+    try:
+        if text.isascii() and text.isdigit():
+            seconds = min(int(text), cap)
+        else:
+            until = parsedate_to_datetime(text)
+            if until.tzinfo is None:
+                until = until.replace(tzinfo=UTC)
+            seconds = min((until - clock.wall()).total_seconds(), cap)
+    except ValueError:
+        return None
+    return float(seconds) if seconds > 0 else None
 
 
 def _fetch_index(transport: httpx.BaseTransport | None) -> list[_DeltaFile]:
@@ -928,24 +1296,31 @@ def _handoff(
             return False
 
 
-async def _upsert(rows: list[_Row], *, seen: bool) -> None:
+_UPSERT: LiteralString = (
+    "insert into public.off_products (code, product, last_modified_t, concept) "
+    "select u.code, u.product::jsonb, u.modified, u.concept "
+    "from unnest(%s::text[], %s::text[], %s::bigint[], %s::text[]) "
+    "as u(code, product, modified, concept) "
+    "on conflict (code) do update set product = excluded.product, "
+    "last_modified_t = excluded.last_modified_t, concept = excluded.concept"
+)
+# An ordinary run writes only what OFF changed since. A rewrite writes every row.
+_ONLY_NEWER: LiteralString = (
+    " where public.off_products.last_modified_t < excluded.last_modified_t"
+)
+
+
+async def _upsert(rows: list[_Row], *, seen: bool, rewrite: bool = False) -> None:
     rows = _dedupe(rows)
     if not rows:
         return
     codes = [row.code for row in rows]
     products = [json.dumps(row.product, ensure_ascii=True) for row in rows]
     modified = [row.modified for row in rows]
+    concepts = [row.concept for row in rows]
+    query = _UPSERT if rewrite else _UPSERT + _ONLY_NEWER
     async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
-        await tx.execute(
-            "insert into public.off_products (code, product, last_modified_t) "
-            "select u.code, u.product::jsonb, u.modified "
-            "from unnest(%s::text[], %s::text[], %s::bigint[]) "
-            "as u(code, product, modified) "
-            "on conflict (code) do update set product = excluded.product, "
-            "last_modified_t = excluded.last_modified_t "
-            "where public.off_products.last_modified_t < excluded.last_modified_t",
-            (codes, products, modified),
-        )
+        await tx.execute(query, (codes, products, modified, concepts))
         if seen:
             await tx.execute(
                 "insert into public.off_import_seen (code) "
@@ -1026,6 +1401,20 @@ async def _table_size() -> int:
     return int(found[0]["n"])
 
 
+async def _concept_count() -> int:
+    """Products with a concept, for the summary line: a failed read is logged as 0."""
+    try:
+        async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
+            found = await tx.fetch(
+                "select count(*)::bigint as n from public.off_products "
+                "where concept is not null"
+            )
+    except SyncError as err:
+        log.warning("off-sync: concept count read failed: %s", err)
+        return 0
+    return int(found[0]["n"])
+
+
 async def _execute(query: LiteralString, params: tuple[object, ...] = ()) -> None:
     async with _tx("write") as tx:
         await tx.execute(query, params)
@@ -1038,10 +1427,11 @@ async def _load_state() -> _State:
         )
         found = await tx.fetch(
             "select region, ready, delta_cursor, last_full_at, last_checked_at, "
-            "row_count, retry_at from public.off_sync_state where id = 1"
+            "row_count, retry_at, kept_version from public.off_sync_state "
+            "where id = 1"
         )
     if not found:
-        return _State(None, False, None, None, None, None, None)
+        return _State(None, False, None, None, None, None, None, 0)
     row = found[0]
     return _State(
         region=None if row["region"] is None else str(row["region"]),
@@ -1051,6 +1441,7 @@ async def _load_state() -> _State:
         last_checked_at=_at(row["last_checked_at"]),
         row_count=None if row["row_count"] is None else int(row["row_count"]),
         retry_at=_at(row["retry_at"]),
+        kept_version=int(row["kept_version"]),
     )
 
 
@@ -1097,8 +1488,8 @@ async def _report_missing() -> None:
 
 
 async def _fail(err: SyncError) -> None:
-    """Write ``last_error``, ``last_run_at`` and ``retry_at``. A lost lock refuses
-    the write, which is then dropped."""
+    """Write ``last_error``, ``last_run_at`` and ``retry_at``. A lost lock refuses the
+    write, which is then dropped."""
     message = _scrub(err)
     now = clock.wall()
     wait = FULL_RETRY_AFTER
