@@ -7,7 +7,7 @@
 import type { Context } from "hono";
 import {
     catalogOf,
-    effectiveFoodsOf,
+    effectiveFoodsNamed,
     fridgeOf,
     groceryOf,
     type Catalog,
@@ -191,7 +191,7 @@ export async function renderRecipesListPage(
     const allIngredients = set.ingredients;
     const fridge = fridgeOf(page.fridge);
     const catalog = catalogOf(page.foods);
-    const foodsById = effectiveFoodsOf(catalog, [
+    const foodsById = effectiveFoodsNamed(catalog, [
         ...allIngredients.map((row) => row.foodId),
         ...fridge.items.map((item) => item.foodId),
     ]);
@@ -333,6 +333,7 @@ export async function loadCookPreview(
             recipesReader(rows.set),
             fridgeReader(rows.fridge),
             foodsReader(rows.catalog),
+            rows.catalog.effective,
             {
                 householdId: rows.householdId,
                 recipeId,
@@ -593,7 +594,7 @@ export async function renderRecipeDetailRoute(
         }
         throw err;
     }
-    const catalog = effectiveFoodsOf(
+    const catalog = effectiveFoodsNamed(
         foodCatalog,
         view.ingredients.map((row) => row.foodId),
     );

@@ -10,7 +10,14 @@ import {
     type ApiProfile,
 } from "./profile.js";
 import { viewerFlagsFromApi } from "./viewer-flags.js";
-import { foodOf, type ApiFoodRow } from "./kitchen.js";
+import {
+    catalogOf,
+    effectiveFoodOf,
+    effectiveFoodsNamed,
+    foodOf,
+    type ApiFoodCatalog,
+    type ApiFoodRow,
+} from "./kitchen.js";
 
 function profile(patch: Partial<ApiProfile> = {}): ApiProfile {
     return {
@@ -163,5 +170,185 @@ describe("a catalog row's badge as the api sent it", () => {
         const food = foodOf(row({}));
         expect(food.score).toBeNull();
         expect(food.scoreLabel).toBeNull();
+    });
+});
+
+describe("a catalog row's effective numbers as the api sent them", () => {
+    function row(patch: Record<string, unknown>): ApiFoodRow {
+        return {
+            id: "eggs",
+            household_id: "h1",
+            kind: "food",
+            name: "Eggs",
+            normalized_name: "eggs",
+            default_unit: "g",
+            allergens: ["milk"],
+            restock_paused: false,
+            restock_when_low: false,
+            created_at: "2026-01-01T00:00:00.000Z",
+            updated_at: "2026-01-01T00:00:00.000Z",
+            off_quality: null,
+            ...patch,
+        } as unknown as ApiFoodRow;
+    }
+    const effective = {
+        calories: 150,
+        protein_g: 13,
+        carbs_g: 1,
+        fat_g: 10,
+        fiber_g: null,
+        sugar_g: 0.5,
+        saturated_fat_g: null,
+        alcohol_g: null,
+        caffeine_mg: null,
+        nutrition_source: "openfoodfacts",
+        nutrition_basis: "100ml",
+        grams_per_each: 60,
+        grams_per_ml: 1.03,
+        allergens: ["milk", "egg"],
+        usual_store_id: "costco",
+        usual_amount: { amount: 18, unit: "each" },
+        product: { id: "kirkland", name: "Large Eggs", brand: "Kirkland" },
+    };
+
+    test("the numbers, factors, allergens, store, amount and product come from effective, over the row's own", () => {
+        const food = effectiveFoodOf(
+            row({
+                calories: 143,
+                saturated_fat_g: 3.1,
+                grams_per_each: 50,
+                nutrition_basis: "100g",
+                usual_store_id: "aldi",
+                usual_amount: { amount: 12, unit: "each" },
+                serving: { label: "1 egg", amount: 50, unit: "g" },
+                effective,
+            }),
+        );
+        expect(food.calories).toBe(150);
+        expect(food.proteinG).toBe(13);
+        expect(food.fiberG).toBeNull();
+        // The row's own saturated fat is per 100 g; the effective block is
+        // per 100 ml and holds none, so none is read.
+        expect(food.saturatedFatG).toBeNull();
+        expect(food.nutritionSource).toBe("openfoodfacts");
+        expect(food.nutritionBasis).toBe("100ml");
+        expect(food.gramsPerEach).toBe(60);
+        expect(food.gramsPerMl).toBe(1.03);
+        expect(food.allergens).toEqual(["milk", "egg"]);
+        expect(food.usualStoreId).toBe("costco");
+        expect(food.usualAmount).toEqual({ amount: 18, unit: "each" });
+        expect(food.product).toEqual({
+            id: "kirkland",
+            name: "Large Eggs",
+            brand: "Kirkland",
+        });
+        // What effective does not carry stays the row's own.
+        expect(food.name).toBe("Eggs");
+        expect(food.serving).toEqual({ label: "1 egg", amount: 50, unit: "g" });
+    });
+
+    test("every field effective carries is read from it, none from the row's own column", () => {
+        const food = effectiveFoodOf(
+            row({
+                calories: 1,
+                protein_g: 2,
+                carbs_g: 3,
+                fat_g: 4,
+                fiber_g: 5,
+                sugar_g: 6,
+                saturated_fat_g: 7,
+                alcohol_g: 8,
+                caffeine_mg: 9,
+                nutrition_source: "manual",
+                nutrition_basis: "100g",
+                grams_per_each: 10,
+                grams_per_ml: 0.5,
+                allergens: ["milk"],
+                usual_store_id: "aldi",
+                usual_amount: { amount: 12, unit: "each" },
+                effective: {
+                    calories: 101,
+                    protein_g: 102,
+                    carbs_g: 103,
+                    fat_g: 104,
+                    fiber_g: 105,
+                    sugar_g: 106,
+                    saturated_fat_g: 107,
+                    alcohol_g: 108,
+                    caffeine_mg: 109,
+                    nutrition_source: "openfoodfacts",
+                    nutrition_basis: "100ml",
+                    grams_per_each: 110,
+                    grams_per_ml: 1.5,
+                    allergens: ["egg", "soy"],
+                    usual_store_id: "costco",
+                    usual_amount: { amount: 18, unit: "g" },
+                    product: { id: "kirkland", name: "Large Eggs", brand: "K" },
+                },
+            }),
+        );
+        expect(food.calories).toBe(101);
+        expect(food.proteinG).toBe(102);
+        expect(food.carbsG).toBe(103);
+        expect(food.fatG).toBe(104);
+        expect(food.fiberG).toBe(105);
+        expect(food.sugarG).toBe(106);
+        expect(food.saturatedFatG).toBe(107);
+        expect(food.alcoholG).toBe(108);
+        expect(food.caffeineMg).toBe(109);
+        expect(food.nutritionSource).toBe("openfoodfacts");
+        expect(food.nutritionBasis).toBe("100ml");
+        expect(food.gramsPerEach).toBe(110);
+        expect(food.gramsPerMl).toBe(1.5);
+        expect(food.allergens).toEqual(["egg", "soy"]);
+        expect(food.usualStoreId).toBe("costco");
+        expect(food.usualAmount).toEqual({ amount: 18, unit: "g" });
+        expect(food.product).toEqual({
+            id: "kirkland",
+            name: "Large Eggs",
+            brand: "K",
+        });
+    });
+
+    test("the row's own columns stay the food's own when it is read as a catalog food", () => {
+        const own = foodOf(row({ calories: 143, effective }));
+        expect(own.calories).toBe(143);
+        expect(own.gramsPerEach).toBeNull();
+        expect(own.allergens).toEqual(["milk"]);
+    });
+
+    test("a row an older api sent with no effective reads as its own columns and names no product", () => {
+        const food = effectiveFoodOf(
+            row({
+                calories: 143,
+                grams_per_each: 50,
+                usual_amount: { amount: 12, unit: "each" },
+            }),
+        );
+        expect(food.calories).toBe(143);
+        expect(food.gramsPerEach).toBe(50);
+        expect(food.usualAmount).toEqual({ amount: 12, unit: "each" });
+        expect(food.allergens).toEqual(["milk"]);
+        expect(food.product).toBeNull();
+    });
+
+    test("the catalog holds each live and archived food by id, and a named lookup returns only the ones named", () => {
+        const catalog = catalogOf({
+            foods: [row({ id: "eggs", effective })],
+            extra: [row({ id: "old", name: "Old eggs", calories: 9 })],
+            aliases: {},
+            barcoded_food_ids: [],
+        } as unknown as ApiFoodCatalog);
+        expect([...catalog.effective.keys()]).toEqual(["eggs", "old"]);
+        const named = effectiveFoodsNamed(catalog, [
+            "old",
+            null,
+            undefined,
+            "gone",
+            "old",
+        ]);
+        expect([...named.keys()]).toEqual(["old"]);
+        expect(named.get("old")?.calories).toBe(9);
+        expect(catalog.effective.get("eggs")?.product?.id).toBe("kirkland");
     });
 });

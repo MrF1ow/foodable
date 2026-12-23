@@ -2,7 +2,6 @@ import { now as clockNow } from "./clock.js";
 import { newId } from "./ids.js";
 import { type FoodResult, type NutritionBasis } from "./food-result.js";
 import { additiveRisk, type AdditiveRisk } from "./additive-risk.js";
-import { resolveFactors, type ConversionFoodRow } from "./unit-conversion.js";
 import { dismissalKeyString, lookupDismissalKey } from "./notice-dismissals.js";
 export type FoodKind = "food" | "supply";
 
@@ -662,88 +661,6 @@ export function isUsualGroceryLine(input: {
     );
 }
 
-function conversionRow(row: Food): ConversionFoodRow {
-    return {
-        id: row.id,
-        name: row.name,
-        gramsPerMl: row.gramsPerMl,
-        gramsPerEach: row.gramsPerEach,
-        serving: row.serving,
-    };
-}
-
-/**
- * The food as recipes, stock, groceries and logs see it: the usual product's
- * nutrition where it has any, and the conversion factors from
- * `resolveFactors` (the product's stored or label-stated factor first, then
- * the plain food's).
- */
-export function effectiveFood(
-    food: Food,
-    catalog: ReadonlyMap<string, Food>,
-): EffectiveFood {
-    const eff = effectiveFoodNutrition(food, catalog);
-    const usual = eff.product ? (catalog.get(eff.product.id) ?? null) : null;
-    const factors = resolveFactors(
-        conversionRow(food),
-        usual ? conversionRow(usual) : null,
-    );
-    eff.gramsPerMl = factors.gramsPerMl?.value ?? null;
-    eff.gramsPerEach = factors.gramsPerEach?.value ?? null;
-    return eff;
-}
-
-function effectiveFoodNutrition(
-    food: Food,
-    catalog: ReadonlyMap<string, Food>,
-): EffectiveFood {
-    if (food.genericFoodId) {
-        return { ...copyFood(food), product: null };
-    }
-    const usualId = food.usualProductId;
-    if (!usualId) {
-        return { ...copyFood(food), product: null };
-    }
-    const u = catalog.get(usualId);
-    if (!u || u.archivedAt || u.genericFoodId !== food.id) {
-        return { ...copyFood(food), product: null };
-    }
-    const base = copyFood(food);
-    const product: FoodProductRef = {
-        id: u.id,
-        name: u.name,
-        brand: u.brand,
-    };
-    const nutritionFrom = usualHasAnyNutrient(u) ? u : food;
-    const block = nutritionBlockFrom(nutritionFrom);
-    // Saturated fat falls back across the pair only where it is per the same
-    // thing as the block it joins.
-    const blockBasis = basisOf(block);
-    const saturatedFatG =
-        block.saturatedFatG ??
-        (basisOf(u) === blockBasis ? u.saturatedFatG : null) ??
-        (basisOf(food) === blockBasis ? food.saturatedFatG : null) ??
-        null;
-    const usualStoreId = u.usualStoreId ?? food.usualStoreId;
-    const usualAmount =
-        u.usualAmount != null
-            ? { ...u.usualAmount }
-            : food.usualAmount != null
-              ? { ...food.usualAmount }
-              : null;
-    return {
-        ...base,
-        ...block,
-        saturatedFatG,
-        gramsPerEach: u.gramsPerEach ?? food.gramsPerEach,
-        gramsPerMl: u.gramsPerMl ?? food.gramsPerMl,
-        allergens: mergeAllergens(food.allergens, u.allergens),
-        usualStoreId,
-        usualAmount,
-        product,
-    };
-}
-
 function singularizeNameToken(token: string): string {
     if (token.length > 3 && token.endsWith("s")) {
         return token.slice(0, -1);
@@ -1105,28 +1022,6 @@ export function usualProductRows(input: {
     rows.sort((a, b) => byName(a.food, b.food));
     addable.sort(byName);
     return { rows, addable };
-}
-export async function effectiveFoodsByIds(
-    store: FoodReads,
-    householdId: string,
-    ids: Iterable<string | null | undefined>,
-): Promise<Map<string, EffectiveFood>> {
-    const loaded = await foodsByIds(store, householdId, ids);
-    const extraIds = new Set<string>();
-    for (const food of loaded.values()) {
-        const usualId = food.usualProductId;
-        if (usualId && !loaded.has(usualId)) extraIds.add(usualId);
-    }
-    const usualMap =
-        extraIds.size > 0
-            ? await foodsByIds(store, householdId, extraIds)
-            : new Map<string, Food>();
-    const catalog = new Map([...loaded, ...usualMap]);
-    const out = new Map<string, EffectiveFood>();
-    for (const [id, food] of loaded) {
-        out.set(id, effectiveFood(food, catalog));
-    }
-    return out;
 }
 /**
  * The level a usual counts as running low below: the one the household set,
