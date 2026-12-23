@@ -7,6 +7,7 @@ changed, that notifications go out only after the commit, and what an undo puts 
 and refuses, run as the member the agent acted as.
 """
 
+import asyncio
 import json
 import uuid
 from collections.abc import Awaitable, Callable
@@ -1653,6 +1654,357 @@ def test_the_replay_plan_is_deleted_then_updated_then_inserted_each_in_table_ord
         ("inserted", "grocery_lines-1"),
         ("inserted", "grocery_sections-1"),
     ]
+
+
+def test_an_undo_locks_the_foods_it_writes_and_the_ones_its_rows_name_in_ascending_id() -> (
+    None
+):
+    def food(n: int) -> str:
+        return f"00000000-0000-4000-8000-0000000000{n:02x}"
+
+    plan = [
+        # a food put columns back on, one the action added (removed again), and one
+        # it deleted (put back: the row is new, so it is not locked, but it names
+        # its plain food)
+        Change("foods", "updated", {"id": food(0x90), "name": "a"}, {"name": "b"}),
+        Change("foods", "inserted", {"id": food(0x10)}),
+        Change("foods", "deleted", {"id": food(0x77), "generic_food_id": food(0x50)}),
+        # rows that go back name their food: a deleted one, and an updated one only
+        # when its food is among the columns put back
+        Change("fridge_items", "deleted", {"id": "x", "food_id": food(0x30)}),
+        Change(
+            "fridge_items",
+            "updated",
+            {"id": "y", "food_id": food(0x20), "amount": 1},
+            {"id": "y", "food_id": food(0x91), "amount": 1},
+        ),
+        Change(
+            "fridge_items",
+            "updated",
+            {"id": "z", "food_id": food(0x40), "amount": 1},
+            {"id": "z", "food_id": food(0x40), "amount": 2},
+        ),
+        # a row taken out again locks no food, and a text that is no uuid names none
+        Change("fridge_items", "inserted", {"id": "w", "food_id": food(0x60)}),
+        Change("foods", "updated", {"id": "not-a-uuid"}, {"name": "c"}),
+    ]
+    # the opposite of a stock movement is filed under its food
+    ledger = [guard.LedgerEntry("m", food(0x18), "x", -1, "each")]
+    snapshot = guard.Snapshot(plan, ledger)
+    assert guard._foods_to_lock(snapshot) == [  # pyright: ignore[reportPrivateUsage]
+        food(0x10),
+        food(0x18),
+        food(0x20),
+        food(0x30),
+        food(0x50),
+        food(0x90),
+    ]
+
+
+async def _wait_for_a_blocked_session(real: RealDb) -> None:
+    """Until some session of this database waits for a lock: the undo, here."""
+    for _ in range(100):
+        if real.scalar(
+            "select count(*) from pg_stat_activity "
+            "where datname = current_database() and wait_event_type = 'Lock'"
+        ):
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError("the undo never waited")
+
+
+async def test_an_undo_holds_the_edit_lock_of_the_recipe_it_edits(
+    kitchen: RealDb,
+) -> None:
+    recipe = str(uuid.uuid4())
+    kitchen.execute(
+        "insert into public.recipes (id, household_id, name, creator_id, "
+        "yield_portions) values (%s, %s, 'Soup', %s, 2)",
+        (recipe, HOUSEHOLD_ID, OWNER_ID),
+    )
+
+    async def write(rec: SnapshotRecorder) -> None:
+        await rec.capture_by_ids("recipes", [recipe], "updated")
+        await rec.tx.execute(
+            "update public.recipes set name = 'Stew' where id = %s", (recipe,)
+        )
+
+    _, entry = await with_agent_action(OWNER, "delete_recipe", "x", write)
+    free_for_an_edit: list[bool] = []
+
+    async def check(
+        tx: Any, household_id: str, recipe_id: str
+    ) -> guard.RecipeState | None:
+        # another session, taking the lock a recipe's edit takes
+        free = kitchen.rows(
+            "select id from public.recipes where id = %s for no key update skip locked",
+            (recipe_id,),
+        )
+        free_for_an_edit.append(bool(free))
+        return guard.RecipeState("Soup", "verified", ())
+
+    installed = vars(guard)["_recipe_check"]
+    guard.install_recipe_check(check)
+    try:
+        assert (await undo_now(entry.id)).status == "undone"
+    finally:
+        guard.install_recipe_check(installed)
+    # held before the first check, so before anything is written
+    assert free_for_an_edit == [False, False]
+
+
+@pytest.mark.parametrize("tool", ["delete_meal", "clear_recipe_variant"])
+async def test_an_undo_waits_for_a_recipe_delete_instead_of_deadlocking(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, tool: str
+) -> None:
+    """The row the undo puts back names a food and the recipe being deleted. The
+    delete holds the recipe and goes on to its foods: an undo that held the food and
+    waited for the recipe would close the circle, and Postgres would end one."""
+    from foodable_api.domains.recipes import service as recipes_service
+    from tests.domains.recipes.test_tools import call_tool, failed, text
+
+    eggs, recipe, line, meal = (
+        f"00000000-0000-4000-8000-0000000000{n}" for n in ("b1", "b2", "b3", "b4")
+    )
+    owner = UserActor(OWNER_ID, HOUSEHOLD_ID)
+    seed_household(real_db)
+    real_db.execute("update public.household_members set agents_can_delete = true")
+    real_db.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name) "
+        "values (%s, %s, 'food', 'Eggs', 'eggs')",
+        (eggs, HOUSEHOLD_ID),
+    )
+    real_db.execute(
+        "insert into public.recipes (id, household_id, creator_id, name, "
+        "yield_portions, verification) values (%s, %s, %s, 'Omelette', 2, 'verified')",
+        (recipe, HOUSEHOLD_ID, OWNER_ID),
+    )
+    real_db.execute(
+        "insert into public.recipe_ingredients (id, household_id, recipe_id, kind, "
+        "display_name, amount, unit, food_id) "
+        "values (%s, %s, %s, 'food', 'Eggs', 3, 'each', %s)",
+        (line, HOUSEHOLD_ID, recipe, eggs),
+    )
+    if tool == "delete_meal":
+        arguments = {"id": meal}
+        real_db.execute(
+            "insert into public.meals (id, user_id, description) "
+            "values (%s, %s, 'Omelette')",
+            (meal, OWNER_ID),
+        )
+        real_db.execute(
+            "insert into public.meal_items (meal_id, user_id, household_id, food_id, "
+            "recipe_id, label) values (%s, %s, %s, %s, %s, 'Omelette')",
+            (meal, OWNER_ID, HOUSEHOLD_ID, eggs, recipe),
+        )
+    else:
+        arguments = {"recipe_id": recipe, "member_id": OWNER_ID}
+        real_db.execute(
+            "insert into public.recipe_variant_overrides (household_id, recipe_id, "
+            "user_id, ingredient_id, action, food_id, display_name) "
+            "values (%s, %s, %s, null, 'add', %s, 'Eggs')",
+            (HOUSEHOLD_ID, recipe, OWNER_ID, eggs),
+        )
+    gone = await call_tool(owner, tool, arguments)
+    assert not failed(gone), text(gone)
+    action = str(
+        real_db.scalar(
+            "select id::text from public.agent_actions where tool = %s", (tool,)
+        )
+    )
+    recipe_held = asyncio.Event()
+    hold_foods = recipes_service.hold_recipe_foods
+
+    async def hold(*args: Any) -> Any:
+        # the delete holds the recipe and goes on to its foods once the undo waits
+        recipe_held.set()
+        await _wait_for_a_blocked_session(real_db)
+        return await hold_foods(*args)
+
+    monkeypatch.setattr(recipes_service, "hold_recipe_foods", hold)
+    delete = asyncio.create_task(
+        recipes_service.Db(owner).delete_recipe(HOUSEHOLD_ID, recipe)
+    )
+    async with asyncio.timeout(30):
+        await recipe_held.wait()
+        undo = asyncio.create_task(undo_agent_action(HOUSEHOLD_ID, OWNER_ID, action))
+        await delete
+        done = await undo
+    assert done.status == "conflict"
+    assert done.message.endswith("belonged to was deleted since.")
+    assert real_db.scalar("select count(*) from public.recipes") == 0
+
+
+def _action_of(real: RealDb, tool: str) -> str:
+    return str(
+        real.scalar(
+            "select id::text from public.agent_actions where tool = %s", (tool,)
+        )
+    )
+
+
+def _add_foods(real: RealDb, foods: dict[str, str]) -> None:
+    for food_id, name in foods.items():
+        real.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name) "
+            "values (%s, %s, 'food', %s, lower(%s))",
+            (food_id, HOUSEHOLD_ID, name, name),
+        )
+
+
+async def test_an_undo_takes_all_its_recipes_in_one_pass_as_a_bulk_delete_does(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The undo of a merge edits the higher recipe (its line) and puts back a version
+    row of the lower one. Edited recipes first, it would hold the higher and wait for
+    the lower, against a bulk delete holding the lower and waiting for the higher."""
+    from foodable_api.domains.recipes import service as recipes_service
+    from tests.domains.recipes.test_tools import call_tool, failed, text
+
+    egg, eggs, low, high = (
+        f"00000000-0000-4000-8000-0000000000{n}" for n in ("a1", "a2", "c1", "c9")
+    )
+    owner = UserActor(OWNER_ID, HOUSEHOLD_ID)
+    seed_household(real_db)
+    real_db.execute("update public.household_members set agents_can_delete = true")
+    _add_foods(real_db, {egg: "Egg", eggs: "Eggs"})
+    for recipe in (low, high):
+        real_db.execute(
+            "insert into public.recipes (id, household_id, creator_id, name, "
+            "yield_portions, verification) values (%s, %s, %s, 'R', 2, 'verified')",
+            (recipe, HOUSEHOLD_ID, OWNER_ID),
+        )
+    real_db.execute(
+        "insert into public.recipe_ingredients (household_id, recipe_id, kind, "
+        "display_name, amount, unit, food_id) "
+        "values (%s, %s, 'food', 'Egg', 3, 'each', %s)",
+        (HOUSEHOLD_ID, high, egg),
+    )
+    for food in (egg, eggs):
+        real_db.execute(
+            "insert into public.recipe_variant_overrides (household_id, recipe_id, "
+            "user_id, ingredient_id, action, food_id, display_name, amount, unit) "
+            "values (%s, %s, %s, null, 'add', %s, 'Egg', 1, 'each')",
+            (HOUSEHOLD_ID, low, OWNER_ID, food),
+        )
+    merged = await call_tool(owner, "merge_foods", {"keep_id": eggs, "drop_id": egg})
+    assert not failed(merged), text(merged)
+    low_held = asyncio.Event()
+    lock_recipes = recipes_service.repo.lock_recipes_for_delete
+
+    async def lock(tx: Any, household_id: str, ids: Any) -> None:
+        if not low_held.is_set():
+            await lock_recipes(tx, household_id, [low])
+            low_held.set()
+            await _wait_for_a_blocked_session(real_db)
+        await lock_recipes(tx, household_id, ids)
+
+    async def notify(*_: Any) -> None:
+        return None
+
+    monkeypatch.setattr(recipes_service.repo, "lock_recipes_for_delete", lock)
+    bulk = asyncio.create_task(
+        recipes_service.delete_saved_items(
+            owner, HOUSEHOLD_ID, [], [low, high], OWNER_ID, True, notify
+        )
+    )
+    async with asyncio.timeout(30):
+        await low_held.wait()
+        undo = asyncio.create_task(
+            undo_agent_action(
+                HOUSEHOLD_ID, OWNER_ID, _action_of(real_db, "merge_foods")
+            )
+        )
+        await bulk
+        done = await undo
+    assert done.status == "conflict"
+    assert real_db.scalar("select count(*) from public.recipes") == 0
+
+
+@pytest.mark.parametrize(
+    ("undone", "refusal"),
+    [
+        (
+            "merge_foods",
+            "The fridge item Milk was changed since, so its earlier values can't be "
+            "put back.",
+        ),
+        ("discard_fridge_item", "The food was merged, archived or deleted since."),
+    ],
+)
+async def test_an_undo_and_a_merge_of_its_food_do_not_deadlock(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, undone: str, refusal: str
+) -> None:
+    """The agent's merge holds the item's food and goes on to the item. An undo that
+    held the item and waited for the food (to file the stock it corrects), or a merge
+    that took the item before the food, would close the circle."""
+    from foodable_api.domains.foods import tools as foods_tools
+    from tests.domains.foods.conftest import call_tool as call_foods
+    from tests.domains.foods.conftest import text
+    from tests.domains.kitchen.conftest import call_tool as call_kitchen
+
+    first, middle, last = (
+        f"00000000-0000-4000-8000-0000000000{n}" for n in ("a1", "a5", "a9")
+    )
+    owner = UserActor(OWNER_ID, HOUSEHOLD_ID)
+    seed_household(real_db)
+    real_db.execute("update public.household_members set agents_can_delete = true")
+    _add_foods(real_db, {first: "Milk a", middle: "Milk b", last: "Milk c"})
+    real_db.execute(
+        "insert into public.fridge_locations (id, household_id, name) "
+        "values (%s, %s, 'Fridge')",
+        (LOCATION_ID, HOUSEHOLD_ID),
+    )
+    item = "00000000-0000-4000-8000-0000000000b2"
+    real_db.execute(
+        "insert into public.fridge_items (id, household_id, location_id, kind, "
+        "display_name, amount, unit, food_id) "
+        "values (%s, %s, %s, 'food', 'Milk', 5, 'L', %s)",
+        (
+            item,
+            HOUSEHOLD_ID,
+            LOCATION_ID,
+            first if undone == "merge_foods" else middle,
+        ),
+    )
+    if undone == "merge_foods":
+        gone = await call_foods(
+            owner, "merge_foods", {"keep_id": middle, "drop_id": first}
+        )
+    else:
+        gone = await call_kitchen(
+            owner, "discard_fridge_item", {"id": item, "amount": 2}
+        )
+    assert gone.get("isError") is not True, text(gone)
+    action = _action_of(real_db, undone)
+    held = asyncio.Event()
+    # Where the merge pauses until the undo waits. For the merge undone: with the item
+    # held, which a merge that took it before the food would hold alone. For the
+    # discard: with the food held and the item still to take.
+    module, name = (
+        (foods_tools, "_record_food_merge")
+        if undone == "merge_foods"
+        else (foods_tools.kitchen, "lock_food_refs")
+    )
+    go_on = getattr(module, name)
+
+    async def pause(*args: Any) -> None:
+        held.set()
+        await _wait_for_a_blocked_session(real_db)
+        await go_on(*args)
+
+    monkeypatch.setattr(module, name, pause)
+    merge = asyncio.create_task(
+        call_foods(owner, "merge_foods", {"keep_id": last, "drop_id": middle})
+    )
+    async with asyncio.timeout(30):
+        await held.wait()
+        undo = asyncio.create_task(undo_agent_action(HOUSEHOLD_ID, OWNER_ID, action))
+        merged = await merge
+        done = await undo
+    assert merged.get("isError") is not True, text(merged)
+    # what it answers after the merge, too
+    assert (done.status, done.message) == ("conflict", refusal)
 
 
 def test_changed_columns_lists_only_what_differs() -> None:

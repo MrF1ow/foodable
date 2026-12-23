@@ -6,16 +6,35 @@ import gzip
 import json
 import logging
 import threading
+from collections.abc import AsyncGenerator, Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from decimal import Decimal
+from typing import Any, NamedTuple
 
 import httpx
 import pytest
+from fastapi import FastAPI
 
-from foodable_api.core import clock, food_source, off_sync
+from foodable_api.core import clock, food_source, off_sync, recipe_follow
+from foodable_api.core.actor import SystemActor, UserActor
+from foodable_api.core.auth.site_sessions import create_session
+from foodable_api.core.db import run
+from foodable_api.core.flags import CACHE, configure_overlay, is_enabled
+from foodable_api.core.jobs import JobLockLostError
 from foodable_api.core.off_sync import SyncError
+from foodable_api.domains.foods import service as foods_service
+from foodable_api.domains.foods.service import FoodPatch
 from foodable_api.main import create_app
-from tests.core.conftest import HOUSEHOLD_ID, RealDb, seed_household
+from tests.core.conftest import (
+    HOUSEHOLD_ID,
+    MEMBER_ID,
+    OTHER_HOUSEHOLD_ID,
+    OWNER_ID,
+    RealDb,
+    auth_app,
+    seed_household,
+    served,
+)
 from tests.support.app import make_settings, serving
 from tests.support.off_fixtures import copy_locked, seed_off_products
 
@@ -24,9 +43,23 @@ US = "en:united-states"
 FR = "en:france"
 
 
+def _process_state() -> tuple[off_sync.Region, str | None]:
+    """The region and User-Agent the sync is set up with in this process."""
+    return off_sync.current_region(), off_sync._user_agent  # pyright: ignore[reportPrivateUsage]
+
+
 @pytest.fixture(autouse=True)
-def _configured() -> None:
+def _configured() -> Iterator[None]:
+    """The sync set up for these tests. Building an app sets it up again (and sets the
+    flag overlay) for the whole process, so each test puts both back as it found them,
+    whether it passes or not: the next file on this worker sees none of it."""
+    before = _process_state()
     off_sync.configure("us", AGENT)
+    try:
+        yield
+    finally:
+        off_sync.configure(*before)
+        configure_overlay({})
 
 
 @pytest.fixture(autouse=True)
@@ -39,16 +72,26 @@ def _empty_copy(real_db: RealDb) -> None:
         "row_count = null, last_run_at = null, last_error = null, retry_at = null "
         "where id = 1"
     )
+    kept_version = getattr(off_sync, "KEPT_VERSION", None)
+    if kept_version is not None:
+        # A copy that keeps what the code keeps: a tick starts no extra full import.
+        real_db.execute("truncate public.off_concepts")
+        real_db.execute(
+            "update public.off_sync_state set kept_version = %s where id = 1",
+            (kept_version,),
+        )
 
 
 def _product(
     code: str,
     *tags: str,
-    modified: int = 1,
+    modified: int | str = 1,
     name: str = "Cola",
     schema: int | str | bool = 1003,
+    ingredients: object = None,
+    categories: object = None,
 ) -> dict[str, Any]:
-    return {
+    product: dict[str, Any] = {
         "code": code,
         "product_name": name,
         "brands": "Parity",
@@ -62,6 +105,11 @@ def _product(
             "fat_100g": 3,
         },
     }
+    if ingredients is not None:
+        product["ingredients_tags"] = ingredients
+    if categories is not None:
+        product["categories_tags"] = categories
+    return product
 
 
 def _gzip(docs: list[dict[str, Any]]) -> bytes:
@@ -98,6 +146,7 @@ def _field(real: RealDb, name: str) -> Any:
         "last_error": "select last_error from public.off_sync_state where id = 1",
         "retry_at": "select retry_at from public.off_sync_state where id = 1",
         "last_checked_at": "select last_checked_at from public.off_sync_state where id = 1",
+        "kept_version": "select kept_version from public.off_sync_state where id = 1",
     }[name]
     return real.scalar(query)
 
@@ -316,7 +365,8 @@ async def test_a_failed_run_waits_six_hours(
     calls = {"n": 0}
 
     def answer(request: httpx.Request) -> httpx.Response:
-        calls["n"] += 1
+        if request.url.path.endswith(".jsonl.gz"):
+            calls["n"] += 1
         return _response(b"no", status=500)
 
     with pytest.raises(SyncError):
@@ -326,8 +376,29 @@ async def test_a_failed_run_waits_six_hours(
     assert calls["n"] == 1
 
 
+@pytest.mark.parametrize(
+    ("named", "hours"),
+    [
+        ("100000", 24),
+        ("9" * 400, 24),
+        ("Tue, 02 Jun 2026 02:00:00 GMT", 14),
+        ("Tue, 02 Jun 2026 02:00:00 -0000", 14),
+        ("Fri, 05 Jun 2026 12:00:00 GMT", 24),
+        ("Mon, 01 Jun 2026 11:00:00 GMT", 6),
+        ("soon", 6),
+    ],
+    ids=[
+        "seconds",
+        "very many seconds",
+        "a date",
+        "a date with no zone",
+        "a far date",
+        "a past date",
+        "junk",
+    ],
+)
 async def test_a_429_keeps_a_longer_retry_after(
-    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, named: str, hours: int
 ) -> None:
     fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
     monkeypatch.setattr(clock, "wall", lambda: fixed)
@@ -336,12 +407,12 @@ async def test_a_429_keeps_a_longer_retry_after(
         return httpx.Response(
             429,
             content=b"no",
-            headers={"content-length": "2", "retry-after": "100000"},
+            headers={"content-length": "2", "retry-after": named},
         )
 
     with pytest.raises(SyncError):
         await off_sync.full_import("us", transport=httpx.MockTransport(answer))
-    assert _field(real_db, "retry_at") == fixed + timedelta(hours=24)
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=hours)
 
 
 async def test_the_missing_barcode_log_lists_codes_only(
@@ -528,7 +599,8 @@ async def test_a_database_error_in_an_import_waits_six_hours(
     body = _gzip([_product("1111111111111", US)])
 
     def answer(request: httpx.Request) -> httpx.Response:
-        downloads["n"] += 1
+        if request.url.path.endswith(".jsonl.gz"):
+            downloads["n"] += 1
         return _response(body)
 
     # The upsert waits on the lock until its statement times out.
@@ -651,3 +723,3341 @@ def test_jobs_off_in_production_says_the_copy_will_not_fill(
         "off-sync: jobs are off, so the Open Food Facts copy will not fill"
         in caplog.text
     )
+
+
+# ---- concepts: the taxonomy, a product's concept and the kept version ----------
+
+TAXONOMY_PATH = "/data/taxonomies/ingredients.json"
+OATS: dict[str, object] = {
+    "en:cereal": {"name": {"en": "cereal"}},
+    "en:oat": {"name": {"en": "oat"}, "parents": ["en:cereal"]},
+    "en:oat-flakes": {"name": {"en": "oat flakes"}, "parents": ["en:oat"]},
+    "en:water": {"name": {"en": "water"}},
+    "en:sugar": {"name": {"en": "sugar"}},
+}
+PARENTS: dict[str, tuple[str, ...]] = {
+    "en:cereal": (),
+    "en:oat": ("en:cereal",),
+    "en:oat-flakes": ("en:oat",),
+    "en:gluten-free-oat-flakes": ("en:oat-flakes",),
+    "en:water": (),
+    "en:sugar": ("en:disaccharide",),
+    "en:disaccharide": (),
+    "en:sweet-mix": ("en:cereal", "en:sugar"),
+}
+
+
+def _taxonomy(
+    entries: Mapping[str, object] | None = None, *, filler: int = 1000
+) -> bytes:
+    """A taxonomy file: ``filler`` plain entries (the sync refuses a small file)
+    and ``entries`` on top."""
+    body: dict[str, object] = {
+        f"en:filler-{index}": {"name": {"en": f"filler {index}"}, "parents": []}
+        for index in range(filler)
+    }
+    body.update(entries or {})
+    return json.dumps(body).encode()
+
+
+type _Answer = bytes | Callable[[], httpx.Response]
+
+
+class _Seen(httpx.BaseTransport):
+    """Serves the taxonomy, the dump, the delta index and the delta files by path, and
+    keeps the paths it was asked for. ``taxonomy`` and ``dump`` may be changed between
+    ticks."""
+
+    def __init__(
+        self,
+        *,
+        taxonomy: _Answer,
+        dump: _Answer,
+        index: bytes = b"",
+        deltas: Mapping[str, bytes] | None = None,
+    ) -> None:
+        self.taxonomy = taxonomy
+        self.dump = dump
+        self.index = index
+        self.deltas = deltas or {}
+        self.paths: list[str] = []
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        self.paths.append(path)
+        assert request.headers["user-agent"] == AGENT
+        if path == TAXONOMY_PATH:
+            return _answered(self.taxonomy)
+        if path.endswith(".jsonl.gz"):
+            return _answered(self.dump)
+        if path.endswith("index.txt") and self.index:
+            return _response(self.index)
+        for name, body in self.deltas.items():
+            if path.endswith(name):
+                return _response(body)
+        return _response(b"missing", status=404)
+
+
+def _answered(answer: _Answer) -> httpx.Response:
+    return answer() if callable(answer) else _response(answer)
+
+
+def _stored(real: RealDb, code: str) -> tuple[dict[str, Any], int, str | None]:
+    found = real.rows(
+        "select product, last_modified_t, concept from public.off_products "
+        "where code = %s",
+        (code,),
+    )
+    assert len(found) == 1, code
+    return found[0][0], found[0][1], found[0][2]
+
+
+def _set_kept_version(real: RealDb, version: int) -> None:
+    real.execute("update public.off_sync_state set kept_version = %s", (version,))
+
+
+def _recent_copy(real: RealDb, now: datetime, products: list[dict[str, Any]]) -> None:
+    """A ready copy whose last full import and delta check are an hour old."""
+    seed_off_products(real, products)
+    real.execute(
+        "update public.off_sync_state set last_full_at = %s, last_checked_at = %s, "
+        "delta_cursor = 10 where id = 1",
+        (now - timedelta(hours=1), now - timedelta(hours=1)),
+    )
+
+
+OAT_FLAKES = ["en:oat-flakes", "en:oat", "en:cereal"]
+CONCEPT_CASES: dict[str, tuple[object, str | None]] = {
+    "the most specific tag first": (OAT_FLAKES, "en:oat-flakes"),
+    "the most specific tag last": (
+        ["en:cereal", "en:oat", "en:oat-flakes"],
+        "en:oat-flakes",
+    ),
+    "an ancestor skipped on the way": (
+        ["en:gluten-free-oat-flakes", "en:oat", "en:cereal"],
+        "en:gluten-free-oat-flakes",
+    ),
+    "a tag with two parents": (
+        ["en:cereal", "en:sweet-mix", "en:disaccharide", "en:sugar"],
+        "en:sweet-mix",
+    ),
+    "one tag": (["en:oat"], "en:oat"),
+    "one tag twice": (["en:oat", "en:oat"], "en:oat"),
+    "a tag and its parent": (["en:oat", "en:cereal"], "en:oat"),
+    "two tags with no line between them": (["en:water", "en:sugar"], None),
+    "an ancestor and a stranger": (["en:oat", "en:cereal", "en:water"], None),
+    "an unknown tag beside a known one": (["en:oat", "en:mystery"], None),
+    "an unknown tag beside its known ancestors": (
+        ["en:oat-flakes", "en:oat", "en:cereal", "xx:flocons"],
+        None,
+    ),
+    "only an unknown tag": (["en:mystery"], None),
+    "an empty tag": ([""], None),
+    "no tags": ([], None),
+    "no list": (None, None),
+    "a string for a list": ("en:oat", None),
+    "an object for a list": ({"en:oat": 1}, None),
+}
+
+
+@pytest.mark.parametrize(
+    ("tags", "expected"), list(CONCEPT_CASES.values()), ids=list(CONCEPT_CASES)
+)
+def test_concept_of_names_the_one_tag_the_others_are_ancestors_of(
+    tags: object, expected: str | None
+) -> None:
+    assert off_sync.concept_of(tags, PARENTS) == expected
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [7, None, True, 1.5, ["en:cereal"], {"a": 1}],
+    ids=["an int", "null", "a bool", "a float", "a list", "an object"],
+)
+def test_a_tag_that_is_not_a_string_is_ignored(extra: object) -> None:
+    assert off_sync.concept_of(["en:oat", extra, "en:cereal"], PARENTS) == "en:oat"
+    assert off_sync.concept_of([extra], PARENTS) is None
+
+
+def _within(seconds: float, call: Callable[[], object]) -> object:
+    box: list[object] = []
+    worker = threading.Thread(target=lambda: box.append(call()), daemon=True)
+    worker.start()
+    worker.join(seconds)
+    assert not worker.is_alive(), "the walk through the parents never ended"
+    return box[0]
+
+
+def test_a_cycle_in_the_parents_ends_the_walk() -> None:
+    loop = {"a": ("b",), "b": ("c",), "c": ("a",), "d": ("a",), "own": ("own",)}
+    # Each of a, b and c is the others' ancestor, so none of them stands alone.
+    assert _within(5, lambda: off_sync.concept_of(["a", "b", "c"], loop)) is None
+    assert _within(5, lambda: off_sync.concept_of(["d", "a", "b", "c"], loop)) == "d"
+    assert _within(5, lambda: off_sync.concept_of(["own"], loop)) == "own"
+    assert _within(5, lambda: off_sync.concept_of(["own", "a"], loop)) is None
+
+
+def test_a_list_longer_than_any_real_chain_names_no_concept() -> None:
+    chain: dict[str, tuple[str, ...]] = {
+        f"en:c{index}": (f"en:c{index + 1}",) for index in range(70)
+    }
+    chain["en:c70"] = ()
+    every = [f"en:c{index}" for index in range(71)]
+    assert off_sync.concept_of(every[:64], chain) == "en:c0"
+    assert off_sync.concept_of(every[:65], chain) is None
+
+
+# Each row: the id, the raw entry, then the concept it must become (name_en,
+# folded, folded_slug, parents).
+TAXONOMY_ENTRIES: dict[
+    str, tuple[str, object, str | None, str, str, tuple[str, ...]]
+] = {
+    "a name and parents": (
+        "en:rolled-oats",
+        {
+            "name": {"en": "Rolled Oats", "fr": "flocons"},
+            "parents": ["en:oat-flakes", "en:oat-flakes", 7, ""],
+        },
+        "Rolled Oats",
+        "rolled oat",
+        "rolled oat",
+        ("en:oat-flakes",),
+    ),
+    "a name unlike its slug": (
+        "en:double-cream",
+        {"name": {"en": "Heavy Cream"}},
+        "Heavy Cream",
+        "heavi cream",
+        "double cream",
+        (),
+    ),
+    "no English name": (
+        "fr:pain-de-mie",
+        {"name": {"fr": "pain de mie"}, "parents": ["en:bread"]},
+        None,
+        "pain de mie",
+        "pain de mie",
+        ("en:bread",),
+    ),
+    "a name that is not an object": (
+        "en:name-not-dict",
+        {"name": "oat", "parents": "en:cereal"},
+        None,
+        "name not dict",
+        "name not dict",
+        (),
+    ),
+    "a bare entry": ("en:bare", {}, None, "bare", "bare", ()),
+}
+
+
+@pytest.mark.parametrize(
+    "entry", list(TAXONOMY_ENTRIES.values()), ids=list(TAXONOMY_ENTRIES)
+)
+def test_the_taxonomy_keeps_each_concept_with_its_folded_names(
+    entry: tuple[str, object, str | None, str, str, tuple[str, ...]],
+) -> None:
+    concept_id, raw, name_en, folded, folded_slug, parents = entry
+    expected = off_sync.Concept(concept_id, name_en, folded, folded_slug, parents)
+    # With 999 plain entries this is the 1,000th: just enough.
+    found = off_sync.parse_taxonomy(_taxonomy({concept_id: raw}, filler=999))
+    assert [concept for concept in found if concept.id == concept_id] == [expected]
+    assert len(found) == 1000
+
+
+BAD_TAXONOMIES: dict[str, bytes] = {
+    "nothing": b"",
+    "not json": b"<html>sorry</html>",
+    "a list": json.dumps([f"en:x{index}" for index in range(2000)]).encode(),
+    "a string": b'"en:oat"',
+    "null": b"null",
+    "a number": b"123",
+    "an empty object": b"{}",
+    "a nesting that is too deep": b"[" * 200_000,
+    "999 entries": _taxonomy(filler=999),
+    "entries that are not objects": json.dumps(
+        {f"en:x{index}": index for index in range(2000)}
+    ).encode(),
+    "entries with a NUL": json.dumps(
+        {f"en:x{index}\u0000": {} for index in range(2000)}
+    ).encode(),
+}
+
+
+@pytest.mark.parametrize(
+    "body", list(BAD_TAXONOMIES.values()), ids=list(BAD_TAXONOMIES)
+)
+def test_a_taxonomy_that_is_not_enough_data_of_the_right_shape_is_refused(
+    body: bytes,
+) -> None:
+    with pytest.raises(SyncError, match="concepts"):
+        off_sync.parse_taxonomy(body)
+
+
+# One entry each that Postgres cannot hold: it is dropped, and the rest of the file
+# loads. A lone surrogate is what ``json.dumps`` writes as ``\ud800``, which jsonb
+# refuses just as it refuses a NUL.
+UNSTORABLE_ENTRIES: dict[str, dict[str, object]] = {
+    "a lone surrogate in the id": {"en:bad-\ud800": {"name": {"en": "bad"}}},
+    "a lone surrogate in the name": {"en:bad": {"name": {"en": "ba\ud800d"}}},
+    "a lone surrogate in a parent": {
+        "en:bad": {"name": {"en": "bad"}, "parents": ["en:oat", "en:oat\ud800"]}
+    },
+    "a NUL in the id": {"en:bad-\u0000": {"name": {"en": "bad"}}},
+    "a NUL in the name": {"en:bad": {"name": {"en": "ba\u0000d"}}},
+    "a NUL in a parent": {
+        "en:bad": {"name": {"en": "bad"}, "parents": ["en:oat", "en:oat\u0000"]}
+    },
+}
+
+
+@pytest.mark.parametrize(
+    "bad", list(UNSTORABLE_ENTRIES.values()), ids=list(UNSTORABLE_ENTRIES)
+)
+async def test_an_entry_postgres_cannot_hold_is_dropped_and_the_rest_loads(
+    real_db: RealDb, bad: dict[str, object]
+) -> None:
+    parents = await off_sync.load_concepts(
+        transport=_files(**{"ingredients.json": _taxonomy({**OATS, **bad})})
+    )
+    # The 1,000 plain entries and the 5 good ones: the bad entry is the only one gone.
+    assert len(parents) == 1005
+    assert real_db.scalar("select count(*) from public.off_concepts") == 1005
+    assert not [key for key in parents if key.startswith("en:bad")]
+    assert (
+        real_db.scalar("select count(*) from public.off_concepts where id = 'en:oat'")
+        == 1
+    )
+
+
+# The cap on one piece of text of a taxonomy entry: its id, its English name and each
+# parent. The limit itself is kept; one more is not.
+EDGE = 200
+
+
+def test_text_over_200_characters_is_left_out_of_a_taxonomy_entry() -> None:
+    entries: dict[str, object] = {
+        "k" * EDGE: {},
+        "k" * (EDGE + 1): {},
+        "en:name-at-the-limit": {"name": {"en": "n" * EDGE}},
+        "en:name-over-the-limit": {"name": {"en": "n" * (EDGE + 1)}},
+        "en:parents": {"parents": ["p" * EDGE, "q" * (EDGE + 1), "en:oat"]},
+    }
+    found = {
+        concept.id: concept for concept in off_sync.parse_taxonomy(_taxonomy(entries))
+    }
+    # An id over the limit drops the entry.
+    assert "k" * EDGE in found
+    assert "k" * (EDGE + 1) not in found
+    # A name over the limit is no name: the entry stays, with its slug.
+    assert found["en:name-at-the-limit"].name_en == "n" * EDGE
+    assert found["en:name-over-the-limit"].name_en is None
+    assert found["en:name-over-the-limit"].folded == "name over the limit"
+    # A parent over the limit is left out of the entry's parents.
+    assert found["en:parents"].parents == ("p" * EDGE, "en:oat")
+
+
+async def test_the_taxonomy_replaces_off_concepts_in_one_transaction(
+    real_db: RealDb,
+) -> None:
+    real_db.execute(
+        "insert into public.off_concepts (id, name_en, folded, folded_slug) "
+        "values ('en:stale', 'stale', 'stale', 'stale')"
+    )
+    parents = await off_sync.load_concepts(
+        transport=_files(**{"ingredients.json": _taxonomy(OATS)})
+    )
+    assert real_db.rows(
+        "select id, name_en, folded, folded_slug, parents from public.off_concepts "
+        "where id in ('en:stale', 'en:oat', 'en:oat-flakes') order by id"
+    ) == [
+        ("en:oat", "oat", "oat", "oat", ["en:cereal"]),
+        ("en:oat-flakes", "oat flakes", "oat flake", "oat flake", ["en:oat"]),
+    ]
+    assert real_db.scalar("select count(*) from public.off_concepts") == 1005
+    assert len(parents) == 1005
+    assert parents["en:oat-flakes"] == ("en:oat",)
+    # A failure while writing the new rows leaves the old ones: the delete goes too.
+    real_db.execute(
+        "alter table public.off_concepts "
+        "add constraint zz_not_last check (id <> 'en:zzz-last')"
+    )
+    broken = _taxonomy({"en:zzz-last": {"name": {"en": "last"}}})
+    with pytest.raises(SyncError):
+        await off_sync.load_concepts(transport=_files(**{"ingredients.json": broken}))
+    assert real_db.scalar("select count(*) from public.off_concepts") == 1005
+    assert (
+        real_db.scalar("select count(*) from public.off_concepts where id = 'en:oat'")
+        == 1
+    )
+
+
+async def test_a_full_import_keeps_categories_and_sets_each_products_concept(
+    real_db: RealDb,
+) -> None:
+    categories = ["en:cereals-and-potatoes", "en:breakfast-cereals"]
+    dump = _gzip(
+        [
+            _product(
+                "1111111111111", US, ingredients=OAT_FLAKES, categories=categories
+            ),
+            _product("2222222222222", US, ingredients=["en:water", "en:sugar"]),
+            _product("3333333333333", US, ingredients=["en:oat", "en:mystery"]),
+            _product("4444444444444", US),
+            _product("5555555555555", US, ingredients="en:oat"),
+        ]
+    )
+    summary = await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=dump)
+    )
+    assert summary.with_concept == 1
+    concepts = dict(real_db.rows("select code, concept from public.off_products"))
+    assert concepts == {
+        "1111111111111": "en:oat-flakes",
+        "2222222222222": None,
+        "3333333333333": None,
+        "4444444444444": None,
+        "5555555555555": None,
+    }
+    first, _, _ = _stored(real_db, "1111111111111")
+    assert first["categories_tags"] == categories
+    assert "ingredients_tags" not in first
+    assert "categories_tags" not in _stored(real_db, "4444444444444")[0]
+    assert real_db.scalar("select count(*) from public.off_concepts") == 1005
+
+
+async def test_a_changed_kept_version_forces_a_full_import_that_rewrites_unchanged_rows(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    _recent_copy(real_db, fixed, [_product("1111111111111", US, modified=10)])
+    _set_kept_version(real_db, 0)
+    dump = _gzip(
+        [
+            _product(
+                "1111111111111",
+                US,
+                modified=10,
+                ingredients=OAT_FLAKES,
+                categories=["en:cereals"],
+            )
+        ]
+    )
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=dump)
+    await off_sync.sync_tick(transport=seen)
+    product, modified, concept = _stored(real_db, "1111111111111")
+    assert (modified, concept) == (10, "en:oat-flakes")
+    assert product["categories_tags"] == ["en:cereals"]
+    assert _field(real_db, "kept_version") == off_sync.KEPT_VERSION
+    # The version now matches, so the next tick has no dump to read.
+    seen.paths.clear()
+    await off_sync.sync_tick(transport=seen)
+    assert not [path for path in seen.paths if path.endswith(".jsonl.gz")]
+
+
+async def test_a_weekly_import_leaves_a_row_whose_last_modified_t_did_not_change(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixed = datetime(2026, 6, 1, 8, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    _recent_copy(
+        real_db, fixed, [_product("1111111111111", US, modified=10, name="Stay")]
+    )
+    real_db.execute(
+        "update public.off_sync_state set last_full_at = %s",
+        (fixed - timedelta(days=8),),
+    )
+    real_db.execute("update public.off_products set concept = 'en:oat'")
+    dump = _gzip(
+        [
+            _product(
+                "1111111111111",
+                US,
+                modified=10,
+                name="Changed",
+                ingredients=["en:water"],
+            )
+        ]
+    )
+    await off_sync.sync_tick(transport=_Seen(taxonomy=_taxonomy(OATS), dump=dump))
+    product, _, concept = _stored(real_db, "1111111111111")
+    assert (product["product_name"], concept) == ("Stay", "en:oat")
+    assert real_db.scalar("select last_full_at from public.off_sync_state") == fixed
+
+
+class _Short(httpx.SyncByteStream):
+    """A body that stops before the length it declared."""
+
+    def __init__(self, body: bytes) -> None:
+        self.body = body
+
+    def __iter__(self) -> Any:
+        yield self.body
+
+
+def _ends_short(body: bytes) -> Callable[[], httpx.Response]:
+    return lambda: httpx.Response(
+        200, headers={"content-length": str(len(body) + 10)}, stream=_Short(body)
+    )
+
+
+async def test_a_rewrite_that_stops_at_the_end_keeps_the_version_and_starts_again(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    # Each row commits on its own, so the stop at the end leaves rows written.
+    monkeypatch.setattr(off_sync, "UPSERT_BATCH", 1)
+    _recent_copy(real_db, fixed, [_product("1111111111111", US, modified=10)])
+    _set_kept_version(real_db, 0)
+    dump = _gzip([_product("1111111111111", US, modified=10, ingredients=OAT_FLAKES)])
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=_ends_short(dump))
+    await off_sync.sync_tick(transport=seen)
+    # The rows read before the stop were written, new keys and all, and still read.
+    assert _stored(real_db, "1111111111111")[2] == "en:oat-flakes"
+    assert _field(real_db, "kept_version") == 0
+    assert "short" in _field(real_db, "last_error")
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+    # Past the wait, the next tick runs the rewrite again and finishes it.
+    real_db.execute("update public.off_sync_state set retry_at = null")
+    seen.paths.clear()
+    seen.dump = dump
+    await off_sync.sync_tick(transport=seen)
+    assert _field(real_db, "kept_version") == off_sync.KEPT_VERSION
+    assert any(path.endswith(".jsonl.gz") for path in seen.paths)
+
+
+def _refused() -> httpx.Response:
+    raise httpx.ConnectError("connection refused")
+
+
+def _timed_out() -> httpx.Response:
+    raise httpx.ReadTimeout("timed out")
+
+
+BAD_TAXONOMY_ANSWERS: dict[str, Callable[[], httpx.Response]] = {
+    "an http error": lambda: _response(b"no", status=500),
+    "a json list": lambda: _response(b'["en:oat"]'),
+    "too few entries": lambda: _response(_taxonomy(filler=999)),
+    "not json": lambda: _response(b"<html>"),
+    "a refused connection": _refused,
+    "a timeout": _timed_out,
+}
+
+
+@pytest.mark.parametrize(
+    "answer", list(BAD_TAXONOMY_ANSWERS.values()), ids=list(BAD_TAXONOMY_ANSWERS)
+)
+async def test_a_failed_taxonomy_stops_a_forced_rewrite_before_it_writes_a_product(
+    real_db: RealDb,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    answer: Callable[[], httpx.Response],
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    _recent_copy(
+        real_db, fixed, [_product("1111111111111", US, modified=10, name="Old")]
+    )
+    _set_kept_version(real_db, 0)
+    real_db.execute(
+        "insert into public.off_concepts (id, name_en, folded, folded_slug) "
+        "values ('en:old', 'old', 'old', 'old')"
+    )
+    dump = _gzip(
+        [
+            _product(
+                "1111111111111", US, modified=11, name="New", ingredients=OAT_FLAKES
+            ),
+            _product("2222222222222", US),
+        ]
+    )
+    seen = _Seen(taxonomy=answer, dump=dump)
+    with caplog.at_level(logging.WARNING, logger="foodable.off_sync"):
+        await off_sync.sync_tick(transport=seen)
+    assert seen.paths == [TAXONOMY_PATH]
+    assert _codes(real_db) == {"1111111111111"}
+    product, modified, concept = _stored(real_db, "1111111111111")
+    assert (product["product_name"], modified, concept) == ("Old", 10, None)
+    assert _field(real_db, "kept_version") == 0
+    assert real_db.rows("select id from public.off_concepts") == [("en:old",)]
+    assert "off-sync: concepts failed" in caplog.text
+    assert _field(real_db, "last_error").startswith("concepts")
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+
+
+@pytest.mark.parametrize(
+    "stored", [True, False], ids=["a stored taxonomy", "none stored"]
+)
+@pytest.mark.parametrize(
+    "answer", list(BAD_TAXONOMY_ANSWERS.values()), ids=list(BAD_TAXONOMY_ANSWERS)
+)
+async def test_a_failed_taxonomy_does_not_stop_a_weekly_import(
+    real_db: RealDb,
+    caplog: pytest.LogCaptureFixture,
+    answer: Callable[[], httpx.Response],
+    stored: bool,
+) -> None:
+    if stored:
+        await off_sync.load_concepts(
+            transport=_files(**{"ingredients.json": _taxonomy(OATS)})
+        )
+    dump = _gzip([_product("1111111111111", US, ingredients=OAT_FLAKES)])
+    seen = _Seen(taxonomy=answer, dump=dump)
+    with caplog.at_level(logging.WARNING, logger="foodable.off_sync"):
+        summary = await off_sync.full_import("us", transport=seen)
+    assert summary.kept == 1
+    assert _field(real_db, "ready") is True
+    assert _field(real_db, "kept_version") == off_sync.KEPT_VERSION
+    assert "off-sync: concepts failed" in caplog.text
+    # The products take their concept from the taxonomy already stored, if any.
+    expected = "en:oat-flakes" if stored else None
+    assert _stored(real_db, "1111111111111")[2] == expected
+    assert real_db.scalar("select count(*) from public.off_concepts") == (
+        1005 if stored else 0
+    )
+
+
+class _RewriteFails(NamedTuple):
+    """How a forced rewrite fails, and the codes it wrote before it stopped."""
+
+    taxonomy: _Answer
+    dump: _Answer
+    strays: set[str]
+
+
+STOPPED_DUMP = _gzip(
+    [
+        _product("1111111111111", US, modified=11, name="Partial"),
+        _product("2222222222222", US),
+    ]
+)
+REWRITE_FAILS: dict[str, _RewriteFails] = {
+    "the taxonomy fails": _RewriteFails(
+        lambda: _response(b"no", status=503), b"", set()
+    ),
+    "the dump fails": _RewriteFails(
+        _taxonomy(OATS), lambda: _response(b"no", status=500), set()
+    ),
+    "the dump ends short after some rows were written": _RewriteFails(
+        _taxonomy(OATS), _ends_short(STOPPED_DUMP), {"2222222222222"}
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "weekly_due",
+    [False, True],
+    ids=["deltas due", "deltas and the weekly import due"],
+)
+@pytest.mark.parametrize("case", list(REWRITE_FAILS.values()), ids=list(REWRITE_FAILS))
+async def test_a_working_copy_takes_its_deltas_while_a_failed_rewrite_waits(
+    real_db: RealDb,
+    monkeypatch: pytest.MonkeyPatch,
+    weekly_due: bool,
+    case: _RewriteFails,
+) -> None:
+    fixed = datetime(2026, 6, 1, 8 if weekly_due else 12, tzinfo=UTC)
+    now = [fixed]
+    monkeypatch.setattr(clock, "wall", lambda: now[0])
+    # Each row commits on its own, so a dump that stops leaves its first rows written.
+    monkeypatch.setattr(off_sync, "UPSERT_BATCH", 1)
+    await off_sync.load_concepts(
+        transport=_files(**{"ingredients.json": _taxonomy(OATS)})
+    )
+    _recent_copy(
+        real_db, fixed, [_product("1111111111111", US, modified=10, name="Old")]
+    )
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (fixed - timedelta(hours=7),),
+    )
+    if weekly_due:
+        real_db.execute(
+            "update public.off_sync_state set last_full_at = %s",
+            (fixed - timedelta(days=8),),
+        )
+    _set_kept_version(real_db, 0)
+    name = "openfoodfacts_products_20_30.json.gz"
+    delta = _gzip(
+        [
+            _product(
+                "1111111111111", US, modified=25, name="Delta", ingredients=OAT_FLAKES
+            )
+        ]
+    )
+    newest = [_product("1111111111111", US, modified=40, name="Dump")]
+    newest += [_product(code, US) for code in case.strays]
+    seen = _Seen(
+        taxonomy=case.taxonomy,
+        dump=case.dump,
+        index=f"{name}\n".encode(),
+        deltas={name: delta},
+    )
+    await off_sync.sync_tick(transport=seen)
+    # The delta's product is stored, with a concept from the taxonomy already stored.
+    product, modified, concept = _stored(real_db, "1111111111111")
+    assert (product["product_name"], modified, concept) == (
+        "Delta",
+        25,
+        "en:oat-flakes",
+    )
+    assert _field(real_db, "delta_cursor") == 30
+    assert _codes(real_db) == {"1111111111111"} | case.strays
+    # The rewrite is still owed: its failure stays recorded, and it waits six hours.
+    assert _field(real_db, "kept_version") == 0
+    assert _field(real_db, "last_error")
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+    seen.paths.clear()
+    await off_sync.sync_tick(transport=seen)
+    assert seen.paths == []
+    # Six hours on OFF answers, and the rewrite runs to the end and leaves the newest.
+    now[0] = fixed + timedelta(hours=6)
+    seen.taxonomy = _taxonomy(OATS)
+    seen.dump = _gzip(newest)
+    await off_sync.sync_tick(transport=seen)
+    assert _field(real_db, "kept_version") == off_sync.KEPT_VERSION
+    assert _field(real_db, "last_error") is None
+    product, modified, _ = _stored(real_db, "1111111111111")
+    assert (product["product_name"], modified) == ("Dump", 40)
+    assert _codes(real_db) == {"1111111111111"} | case.strays
+
+
+@pytest.mark.parametrize(
+    ("index", "error", "failures"),
+    [
+        (b"openfoodfacts_products_10_20.json.gz\n", "HTTP 500", 1),
+        (b"", "HTTP 404", 2),
+    ],
+    ids=["the delta check works", "the delta check fails"],
+)
+async def test_a_delta_check_keeps_the_wait_of_the_failed_rewrite(
+    real_db: RealDb,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    index: bytes,
+    error: str,
+    failures: int,
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    _recent_copy(real_db, fixed, [_product("1111111111111", US, modified=10)])
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (fixed - timedelta(hours=7),),
+    )
+    _set_kept_version(real_db, 0)
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=lambda: _response(b"no", status=500),
+        index=index,
+    )
+    with (
+        caplog.at_level(logging.WARNING, logger="foodable.off_sync"),
+        contextlib.suppress(off_sync.SyncError),
+    ):
+        await off_sync.sync_tick(transport=seen)
+    assert seen.paths[-1] == "/data/delta/index.txt"
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+    assert _field(real_db, "last_error").startswith(error)
+    # A check that works leaves the failure as it was written, not cleared and written
+    # again, so no lost write can end the wait early.
+    assert caplog.text.count("off-sync: failed") == failures
+
+
+@pytest.mark.parametrize("asked", ["taxonomy", "dump"])
+@pytest.mark.parametrize("status", [429, 503])
+@pytest.mark.parametrize(
+    "named", ["86400", "Tue, 02 Jun 2026 12:00:00 GMT"], ids=["seconds", "a date"]
+)
+async def test_nothing_more_is_asked_of_off_once_it_names_a_wait(
+    real_db: RealDb,
+    monkeypatch: pytest.MonkeyPatch,
+    status: int,
+    named: str,
+    asked: str,
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    _recent_copy(real_db, fixed, [_product("1111111111111", US, modified=10)])
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (fixed - timedelta(hours=7),),
+    )
+    _set_kept_version(real_db, 0)
+
+    def wait() -> httpx.Response:
+        return _response(b"no", status=status, **{"retry-after": named})
+
+    seen = _Seen(
+        taxonomy=wait if asked == "taxonomy" else _taxonomy(OATS),
+        dump=wait,
+        index=b"openfoodfacts_products_10_20.json.gz\n",
+    )
+    await off_sync.sync_tick(transport=seen)
+    paths = [TAXONOMY_PATH, "/data/openfoodfacts-products.jsonl.gz"]
+    assert seen.paths == (paths[:1] if asked == "taxonomy" else paths)
+    assert _field(real_db, "retry_at") == fixed + timedelta(days=1)
+
+
+@pytest.mark.parametrize("named", ["0", "Mon, 01 Jun 2026 11:00:00 GMT"])
+async def test_a_wait_that_is_already_over_holds_no_deltas_back(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, named: str
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    _recent_copy(real_db, fixed, [_product("1111111111111", US, modified=10)])
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (fixed - timedelta(hours=7),),
+    )
+    _set_kept_version(real_db, 0)
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=lambda: _response(b"no", status=503, **{"retry-after": named}),
+        index=b"openfoodfacts_products_10_20.json.gz\n",
+    )
+    await off_sync.sync_tick(transport=seen)
+    assert seen.paths[-1] == "/data/delta/index.txt"
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+
+
+async def test_a_dump_that_runs_out_of_time_is_logged_as_the_download(
+    real_db: RealDb,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(off_sync, "_TIME_LIMIT", timedelta(seconds=0.5))
+    hold = _Spin()
+    taxonomy = _taxonomy(OATS)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == TAXONOMY_PATH:
+            return _response(taxonomy)
+        return hold.handle_request(request)
+
+    asyncio.get_running_loop().call_later(3.0, hold.release.set)
+    try:
+        with (
+            caplog.at_level(logging.WARNING, logger="foodable.off_sync"),
+            pytest.raises(off_sync.SyncError, match="timed out"),
+        ):
+            await off_sync.full_import("us", transport=httpx.MockTransport(answer))
+    finally:
+        hold.release.set()
+    assert hold.started.is_set()
+    assert "off-sync: failed download: timed out after 6 h" in caplog.text
+
+
+NO_DELTAS = {
+    "a first install": "update public.off_sync_state set ready = false, kept_version = 0",
+    "a region change": "update public.off_sync_state set region = 'europe', kept_version = 0",
+    "a weekly import": "update public.off_sync_state "
+    "set last_full_at = last_full_at - interval '8 days'",
+}
+
+
+@pytest.mark.parametrize("setup", list(NO_DELTAS.values()), ids=list(NO_DELTAS))
+async def test_deltas_wait_when_a_first_install_a_region_change_or_a_weekly_import_fails(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, setup: str
+) -> None:
+    fixed = datetime(2026, 6, 1, 8, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    _recent_copy(
+        real_db, fixed, [_product("1111111111111", US, modified=10, name="Old")]
+    )
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (fixed - timedelta(hours=7),),
+    )
+    real_db.execute(setup)
+    kept = _field(real_db, "kept_version")
+    name = "openfoodfacts_products_20_30.json.gz"
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=lambda: _response(b"no", status=500),
+        index=f"{name}\n".encode(),
+        deltas={name: _gzip([_product("1111111111111", US, modified=25)])},
+    )
+    await off_sync.sync_tick(transport=seen)
+    assert seen.paths == [TAXONOMY_PATH, "/data/openfoodfacts-products.jsonl.gz"]
+    assert _stored(real_db, "1111111111111")[1] == 10
+    assert _field(real_db, "kept_version") == kept
+    assert _field(real_db, "last_error").startswith("HTTP 500")
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+
+
+async def test_a_lost_lock_stops_the_deltas_that_wait_on_the_rewrite(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    _recent_copy(
+        real_db, fixed, [_product("1111111111111", US, modified=10, name="Old")]
+    )
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (fixed - timedelta(hours=7),),
+    )
+    _set_kept_version(real_db, 0)
+    lost = threading.Event()
+    real_run = off_sync.run
+
+    @contextlib.asynccontextmanager
+    async def fenced(*args: Any, **kwargs: Any) -> AsyncGenerator[Any]:
+        if lost.is_set():
+            raise JobLockLostError("the lock is gone")
+        async with real_run(*args, **kwargs) as tx:
+            yield tx
+
+    monkeypatch.setattr(off_sync, "run", fenced)
+
+    def taxonomy() -> httpx.Response:
+        lost.set()
+        return _response(b"no", status=503)
+
+    delta = _gzip([_product("1111111111111", US, modified=25, name="Delta")])
+    seen = _Seen(
+        taxonomy=taxonomy,
+        dump=b"",
+        index=b"openfoodfacts_products_20_30.json.gz\n",
+        deltas={"openfoodfacts_products_20_30.json.gz": delta},
+    )
+    with pytest.raises(JobLockLostError):
+        await off_sync.sync_tick(transport=seen)
+    assert seen.paths == [TAXONOMY_PATH]
+    monkeypatch.undo()
+    assert _stored(real_db, "1111111111111")[0]["product_name"] == "Old"
+    assert _field(real_db, "last_error") is None
+
+
+async def test_a_delta_sets_a_concept_and_drops_the_one_off_took_away(
+    real_db: RealDb,
+) -> None:
+    await off_sync.load_concepts(
+        transport=_files(**{"ingredients.json": _taxonomy(OATS)})
+    )
+    seed_off_products(real_db, [_product("1111111111111", US, modified=1)])
+    real_db.execute(
+        "update public.off_sync_state set delta_cursor = 20, kept_version = %s",
+        (off_sync.KEPT_VERSION,),
+    )
+    first = _gzip([_product("1111111111111", US, modified=25, ingredients=OAT_FLAKES)])
+    await off_sync.apply_deltas(
+        "us",
+        transport=_files(
+            **{
+                "index.txt": b"openfoodfacts_products_20_30.json.gz\n",
+                "openfoodfacts_products_20_30.json.gz": first,
+            }
+        ),
+    )
+    assert _stored(real_db, "1111111111111")[1:] == (25, "en:oat-flakes")
+    # OFF later lists two ingredients that are not one thing: the concept goes.
+    second = _gzip(
+        [
+            _product(
+                "1111111111111", US, modified=35, ingredients=["en:water", "en:sugar"]
+            )
+        ]
+    )
+    await off_sync.apply_deltas(
+        "us",
+        transport=_files(
+            **{
+                "index.txt": b"openfoodfacts_products_30_40.json.gz\n",
+                "openfoodfacts_products_30_40.json.gz": second,
+            }
+        ),
+    )
+    assert _stored(real_db, "1111111111111")[1:] == (35, None)
+
+
+@pytest.mark.parametrize("rewrite", [True, False], ids=["a rewrite", "a weekly import"])
+async def test_a_full_import_says_whether_it_rewrote_every_row(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture, rewrite: bool
+) -> None:
+    if rewrite:
+        _set_kept_version(real_db, 0)
+    dump = _gzip([_product("1111111111111", US, ingredients=OAT_FLAKES)])
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=dump)
+    with caplog.at_level(logging.INFO, logger="foodable.off_sync"):
+        summary = await off_sync.full_import("us", transport=seen)
+    assert summary.rewrote is rewrite
+    assert summary.with_concept == 1
+    (line,) = [m for m in caplog.messages if m.startswith("off-sync: full import")]
+    assert line.endswith(f" rewrite={rewrite} with_concept=1")
+
+
+@pytest.mark.parametrize(
+    ("stored", "during", "expected"),
+    [
+        (0, None, 1),
+        (5, None, 5),
+        (0, 7, 7),
+    ],
+    ids=[
+        "a rewrite raises it to the code's",
+        "a stored one above the code's stays",
+        "one raised during a rewrite stays",
+    ],
+)
+async def test_a_full_import_never_lowers_the_kept_version(
+    real_db: RealDb, stored: int, during: int | None, expected: int
+) -> None:
+    _set_kept_version(real_db, stored)
+    assert off_sync.KEPT_VERSION == 1
+
+    def dump() -> httpx.Response:
+        if during is not None:
+            _set_kept_version(real_db, during)
+        return _response(_gzip([_product("1111111111111", US)]))
+
+    await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=dump)
+    )
+    assert _field(real_db, "kept_version") == expected
+
+
+async def test_a_reset_made_while_a_weekly_import_runs_stays_and_the_next_tick_rewrites(
+    real_db: RealDb,
+) -> None:
+    dump = _gzip([_product("1111111111111", US)])
+
+    def reset_while_streaming() -> httpx.Response:
+        # The documented reset, run while the weekly import streams its dump.
+        _set_kept_version(real_db, 0)
+        return _response(dump)
+
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=reset_while_streaming)
+    await off_sync.full_import("us", transport=seen)
+    assert _field(real_db, "kept_version") == 0
+    seen.dump = dump
+    seen.paths.clear()
+    await off_sync.sync_tick(transport=seen)
+    assert _field(real_db, "kept_version") == off_sync.KEPT_VERSION
+    assert any(path.endswith(".jsonl.gz") for path in seen.paths)
+
+
+class _Endless(httpx.SyncByteStream):
+    """A body that goes on until the reader stops, counting what it gave."""
+
+    def __init__(self) -> None:
+        self.given = 0
+
+    def __iter__(self) -> Any:
+        chunk = b" " * (1024 * 1024)
+        while self.given < 64 * 1024 * 1024:
+            self.given += len(chunk)
+            yield chunk
+
+
+async def test_the_taxonomy_download_is_https_only(real_db: RealDb) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            302,
+            headers={"location": "http://static.openfoodfacts.org/ingredients.json"},
+        )
+
+    with pytest.raises(SyncError, match="not https"):
+        await off_sync.load_concepts(transport=httpx.MockTransport(answer))
+    assert real_db.scalar("select count(*) from public.off_concepts") == 0
+
+
+async def test_the_taxonomy_download_stops_at_the_size_cap(real_db: RealDb) -> None:
+    cap = off_sync.MAX_TAXONOMY_BYTES
+    assert cap == 16 * 1024 * 1024
+    declared = httpx.Response(
+        200,
+        headers={"content-length": str(cap + 1)},
+        stream=httpx.ByteStream(b"{}"),
+    )
+    with pytest.raises(SyncError, match="over 16 MiB"):
+        await off_sync.load_concepts(
+            transport=httpx.MockTransport(lambda request: declared)
+        )
+    # A body that never says how long it is, read only up to the cap.
+    endless = _Endless()
+    with pytest.raises(SyncError, match="over 16 MiB"):
+        await off_sync.load_concepts(
+            transport=httpx.MockTransport(
+                lambda request: httpx.Response(200, stream=endless)
+            )
+        )
+    assert cap < endless.given <= cap + 2 * off_sync.READ_CHUNK
+    assert real_db.scalar("select count(*) from public.off_concepts") == 0
+
+
+async def test_a_taxonomy_that_ends_short_is_refused(real_db: RealDb) -> None:
+    body = _taxonomy(OATS)
+
+    class _Cut(httpx.SyncByteStream):
+        def __iter__(self) -> Any:
+            yield body[: len(body) // 2]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, headers={"content-length": str(len(body))}, stream=_Cut()
+        )
+
+    with pytest.raises(SyncError, match="ended short"):
+        await off_sync.load_concepts(transport=httpx.MockTransport(answer))
+    assert real_db.scalar("select count(*) from public.off_concepts") == 0
+
+
+async def test_the_taxonomy_download_follows_https_redirects_on_the_sync_timeout(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    timeouts: list[object] = []
+    real_client = httpx.Client
+
+    def spy(*args: Any, **kwargs: Any) -> httpx.Client:
+        timeouts.append(kwargs.get("timeout"))
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(off_sync.httpx, "Client", spy)
+    body = _taxonomy(OATS)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert request.headers["user-agent"] == AGENT
+        if request.url.path == TAXONOMY_PATH:
+            return httpx.Response(
+                302,
+                headers={"location": "https://static.openfoodfacts.org/moved/i.json"},
+            )
+        assert request.url.path == "/moved/i.json"
+        return _response(body)
+
+    parents = await off_sync.load_concepts(transport=httpx.MockTransport(answer))
+    assert len(parents) == 1005
+    assert timeouts == [off_sync.HTTP_TIMEOUT]
+    assert timeouts[0] is off_sync.HTTP_TIMEOUT
+
+
+AWKWARD: dict[str, list[str]] = {
+    "number": [
+        "",
+        "0",
+        "-0",
+        "-1",
+        "007",
+        " 7 ",
+        "0.1",
+        "1,5",
+        "1e9",
+        "9007199254740993",
+        "NaN",
+        "Infinity",
+        "٣",
+    ],
+    "date": [
+        "",
+        "2026-1-5",
+        "2026-02-30",
+        "0002-11-04",
+        "1970-01-01",
+        "9999-12-31",
+        "2026-12-31T23:59:60Z",
+        "2026-03-08T02:30:00-08:00",
+    ],
+    "text": [
+        "",
+        " ",
+        "a\nb",
+        "tab\there",
+        "a\u0000b",
+        "👩‍👩‍👧",
+        "אבג",
+        "<script>",
+        "'; --",
+        "x" * 10000,
+    ],
+}
+# What the taxonomy stores as the English name of an entry named with each value.
+NAME_STORED: dict[str, str | None] = {
+    "": None,
+    " ": None,
+    " 7 ": "7",
+    "x" * 10000: None,
+}
+
+
+async def test_awkward_numbers_dates_and_text_are_data_in_a_dump_and_in_the_taxonomy(
+    real_db: RealDb,
+) -> None:
+    values = [value for kind in AWKWARD.values() for value in kind]
+    entries: dict[str, object] = dict(OATS)
+    docs: list[dict[str, Any]] = []
+    for index, value in enumerate(values):
+        entries[f"en:awkward-{index}"] = {"name": {"en": value}, "parents": [value]}
+        docs.append(
+            _product(
+                f"{index + 1:013d}",
+                US,
+                modified=value,
+                ingredients=[value, "en:oat"],
+                categories=[value],
+            )
+        )
+    summary = await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(entries), dump=_gzip(docs))
+    )
+    # The one value with a NUL cannot be stored, and takes its whole line with it.
+    assert summary.kept == len(values) - 1
+    assert summary.with_concept == 0
+    for index, value in enumerate(values):
+        if "\u0000" in value:
+            assert f"{index + 1:013d}" not in _codes(real_db)
+            assert (
+                real_db.scalar(
+                    "select count(*) from public.off_concepts where id = %s",
+                    (f"en:awkward-{index}",),
+                )
+                == 0
+            )
+            continue
+        product, modified, concept = _stored(real_db, f"{index + 1:013d}")
+        # A string where OFF puts a number is no number, and a tag that is no concept
+        # makes the whole list none.
+        assert (modified, concept) == (0, None), repr(value)
+        assert product["categories_tags"] == [value]
+        name, parents = real_db.rows(
+            "select name_en, parents from public.off_concepts where id = %s",
+            (f"en:awkward-{index}",),
+        )[0]
+        assert name == NAME_STORED.get(value, value), repr(value)
+        wanted = (
+            []
+            if value.strip() == "" or len(value) > off_sync.MAX_TAXONOMY_TEXT
+            else [value]
+        )
+        assert parents == wanted, repr(value)
+
+
+# ---- following OFF's changes onto the household's products ----------------------
+
+CODE_ONE = "1111111111111"
+CODE_TWO = "2222222222222"
+FOOD_ONE = "00000000-0000-4000-8000-0000000000a1"
+FOOD_TWO = "00000000-0000-4000-8000-0000000000a2"
+OTHER_FOOD = "00000000-0000-4000-8000-0000000000b1"
+DELTA_FILE = "openfoodfacts_products_20_30.json.gz"
+SECOND_DELTA_FILE = "openfoodfacts_products_30_40.json.gz"
+# What a household product holds before OFF changes: numbers and a quality block.
+HELD_NUMBERS: dict[str, Any] = {
+    "calories": 42.0,
+    "protein_g": 1.0,
+    "carbs_g": 2.0,
+    "fat_g": 3.0,
+}
+HELD_QUALITY: dict[str, Any] = {
+    "nutriscore_grade": "c",
+    "nova_group": 3,
+    "additives_tags": ["en:e330"],
+    "allergens_tags": ["en:milk"],
+    "labels_tags": ["en:organic"],
+    "off_quality_fetched_at": "2026-01-01T00:00:00Z",
+}
+# What OFF sends after the change: four numbers (one new), a grade, a group and labels.
+CHANGED_NUTRIMENTS: dict[str, Any] = {
+    "energy-kcal_100g": 50,
+    "proteins_100g": 1.5,
+    "carbohydrates_100g": 2,
+    "fat_100g": 4,
+    "fiber_100g": 0.5,
+}
+CHANGED_QUALITY: dict[str, Any] = {
+    "nutriscore_grade": "b",
+    "nova_group": 4,
+    "labels_tags": ["en:fair-trade"],
+}
+VALUE_COLUMNS = (
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "fiber_g",
+    "sugar_g",
+    "alcohol_g",
+    "nutrition_source",
+    "nutriscore_grade",
+    "nova_group",
+    "ecoscore_grade",
+    "additives_tags",
+    "allergens_tags",
+    "traces_tags",
+    "ingredients_analysis_tags",
+    "labels_tags",
+)
+
+
+def _linked(
+    real: RealDb,
+    name: str,
+    code: str,
+    *,
+    id: str,
+    household: str = HOUSEHOLD_ID,
+    source: str = "openfoodfacts",
+    quality: bool = True,
+    **columns: Any,
+) -> str:
+    """A household food that came from OFF's product ``code``, holding its numbers."""
+    row: dict[str, Any] = {
+        "id": id,
+        "household_id": household,
+        "kind": "food",
+        "name": name,
+        "normalized_name": name.lower(),
+        "nutrition_source": source,
+        "off_source_id": code,
+        "nutrition_basis": "100g",
+        **HELD_NUMBERS,
+        **(HELD_QUALITY if quality else {}),
+        **columns,
+    }
+    names = ", ".join(row)
+    marks = ", ".join(["%s"] * len(row))
+    real.execute(
+        f"insert into public.foods ({names}) values ({marks})",  # noqa: S608 - fixed names
+        tuple(row.values()),
+    )
+    return id
+
+
+def _values(real: RealDb, food_id: str) -> dict[str, Any]:
+    (row,) = real.rows(
+        f"select {', '.join(VALUE_COLUMNS)} from public.foods where id = %s",  # noqa: S608 - fixed names
+        (food_id,),
+    )
+    return {
+        name: float(value) if isinstance(value, Decimal) else value
+        for name, value in zip(VALUE_COLUMNS, row, strict=True)
+    }
+
+
+def _row(real: RealDb, food_id: str) -> str:
+    """Every column of the food, as one text, to see that nothing was written."""
+    return str(
+        real.scalar(
+            "select to_jsonb(f)::text from public.foods f where id = %s", (food_id,)
+        )
+    )
+
+
+def _follow_on(
+    real: RealDb, household: str = HOUSEHOLD_ID, value: str = "true"
+) -> None:
+    real.execute(
+        "insert into public.feature_flag_values (household_id, name, value) "
+        "values (%s, 'off-follow', %s::jsonb) on conflict (household_id, name) "
+        "do update set value = excluded.value",
+        (household, value),
+    )
+    # a switch reaches the job within ten seconds; the test does not wait for them
+    CACHE.invalidate()
+
+
+def _offered(
+    code: str,
+    modified: int,
+    nutriments: dict[str, Any] | None = None,
+    **fields: Any,
+) -> dict[str, Any]:
+    """An OFF product with these nutriments (or the usual four) and fields."""
+    product = _product(code, US, modified=modified)
+    product["nutriments"] = (
+        nutriments
+        if nutriments is not None
+        else {
+            "energy-kcal_100g": 42,
+            "proteins_100g": 1,
+            "carbohydrates_100g": 2,
+            "fat_100g": 3,
+        }
+    )
+    product.update(fields)
+    return product
+
+
+def _ready_copy(real: RealDb, products: list[dict[str, Any]]) -> None:
+    """A ready copy of these products whose delta cursor is at 20."""
+    seed_off_products(real, products)
+    real.execute("update public.off_sync_state set delta_cursor = 20")
+
+
+def _delta_files(
+    products: list[dict[str, Any]], name: str = DELTA_FILE
+) -> httpx.MockTransport:
+    return _files(**{"index.txt": f"{name}\n".encode(), name: _gzip(products)})
+
+
+async def _delta(
+    products: list[dict[str, Any]], name: str = DELTA_FILE
+) -> off_sync.DeltaSummary:
+    return await off_sync.apply_deltas("us", transport=_delta_files(products, name))
+
+
+def _deltas_line(caplog: pytest.LogCaptureFixture) -> str:
+    (line,) = [m for m in caplog.messages if m.startswith("off-sync: deltas")]
+    return line
+
+
+async def test_a_delta_changes_the_household_product_that_followed_off_and_not_the_edited_one(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    followed = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE)
+    edited = _linked(real_db, "Diet cola", CODE_TWO, id=FOOD_TWO, source="manual")
+    held = _row(real_db, edited)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10), _offered(CODE_TWO, 10)])
+    changed = {"nutriments": CHANGED_NUTRIMENTS, **CHANGED_QUALITY}
+    with caplog.at_level(logging.INFO, logger="foodable.off_sync"):
+        summary = await _delta(
+            [
+                _offered(CODE_ONE, 25, **changed),
+                _offered(CODE_TWO, 25, **changed),
+            ]
+        )
+    assert _values(real_db, followed) == {
+        "calories": 50.0,
+        "protein_g": 1.5,
+        "carbs_g": 2.0,
+        "fat_g": 4.0,
+        "fiber_g": 0.5,
+        "sugar_g": None,
+        "alcohol_g": None,
+        "nutrition_source": "openfoodfacts",
+        "nutriscore_grade": "b",
+        "nova_group": 4,
+        "ecoscore_grade": None,
+        # OFF sent no additives or allergens, so the household's stay
+        "additives_tags": ["en:e330"],
+        "allergens_tags": ["en:milk"],
+        "traces_tags": None,
+        "ingredients_analysis_tags": None,
+        "labels_tags": ["en:fair-trade"],
+    }
+    assert _row(real_db, edited) == held
+    # four numbers and three quality fields copied; the additives and allergens that
+    # OFF no longer sends were kept
+    assert (summary.followed, summary.copied, summary.skipped) == (1, 7, 2)
+    assert _deltas_line(caplog).endswith(" followed=1 copied=7 skipped=2")
+
+
+async def test_every_linked_product_is_compared_so_switching_the_flag_on_catches_up(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10, CHANGED_NUTRIMENTS)])
+    # The flag is off: a delta that does not touch the product changes nothing.
+    await _delta([_offered(CODE_TWO, 25)])
+    assert _values(real_db, food)["calories"] == 42.0
+    _follow_on(real_db)
+    # The next delta names another code, and the product still catches up.
+    await _delta([_offered(CODE_TWO, 35)], SECOND_DELTA_FILE)
+    assert _values(real_db, food)["calories"] == 50.0
+
+
+@pytest.mark.parametrize("value", [None, "false"], ids=["no row", "switched off"])
+async def test_with_off_follow_off_no_household_row_changes(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture, value: str | None
+) -> None:
+    seed_household(real_db)
+    if value is not None:
+        _follow_on(real_db, value=value)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE)
+    held = _row(real_db, food)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    with caplog.at_level(logging.INFO, logger="foodable.off_sync"):
+        summary = await _delta(
+            [_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS, **CHANGED_QUALITY)]
+        )
+    assert _row(real_db, food) == held
+    assert (summary.followed, summary.copied, summary.skipped) == (0, 0, 0)
+    assert _deltas_line(caplog).endswith(" followed=0 copied=0 skipped=0")
+    # the copy itself still took the new product
+    assert _stored(real_db, CODE_ONE)[1] == 25
+
+
+async def test_a_household_without_the_flag_keeps_its_product_beside_one_with_it(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db, HOUSEHOLD_ID)
+    on = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE)
+    off = _linked(
+        real_db, "Cola", CODE_ONE, id=OTHER_FOOD, household=OTHER_HOUSEHOLD_ID
+    )
+    held = _row(real_db, off)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    await _delta([_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS, **CHANGED_QUALITY)])
+    assert _values(real_db, on)["calories"] == 50.0
+    assert _row(real_db, off) == held
+
+
+MISSING = object()
+UNUSABLE: dict[str, tuple[str, dict[str, Any]]] = {
+    "null": ("protein_g", {"proteins_100g": None}),
+    "missing": ("protein_g", {"proteins_100g": MISSING}),
+    "negative": ("protein_g", {"proteins_100g": -1.5}),
+    "text that is no number": ("protein_g", {"proteins_100g": "lots"}),
+    "empty text": ("protein_g", {"proteins_100g": ""}),
+    "the text Infinity": ("protein_g", {"proteins_100g": "Infinity"}),
+    "a boolean": ("protein_g", {"proteins_100g": True}),
+    "a list": ("protein_g", {"proteins_100g": [1.5]}),
+    "an object": ("protein_g", {"proteins_100g": {"value": 1.5}}),
+    "above the macro limit": ("protein_g", {"proteins_100g": 5001}),
+    "above the calorie limit": ("calories", {"energy-kcal_100g": 20001}),
+    "a negative calorie count": ("calories", {"energy-kcal_100g": -1}),
+}
+
+
+@pytest.mark.parametrize("held", list(UNUSABLE.values()), ids=list(UNUSABLE))
+async def test_an_unusable_off_value_leaves_the_household_value_and_is_counted(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture, held: tuple[str, dict[str, Any]]
+) -> None:
+    key, patch = held
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    nutriments = {
+        "energy-kcal_100g": 50,
+        "proteins_100g": 1.5,
+        "carbohydrates_100g": 2,
+        "fat_100g": 4,
+    }
+    nutriments.update(patch)
+    nutriments = {k: v for k, v in nutriments.items() if v is not MISSING}
+    with caplog.at_level(logging.INFO, logger="foodable.off_sync"):
+        summary = await _delta([_offered(CODE_ONE, 25, nutriments)])
+    stored = _values(real_db, food)
+    assert stored[key] == HELD_NUMBERS[key]
+    # the usable values around it still came across
+    expected = {"calories": 50.0, "protein_g": 1.5, "carbs_g": 2.0, "fat_g": 4.0}
+    assert {k: stored[k] for k in expected if k != key} == {
+        k: v for k, v in expected.items() if k != key
+    }
+    assert (summary.followed, summary.copied, summary.skipped) == (1, 2, 1)
+    assert _deltas_line(caplog).endswith(" followed=1 copied=2 skipped=1")
+
+
+NUMERIC_TEXT: dict[str, tuple[str, float]] = {
+    "a decimal": ("12.5", 12.5),
+    "a number then its unit": ("12 g", 12.0),
+    "an exponent": ("1e1", 10.0),
+    "zero": ("0", 0.0),
+    "a number in a string": (" 7 ", 7.0),
+}
+
+
+@pytest.mark.parametrize("held", list(NUMERIC_TEXT.values()), ids=list(NUMERIC_TEXT))
+async def test_numeric_text_is_read_as_a_barcode_lookup_reads_it(
+    real_db: RealDb, held: tuple[str, float]
+) -> None:
+    text, number = held
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    nutriments = {**CHANGED_NUTRIMENTS, "proteins_100g": text}
+    await _delta([_offered(CODE_ONE, 25, nutriments)])
+    assert _values(real_db, food)["protein_g"] == number
+
+
+async def test_numbers_per_100_g_do_not_overwrite_numbers_per_100_ml(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    # Two household drinks held per 100 ml; OFF now gives one of them per 100 g.
+    per_weight = _linked(
+        real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False, nutrition_basis="100ml"
+    )
+    per_volume = _linked(
+        real_db,
+        "Cola zero",
+        CODE_TWO,
+        id=FOOD_TWO,
+        quality=False,
+        nutrition_basis="100ml",
+    )
+    _ready_copy(real_db, [_offered(CODE_ONE, 10), _offered(CODE_TWO, 10)])
+    with caplog.at_level(logging.INFO, logger="foodable.off_sync"):
+        summary = await _delta(
+            [
+                _offered(CODE_ONE, 25, CHANGED_NUTRIMENTS, nutrition_data_per="100g"),
+                _offered(CODE_TWO, 25, CHANGED_NUTRIMENTS, nutrition_data_per="100ml"),
+            ]
+        )
+    # the numbers per 100 g are not the household's numbers per 100 ml: kept, and counted
+    assert _values(real_db, per_weight)["calories"] == 42.0
+    assert _values(real_db, per_volume)["calories"] == 50.0
+    assert (summary.followed, summary.copied, summary.skipped) == (1, 4, 4)
+    assert _deltas_line(caplog).endswith(" followed=1 copied=4 skipped=4")
+
+
+async def test_a_quality_list_that_off_now_sends_empty_leaves_the_household_tags(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    with caplog.at_level(logging.INFO, logger="foodable.off_sync"):
+        summary = await _delta(
+            [
+                _offered(
+                    CODE_ONE,
+                    25,
+                    additives_tags=[],
+                    labels_tags=[],
+                    allergens_tags=None,
+                    nutriscore_grade="",
+                    nova_group=4,
+                )
+            ]
+        )
+    stored = _values(real_db, food)
+    assert stored["additives_tags"] == ["en:e330"]
+    assert stored["labels_tags"] == ["en:organic"]
+    assert stored["allergens_tags"] == ["en:milk"]
+    assert stored["nutriscore_grade"] == "c"
+    assert stored["nova_group"] == 4
+    # the group came across; the empty additives, labels, allergens and grade stayed
+    assert (summary.copied, summary.skipped) == (1, 4)
+    assert _deltas_line(caplog).endswith(" followed=1 copied=1 skipped=4")
+
+
+async def test_a_product_that_is_gone_from_the_copy_leaves_its_household_food_alone(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE)
+    held = _row(real_db, food)
+    _ready_copy(real_db, [_offered(CODE_TWO, 10)])
+    summary = await _delta([_offered(CODE_TWO, 25)])
+    assert _row(real_db, food) == held
+    assert (summary.followed, summary.copied, summary.skipped) == (0, 0, 0)
+
+
+async def test_a_twelve_digit_barcode_finds_its_zero_padded_product(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Peanut butter", "012345678905", id=FOOD_ONE)
+    _ready_copy(real_db, [_offered("0012345678905", 10)])
+    await _delta([_offered("0012345678905", 25, CHANGED_NUTRIMENTS)])
+    assert _values(real_db, food)["calories"] == 50.0
+
+
+async def test_the_recipes_are_told_of_each_changed_food_once_its_change_has_committed(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE)
+    _linked(real_db, "Cola zero", CODE_TWO, id=FOOD_TWO)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10), _offered(CODE_TWO, 10)])
+    told: list[tuple[str, list[str], float | None]] = []
+
+    async def noted(actor: object, household_id: str, food_ids: Any) -> None:
+        told.append(
+            (household_id, list(food_ids), _values(real_db, FOOD_ONE)["calories"])
+        )
+
+    monkeypatch.setattr(recipe_follow, "after_food_write", noted)
+    # only the first product changes
+    await _delta([_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS), _offered(CODE_TWO, 25)])
+    assert told == [(HOUSEHOLD_ID, [FOOD_ONE], 50.0)]
+
+
+async def test_a_followed_food_moves_the_recipe_meals_planned_from_today(
+    real_db: RealDb,
+) -> None:
+    """The real follower, as the system: an omelette of eggs that came from OFF, eaten
+    yesterday and planned for tomorrow, then OFF raises the eggs' calories."""
+    from tests.domains.kitchen.conftest import EGGS, seed_kitchen
+    from tests.domains.recipes.conftest import plan_day
+    from tests.domains.recipes.test_routes import (
+        _eat,  # pyright: ignore[reportPrivateUsage]
+        _kcal,  # pyright: ignore[reportPrivateUsage]
+        _seed,  # pyright: ignore[reportPrivateUsage]
+        omelette,
+    )
+
+    seed_household(real_db)
+    seed_kitchen(real_db)
+    _seed(real_db)
+    recipe = (await omelette(real_db))["id"]
+    await _eat(real_db, OWNER_ID, recipe, plan_day(-1))
+    await _eat(real_db, OWNER_ID, recipe, plan_day(1))
+    assert _kcal(real_db, OWNER_ID) == [170, 170]
+    real_db.execute(
+        "update public.foods set nutrition_source = 'openfoodfacts', "
+        "off_source_id = %s where id = %s",
+        (CODE_ONE, EGGS),
+    )
+    _follow_on(real_db)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    # the app that made the recipe has set the sync up again, without an agent
+    off_sync.configure("us", AGENT)
+    raised = {
+        "energy-kcal_100g": 200,
+        "proteins_100g": 12,
+        "carbohydrates_100g": 1,
+        "fat_100g": 10,
+    }
+    await _delta([_offered(CODE_ONE, 25, raised)])
+    # an egg portion is 100 g: 60 kcal more, from tomorrow's meal and not yesterday's
+    assert _kcal(real_db, OWNER_ID) == [170, 230]
+
+
+def _realistic_product(
+    modified: int, nutriments: Mapping[str, Any] | None = None, **fields: Any
+) -> dict[str, Any]:
+    """A product as OFF sends it: numbers per serving and per 100 g with long
+    decimals, the nutrient levels and every quality field."""
+    return _offered(
+        "3017620422003",
+        modified,
+        {
+            "energy-kcal_100g": 539.2857142857143,
+            "energy-kcal_serving": 80.89285714285714,
+            "proteins_100g": 6.3,
+            "proteins_serving": 0.945,
+            "carbohydrates_100g": 57.5,
+            "carbohydrates_serving": 8.625,
+            "fat_100g": 30.9,
+            "fat_serving": 4.635,
+            "fiber_100g": 3.4285714285714284,
+            "sugars_100g": 56.3,
+            "saturated-fat_100g": 10.6,
+            **(nutriments or {}),
+        },
+        **{
+            "product_name": "Hazelnut spread",
+            "brands": "Brandy, Other",
+            "serving_size": "15 g",
+            "serving_quantity": 15,
+            "serving_quantity_unit": "g",
+            "nutrient_levels": {"fat": "high", "sugars": "high", "salt": "low"},
+            "nutriscore_grade": "e",
+            "nova_group": 4,
+            "ecoscore_grade": "d",
+            "additives_tags": ["en:e322", "en:e322i"],
+            "allergens_tags": ["en:milk", "en:nuts", "en:soybeans"],
+            "traces_tags": ["en:gluten"],
+            "ingredients_analysis_tags": ["en:palm-oil", "en:non-vegan"],
+            "labels_tags": ["en:green-dot"],
+            "categories_tags": ["en:spreads"],
+            **fields,
+        },
+    )
+
+
+async def test_a_pass_over_a_product_that_did_not_change_writes_nothing_to_the_food_made_from_it(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    _ready_copy(real_db, [])
+    told: list[list[str]] = []
+
+    async def noted(actor: object, household_id: str, food_ids: Any) -> None:
+        told.append(list(food_ids))
+
+    monkeypatch.setattr(recipe_follow, "after_food_write", noted)
+    await _delta([_realistic_product(25)])
+    # a person scans it: the barcode path makes the food from the copy
+    async with run(UserActor(OWNER_ID, HOUSEHOLD_ID)) as tx:
+        food = await foods_service.find_or_create_food_by_barcode(
+            foods_service.store_of(tx), HOUSEHOLD_ID, "3017620422003"
+        )
+    assert (food.nutrition_source, food.off_source_id) == (
+        "openfoodfacts",
+        "3017620422003",
+    )
+    made = _row(real_db, food.id)
+    # OFF sends the same product again: only its modified time has moved
+    again = await _delta([_realistic_product(35)], SECOND_DELTA_FILE)
+    assert (again.followed, again.copied, again.skipped) == (0, 0, 0)
+    assert _row(real_db, food.id) == made
+    assert told == []
+    # the pass does look at this food: a change of the product is copied
+    changed = await _delta(
+        [_realistic_product(45, {"energy-kcal_100g": 600}, nutriscore_grade="d")],
+        "openfoodfacts_products_40_50.json.gz",
+    )
+    assert changed.followed == 1
+    assert told == [[food.id]]
+    assert _values(real_db, food.id)["calories"] == 600.0
+
+
+async def test_a_full_import_follows_the_products_it_wrote(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    dump = _gzip([_offered(CODE_ONE, 10, CHANGED_NUTRIMENTS)])
+    with caplog.at_level(logging.INFO, logger="foodable.off_sync"):
+        summary = await off_sync.full_import(
+            "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=dump)
+        )
+    assert _values(real_db, food)["calories"] == 50.0
+    assert (summary.followed, summary.copied, summary.skipped) == (1, 4, 0)
+    (line,) = [m for m in caplog.messages if m.startswith("off-sync: full import")]
+    assert " followed=1 copied=4 skipped=0 rewrite=" in line
+
+
+class _FollowFails:
+    """Makes the follow step's food write fail from its ``after``th call on."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, after: int = 0) -> None:
+        self.calls = 0
+        self.broken = True
+        real_save = foods_service.save_food
+
+        async def save(store: Any, food: Any) -> Any:
+            self.calls += 1
+            if self.broken and self.calls > after:
+                raise RuntimeError("the food write fails")
+            return await real_save(store, food)
+
+        monkeypatch.setattr(foods_service, "save_food", save)
+
+
+async def test_a_failed_follow_rolls_back_with_the_cursor_and_the_next_tick_catches_up(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    now = [fixed]
+    monkeypatch.setattr(clock, "wall", lambda: now[0])
+    seed_household(real_db)
+    _follow_on(real_db)
+    first = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE)
+    second = _linked(real_db, "Cola zero", CODE_TWO, id=FOOD_TWO)
+    held = (_row(real_db, first), _row(real_db, second))
+    _recent_copy(real_db, fixed, [_offered(CODE_ONE, 10), _offered(CODE_TWO, 10)])
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (fixed - timedelta(hours=7),),
+    )
+    changed = [
+        _offered(CODE_ONE, 25, CHANGED_NUTRIMENTS),
+        _offered(CODE_TWO, 25, CHANGED_NUTRIMENTS),
+    ]
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=b"",
+        index=f"{DELTA_FILE}\n".encode(),
+        deltas={DELTA_FILE: _gzip(changed)},
+    )
+    # the second food's write fails after the first one's has been made
+    failing = _FollowFails(monkeypatch, after=1)
+    await off_sync.sync_tick(transport=seen)
+    assert failing.calls == 2
+    # the follow and the cursor rolled back together; the file's products stay
+    assert (_row(real_db, first), _row(real_db, second)) == held
+    assert _field(real_db, "delta_cursor") == 20
+    assert _stored(real_db, CODE_ONE)[1] == 25
+    assert "RuntimeError: the food write fails" in _field(real_db, "last_error")
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+    # it waits like any failed run: nothing more is asked of OFF
+    now[0] = fixed + timedelta(hours=1)
+    seen.paths.clear()
+    await off_sync.sync_tick(transport=seen)
+    assert seen.paths == []
+    # six hours on the file is read again, its products write nothing, and the
+    # follow compares the rows as they are
+    failing.broken = False
+    now[0] = fixed + timedelta(hours=6)
+    await off_sync.sync_tick(transport=seen)
+    assert seen.paths == ["/data/delta/index.txt", f"/data/delta/{DELTA_FILE}"]
+    assert _values(real_db, first)["calories"] == 50.0
+    assert _values(real_db, second)["calories"] == 50.0
+    assert _field(real_db, "delta_cursor") == 30
+    assert _field(real_db, "last_error") is None
+
+
+async def test_a_failed_follow_after_a_full_import_keeps_the_state_and_the_dump_waits(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixed = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    now = [fixed]
+    monkeypatch.setattr(clock, "wall", lambda: now[0])
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    held = _row(real_db, food)
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=_gzip([_offered(CODE_ONE, 10, CHANGED_NUTRIMENTS)]),
+    )
+    failing = _FollowFails(monkeypatch)
+    await off_sync.sync_tick(transport=seen)
+    # the products are written, but the copy is not ready: its state rolled back
+    assert _stored(real_db, CODE_ONE)[1] == 10
+    assert _field(real_db, "ready") is False
+    assert real_db.scalar("select last_full_at from public.off_sync_state") is None
+    assert _row(real_db, food) == held
+    assert "RuntimeError" in _field(real_db, "last_error")
+    assert _field(real_db, "retry_at") == fixed + timedelta(hours=6)
+    # the 14 GB dump is not asked for again before the recorded wait is over
+    seen.paths.clear()
+    now[0] = fixed + timedelta(hours=5, minutes=59)
+    await off_sync.sync_tick(transport=seen)
+    assert seen.paths == []
+    failing.broken = False
+    now[0] = fixed + timedelta(hours=6)
+    await off_sync.sync_tick(transport=seen)
+    assert any(path.endswith(".jsonl.gz") for path in seen.paths)
+    assert _field(real_db, "ready") is True
+    assert _values(real_db, food)["calories"] == 50.0
+
+
+# ---- the copy never goes back: a rewrite keeps a row that is newer than the dump's ----
+
+# What a food holds after it followed a delta file that took the product to 30.
+NEWER_NUMBERS: dict[str, Any] = {
+    "calories": 50.0,
+    "protein_g": 1.5,
+    "carbs_g": 2.0,
+    "fat_g": 4.0,
+    "fiber_g": 0.5,
+}
+# The dump is older than that file: the same product at 10, with the old numbers.
+OLDER_DUMP = _gzip([_offered(CODE_ONE, 10)])
+FIRST_FILE = "openfoodfacts_products_10_20.json.gz"
+THIRD_FILE = "openfoodfacts_products_40_50.json.gz"
+CODE_THREE = "3333333333333"
+
+
+def _ahead_of_the_dump(
+    real: RealDb, *, rewrite_owed: bool, held: dict[str, Any] | None = None
+) -> str:
+    """A food that follows OFF, beside a copy a delta file took to 30 (cursor at 30),
+    which the older dump served by these tests holds at 10."""
+    seed_household(real)
+    _follow_on(real)
+    food = _linked(real, "Cola", CODE_ONE, id=FOOD_ONE, quality=False, **(held or {}))
+    _ready_copy(real, [_offered(CODE_ONE, 30, CHANGED_NUTRIMENTS)])
+    real.execute("update public.off_sync_state set delta_cursor = 30")
+    if rewrite_owed:
+        _set_kept_version(real, 0)
+    return food
+
+
+async def test_a_forced_rewrite_leaves_the_row_a_delta_file_took_past_the_dump_and_the_food_made_from_it(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    food = _ahead_of_the_dump(real_db, rewrite_owed=True, held=NEWER_NUMBERS)
+    held = _row(real_db, food)
+    saved = _saves_of(monkeypatch)
+    summary = await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=OLDER_DUMP)
+    )
+    assert summary.rewrote
+    assert _field(real_db, "kept_version") == off_sync.KEPT_VERSION
+    # the dump holds the product as it was at 10: the copy stays at the file's version
+    product, modified, _ = _stored(real_db, CODE_ONE)
+    assert (modified, product["nutriments"]["energy-kcal_100g"]) == (30, 50)
+    # and the food, compared with that row, has nothing to take
+    assert (summary.followed, summary.copied, summary.skipped) == (0, 0, 0)
+    assert saved == []
+    assert _row(real_db, food) == held
+
+
+async def test_a_forced_rewrite_follows_a_food_from_the_row_it_kept_not_the_older_one_in_the_dump(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # the food still holds the numbers of the version at 10, which the dump also has
+    food = _ahead_of_the_dump(real_db, rewrite_owed=True)
+    saved = _saves_of(monkeypatch)
+    summary = await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=OLDER_DUMP)
+    )
+    assert summary.rewrote
+    assert _stored(real_db, CODE_ONE)[1] == 30
+    assert (summary.followed, summary.copied, summary.skipped) == (1, 4, 0)
+    assert saved == [food]
+    assert _values(real_db, food)["calories"] == 50.0
+
+
+async def test_a_forced_rewrite_leaves_a_food_and_the_recipe_meal_planned_from_it_at_the_numbers_a_delta_file_brought(
+    real_db: RealDb,
+) -> None:
+    """The real follower, as the system, through the tick that runs the rewrite: an
+    omelette of eggs that came from OFF, eaten yesterday and planned for tomorrow,
+    after a delta file raised the eggs' calories. The dump is older than that file."""
+    from tests.domains.kitchen.conftest import EGGS, seed_kitchen
+    from tests.domains.recipes.conftest import plan_day
+    from tests.domains.recipes.test_routes import (
+        _eat,  # pyright: ignore[reportPrivateUsage]
+        _kcal,  # pyright: ignore[reportPrivateUsage]
+        _seed,  # pyright: ignore[reportPrivateUsage]
+        omelette,
+    )
+
+    seed_household(real_db)
+    seed_kitchen(real_db)
+    _seed(real_db)
+    recipe = (await omelette(real_db))["id"]
+    await _eat(real_db, OWNER_ID, recipe, plan_day(-1))
+    await _eat(real_db, OWNER_ID, recipe, plan_day(1))
+    real_db.execute(
+        "update public.foods set nutrition_source = 'openfoodfacts', "
+        "off_source_id = %s where id = %s",
+        (CODE_ONE, EGGS),
+    )
+    _follow_on(real_db)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    # the app that made the recipe has set the sync up again, without an agent
+    off_sync.configure("us", AGENT)
+    raised = {
+        "energy-kcal_100g": 200,
+        "proteins_100g": 12,
+        "carbohydrates_100g": 1,
+        "fat_100g": 10,
+    }
+    await _delta([_offered(CODE_ONE, 25, raised)])
+    # an egg portion is 100 g: 60 kcal more, from tomorrow's meal and not yesterday's
+    assert _values(real_db, EGGS)["calories"] == 200.0
+    assert _kcal(real_db, OWNER_ID) == [170, 230]
+    # the rewrite is owed, and the dump holds the product as it was at 10, with
+    # other numbers than the file's and than the eggs'
+    _set_kept_version(real_db, 0)
+    older = {
+        "energy-kcal_100g": 120,
+        "proteins_100g": 9,
+        "carbohydrates_100g": 3,
+        "fat_100g": 7,
+    }
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=_gzip([_offered(CODE_ONE, 10, older)]),
+        index=f"{FIRST_FILE}\n".encode(),
+        deltas={FIRST_FILE: _gzip([_offered(CODE_ONE, 18, raised)])},
+    )
+    await off_sync.sync_tick(transport=seen)
+    # the rewrite ran, and the copy stays at the file's version
+    assert any(path.endswith(".jsonl.gz") for path in seen.paths)
+    assert _field(real_db, "kept_version") == off_sync.KEPT_VERSION
+    product, modified, _ = _stored(real_db, CODE_ONE)
+    assert (modified, product["nutriments"]["energy-kcal_100g"]) == (25, 200)
+    # so the eggs and the meal planned from them still hold the file's numbers
+    assert (_values(real_db, EGGS)["calories"], _kcal(real_db, OWNER_ID)) == (
+        200.0,
+        [170, 230],
+    )
+    # the next delta check reads a file older than the copy's row: nothing is written
+    seen.paths.clear()
+    await off_sync.sync_tick(transport=seen)
+    assert seen.paths == ["/data/delta/index.txt", f"/data/delta/{FIRST_FILE}"]
+    assert _stored(real_db, CODE_ONE)[1] == 25
+    assert (_values(real_db, EGGS)["calories"], _kcal(real_db, OWNER_ID)) == (
+        200.0,
+        [170, 230],
+    )
+
+
+async def test_a_weekly_import_follows_a_copy_that_a_delta_file_took_past_the_dump(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    food = _ahead_of_the_dump(real_db, rewrite_owed=False)
+    saved = _saves_of(monkeypatch)
+    summary = await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=OLDER_DUMP)
+    )
+    # a weekly import writes only what is newer, so the copy is not behind
+    assert not summary.rewrote
+    assert _stored(real_db, CODE_ONE)[1] == 30
+    assert (summary.followed, summary.copied, summary.skipped) == (1, 4, 0)
+    assert saved == [food]
+    assert _values(real_db, food)["calories"] == 50.0
+
+
+async def test_a_rewrite_that_stops_half_way_leaves_the_newer_rows_and_the_deltas_that_run_while_it_waits_follow(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [datetime(2026, 6, 1, 12, tzinfo=UTC)]
+    monkeypatch.setattr(clock, "wall", lambda: now[0])
+    # Each row commits on its own, so a dump that stops at its end leaves its rows.
+    monkeypatch.setattr(off_sync, "UPSERT_BATCH", 1)
+    food = _ahead_of_the_dump(real_db, rewrite_owed=True, held=NEWER_NUMBERS)
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s",
+        (now[0] - timedelta(hours=7),),
+    )
+    saved = _saves_of(monkeypatch)
+    # the dump's version of the product: other categories, and one known ingredient
+    dump = _gzip(
+        [
+            _offered(
+                CODE_ONE,
+                10,
+                categories_tags=["en:old"],
+                ingredients_tags=["en:oat"],
+            )
+        ]
+    )
+    # the file after the cursor takes the product on, with other categories and a
+    # concept of its own
+    newest = {**CHANGED_NUTRIMENTS, "energy-kcal_100g": 60}
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=_ends_short(dump),
+        index=f"{SECOND_DELTA_FILE}\n".encode(),
+        deltas={
+            SECOND_DELTA_FILE: _gzip(
+                [
+                    _offered(
+                        CODE_ONE,
+                        35,
+                        newest,
+                        categories_tags=["en:new"],
+                        ingredients_tags=["en:water"],
+                    )
+                ]
+            )
+        },
+    )
+    await off_sync.sync_tick(transport=seen)
+    # the rewrite stopped and is still owed; the copy took the file after it
+    assert _field(real_db, "kept_version") == 0
+    assert "short" in _field(real_db, "last_error")
+    assert _field(real_db, "delta_cursor") == 40
+    product, modified, concept = _stored(real_db, CODE_ONE)
+    assert (modified, concept) == (35, "en:water")
+    # and the food follows that file, though the rewrite is owed
+    assert saved == [food]
+    assert _values(real_db, food)["calories"] == 60.0
+    # six hours on the rewrite runs again, to its end, over the row it left
+    now[0] += timedelta(hours=6)
+    seen.dump = dump
+    await off_sync.sync_tick(transport=seen)
+    assert _field(real_db, "kept_version") == off_sync.KEPT_VERSION
+    product, modified, concept = _stored(real_db, CODE_ONE)
+    assert (modified, concept, product["categories_tags"]) == (
+        35,
+        "en:water",
+        ["en:new"],
+    )
+    assert product["nutriments"]["energy-kcal_100g"] == 60
+    assert saved == [food]
+    assert _values(real_db, food)["calories"] == 60.0
+
+
+@pytest.mark.parametrize(
+    "shape",
+    ["a newer product of another code in the dump", "a dump older than every file"],
+)
+async def test_a_product_the_dump_holds_older_than_the_file_that_changed_it_keeps_the_files_numbers(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, shape: str
+) -> None:
+    """A dump that is not one snapshot (a long export of a live database), or one
+    older than every file the index lists, puts its cursor where the file that
+    changed the product is never read again. The copy must not need that file."""
+    food = _ahead_of_the_dump(real_db, rewrite_owed=True, held=NEWER_NUMBERS)
+    saved = _saves_of(monkeypatch)
+    if shape.startswith("a newer product"):
+        # the product at 10 beside another at 35: the cursor ends past the file 20_30
+        dump = _gzip([_offered(CODE_ONE, 10), _offered(CODE_TWO, 35)])
+        later = "openfoodfacts_products_35_45.json.gz"
+        index = f"{DELTA_FILE}\n{later}\n"
+        deltas = {
+            DELTA_FILE: _gzip([_offered(CODE_ONE, 30, CHANGED_NUTRIMENTS)]),
+            later: _gzip([_offered(CODE_TWO, 40)]),
+        }
+    else:
+        # the oldest file the index lists starts after the dump's newest product
+        dump = OLDER_DUMP
+        later = THIRD_FILE
+        index = f"{later}\n"
+        deltas = {later: _gzip([_offered(CODE_TWO, 45)])}
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=dump,
+        index=index.encode(),
+        deltas=deltas,
+    )
+    await off_sync.full_import("us", transport=seen)
+    assert _stored(real_db, CODE_ONE)[1] == 30
+    assert _values(real_db, food)["calories"] == 50.0
+    # the first delta check reads only the later file, which does not bring it back
+    summary = await off_sync.apply_deltas("us", transport=seen)
+    assert summary.files == 1
+    product, modified, _ = _stored(real_db, CODE_ONE)
+    assert (modified, product["nutriments"]["energy-kcal_100g"]) == (30, 50)
+    assert _values(real_db, food)["calories"] == 50.0
+    assert saved == []
+
+
+async def test_a_rewrite_brings_back_no_field_that_off_dropped_from_a_newer_row(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OFF sends numbers in ``nutriments`` or in ``nutrition``, and ``nutrition`` is
+    read first. The newer row has only ``nutriments``; the older dump has both."""
+    food = _ahead_of_the_dump(real_db, rewrite_owed=True, held=NEWER_NUMBERS)
+    held = _row(real_db, food)
+    saved = _saves_of(monkeypatch)
+    old = {
+        "energy-kcal": {"value": 42, "unit": "kcal"},
+        "proteins": {"value": 1, "unit": "g"},
+        "carbohydrates": {"value": 2, "unit": "g"},
+        "fat": {"value": 3, "unit": "g"},
+    }
+    dump = _gzip(
+        [
+            _offered(
+                CODE_ONE,
+                10,
+                nutrition={"aggregated_set": {"per": "100g", "nutrients": old}},
+                categories_tags=["en:cereals"],
+            )
+        ]
+    )
+    summary = await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=dump)
+    )
+    assert summary.rewrote
+    product, modified, _ = _stored(real_db, CODE_ONE)
+    assert modified == 30
+    assert "nutrition" not in product
+    assert product["categories_tags"] == ["en:cereals"]
+    assert saved == []
+    assert _row(real_db, food) == held
+
+
+async def test_a_rewrite_takes_from_the_dump_only_what_a_newer_row_lacks_and_keeps_the_rest(
+    real_db: RealDb,
+) -> None:
+    # a row the older release wrote: newer than the dump, with no categories or concept
+    seed_off_products(
+        real_db,
+        [
+            _offered(
+                CODE_ONE, 30, CHANGED_NUTRIMENTS, product_name="Stored", nova_group=4
+            ),
+            # a row this release wrote: it has both
+            _offered(
+                CODE_TWO,
+                30,
+                CHANGED_NUTRIMENTS,
+                product_name="Stored two",
+                categories_tags=["en:own"],
+            ),
+            # a row older than the dump's: the dump replaces it whole
+            _offered(CODE_THREE, 5, product_name="Old three"),
+        ],
+    )
+    real_db.execute(
+        "update public.off_products set concept = 'en:oat' where code = %s", (CODE_TWO,)
+    )
+    _set_kept_version(real_db, 0)
+    before = {code: _stored(real_db, code) for code in (CODE_ONE, CODE_TWO)}
+    dump = _gzip(
+        [
+            _offered(
+                CODE_ONE,
+                10,
+                product_name="Dump",
+                nova_group=2,
+                categories_tags=["en:cereals"],
+                ingredients_tags=OAT_FLAKES,
+            ),
+            _offered(
+                CODE_TWO,
+                10,
+                product_name="Dump two",
+                categories_tags=["en:dump"],
+                ingredients_tags=OAT_FLAKES,
+            ),
+            _offered(
+                CODE_THREE,
+                10,
+                product_name="Dump three",
+                categories_tags=["en:cereals"],
+                ingredients_tags=OAT_FLAKES,
+            ),
+        ]
+    )
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=dump)
+    await off_sync.full_import("us", transport=seen)
+    # the older release's row: its categories and concept from the dump, the rest its own
+    product, modified, concept = _stored(real_db, CODE_ONE)
+    assert product == {**before[CODE_ONE][0], "categories_tags": ["en:cereals"]}
+    assert (modified, concept) == (30, "en:oat-flakes")
+    # this release's row has them: nothing from the dump
+    assert _stored(real_db, CODE_TWO) == (before[CODE_TWO][0], 30, "en:oat")
+    # the older row is replaced whole
+    product, modified, concept = _stored(real_db, CODE_THREE)
+    assert (product["product_name"], modified, concept) == (
+        "Dump three",
+        10,
+        "en:oat-flakes",
+    )
+    assert product["categories_tags"] == ["en:cereals"]
+    # a rewrite that runs again over its own rows changes none of them
+    after = {code: _stored(real_db, code) for code in (CODE_ONE, CODE_TWO, CODE_THREE)}
+    _set_kept_version(real_db, 0)
+    await off_sync.full_import("us", transport=seen)
+    assert {
+        code: _stored(real_db, code) for code in (CODE_ONE, CODE_TWO, CODE_THREE)
+    } == after
+
+
+async def test_a_rewrite_replaces_a_row_at_the_same_version_whole(
+    real_db: RealDb,
+) -> None:
+    """The version of what the copy keeps changed, not the product: a row at the dump's
+    own version takes everything from the dump, a field and a concept it no longer has
+    included."""
+    seed_off_products(
+        real_db,
+        [
+            _offered(
+                CODE_ONE,
+                10,
+                product_name="Old shape",
+                nova_group=1,
+                labels_tags=["en:old"],
+            )
+        ],
+    )
+    real_db.execute(
+        "update public.off_products set concept = 'en:water' where code = %s",
+        (CODE_ONE,),
+    )
+    _set_kept_version(real_db, 0)
+    dump = _gzip(
+        [
+            _offered(
+                CODE_ONE,
+                10,
+                product_name="New shape",
+                ingredients_tags=["en:oat", "en:water"],
+            )
+        ]
+    )
+    await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=dump)
+    )
+    product, modified, concept = _stored(real_db, CODE_ONE)
+    assert (product["product_name"], modified, concept) == ("New shape", 10, None)
+    assert "nova_group" not in product
+    assert "labels_tags" not in product
+
+
+@pytest.mark.parametrize(
+    "stored", ["null", "[1, 2]", "7", '"text"'], ids=["null", "list", "number", "text"]
+)
+async def test_a_newer_row_whose_document_is_no_object_is_replaced_by_the_dumps(
+    real_db: RealDb, stored: str
+) -> None:
+    real_db.execute(
+        "insert into public.off_products (code, product, last_modified_t) "
+        "values (%s, %s::jsonb, 30)",
+        (CODE_ONE, stored),
+    )
+    _set_kept_version(real_db, 0)
+    await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=OLDER_DUMP)
+    )
+    product, modified, _ = _stored(real_db, CODE_ONE)
+    assert (modified, product["nutriments"]["energy-kcal_100g"]) == (10, 42)
+
+
+@pytest.mark.parametrize(
+    "newer_first", [False, True], ids=["older first", "newer first"]
+)
+async def test_a_code_twice_in_a_dump_leaves_the_newer_version_in_either_order(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, newer_first: bool
+) -> None:
+    # each row commits on its own, so the two versions meet in the table
+    monkeypatch.setattr(off_sync, "UPSERT_BATCH", 1)
+    _set_kept_version(real_db, 0)
+    versions = [
+        _offered(CODE_ONE, 20, CHANGED_NUTRIMENTS, product_name="Newer"),
+        _offered(CODE_ONE, 10, product_name="Older"),
+    ]
+    dump = _gzip(versions if newer_first else versions[::-1])
+    await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=dump)
+    )
+    product, modified, _ = _stored(real_db, CODE_ONE)
+    assert (product["product_name"], modified) == ("Newer", 20)
+    assert product["nutriments"]["energy-kcal_100g"] == 50
+
+
+@pytest.mark.parametrize("later_file", [False, True], ids=["last", "middle"])
+async def test_a_file_that_fails_keeps_the_ones_before_it_with_their_follow_and_cursor(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, later_file: bool
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    saved = _saves_of(monkeypatch)
+    names = [DELTA_FILE, SECOND_DELTA_FILE] + ([THIRD_FILE] if later_file else [])
+    deltas = {DELTA_FILE: _gzip([_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS)])}
+    if later_file:
+        deltas[THIRD_FILE] = _gzip([_offered(CODE_TWO, 45)])
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=b"",
+        index="".join(f"{name}\n" for name in names).encode(),
+        deltas=deltas,
+    )
+    # the second file is not there: the check ends at it
+    with pytest.raises(SyncError, match="HTTP 404"):
+        await off_sync.apply_deltas("us", transport=seen)
+    # the first file is kept with its cursor, and the food followed it
+    assert _field(real_db, "delta_cursor") == 30
+    assert _stored(real_db, CODE_ONE)[1] == 25
+    assert saved == [food]
+    assert _values(real_db, food)["calories"] == 50.0
+    deltas[SECOND_DELTA_FILE] = _gzip([_offered(CODE_TWO, 35)])
+    summary = await off_sync.apply_deltas("us", transport=seen)
+    # the next check starts at the failed file, and nothing in it changes the food
+    assert summary.files == len(names) - 1
+    assert _field(real_db, "delta_cursor") == (50 if later_file else 40)
+    assert summary.followed == 0
+    assert saved == [food]
+    assert _values(real_db, food)["calories"] == 50.0
+
+
+async def _locked_out(real: RealDb) -> bool:
+    """Whether some session of this database waits for a row lock."""
+    for _ in range(100):
+        waiting = real.scalar(
+            "select count(*) from pg_stat_activity "
+            "where datname = current_database() and wait_event_type = 'Lock'"
+        )
+        if waiting:
+            return True
+        await asyncio.sleep(0.05)
+    return False
+
+
+async def test_a_persons_edit_that_holds_the_food_wins_and_the_follow_waits_without_a_deadlock(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    editing = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def person() -> None:
+        # the edit has taken the food's lock and written, and has not committed
+        async with run(SystemActor()) as tx:
+            await foods_service.update_food(
+                foods_service.store_of(tx),
+                HOUSEHOLD_ID,
+                food,
+                FoodPatch(calories=999),
+            )
+            editing.set()
+            await finish.wait()
+
+    edit = asyncio.create_task(person())
+    async with asyncio.timeout(15):
+        await editing.wait()
+    follow = asyncio.create_task(_delta([_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS)]))
+    try:
+        assert await _locked_out(real_db)
+    finally:
+        finish.set()
+    async with asyncio.timeout(30):
+        await edit
+        await follow
+    stored = _values(real_db, food)
+    assert (stored["calories"], stored["nutrition_source"]) == (999.0, "manual")
+    # the product the edit left alone was not taken over either
+    assert stored["protein_g"] == 1.0
+    assert _field(real_db, "delta_cursor") == 30
+
+
+async def test_a_persons_edit_that_arrives_while_the_follow_holds_the_food_still_wins(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    holding = asyncio.Event()
+    release = asyncio.Event()
+    real_save = foods_service.save_food
+
+    async def slow_save(store: Any, row: Any) -> Any:
+        # the follow has the food's lock; the edit starts now and has to wait
+        holding.set()
+        await release.wait()
+        return await real_save(store, row)
+
+    monkeypatch.setattr(foods_service, "save_food", slow_save)
+    follow = asyncio.create_task(_delta([_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS)]))
+    try:
+        async with asyncio.timeout(15):
+            await holding.wait()
+    except TimeoutError:
+        release.set()
+        follow.cancel()
+        raise
+
+    async def person() -> None:
+        async with run(SystemActor()) as tx:
+            await foods_service.update_food(
+                foods_service.store_of(tx),
+                HOUSEHOLD_ID,
+                food,
+                FoodPatch(calories=999),
+            )
+
+    edit = asyncio.create_task(person())
+    try:
+        assert await _locked_out(real_db)
+    finally:
+        release.set()
+    async with asyncio.timeout(30):
+        await follow
+        await edit
+    stored = _values(real_db, food)
+    # OFF's numbers landed first and the person's edit went on top of them
+    assert (stored["calories"], stored["nutrition_source"]) == (999.0, "manual")
+    assert stored["protein_g"] == 1.5
+
+
+async def test_an_undo_of_a_merge_and_the_follow_step_do_not_deadlock(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The merge records the kept food (``a9``), the dropped one (``a5``) and its
+    product (``a1``); the follow step takes foods by ascending id. An undo that
+    locked them in the recorded order would hold ``a9`` and wait for ``a1`` while the
+    step holds ``a1`` and waits for ``a9``: Postgres ends one, and a step it ends
+    leaves the sync waiting six hours."""
+    from foodable_api.core.guard import UndoResult, undo_agent_action
+    from tests.domains.foods.conftest import call_tool, text
+
+    low, mid, high = (
+        f"00000000-0000-4000-8000-0000000000{n}" for n in ("a1", "a5", "a9")
+    )
+    seed_household(real_db)
+    _follow_on(real_db)
+    real_db.execute("update public.household_members set agents_can_delete = true")
+    _linked(real_db, "Cola", CODE_ONE, id=high, quality=False)
+    _linked(
+        real_db,
+        "Cola typed",
+        CODE_ONE,
+        id=mid,
+        quality=False,
+        source="manual",
+        off_source_id=None,
+    )
+    _linked(real_db, "Cola can", CODE_TWO, id=low, quality=False, generic_food_id=mid)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10), _offered(CODE_TWO, 10)])
+    merged = await call_tool(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        "merge_foods",
+        {"keep_id": high, "drop_id": mid},
+    )
+    assert merged.get("isError") is not True, text(merged)
+    action = str(
+        real_db.scalar(
+            "select id::text from public.agent_actions where tool = 'merge_foods'"
+        )
+    )
+    recorded = real_db.scalar(
+        "select snapshot from public.agent_actions where id = %s", (action,)
+    )
+    assert [c["row"]["id"] for c in recorded["changes"] if c["table"] == "foods"] == [
+        high,
+        mid,
+        low,
+    ]
+    saved_first = asyncio.Event()
+    real_save = foods_service.save_food
+    saves = 0
+
+    async def save(store: Any, row: Any) -> Any:
+        nonlocal saves
+        written = await real_save(store, row)
+        saves += 1
+        if saves == 1:
+            # the step holds ``a1`` and goes on to ``a9`` once the undo is waiting
+            saved_first.set()
+            assert await _locked_out(real_db)
+        return written
+
+    monkeypatch.setattr(foods_service, "save_food", save)
+    follow = asyncio.create_task(
+        _delta(
+            [
+                _offered(CODE_ONE, 25, CHANGED_NUTRIMENTS),
+                _offered(CODE_TWO, 25, CHANGED_NUTRIMENTS),
+            ]
+        )
+    )
+    async with asyncio.timeout(15):
+        await saved_first.wait()
+    undo = asyncio.create_task(undo_agent_action(HOUSEHOLD_ID, OWNER_ID, action))
+    async with asyncio.timeout(60):
+        done = await asyncio.gather(follow, undo, return_exceptions=True)
+    assert not [r for r in done if isinstance(r, BaseException)], done
+    summary, undone = done
+    assert isinstance(summary, off_sync.DeltaSummary)
+    assert summary.followed == 2
+    assert isinstance(undone, UndoResult)
+    assert undone.status == "undone"
+    assert _field(real_db, "delta_cursor") == 30
+    assert _field(real_db, "last_error") is None
+
+
+async def test_off_follow_on_where_the_sync_does_not_run_changes_no_household_row(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE)
+    held = _row(real_db, food)
+    _ready_copy(
+        real_db, [_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS, **CHANGED_QUALITY)]
+    )
+    async with _serving(real_db, FOODABLE_FLAGS="off-follow:all", APP_ENV="test") as (
+        app,
+        _,
+    ):
+        names = [task.get_name() for task in app.state.scheduler._tasks]  # pyright: ignore[reportPrivateUsage]
+        assert "job:off-sync" not in names
+        assert await is_enabled("off-follow", HOUSEHOLD_ID) is True
+    assert _row(real_db, food) == held
+
+
+# ---- a pair merge and the follow step -------------------------------------------
+
+NUMBERS = ("calories", "protein_g", "carbs_g", "fat_g")
+# What the dropped food holds in the merges below: not what OFF says of either product.
+DROPPED_NUMBERS: dict[str, Any] = {
+    "calories": 77.0,
+    "protein_g": 7.0,
+    "carbs_g": 8.0,
+    "fat_g": 9.0,
+}
+
+
+@contextlib.asynccontextmanager
+async def _serving(
+    real: RealDb, **env: str
+) -> AsyncGenerator[tuple[FastAPI, httpx.AsyncClient]]:
+    """The api on ``real``. Building it sets the flag overlay and the sync's region
+    and User-Agent for the whole process; once it has stopped they are as they were,
+    so the test can go on using the sync."""
+    before = _process_state()
+    app = auth_app(real, **env)
+    try:
+        async with served(app, real) as client:
+            yield app, client
+    finally:
+        off_sync.configure(*before)
+        configure_overlay({})
+
+
+async def _pair_merge(
+    real: RealDb, keep: str, drop: str, picks: Mapping[str, str]
+) -> httpx.Response:
+    """A member's merge of two foods on the compare page: ``keep`` takes the values
+    picked from ``drop`` (a pick names the food it takes the value from)."""
+    token = await create_session(MEMBER_ID, None, None)
+    async with _serving(real) as (_, client):
+        client.cookies.set("nm_session", token)
+        return await client.post(
+            "/api/v1/foods/pair-merges",
+            json={"keep_id": keep, "drop_id": drop, "picks": dict(picks)},
+        )
+
+
+def _held(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    """The four numbers, the fibre, the source and the basis the food holds."""
+    stored = _values(real, food_id)
+    basis = real.scalar(
+        "select nutrition_basis from public.foods where id = %s", (food_id,)
+    )
+    return (
+        stored["calories"],
+        stored["protein_g"],
+        stored["carbs_g"],
+        stored["fat_g"],
+        stored["fiber_g"],
+        stored["nutrition_source"],
+        basis,
+    )
+
+
+async def _merge_then_follow(
+    real: RealDb,
+    keep: Mapping[str, Any],
+    drop: Mapping[str, Any],
+    from_drop: tuple[str, ...],
+    from_keep: tuple[str, ...] = (),
+) -> tuple[tuple[Any, ...], tuple[Any, ...], int]:
+    """Two foods from OFF (``keep`` and ``drop`` say how each differs from the usual
+    one), merged through the route with each number picked from the food named, then
+    OFF changes the kept food's product and a delta follows it. Returns what the kept
+    food held after the merge, after the delta, and how many foods the delta followed."""
+    seed_household(real)
+    _follow_on(real)
+    kept = _linked(real, "Cola", CODE_ONE, id=FOOD_ONE, quality=False, **keep)
+    dropped = _linked(
+        real,
+        "Cola classic",
+        CODE_TWO,
+        id=FOOD_TWO,
+        quality=False,
+        **{**DROPPED_NUMBERS, **drop},
+    )
+    _ready_copy(
+        real,
+        [
+            _offered(CODE_ONE, 10),
+            _offered(
+                CODE_TWO,
+                10,
+                {
+                    "energy-kcal_100g": 77,
+                    "proteins_100g": 7,
+                    "carbohydrates_100g": 8,
+                    "fat_100g": 9,
+                },
+            ),
+        ],
+    )
+    picks = {key: dropped for key in from_drop} | {key: kept for key in from_keep}
+    merged = await _pair_merge(real, kept, dropped, picks)
+    assert merged.status_code == 200, merged.text
+    assert real.scalar(
+        "select archived_at is not null from public.foods where id = %s", (dropped,)
+    )
+    after_merge = _held(real, kept)
+    summary = await _delta(
+        [
+            _offered(CODE_ONE, 25, CHANGED_NUTRIMENTS),
+            _offered(CODE_TWO, 25, CHANGED_NUTRIMENTS),
+        ]
+    )
+    return after_merge, _held(real, kept), summary.followed
+
+
+OFF_NOW = (50.0, 1.5, 2.0, 4.0, 0.5, "openfoodfacts", "100g")
+HELD_THEN = (42.0, 1.0, 2.0, 3.0, None, "openfoodfacts", "100g")
+PICKED_THEN = (77.0, 7.0, 8.0, 9.0, None, "manual", "100g")
+MERGES: dict[str, Any] = {
+    "every number picked from a food of another product": (
+        {},
+        {},
+        NUMBERS,
+        (),
+        PICKED_THEN,
+        PICKED_THEN,
+        0,
+    ),
+    "some of the numbers picked from it": (
+        {},
+        {},
+        ("calories", "protein_g"),
+        ("carbs_g", "fat_g"),
+        (77.0, 7.0, 2.0, 3.0, None, "manual", "100g"),
+        (77.0, 7.0, 2.0, 3.0, None, "manual", "100g"),
+        0,
+    ),
+    "a kept food that was typed in, every number picked from a food of OFF": (
+        {"source": "manual"},
+        {},
+        NUMBERS,
+        (),
+        PICKED_THEN,
+        PICKED_THEN,
+        0,
+    ),
+    "a kept food that was typed in, one more value picked from a food of OFF": (
+        {"source": "manual", **DROPPED_NUMBERS, "caffeine_mg": 10.0},
+        {"caffeine_mg": 20.0},
+        ("caffeine_mg",),
+        (),
+        PICKED_THEN,
+        PICKED_THEN,
+        0,
+    ),
+    "some of the numbers picked from a food of the same product": (
+        {},
+        {"off_source_id": CODE_ONE},
+        ("calories", "protein_g"),
+        ("carbs_g", "fat_g"),
+        (77.0, 7.0, 2.0, 3.0, None, "manual", "100g"),
+        (77.0, 7.0, 2.0, 3.0, None, "manual", "100g"),
+        0,
+    ),
+    "numbers picked from a food whose source is not known": (
+        {},
+        {"source": None},
+        NUMBERS,
+        (),
+        (77.0, 7.0, 8.0, 9.0, None, None, "100g"),
+        (77.0, 7.0, 8.0, 9.0, None, None, "100g"),
+        0,
+    ),
+    "numbers picked from a food that was typed in": (
+        {},
+        {"source": "manual"},
+        NUMBERS,
+        (),
+        PICKED_THEN,
+        PICKED_THEN,
+        0,
+    ),
+    "a kept food with no product of its own": (
+        {"off_source_id": None},
+        {},
+        NUMBERS,
+        (),
+        PICKED_THEN,
+        PICKED_THEN,
+        0,
+    ),
+    "neither food with a product of its own": (
+        {"off_source_id": None},
+        {"off_source_id": None},
+        NUMBERS,
+        (),
+        PICKED_THEN,
+        PICKED_THEN,
+        0,
+    ),
+    "numbers picked from a food typed in on the same product": (
+        {"caffeine_mg": 10.0},
+        {"source": "manual", "off_source_id": CODE_ONE, "caffeine_mg": 20.0},
+        NUMBERS,
+        ("caffeine_mg",),
+        PICKED_THEN,
+        PICKED_THEN,
+        0,
+    ),
+    "fibre picked alone from a food of another product": (
+        {},
+        {**HELD_NUMBERS, "fiber_g": 3.0},
+        ("fiber_g",),
+        (),
+        (42.0, 1.0, 2.0, 3.0, 3.0, "manual", "100g"),
+        (42.0, 1.0, 2.0, 3.0, 3.0, "manual", "100g"),
+        0,
+    ),
+    "sugar picked alone from a food of another product": (
+        {},
+        {**HELD_NUMBERS, "sugar_g": 3.0},
+        ("sugar_g",),
+        (),
+        (42.0, 1.0, 2.0, 3.0, None, "manual", "100g"),
+        (42.0, 1.0, 2.0, 3.0, None, "manual", "100g"),
+        0,
+    ),
+    "alcohol picked alone from a food of another product": (
+        {},
+        {**HELD_NUMBERS, "alcohol_g": 3.0},
+        ("alcohol_g",),
+        (),
+        (42.0, 1.0, 2.0, 3.0, None, "manual", "100g"),
+        (42.0, 1.0, 2.0, 3.0, None, "manual", "100g"),
+        0,
+    ),
+    "numbers picked from a food that is an estimate": (
+        {},
+        {"source": "estimate"},
+        NUMBERS,
+        (),
+        (77.0, 7.0, 8.0, 9.0, None, "estimate", "100g"),
+        (77.0, 7.0, 8.0, 9.0, None, "estimate", "100g"),
+        0,
+    ),
+    # a value that is no number of OFF's changes nothing the follow step copies
+    "only caffeine picked from a food of another product": (
+        {"caffeine_mg": 10.0},
+        {**HELD_NUMBERS, "caffeine_mg": 20.0},
+        ("caffeine_mg",),
+        (),
+        HELD_THEN,
+        OFF_NOW,
+        1,
+    ),
+    "only caffeine picked from a food of OFF, for a kept food that is an estimate": (
+        {"source": "estimate", "caffeine_mg": 10.0},
+        {**HELD_NUMBERS, "caffeine_mg": 20.0},
+        ("caffeine_mg",),
+        (),
+        (42.0, 1.0, 2.0, 3.0, None, "estimate", "100g"),
+        (42.0, 1.0, 2.0, 3.0, None, "estimate", "100g"),
+        0,
+    ),
+    "only caffeine picked from a food that was typed in": (
+        {"caffeine_mg": 10.0},
+        {**HELD_NUMBERS, "caffeine_mg": 20.0, "source": "manual"},
+        ("caffeine_mg",),
+        (),
+        HELD_THEN,
+        OFF_NOW,
+        1,
+    ),
+    # the amount the numbers are per changes with it: they no longer follow a product
+    # of numbers per 100 g
+    "only caffeine picked from a food per 100 ml": (
+        {"caffeine_mg": 10.0},
+        {**HELD_NUMBERS, "caffeine_mg": 20.0, "nutrition_basis": "100ml"},
+        ("caffeine_mg",),
+        (),
+        (42.0, 1.0, 2.0, 3.0, None, "manual", "100ml"),
+        (42.0, 1.0, 2.0, 3.0, None, "manual", "100ml"),
+        0,
+    ),
+    "numbers per 100 ml carried over with the picks": (
+        {},
+        {"nutrition_basis": "100ml"},
+        NUMBERS,
+        (),
+        (77.0, 7.0, 8.0, 9.0, None, "manual", "100ml"),
+        (77.0, 7.0, 8.0, 9.0, None, "manual", "100ml"),
+        0,
+    ),
+    # nothing is picked when the kept food knows no number: the dropped food's fill
+    # what it did not know, which is no edit, and the kept food follows its own product
+    "numbers filled in for a kept food that had none": (
+        dict.fromkeys(NUMBERS),
+        {},
+        (),
+        (),
+        (77.0, 7.0, 8.0, 9.0, None, "openfoodfacts", "100g"),
+        OFF_NOW,
+        1,
+    ),
+    "no number picked": ({}, {}, (), (), HELD_THEN, OFF_NOW, 1),
+    "every number picked from the kept food": (
+        {},
+        {},
+        (),
+        NUMBERS,
+        HELD_THEN,
+        OFF_NOW,
+        1,
+    ),
+    "numbers picked from a food of the same product": (
+        {},
+        {"off_source_id": CODE_ONE},
+        NUMBERS,
+        (),
+        (77.0, 7.0, 8.0, 9.0, None, "openfoodfacts", "100g"),
+        OFF_NOW,
+        1,
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(MERGES.values()), ids=list(MERGES))
+async def test_a_pair_merge_leaves_picked_numbers_to_the_person_and_the_follow_step_leaves_them_be(
+    real_db: RealDb, case: tuple[Any, ...]
+) -> None:
+    keep, drop, from_drop, from_keep, merged, followed, count = case
+    after_merge, after_follow, followed_count = await _merge_then_follow(
+        real_db, keep, drop, from_drop, from_keep
+    )
+    assert after_merge == merged
+    assert after_follow == followed
+    assert followed_count == count
+
+
+@pytest.mark.parametrize(
+    ("basis", "saturated_fat"),
+    [("100ml", 5.0), ("100g", 1.0)],
+    ids=["the basis changes", "the basis stays"],
+)
+async def test_a_pair_merge_that_changes_the_basis_takes_the_dropped_foods_saturated_fat(
+    real_db: RealDb, basis: str, saturated_fat: float
+) -> None:
+    seed_household(real_db)
+    kept = _linked(
+        real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False, saturated_fat_g=1.0
+    )
+    dropped = _linked(
+        real_db,
+        "Cola classic",
+        CODE_TWO,
+        id=FOOD_TWO,
+        quality=False,
+        nutrition_basis=basis,
+        saturated_fat_g=5.0,
+        **DROPPED_NUMBERS,
+    )
+    merged = await _pair_merge(real_db, kept, dropped, dict.fromkeys(NUMBERS, dropped))
+    assert merged.status_code == 200, merged.text
+    stored = real_db.scalar(
+        "select nutrition_basis from public.foods where id = %s", (kept,)
+    )
+    assert stored == basis
+    assert (
+        float(
+            real_db.scalar(
+                "select saturated_fat_g from public.foods where id = %s", (kept,)
+            )
+        )
+        == saturated_fat
+    )
+
+
+# ---- what the follow step shares a transaction with, and what it leaves alone -------
+
+
+def _refuse_state_moves(real: RealDb) -> None:
+    """From now on the sync's state row refuses a new cursor and a switch to ready,
+    as a failing disk or a lost connection would at that update."""
+    real.execute(
+        "create function public.refuse_state_move() returns trigger "
+        "language plpgsql as $$ begin "
+        "if new.delta_cursor is distinct from old.delta_cursor "
+        "or new.ready is distinct from old.ready "
+        "then raise exception 'the state update fails'; end if; return new; end $$"
+    )
+    real.execute(
+        "create trigger refuse_state_move before update on public.off_sync_state "
+        "for each row execute function public.refuse_state_move()"
+    )
+
+
+def _allow_state_moves(real: RealDb) -> None:
+    real.execute("drop trigger refuse_state_move on public.off_sync_state")
+
+
+def _saves_of(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The ids of the foods whose numbers get written, as the writes are made."""
+    saved: list[str] = []
+    real_save = foods_service.save_food
+
+    async def save(store: Any, food: Any) -> Any:
+        saved.append(food.id)
+        return await real_save(store, food)
+
+    monkeypatch.setattr(foods_service, "save_food", save)
+    return saved
+
+
+async def test_a_cursor_update_that_fails_takes_the_follow_step_back_with_it(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE)
+    held = _row(real_db, food)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    saved = _saves_of(monkeypatch)
+    changed = [_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS, **CHANGED_QUALITY)]
+    _refuse_state_moves(real_db)
+    with pytest.raises(SyncError, match="the state update fails"):
+        await _delta(changed)
+    # the step had written the food when the cursor update failed, and the write went
+    # with it; the file's products stay, and so does the cursor
+    assert saved == [food]
+    assert _row(real_db, food) == held
+    assert _field(real_db, "delta_cursor") == 20
+    assert _stored(real_db, CODE_ONE)[1] == 25
+    _allow_state_moves(real_db)
+    await _delta(changed)
+    assert saved == [food, food]
+    assert _values(real_db, food)["calories"] == 50.0
+    assert _values(real_db, food)["nutriscore_grade"] == "b"
+    assert _field(real_db, "delta_cursor") == 30
+
+
+async def test_a_state_update_that_fails_takes_the_follow_step_of_a_full_import_back_with_it(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    held = _row(real_db, food)
+    saved = _saves_of(monkeypatch)
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=_gzip([_offered(CODE_ONE, 10, CHANGED_NUTRIMENTS)]),
+    )
+    _refuse_state_moves(real_db)
+    with pytest.raises(SyncError, match="the state update fails"):
+        await off_sync.full_import("us", transport=seen)
+    assert saved == [food]
+    assert _row(real_db, food) == held
+    assert _field(real_db, "ready") is False
+    assert _stored(real_db, CODE_ONE)[1] == 10
+    _allow_state_moves(real_db)
+    await off_sync.full_import("us", transport=seen)
+    assert saved == [food, food]
+    assert _values(real_db, food)["calories"] == 50.0
+    assert _field(real_db, "ready") is True
+
+
+async def _follow() -> off_sync.Followed:
+    async with run(SystemActor()) as tx:
+        return await off_sync.follow_off_changes(tx)
+
+
+async def test_an_archived_food_is_not_read_and_counts_nothing(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(
+        real_db,
+        "Cola",
+        CODE_ONE,
+        id=FOOD_ONE,
+        quality=False,
+        archived_at="2026-02-01T00:00:00Z",
+    )
+    held = _row(real_db, food)
+    # the household has a live food too, so its foods are read
+    _linked(real_db, "Cola zero", CODE_TWO, id=FOOD_TWO, quality=False)
+    # OFF sends no protein any more, and nothing else differs: a live food would count
+    # the held protein as skipped
+    kept_numbers = {
+        "energy-kcal_100g": 42,
+        "proteins_100g": None,
+        "carbohydrates_100g": 2,
+        "fat_100g": 3,
+    }
+    _ready_copy(real_db, [_offered(CODE_ONE, 25, kept_numbers), _offered(CODE_TWO, 25)])
+    followed = await _follow()
+    assert (followed.followed, followed.copied, followed.skipped) == (0, 0, 0)
+    assert _row(real_db, food) == held
+
+
+async def test_a_food_archived_while_the_follow_waits_for_it_is_left_alone(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    archiving = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def person() -> None:
+        # the archive has the food's lock and has written, and has not committed
+        async with run(SystemActor()) as tx:
+            await foods_service.update_food(
+                foods_service.store_of(tx),
+                HOUSEHOLD_ID,
+                food,
+                FoodPatch(archived=True),
+            )
+            archiving.set()
+            await finish.wait()
+
+    archive = asyncio.create_task(person())
+    async with asyncio.timeout(15):
+        await archiving.wait()
+    follow = asyncio.create_task(_delta([_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS)]))
+    try:
+        assert await _locked_out(real_db)
+    finally:
+        finish.set()
+    async with asyncio.timeout(30):
+        await archive
+        summary = await follow
+    # the follow read the food while it was live, and found it archived once it held it
+    assert (summary.followed, summary.copied) == (0, 0)
+    assert _values(real_db, food)["calories"] == 42.0
+    assert real_db.scalar(
+        "select archived_at is not null from public.foods where id = %s", (food,)
+    )
+
+
+async def test_a_food_linked_to_another_product_while_the_follow_waits_for_it_is_left_alone(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    other = {
+        "energy-kcal_100g": 77,
+        "proteins_100g": 7,
+        "carbohydrates_100g": 8,
+        "fat_100g": 9,
+    }
+    _ready_copy(real_db, [_offered(CODE_ONE, 10), _offered(CODE_TWO, 10, other)])
+    relinking = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def person() -> None:
+        # the food now names the other product; the change has not committed
+        async with run(SystemActor()) as tx:
+            await tx.execute(
+                "update public.foods set off_source_id = %s where id = %s",
+                (CODE_TWO, food),
+            )
+            relinking.set()
+            await finish.wait()
+
+    relink = asyncio.create_task(person())
+    async with asyncio.timeout(15):
+        await relinking.wait()
+    follow = asyncio.create_task(_delta([_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS)]))
+    try:
+        assert await _locked_out(real_db)
+    finally:
+        finish.set()
+    async with asyncio.timeout(30):
+        await relink
+        summary = await follow
+    # the first product's numbers were read for it; they are not the new product's
+    assert (summary.followed, summary.copied) == (0, 0)
+    assert _values(real_db, food)["calories"] == 42.0
+    # the next pass compares it with the product it names now
+    assert (await _follow()).followed == 1
+    assert _values(real_db, food)["calories"] == 77.0
+
+
+AT_THE_LIMIT: dict[str, tuple[str, dict[str, Any], float]] = {
+    "the calorie limit": ("calories", {"energy-kcal_100g": 20000}, 20000.0),
+    "the macro limit": ("protein_g", {"proteins_100g": 5000}, 5000.0),
+}
+
+
+@pytest.mark.parametrize("held", list(AT_THE_LIMIT.values()), ids=list(AT_THE_LIMIT))
+async def test_a_value_exactly_at_the_limit_is_copied(
+    real_db: RealDb, held: tuple[str, dict[str, Any], float]
+) -> None:
+    key, patch, limit = held
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    nutriments = {
+        "energy-kcal_100g": 50,
+        "proteins_100g": 1.5,
+        "carbohydrates_100g": 2,
+        "fat_100g": 4,
+        **patch,
+    }
+    summary = await _delta([_offered(CODE_ONE, 25, nutriments)])
+    assert _values(real_db, food)[key] == limit
+    assert (summary.followed, summary.copied, summary.skipped) == (1, 3, 0)
+
+
+async def test_a_quality_block_not_newer_than_the_households_stays_and_is_counted_as_skipped(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    # quality stamped after this run's clock, as a replica whose clock runs ahead does
+    food = _linked(
+        real_db,
+        "Cola",
+        CODE_ONE,
+        id=FOOD_ONE,
+        off_quality_fetched_at="2999-01-01T00:00:00Z",
+    )
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    summary = await _delta(
+        [_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS, **CHANGED_QUALITY)]
+    )
+    stored = _values(real_db, food)
+    assert stored["calories"] == 50.0
+    assert (stored["nutriscore_grade"], stored["nova_group"]) == ("c", 3)
+    assert stored["labels_tags"] == ["en:organic"]
+    # four numbers copied; the grade, the group and the labels were refused, and the
+    # additives and allergens OFF no longer sends were kept: five held back
+    assert (summary.followed, summary.copied, summary.skipped) == (1, 4, 5)
+
+
+# What a person's edit does to a food that follows OFF: (what it holds and is after
+# the edit, then after a follow step, and how many foods that step followed).
+EDITS: dict[str, tuple[FoodPatch, tuple[Any, ...]]] = {
+    "the name alone": (
+        FoodPatch(name="My cola"),
+        (10.0, "openfoodfacts", 42.0, "openfoodfacts", 1),
+    ),
+    "a number changed": (
+        FoodPatch(calories=999),
+        (999.0, "manual", 999.0, "manual", 0),
+    ),
+    "a number cleared": (
+        FoodPatch(calories=None),
+        (None, "manual", None, "manual", 0),
+    ),
+}
+
+
+@pytest.mark.parametrize("edit", list(EDITS.values()), ids=list(EDITS))
+async def test_an_edit_of_the_name_alone_leaves_a_food_following_and_an_edit_of_a_number_stops_it(
+    real_db: RealDb, edit: tuple[FoodPatch, tuple[Any, ...]]
+) -> None:
+    patch, (edited, source, followed, follows, count) = edit
+    seed_household(real_db)
+    _follow_on(real_db)
+    food = _linked(real_db, "Cola", CODE_ONE, id=FOOD_ONE, quality=False, calories=10.0)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    async with run(SystemActor()) as tx:
+        await foods_service.update_food(
+            foods_service.store_of(tx), HOUSEHOLD_ID, food, patch
+        )
+    held = _values(real_db, food)
+    assert (held["calories"], held["nutrition_source"]) == (edited, source)
+    assert (await _follow()).followed == count
+    after = _values(real_db, food)
+    assert (after["calories"], after["nutrition_source"]) == (followed, follows)
+
+
+@pytest.mark.parametrize(
+    ("held_fat", "source", "fat_after"),
+    [(None, "manual", 7.0), (7.0, "openfoodfacts", 3.0)],
+    ids=["a missing macro typed", "the four macros it already holds"],
+)
+async def test_a_macro_typed_in_add_a_usual_stops_a_food_from_following(
+    real_db: RealDb, held_fat: float | None, source: str, fat_after: float
+) -> None:
+    seed_household(real_db)
+    _follow_on(real_db)
+    four = {"energy-kcal_100g": 42, "proteins_100g": 1, "carbohydrates_100g": 2}
+    food = _linked(
+        real_db,
+        "Cola",
+        CODE_ONE,
+        id=FOOD_ONE,
+        quality=False,
+        fat_g=held_fat,
+    )
+    _ready_copy(real_db, [_offered(CODE_ONE, 10, four)])
+    typed = foods_service.ByHand(
+        name="Cola",
+        basis="per_100g",
+        serving_amount=None,
+        serving_unit=None,
+        calories=42,
+        protein_g=1,
+        carbs_g=2,
+        fat_g=7,
+        barcode=None,
+        purchase=None,
+        created_by=OWNER_ID,
+    )
+    async with run(UserActor(OWNER_ID, HOUSEHOLD_ID)) as tx:
+        await foods_service.add_usual_by_hand(
+            foods_service.store_of(tx), HOUSEHOLD_ID, typed, None
+        )
+    held = _values(real_db, food)
+    assert (held["fat_g"], held["nutrition_source"]) == (7.0, source)
+    await _delta([_offered(CODE_ONE, 25, {**four, "fat_100g": 3})])
+    after = _values(real_db, food)
+    assert (after["fat_g"], after["nutrition_source"]) == (fat_after, source)

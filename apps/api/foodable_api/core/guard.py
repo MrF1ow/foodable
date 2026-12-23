@@ -2080,9 +2080,15 @@ async def undo_agent_action(
             # member's to say, not the clicker's.
             await _act_as(tx, record.household_id, record.member_id)
             undoer = _Undoer(tx, record, user_id, at)
-            changes = record.snapshot.changes
+            snapshot = record.snapshot
+            changes = snapshot.changes
 
             async def replay() -> None:
+                # The app's lock order (``domains/kitchen/repository.py``): the
+                # recipes are held by now (``_lock_recipes``), then the foods, then
+                # the kitchen rows. Every other row is written below, in the replay's
+                # own order, once these are held.
+                await _lock_foods(tx, record.household_id, snapshot)
                 await _lock_kitchen_rows(tx, record.household_id, changes)
                 for change in order_for_undo(changes):
                     await _replay_change(undoer, change)
@@ -2144,6 +2150,52 @@ def _followed_by_undo(changes: Sequence[Change]) -> tuple[list[str], list[str]]:
         [i for i in dict.fromkeys(foods) if isinstance(i, str) and i],
         [i for i in dict.fromkeys(recipes) if isinstance(i, str) and i],
     )
+
+
+def _foods_to_lock(snapshot: Snapshot) -> list[str]:
+    """The food rows an undo writes or locks, in ascending id: the foods it puts
+    columns back on or removes, the foods named by the rows it puts back (a deleted
+    row's, and an updated row's old ones: the replay locks those once every row is
+    back, to refuse one archived since), and the foods whose stock it corrects
+    (``_compensate_ledger`` files a movement under each)."""
+    wanted: set[object] = {entry.food_id for entry in snapshot.ledger}
+    for change in snapshot.changes:
+        if change.table == "foods" and change.op != "deleted":
+            wanted.add(change.row.get("id"))
+        if change.op == "deleted":
+            wanted.update(change.row.get(column) for column in _FOOD_REFERENCE_COLUMNS)
+        if change.op == "updated" and change.after is not None:
+            wanted.update(
+                column.before
+                for column in changed_columns(change.table, change.row, change.after)
+                if isinstance(column, ValueChange)
+                and column.column in _FOOD_REFERENCE_COLUMNS
+            )
+    return sorted(i for i in wanted if isinstance(i, str) and _UUID.fullmatch(i))
+
+
+async def _lock_foods(tx: Tx, household_id: str, snapshot: Snapshot) -> None:
+    """Every food row the undo writes or locks, ``for update``, up front in ascending
+    id: the order every other write takes foods in (``FoodsStore.lock_foods``). The
+    replay would take them in the order the action recorded them, so an undo holding
+    one food and waiting for a lower one could deadlock with a write that holds the
+    lower one and waits for the first (a sync step copying OFF's changes onto both).
+    ``for update`` is the strength ``_refuse_archived_foods`` asks for, so it is never
+    raised later. A row that is gone is left to the replay, which reads it again under
+    the same rules."""
+    row_id = ""
+    try:
+        for row_id in _foods_to_lock(snapshot):
+            await tx.execute(
+                "select 1 from public.foods where id = %s and household_id = %s "
+                "for update",
+                (row_id, household_id),
+            )
+    except pg_errors.Error as err:
+        raise (
+            _not_allowed(err, "foods", {"id": row_id})
+            or _db_error("lock rows for an undo", err)
+        ) from err
 
 
 # Kitchen's one lock order (``domains/kitchen/repository.py``, above ``lock_places``):
@@ -2266,24 +2318,59 @@ async def _lock_recipe(tx: Tx, household_id: str, recipe_id: str) -> None:
         raise _db_error("lock recipe", err) from err
 
 
+# The tables whose rows name a recipe the undo files them under but does not edit.
+_FILED_UNDER_A_RECIPE = ("recipe_portions", "recipe_variant_overrides", "meal_items")
+
+
+async def _lock_recipes(
+    tx: Tx, household_id: str, edited: Sequence[str], changes: Sequence[Change]
+) -> None:
+    """The edit lock of each recipe the undo edits, and a key-share lock on each one
+    that a portion, version row or meal item it puts back names (what the foreign key
+    takes), in one pass by id, before any food. A recipe's delete holds the recipe and
+    then its foods, and a bulk delete holds its recipes by id, so an undo that took a
+    food first, or the named recipes after the edited ones, could deadlock with
+    either. A recipe that is gone locks nothing: the replay refuses its row."""
+    named = {
+        value.lower()
+        for change in changes
+        if change.op == "deleted"
+        and change.table in _FILED_UNDER_A_RECIPE
+        and isinstance(value := change.row.get("recipe_id"), str)
+        and _UUID.fullmatch(value)
+    }
+    for recipe_id in sorted(named.union(edited)):
+        if recipe_id in edited:
+            await _lock_recipe(tx, household_id, recipe_id)
+            continue
+        try:
+            await tx.execute(
+                "select 1 from public.recipes where id = %s and household_id = %s "
+                "for key share",
+                (recipe_id, household_id),
+            )
+        except pg_errors.Error as err:
+            raise _db_error("lock recipe", err) from err
+
+
 async def _keep_saved_recipes_whole(
     tx: Tx,
     record: AgentActionRecord,
     changes: Sequence[Change],
     write: Callable[[], Awaitable[None]],
 ) -> None:
-    """Runs the undo's writes under the edit lock of every recipe they touch and
-    refuses, as a conflict, one that would add a check problem to a saved recipe or
-    make it a draft again."""
+    """Runs the undo's writes once the recipes are locked (``_lock_recipes``), before
+    any food, and refuses, as a conflict, one that would add a check problem to a
+    saved recipe or make it a draft again."""
     ids = _recipes_touched(changes)
     if not ids:
+        await _lock_recipes(tx, record.household_id, ids, changes)
         await write()
         return
     check = _recipe_check
     if check is None:
         raise RecipeCheckUnavailableError
-    for recipe_id in ids:
-        await _lock_recipe(tx, record.household_id, recipe_id)
+    await _lock_recipes(tx, record.household_id, ids, changes)
     saved: dict[str, set[str]] = {}
     for recipe_id in ids:
         was = await check(tx, record.household_id, recipe_id)
