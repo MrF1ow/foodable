@@ -3255,6 +3255,7 @@ async def test_an_undo_of_a_merge_and_the_follow_step_do_not_deadlock(
     _follow_on(real_db)
     real_db.execute("update public.household_members set agents_can_delete = true")
     _linked(real_db, "Cola", CODE_ONE, id=high, quality=False)
+    # the dropped food has no numbers of its own, so the kept one still follows OFF
     _linked(
         real_db,
         "Cola typed",
@@ -3263,6 +3264,10 @@ async def test_an_undo_of_a_merge_and_the_follow_step_do_not_deadlock(
         quality=False,
         source="manual",
         off_source_id=None,
+        calories=None,
+        protein_g=None,
+        carbs_g=None,
+        fat_g=None,
     )
     _linked(real_db, "Cola can", CODE_TWO, id=low, quality=False, generic_food_id=mid)
     _ready_copy(real_db, [_offered(CODE_ONE, 10), _offered(CODE_TWO, 10)])
@@ -3586,15 +3591,16 @@ MERGES: dict[str, Any] = {
         (77.0, 7.0, 8.0, 9.0, None, "estimate", "100g"),
         0,
     ),
-    # a value that is no number of OFF's changes nothing the follow step copies
+    # OFF supplies no caffeine, but it is one of the eight nutrients a person types:
+    # picking it makes the numbers the person's, and the follow step leaves them be
     "only caffeine picked from a food of another product": (
         {"caffeine_mg": 10.0},
         {**HELD_NUMBERS, "caffeine_mg": 20.0},
         ("caffeine_mg",),
         (),
-        HELD_THEN,
-        OFF_NOW,
-        1,
+        (42.0, 1.0, 2.0, 3.0, None, "manual", "100g"),
+        (42.0, 1.0, 2.0, 3.0, None, "manual", "100g"),
+        0,
     ),
     "only caffeine picked from a food of OFF, for a kept food that is an estimate": (
         {"source": "estimate", "caffeine_mg": 10.0},
@@ -3610,9 +3616,9 @@ MERGES: dict[str, Any] = {
         {**HELD_NUMBERS, "caffeine_mg": 20.0, "source": "manual"},
         ("caffeine_mg",),
         (),
-        HELD_THEN,
-        OFF_NOW,
-        1,
+        (42.0, 1.0, 2.0, 3.0, None, "manual", "100g"),
+        (42.0, 1.0, 2.0, 3.0, None, "manual", "100g"),
+        0,
     ),
     # the amount the numbers are per changes with it: they no longer follow a product
     # of numbers per 100 g

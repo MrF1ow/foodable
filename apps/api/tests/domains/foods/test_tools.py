@@ -14,8 +14,10 @@ from foodable_api.core import food_source, recipe_follow
 from foodable_api.core import product_score as ps
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.auth.site_sessions import create_session
+from foodable_api.core.db import run
 from foodable_api.core.guard import undo_agent_action
 from foodable_api.domains.foods import service
+from foodable_api.domains.foods.repository import FoodsStore
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
@@ -223,6 +225,70 @@ async def test_a_merge_is_recorded_and_its_undo_puts_every_row_back(
         "select to_jsonb(t) - 'updated_at' from public.foods t order by id"
     )
     assert after == before
+
+
+async def _numbers(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select nutrition_source, calories::float, sugar_g::float, nutrition_basis "
+        "from public.foods where id = %s",
+        (food_id,),
+    )[0]
+
+
+async def test_a_food_made_from_a_lookup_keeps_its_source_and_a_later_scan_fills_it(
+    seeded: RealDb,
+) -> None:
+    sent = {
+        "name": "Cola",
+        "barcode": COLA,
+        "calories": 42,
+        "protein_g": 0,
+        "carbs_g": 10.6,
+        "fat_g": 0,
+        "nutrition_source": "openfoodfacts",
+        "new_food": True,
+    }
+    made = await call_tool(OWNER, "upsert_food", sent)
+    food_id = made["structuredContent"]["id"]
+    assert (await _numbers(seeded, food_id))[:3] == ("openfoodfacts", 42, None)
+    async with run(OWNER) as tx:
+        await service.find_or_create_food_by_barcode(FoodsStore(tx), HOUSEHOLD_ID, COLA)
+    assert await _numbers(seeded, food_id) == ("openfoodfacts", 42, 10.6, "100g")
+    # Typing a number on it later is an edit, whatever source is sent along.
+    await call_tool(
+        OWNER,
+        "upsert_food",
+        {"food_id": food_id, "calories": 50, "nutrition_source": "openfoodfacts"},
+    )
+    assert (await _numbers(seeded, food_id))[:2] == ("manual", 50)
+
+
+@pytest.mark.parametrize("sent", [100 / 3, 3.5999999999999996, 0.1 + 0.2, 1e-7 / 3])
+async def test_a_number_longer_than_the_database_keeps_is_no_edit_when_sent_again(
+    seeded: RealDb, sent: float
+) -> None:
+    numbers = {
+        "calories": sent,
+        "protein_g": 0,
+        "carbs_g": 10.6,
+        "fat_g": 0,
+        "nutrition_source": "openfoodfacts",
+    }
+    made = await call_tool(
+        OWNER, "upsert_food", {"name": "Thirds bar", "new_food": True, **numbers}
+    )
+    food_id = made["structuredContent"]["id"]
+    stored = await _numbers(seeded, food_id)
+    assert stored[:2] == ("openfoodfacts", pytest.approx(sent))
+    await call_tool(OWNER, "upsert_food", {"food_id": food_id, **numbers})
+    assert await _numbers(seeded, food_id) == stored
+    # A number that differs in a digit the database keeps is an edit.
+    await call_tool(
+        OWNER,
+        "upsert_food",
+        {"food_id": food_id, **numbers, "calories": stored[1] * 1.01},
+    )
+    assert (await _numbers(seeded, food_id))[0] == "manual"
 
 
 async def test_remove_usual_is_recorded_and_undone(seeded: RealDb) -> None:

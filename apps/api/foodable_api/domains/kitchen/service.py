@@ -59,7 +59,7 @@ from foodable_api.core.guard import (
     uncaptured_note,
     with_undo,
 )
-from foodable_api.core.ids import new_id
+from foodable_api.core.ids import is_pg_uuid, new_id
 from foodable_api.core.insights import is_calendar_date
 from foodable_api.core.js_number import js_json, math_round, number_to_string
 from foodable_api.core.js_text import js_trim
@@ -5656,6 +5656,19 @@ async def store_rows(tx: Tx, household_id: str) -> list[dict[str, Any]]:
 async def fridge_item_names(tx: Tx, household_id: str) -> list[str]:
     """The fridge's item names (``householdFoodNames``' fridge half)."""
     return await repo.item_display_names(tx, household_id)
+
+
+async def newest_purchases(
+    tx: Tx, household_id: str, product_ids: Iterable[str]
+) -> dict[str, datetime]:
+    """When each of these foods was last bought: the newest ``purchase`` movement of
+    the stock ledger, which a put-away writes for the food it stocks. A food never
+    bought is not in the answer, and a text that is not a uuid names no food."""
+    ids = [i for i in dict.fromkeys(product_ids) if is_pg_uuid(i)]
+    return {
+        str(row["food_id"]): row["at"]
+        for row in await repo.newest_purchases(tx, household_id, ids)
+    }
 
 
 async def food_ref_counts(tx: Tx, household_id: str) -> dict[str, int]:

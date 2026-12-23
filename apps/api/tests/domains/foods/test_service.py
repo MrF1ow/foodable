@@ -3,11 +3,14 @@
 nutrition per 100 (null is unknown), units through ``to_grams`` and the OFF quality
 columns (``[]`` against ``None``)."""
 
+import asyncio
 import json
 import random
-from collections.abc import AsyncIterator, Awaitable, Callable
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
@@ -15,10 +18,12 @@ import psycopg
 import pytest
 from psycopg import sql
 
+from foodable_api.cli import merge_duplicate_foods as job
 from foodable_api.core import db, food_source
 from foodable_api.core import product_score as ps
 from foodable_api.core.actor import UserActor
 from foodable_api.core.db import Pools, run
+from foodable_api.core.guard import undo_agent_action
 from foodable_api.core.quantity import (
     Factors,
     ServingLine,
@@ -29,6 +34,8 @@ from foodable_api.core.quantity import (
 from foodable_api.domains.foods import service
 from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.service import (
+    Food,
+    FoodPatch,
     FoodQuality,
     new_food,
     normalize_food_name,
@@ -47,10 +54,14 @@ from tests.domains.foods.conftest import (
     CREAM_OFF,
     EGG_OFF,
     EGGS,
+    HELD_BARE,
+    HELD_CREAM,
     KIRKLAND,
     LARGE_EGGS,
     MILK,
     PER_SERVING_OFF,
+    call_tool,
+    text,
 )
 from tests.support.bun_eval import bun_eval
 from tests.support.pg import APP_ROLE, TempPostgres, copy_database
@@ -2097,17 +2108,15 @@ async def test_resubmitting_the_stored_values_keeps_the_basis(bare: RealDb) -> N
     assert (same.nutrition_basis, same.calories) == ("100ml", 133.3)
 
 
-async def test_adding_caffeine_which_off_never_supplies_keeps_the_basis_and_the_source(
+async def test_adding_caffeine_which_off_never_supplies_makes_the_numbers_custom_and_keeps_the_basis(
     bare: RealDb,
 ) -> None:
     food, _ = await _from_hit(_hit())
     edited = await _edit(food.id, caffeine_mg=10)
     assert edited.caffeine_mg == 10
-    assert (edited.nutrition_basis, edited.nutrition_source) == (
-        "100ml",
-        "openfoodfacts",
-    )
+    assert (edited.nutrition_basis, edited.nutrition_source) == ("100ml", "manual")
     assert edited.calories == 133.3
+    assert service.has_custom_numbers(edited)
 
 
 async def test_an_edit_that_touches_no_nutrition_keeps_the_basis(bare: RealDb) -> None:
@@ -2325,6 +2334,233 @@ async def test_an_estimate_stays_an_estimate_and_a_null_source_stays_null(
     plain = await _plain_food("Oat milk")
     assert (await _edit(est.id, calories=90)).nutrition_source == "estimate"
     assert (await _edit(plain.id, calories=45)).nutrition_source is None
+
+
+# ---- an edit of an OFF-sourced food's numbers makes them custom, whoever says so
+
+
+async def test_an_edit_that_also_sends_the_off_source_still_makes_new_numbers_custom(
+    bare: RealDb,
+) -> None:
+    food, _ = await _from_hit(_hit())
+    edited = await _edit(food.id, calories=120, nutrition_source="openfoodfacts")
+    assert (edited.calories, edited.nutrition_source) == (120, "manual")
+    assert service.has_custom_numbers(edited)
+    # The same for a nutrient OFF never supplies.
+    other, _ = await _from_hit(_cookies(), "99999999")
+    assert other.nutrition_source == "openfoodfacts"
+    sent = await _edit(other.id, caffeine_mg=5, nutrition_source="openfoodfacts")
+    assert (sent.caffeine_mg, sent.nutrition_source) == (5, "manual")
+
+
+async def test_sending_the_off_source_with_the_numbers_it_already_has_changes_nothing(
+    bare: RealDb,
+) -> None:
+    food, _ = await _from_hit(_hit())
+    same = await _edit(
+        food.id, calories=food.calories, nutrition_source="openfoodfacts"
+    )
+    assert (same.calories, same.nutrition_source) == (133.3, "openfoodfacts")
+
+
+async def test_clearing_all_four_macros_behaves_as_it_did(bare: RealDb) -> None:
+    cleared = {"calories": None, "protein_g": None, "carbs_g": None, "fat_g": None}
+    food, _ = await _from_hit(_hit())
+    quiet = await _edit(food.id, **cleared)
+    assert (quiet.calories, quiet.nutrition_source) == (None, "manual")
+    kept, _ = await _from_hit(_cookies(), "99999999")
+    sent = await _edit(kept.id, nutrition_source="openfoodfacts", **cleared)
+    assert (sent.calories, sent.nutrition_source) == (None, "openfoodfacts")
+
+
+@pytest.mark.parametrize("before", [None, "manual", "estimate", "recipe"])
+@pytest.mark.parametrize(
+    "typed", [{"calories": 90}, {"caffeine_mg": 3}], ids=["calories", "caffeine"]
+)
+@pytest.mark.parametrize("product", [False, True], ids=["plain food", "product"])
+async def test_a_nutrient_edit_that_would_end_openfoodfacts_ends_manual_whatever_the_food_was(
+    bare: RealDb, before: str | None, typed: dict[str, float], product: bool
+) -> None:
+    parent = await _plain_food("Soup")
+    over: dict[str, Any] = {"generic_food_id": parent.id} if product else {}
+    food = await _plain_food("Broth", calories=80, nutrition_source=before, **over)
+    edited = await _edit(food.id, nutrition_source="openfoodfacts", **typed)
+    assert edited.nutrition_source == "manual"
+    # and an edit that sends no source ends as it always did: the food's own
+    quiet = await _plain_food("Stew", calories=80, nutrition_source=before, **over)
+    assert (await _edit(quiet.id, **typed)).nutrition_source == before
+
+
+@pytest.mark.parametrize("named", ["estimate", "recipe"])
+async def test_a_source_named_next_to_typed_numbers_other_than_openfoodfacts_stays_as_sent(
+    bare: RealDb, named: str
+) -> None:
+    food = await _plain_food("Soup", **_ALL_MACROS, nutrition_source="manual")
+    edited = await _edit(food.id, calories=90, nutrition_source=named)
+    assert (edited.calories, edited.nutrition_source) == (90, named)
+    assert service.has_custom_numbers(edited)
+
+
+async def test_the_source_sent_stands_when_no_number_changes_or_all_four_macros_are_cleared(
+    bare: RealDb,
+) -> None:
+    cleared = {"calories": None, "protein_g": None, "carbs_g": None, "fat_g": None}
+    same = await _plain_food("Soup", calories=80, nutrition_source="manual")
+    assert (
+        await _edit(same.id, calories=80, nutrition_source="openfoodfacts")
+    ).nutrition_source == "openfoodfacts"
+    gone = await _plain_food("Broth", calories=80, nutrition_source="manual")
+    sent = await _edit(gone.id, nutrition_source="openfoodfacts", **cleared)
+    assert (sent.calories, sent.nutrition_source) == (None, "openfoodfacts")
+
+
+async def test_caffeine_typed_on_an_off_food_without_macros_is_typed_not_cleared(
+    bare: RealDb,
+) -> None:
+    food = await _plain_food("Tea", nutrition_source="openfoodfacts")
+    edited = await _edit(food.id, caffeine_mg=50, nutrition_source="openfoodfacts")
+    assert edited.nutrition_source == "manual"
+
+
+@pytest.mark.parametrize("pick_kept", [True, False])
+async def test_a_weight_the_person_picks_stands_when_the_kept_food_has_no_numbers(
+    bare: RealDb, pick_kept: bool
+) -> None:
+    keep, quick = await _two("none", "quick")
+    await _edit(keep.id, grams_per_each=50)
+    assert quick.grams_per_each not in (None, 50)
+    picks = {"grams_per_each": keep.id if pick_kept else quick.id}
+    merged = await _in(
+        lambda s: service.merge_food_pair(s, HH, keep.id, quick.id, picks)
+    )
+    assert merged.grams_per_each == (50 if pick_kept else quick.grams_per_each)
+    assert (merged.calories, merged.quick_logged) == (quick.calories, True)
+
+
+_LONG = 33.333333333333336
+
+
+async def _hold_a_long_number(real: RealDb, food_id: str) -> float:
+    """Calories with more digits than a float write leaves, as a numeric made from
+    text holds them."""
+    real.execute(
+        "update public.foods set calories = '33.333333333333336'::numeric where id = %s",
+        (food_id,),
+    )
+    assert (await _reread(food_id)).calories == _LONG
+    return _LONG
+
+
+async def test_a_long_number_the_food_already_holds_is_no_edit_when_sent_back(
+    bare: RealDb,
+) -> None:
+    food = await _plain_food("Soup", **_ALL_MACROS, nutrition_source="openfoodfacts")
+    held = await _hold_a_long_number(bare, food.id)
+    assert (await _edit(food.id, calories=held)).nutrition_source == "openfoodfacts"
+    assert (await _edit(food.id, calories=34)).nutrition_source == "manual"
+
+
+@pytest.mark.parametrize("kind", ["quick", "off"])
+async def test_a_pair_merge_that_keeps_a_long_number_changes_neither_source_nor_mark(
+    bare: RealDb, kind: str
+) -> None:
+    keep, drop = await _two(kind, "custom")
+    await _hold_a_long_number(bare, keep.id)
+    before = await _reread(keep.id)
+    merged = await _in(lambda s: service.merge_food_pair(s, HH, keep.id, drop.id, {}))
+    assert (merged.nutrition_source, merged.quick_logged) == (
+        before.nutrition_source,
+        before.quick_logged,
+    )
+
+
+async def test_the_largest_float_is_stored_finite(bare: RealDb) -> None:
+    food = await _plain_food("Soup", calories=80, nutrition_source="manual")
+    await _edit(food.id, calories=1.7976931348623157e308)
+    assert bare.scalar(
+        "select calories < 'Infinity' from public.foods where id = %s", (food.id,)
+    )
+
+
+async def test_an_edit_of_a_quick_logged_food_s_numbers_ends_its_mark(
+    bare: RealDb,
+) -> None:
+    quick = await _plain_food("Lunch", calories=500, nutrition_source="manual")
+    bare.execute(
+        "update public.foods set quick_logged = true where id = %s", (quick.id,)
+    )
+    assert (await _edit(quick.id, name="Lunch 2")).quick_logged is True
+    assert (await _edit(quick.id, caffeine_mg=0)).quick_logged is False
+    again = await _plain_food("Dinner", calories=600, nutrition_source="manual")
+    bare.execute(
+        "update public.foods set quick_logged = true where id = %s", (again.id,)
+    )
+    assert (await _edit(again.id, calories=650)).quick_logged is False
+
+
+async def test_add_usual_by_hand_over_an_off_sourced_food_ends_as_manual(
+    bare: RealDb,
+) -> None:
+    await _scanned(
+        "Half & Half",
+        off_source_id=_HALF,
+        nutrition_source="openfoodfacts",
+        nutrition_basis="100ml",
+        calories=130,
+    )
+    typed = await _by_hand("Half & Half")
+    assert (typed.calories, typed.protein_g, typed.fat_g, typed.nutrition_source) == (
+        130,
+        3,
+        11,
+        "manual",
+    )
+    assert service.has_custom_numbers(typed)
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        (None, "manual"),
+        ("manual", "manual"),
+        ("estimate", "estimate"),
+        ("openfoodfacts", "manual"),
+    ],
+)
+async def test_add_usual_by_hand_over_a_quick_logged_food_ends_its_mark_as_typing_a_number_does(
+    bare: RealDb, before: str | None, after: str
+) -> None:
+    quick = await _plain_food(
+        "Half & Half",
+        calories=130,
+        nutrition_source=before,
+        nutrition_basis="100ml",
+        quick_logged=True,
+    )
+    typed = await _by_hand("Half & Half")
+    assert (typed.id, typed.protein_g, typed.fat_g) == (quick.id, 3, 11)
+    assert (typed.nutrition_source, typed.quick_logged) == (after, False)
+    held = bare.scalar(
+        "select quick_logged from public.foods where id = %s", (quick.id,)
+    )
+    assert held is False
+
+
+async def test_add_usual_by_hand_that_types_no_new_number_leaves_a_quick_log_s_mark(
+    bare: RealDb,
+) -> None:
+    quick = await _plain_food(
+        "Half & Half",
+        calories=130,
+        protein_g=3,
+        carbs_g=4,
+        fat_g=11,
+        nutrition_source="manual",
+        nutrition_basis="100ml",
+        quick_logged=True,
+    )
+    typed = await _by_hand("Half & Half")
+    assert (typed.id, typed.quick_logged) == (quick.id, True)
 
 
 # ---- OFF nutrition patch basis (the store's fill)
@@ -3083,6 +3319,106 @@ def test_a_usual_with_no_nutrients_adds_nothing_to_the_numbers_a_fallback_gives(
     assert (none.source, none.food.saturated_fat_g) == ("own", 2.0)
 
 
+@pytest.mark.parametrize(("usual_basis", "saturated"), [("100g", None), ("100ml", 2.0)])
+def test_a_usual_products_saturated_fat_fills_a_block_only_on_its_own_basis(
+    usual_basis: str, saturated: float | None
+) -> None:
+    plain = _plain(**_ALL_MACROS, nutrition_source="manual", nutrition_basis="100ml")
+    usual = _filed(plain, "Usual", saturated_fat_g=2.0, nutrition_basis=usual_basis)
+    eff = _resolved(replace(plain, usual_product_id=usual.id), usual)
+    # The usual has no nutrients, so the numbers stay the ones typed per 100 ml.
+    assert (eff.source, eff.food.nutrition_basis) == ("custom", "100ml")
+    assert eff.food.saturated_fat_g == saturated
+
+
+def test_merging_allergens_keeps_the_order_of_first_appearance_and_drops_repeats() -> (
+    None
+):
+    plain = ["en:milk", "en:eggs"]
+    usual = ["en:soy", "en:eggs", "en:soy", "en:gluten", "en:milk"]
+    merged = service.merge_allergens(plain, usual)
+    assert merged == ["en:milk", "en:eggs", "en:soy", "en:gluten"]
+    # Neither list is written to, and the answer is a list of its own.
+    assert plain == ["en:milk", "en:eggs"]
+    assert usual == ["en:soy", "en:eggs", "en:soy", "en:gluten", "en:milk"]
+    assert merged is not plain
+    assert service.merge_allergens([], usual) == [
+        "en:soy",
+        "en:eggs",
+        "en:gluten",
+        "en:milk",
+    ]
+    assert service.merge_allergens(plain, []) == ["en:milk", "en:eggs"]
+
+
+def _effective_cases() -> dict[
+    str, tuple[service.Food, tuple[service.Food, ...], str, float | None, float]
+]:
+    """Each way a food's numbers are read, as (food, the rows it reads beside it, the
+    source, the calories and the grams per each the answer carries)."""
+    plain = _plain(
+        calories=1.0,
+        grams_per_each=40,
+        allergens=["en:eggs"],
+        usual_amount=service.UsualAmount(12, "each"),
+    )
+    usual = _filed(
+        plain, "Usual", **_ALL_MACROS, grams_per_each=20, allergens=["en:milk"]
+    )
+    block = _filed(plain, "Block", **_ALL_MACROS, grams_per_each=50)
+    typed = {**_ALL_MACROS, "nutrition_source": "manual"}
+    return {
+        "a usual product": (
+            replace(plain, usual_product_id=usual.id),
+            (usual,),
+            "usual",
+            143.0,
+            20,
+        ),
+        "a fallback product": (
+            replace(plain, fallback_product_id=block.id),
+            (block,),
+            "fallback",
+            143.0,
+            50,
+        ),
+        "an open food facts fallback": (
+            replace(plain, **_off_fallback(EGG_OFF)),
+            (),
+            "fallback",
+            143.0,
+            50,
+        ),
+        "custom numbers": (replace(plain, **typed), (), "custom", 143.0, 40),
+        "its own columns": (plain, (), "own", 1.0, 40),
+    }
+
+
+@pytest.mark.parametrize("case", list(_effective_cases()))
+def test_the_effective_food_is_a_copy_of_its_own_and_changes_no_row_it_read(
+    case: str,
+) -> None:
+    food, others, source, calories, grams = _effective_cases()[case]
+    catalog = {f.id: f for f in (food, *others)}
+    before = deepcopy(catalog)
+    eff = service.effective_food(food, catalog)
+    assert (eff.source, eff.food.calories, eff.food.grams_per_each) == (
+        source,
+        calories,
+        grams,
+    )
+    assert all(eff.food is not row for row in catalog.values())
+    assert eff.food.allergens is not food.allergens
+    assert eff.food.usual_amount is not food.usual_amount
+    assert catalog == before
+    # Writing to the answer reaches none of the rows it was read from.
+    eff.food.allergens.append("en:sesame")
+    assert eff.food.usual_amount is not None
+    eff.food.usual_amount.amount = 99
+    eff.food.calories = -1.0
+    assert catalog == before
+
+
 def test_the_stored_fallback_is_read_from_the_columns_the_row_holds() -> None:
     row = {
         "id": service.new_id(),
@@ -3121,3 +3457,2923 @@ def test_the_stored_fallback_is_read_from_the_columns_the_row_holds() -> None:
         None,
         None,
     )
+
+
+# ============================================================================
+# Which numbers a merged food keeps
+#
+# Which numbers a merged food ends with.
+#
+# One rule for every merge: a kept food with custom numbers keeps them; one without
+# takes the dropped food's custom numbers when only that food has them; and when
+# neither food has them it keeps the numbers it has, else takes the dropped food's. A
+# quick-logged food is the exception, because its numbers are per serving: they never
+# pass to the other food. The web's pair merge leaves the numbers to the person's
+# picks.
+#
+# Each table below has a row per kept food and a column per dropped food: ``none`` (no
+# numbers), ``stray`` (one macro), ``off`` (Open Food Facts' four macros), ``custom``
+# (four macros typed on the food, with a weight for one piece) and ``quick`` (a quick
+# log's per-serving numbers, 100 g to the piece, marked). A cell is what the kept food
+# ends with: calories, protein, carbs, fat, source, ``grams_per_each`` and the mark.
+# ============================================================================
+
+Cell = tuple[
+    float | None,
+    float | None,
+    float | None,
+    float | None,
+    str | None,
+    float | None,
+    bool,
+]
+
+NO_NUMBERS: Cell = (None, None, None, None, None, None, False)
+STRAY: Cell = (100, None, None, None, "manual", None, False)
+OFF: Cell = (150, 5, 10, 6, "openfoodfacts", None, False)
+CUSTOM: Cell = (200, 10, 20, 8, "manual", 50, False)
+QUICK: Cell = (250, 12, 30, 9, "manual", 100, True)
+KINDS = ("none", "stray", "off", "custom", "quick")
+
+
+def _fields(kind: str, off_code: str) -> dict[str, Any]:
+    """The fields that make a food of this kind (see the cells above)."""
+    if kind == "none":
+        return {}
+    if kind == "stray":
+        return {"calories": 100, "nutrition_source": "manual"}
+    if kind == "off":
+        return {
+            "calories": 150,
+            "protein_g": 5,
+            "carbs_g": 10,
+            "fat_g": 6,
+            "nutrition_source": "openfoodfacts",
+            "off_source_id": off_code,
+            "nutrition_basis": "100g",
+        }
+    numbers: dict[str, Any] = {
+        "protein_g": 10,
+        "carbs_g": 20,
+        "fat_g": 8,
+        "nutrition_source": "manual",
+        "nutrition_basis": "100g",
+    }
+    if kind == "custom":
+        return {**numbers, "calories": 200, "grams_per_each": 50}
+    assert kind == "quick"
+    return {
+        "calories": 250,
+        "protein_g": 12,
+        "carbs_g": 30,
+        "fat_g": 9,
+        "nutrition_source": "manual",
+        "nutrition_basis": "100g",
+        "grams_per_each": 100,
+        "quick_logged": True,
+    }
+
+
+async def _in[T](fn: Callable[[FoodsStore], Awaitable[T]]) -> T:
+    async with run(ME) as tx:
+        return await fn(FoodsStore(tx))
+
+
+async def _make_of_kind(
+    name: str, kind: str, off_code: str = "1000000000001", **over: Any
+) -> service.Food:
+    food = new_food(HH, "food", name, **{**_fields(kind, off_code), **over})
+    return await _in(lambda s: service.insert_food(s, food))
+
+
+async def _two(keep_kind: str, drop_kind: str) -> tuple[service.Food, service.Food]:
+    """The kept food, then the dropped one: two names for one food."""
+    keep = await _make_of_kind("Brown rice", keep_kind, "1000000000001")
+    drop = await _make_of_kind("Brown-rice", drop_kind, "1000000000002")
+    return keep, drop
+
+
+def _cell(food: service.Food) -> Cell:
+    return (
+        food.calories,
+        food.protein_g,
+        food.carbs_g,
+        food.fat_g,
+        food.nutrition_source,
+        food.grams_per_each,
+        food.quick_logged,
+    )
+
+
+async def _reread(food_id: str) -> service.Food:
+    found = await _in(lambda s: service.get_food(s, HH, food_id))
+    assert found is not None
+    return found
+
+
+# A kept food by a dropped food, merged by an agent or on the Foods page (one
+# ``merge_foods``). Where only the dropped food has custom numbers the kept one takes
+# them with their weight for one piece; a quick log's numbers and weight never leave
+# it, and it gives them up only to custom numbers.
+AGENT_MERGE: dict[tuple[str, str], Cell] = {
+    ("none", "none"): NO_NUMBERS,
+    ("none", "stray"): STRAY,
+    ("none", "off"): OFF,
+    ("none", "custom"): CUSTOM,
+    ("none", "quick"): NO_NUMBERS,
+    ("stray", "none"): STRAY,
+    ("stray", "stray"): STRAY,
+    ("stray", "off"): STRAY,
+    ("stray", "custom"): CUSTOM,
+    ("stray", "quick"): STRAY,
+    ("off", "none"): OFF,
+    ("off", "stray"): OFF,
+    ("off", "off"): OFF,
+    ("off", "custom"): CUSTOM,
+    ("off", "quick"): OFF,
+    ("custom", "none"): CUSTOM,
+    ("custom", "stray"): CUSTOM,
+    ("custom", "off"): CUSTOM,
+    ("custom", "custom"): CUSTOM,
+    ("custom", "quick"): CUSTOM,
+    ("quick", "none"): QUICK,
+    ("quick", "stray"): QUICK,
+    ("quick", "off"): QUICK,
+    ("quick", "custom"): CUSTOM,
+    ("quick", "quick"): QUICK,
+}
+
+
+@pytest.mark.parametrize(("keep_kind", "drop_kind"), list(AGENT_MERGE))
+async def test_a_merge_keeps_the_numbers_the_rule_says(
+    bare: RealDb, keep_kind: str, drop_kind: str
+) -> None:
+    keep, drop = await _two(keep_kind, drop_kind)
+    merged = await _in(lambda s: service.merge_foods(s, HH, keep.id, drop.id))
+    assert _cell(merged) == AGENT_MERGE[keep_kind, drop_kind]
+    assert _cell(await _reread(keep.id)) == AGENT_MERGE[keep_kind, drop_kind]
+
+
+# The same pairs in the web's pair merge with every pick left on the kept food (what
+# the compare page proposes): the picks stand, so no other food's numbers replace the
+# kept food's own, custom or not. A kept food with none still takes what the other has,
+# a quick log's included, with its mark and its weight for one piece.
+PAIR_MERGE: dict[tuple[str, str], Cell] = {
+    ("none", "none"): NO_NUMBERS,
+    ("none", "stray"): STRAY,
+    ("none", "off"): OFF,
+    ("none", "custom"): CUSTOM,
+    ("none", "quick"): QUICK,
+    ("stray", "none"): STRAY,
+    ("stray", "stray"): STRAY,
+    ("stray", "off"): STRAY,
+    ("stray", "custom"): (100, None, None, None, "manual", 50, False),
+    ("stray", "quick"): STRAY,
+    ("off", "none"): OFF,
+    ("off", "stray"): OFF,
+    ("off", "off"): OFF,
+    ("off", "custom"): (150, 5, 10, 6, "openfoodfacts", 50, False),
+    ("off", "quick"): OFF,
+    ("custom", "none"): CUSTOM,
+    ("custom", "stray"): CUSTOM,
+    ("custom", "off"): CUSTOM,
+    ("custom", "custom"): CUSTOM,
+    ("custom", "quick"): CUSTOM,
+    ("quick", "none"): QUICK,
+    ("quick", "stray"): QUICK,
+    ("quick", "off"): QUICK,
+    ("quick", "custom"): QUICK,
+    ("quick", "quick"): QUICK,
+}
+
+
+@pytest.mark.parametrize(("keep_kind", "drop_kind"), list(PAIR_MERGE))
+async def test_a_pair_merge_leaves_the_numbers_to_the_picks(
+    bare: RealDb, keep_kind: str, drop_kind: str
+) -> None:
+    keep, drop = await _two(keep_kind, drop_kind)
+    merged = await _in(lambda s: service.merge_food_pair(s, HH, keep.id, drop.id, {}))
+    assert _cell(merged) == PAIR_MERGE[keep_kind, drop_kind]
+    assert _cell(await _reread(keep.id)) == PAIR_MERGE[keep_kind, drop_kind]
+
+
+# The job's merge of the same pairs, the older food with more references first: a
+# pair whose numbers differ is left alone (as it always was), and an ordinary food is
+# kept over a quick log whatever the references say. ``None``: both foods stay.
+AUTOMATIC_MERGE: dict[tuple[str, str], Cell | None] = {
+    ("none", "none"): NO_NUMBERS,
+    ("none", "stray"): STRAY,
+    ("none", "off"): OFF,
+    ("none", "custom"): CUSTOM,
+    ("none", "quick"): NO_NUMBERS,
+    ("stray", "none"): STRAY,
+    ("stray", "stray"): STRAY,
+    ("stray", "off"): None,
+    ("stray", "custom"): None,
+    ("stray", "quick"): None,
+    ("off", "none"): OFF,
+    ("off", "stray"): None,
+    ("off", "off"): OFF,
+    ("off", "custom"): None,
+    ("off", "quick"): None,
+    ("custom", "none"): CUSTOM,
+    ("custom", "stray"): None,
+    ("custom", "off"): None,
+    ("custom", "custom"): CUSTOM,
+    ("custom", "quick"): None,
+    ("quick", "none"): NO_NUMBERS,
+    ("quick", "stray"): None,
+    ("quick", "off"): None,
+    ("quick", "custom"): None,
+    ("quick", "quick"): QUICK,
+}
+
+
+def _refer_to(real: RealDb, food_id: str, times: int) -> None:
+    """``times`` meal items naming the food: its references."""
+    meal = "00000000-0000-4000-8000-0e0000000001"
+    real.execute(
+        "insert into public.meals (id, user_id, description) values (%s, %s, 'Rice') "
+        "on conflict do nothing",
+        (meal, OWNER_ID),
+    )
+    for _ in range(times):
+        real.execute(
+            "insert into public.meal_items (meal_id, user_id, household_id, food_id, "
+            "label) values (%s, %s, %s, %s, 'Rice')",
+            (meal, OWNER_ID, HH, food_id),
+        )
+
+
+async def _live(real: RealDb, ids: tuple[str, str]) -> list[service.Food]:
+    live = [
+        str(i)
+        for (i,) in real.rows(
+            "select id::text from public.foods where archived_at is null "
+            "and id = any(%s::uuid[]) order by created_at",
+            (list(ids),),
+        )
+    ]
+    return [await _reread(i) for i in live]
+
+
+@pytest.mark.parametrize(("keep_kind", "drop_kind"), list(AUTOMATIC_MERGE))
+async def test_the_duplicate_job_merges_the_pair_the_rule_says(
+    bare: RealDb, keep_kind: str, drop_kind: str
+) -> None:
+    older, newer = await _two(keep_kind, drop_kind)
+    bare.execute(
+        "update public.foods set created_at = '2026-01-01T00:00:00Z' where id = %s",
+        (older.id,),
+    )
+    bare.execute(
+        "update public.foods set created_at = '2026-01-02T00:00:00Z' where id = %s",
+        (newer.id,),
+    )
+    _refer_to(bare, older.id, 2)
+    report = await job.run_job(apply=True)
+    mine = next(h for h in report.households if h.household_id == HH)
+    live = await _live(bare, (older.id, newer.id))
+    expected = AUTOMATIC_MERGE[keep_kind, drop_kind]
+    if expected is None:
+        assert (len(mine.merges), len(mine.skipped)) == (0, 1)
+        assert [_cell(f) for f in live] == [_cell(older), _cell(newer)]
+    else:
+        assert (len(mine.merges), len(mine.skipped)) == (1, 0)
+        assert [_cell(f) for f in live] == [expected]
+
+
+# ---- what goes with the numbers
+
+
+def _quality(grade: str | None, nova: int | None) -> FoodQuality:
+    return FoodQuality(
+        nutriscore_grade=grade, nova_group=nova, fetched_at="2026-11-01T00:00:00Z"
+    )
+
+
+async def test_custom_numbers_that_win_bring_their_basis_serving_saturated_fat_and_labels(
+    bare: RealDb,
+) -> None:
+    keep = await _make_of_kind(
+        "Brown rice",
+        "off",
+        calories=133.3,
+        nutrition_basis="100ml",
+        serving=ServingLine("1 portion (30 ml)", 30, "ml"),
+        saturated_fat_g=6.7,
+        off_nutrient_levels={"fat": "high"},
+        off_quality=_quality("c", 3),
+    )
+    drop = await _make_of_kind(
+        "Brown-rice",
+        "custom",
+        serving=ServingLine("1 slice (40 g)", 40, "g"),
+        saturated_fat_g=3,
+        off_quality=_quality("b", None),
+    )
+    merged = await _in(lambda s: service.merge_foods(s, HH, keep.id, drop.id))
+    assert (merged.calories, merged.nutrition_source) == (200, "manual")
+    assert merged.nutrition_basis == "100g"
+    assert merged.serving == ServingLine("1 slice (40 g)", 40, "g")
+    assert merged.saturated_fat_g == 3
+    assert merged.off_nutrient_levels is None
+    # The product's grade and groups are not its numbers: the winner's come first
+    # and the other's fill what it lacks.
+    assert merged.off_quality is not None
+    assert (merged.off_quality.nutriscore_grade, merged.off_quality.nova_group) == (
+        "b",
+        3,
+    )
+    # It keeps the product it was made from and no longer follows its numbers.
+    assert merged.off_source_id == keep.off_source_id
+    assert service.has_custom_numbers(merged)
+
+
+@pytest.mark.parametrize(("typed", "expected"), [(3, 3), (None, None)])
+async def test_custom_numbers_that_win_bring_the_saturated_fat_typed_with_them_or_none(
+    bare: RealDb, typed: float | None, expected: float | None
+) -> None:
+    keep = await _make_of_kind("Brown rice", "off", saturated_fat_g=6.7)
+    drop = await _make_of_kind("Brown-rice", "custom", saturated_fat_g=typed)
+    merged = await _in(lambda s: service.merge_foods(s, HH, keep.id, drop.id))
+    assert (merged.calories, merged.saturated_fat_g) == (200, expected)
+
+
+async def test_a_kept_food_that_keeps_custom_numbers_takes_no_labels_from_the_other(
+    bare: RealDb,
+) -> None:
+    keep = await _make_of_kind("Brown rice", "custom")
+    drop = await _make_of_kind("Brown-rice", "off", off_nutrient_levels={"fat": "high"})
+    merged = await _in(lambda s: service.merge_foods(s, HH, keep.id, drop.id))
+    assert merged.off_nutrient_levels is None
+    assert (merged.calories, merged.nutrition_source) == (200, "manual")
+
+
+async def test_a_kept_food_with_no_numbers_takes_the_others_labels_with_them(
+    bare: RealDb,
+) -> None:
+    keep = await _make_of_kind("Brown rice", "none")
+    drop = await _make_of_kind("Brown-rice", "off", off_nutrient_levels={"fat": "high"})
+    merged = await _in(lambda s: service.merge_foods(s, HH, keep.id, drop.id))
+    assert merged.off_nutrient_levels == {"fat": "high"}
+
+
+@pytest.mark.parametrize(
+    ("serving", "expected"),
+    [
+        (
+            ServingLine("1 cup (240 g)", 240, "g"),
+            ServingLine("1 cup (240 g)", 240, "g"),
+        ),
+        (ServingLine("1 shot (30 ml)", 30, "ml"), None),
+    ],
+    ids=["per the same unit stays", "per another unit goes"],
+)
+async def test_the_kept_foods_serving_stays_only_when_it_is_per_the_winners_unit(
+    bare: RealDb, serving: ServingLine, expected: ServingLine | None
+) -> None:
+    keep = await _make_of_kind("Brown rice", "off", serving=serving)
+    drop = await _make_of_kind("Brown-rice", "custom")
+    merged = await _in(lambda s: service.merge_foods(s, HH, keep.id, drop.id))
+    assert (merged.nutrition_source, merged.serving) == ("manual", expected)
+
+
+# ---- the pair merge's picks
+
+
+async def test_a_pair_merge_that_picks_only_the_caffeine_makes_an_off_food_manual(
+    bare: RealDb,
+) -> None:
+    keep = await _make_of_kind("Brown rice", "off", "1000000000001", caffeine_mg=10)
+    drop = await _make_of_kind("Brown-rice", "off", "1000000000002", caffeine_mg=20)
+    merged = await _in(
+        lambda s: service.merge_food_pair(
+            s, HH, keep.id, drop.id, {"caffeine_mg": drop.id}
+        )
+    )
+    assert (merged.caffeine_mg, merged.nutrition_source) == (20, "manual")
+    assert (merged.calories, merged.protein_g) == (150, 5)
+
+
+async def test_a_pair_merge_that_picks_only_the_caffeine_keeps_a_typed_foods_source(
+    bare: RealDb,
+) -> None:
+    keep = await _make_of_kind(
+        "Brown rice", "custom", caffeine_mg=10, nutrition_source="estimate"
+    )
+    drop = await _make_of_kind("Brown-rice", "custom", caffeine_mg=20)
+    merged = await _in(
+        lambda s: service.merge_food_pair(
+            s, HH, keep.id, drop.id, {"caffeine_mg": drop.id}
+        )
+    )
+    assert (merged.caffeine_mg, merged.nutrition_source) == (20, "estimate")
+
+
+async def test_a_pair_merge_that_keeps_the_caffeine_of_the_same_product_makes_it_manual(
+    bare: RealDb,
+) -> None:
+    """Every number but the caffeine is picked from the food of the same product,
+    which is OFF's own: the caffeine the kept food holds is typed, so it is no
+    longer OFF's numbers."""
+    keep = await _make_of_kind(
+        "Brown rice",
+        "off",
+        caffeine_mg=10,
+        calories=99,
+        protein_g=1,
+        carbs_g=2,
+        fat_g=3,
+    )
+    drop = await _make_of_kind("Brown-rice", "off", off_source_id=keep.off_source_id)
+    merged = await _in(
+        lambda s: service.merge_food_pair(
+            s,
+            HH,
+            keep.id,
+            drop.id,
+            {
+                "calories": drop.id,
+                "protein_g": drop.id,
+                "carbs_g": drop.id,
+                "fat_g": drop.id,
+            },
+        )
+    )
+    assert (merged.calories, merged.caffeine_mg, merged.nutrition_source) == (
+        150,
+        10,
+        "manual",
+    )
+
+
+MACROS = ("calories", "protein_g", "carbs_g", "fat_g")
+NUTRIENTS = (*MACROS, "fiber_g", "sugar_g", "alcohol_g", "caffeine_mg")
+
+
+async def test_numbers_picked_from_a_quick_log_bring_its_mark_and_weight_along(
+    bare: RealDb,
+) -> None:
+    keep = await _make_of_kind("Brown rice", "custom", grams_per_each=None)
+    drop = await _make_of_kind("Brown-rice", "quick")
+    picks = {w: drop.id for w in MACROS}
+    merged = await _in(
+        lambda s: service.merge_food_pair(s, HH, keep.id, drop.id, picks)
+    )
+    assert _cell(merged) == QUICK
+
+
+async def test_the_weight_picked_for_one_piece_stands_over_a_quick_logs_with_its_numbers(
+    bare: RealDb,
+) -> None:
+    keep = await _make_of_kind("Brown rice", "custom")
+    drop = await _make_of_kind("Brown-rice", "quick")
+    picks = {w: drop.id for w in MACROS} | {"grams_per_each": keep.id}
+    merged = await _in(
+        lambda s: service.merge_food_pair(s, HH, keep.id, drop.id, picks)
+    )
+    assert _cell(merged) == (250, 12, 30, 9, "manual", 50, True)
+
+
+@pytest.mark.parametrize(
+    ("keep_kind", "drop_kind", "weight_pick", "expected"),
+    [
+        # the numbers come from the quick log: its weight comes with them ...
+        ("custom", "quick", None, (250, 12, 30, 9, "manual", 100, True)),
+        # ... and from the ordinary food: its weight does, whichever food is kept
+        ("quick", "custom", None, (200, 10, 20, 8, "manual", 50, False)),
+        # a weight the request picks stands, whichever food it is picked from
+        ("custom", "quick", "drop", (250, 12, 30, 9, "manual", 100, True)),
+        ("custom", "quick", "keep", (250, 12, 30, 9, "manual", 50, True)),
+        ("quick", "custom", "drop", (200, 10, 20, 8, "manual", 50, False)),
+        ("quick", "custom", "keep", (200, 10, 20, 8, "manual", 100, False)),
+    ],
+)
+async def test_the_weight_for_one_piece_follows_the_numbers_picked_unless_the_request_picks_it(
+    bare: RealDb,
+    keep_kind: str,
+    drop_kind: str,
+    weight_pick: str | None,
+    expected: Cell,
+) -> None:
+    """The compare page posts a pick only for the rows a person clicked, and shows a
+    "Grams per each" row when the two weights differ: a person who picks the numbers
+    of one food and leaves the weight alone sends no pick for it."""
+    keep = await _make_of_kind("Brown rice", keep_kind)
+    drop = await _make_of_kind("Brown-rice", drop_kind)
+    picks = {w: drop.id for w in MACROS}
+    if weight_pick is not None:
+        picks["grams_per_each"] = drop.id if weight_pick == "drop" else keep.id
+    merged = await _in(
+        lambda s: service.merge_food_pair(s, HH, keep.id, drop.id, picks)
+    )
+    assert _cell(merged) == expected
+
+
+async def test_numbers_picked_from_an_ordinary_food_end_a_quick_logs_mark_and_weight(
+    bare: RealDb,
+) -> None:
+    keep = await _make_of_kind("Brown rice", "quick")
+    drop = await _make_of_kind("Brown-rice", "custom", grams_per_each=None)
+    picks = {w: drop.id for w in MACROS}
+    merged = await _in(
+        lambda s: service.merge_food_pair(s, HH, keep.id, drop.id, picks)
+    )
+    assert _cell(merged) == (200, 10, 20, 8, "manual", None, False)
+
+
+async def test_numbers_picked_from_the_kept_quick_log_leave_its_mark_and_weight(
+    bare: RealDb,
+) -> None:
+    keep = await _make_of_kind("Brown rice", "quick")
+    drop = await _make_of_kind("Brown-rice", "custom", grams_per_each=None)
+    merged = await _in(lambda s: service.merge_food_pair(s, HH, keep.id, drop.id, {}))
+    assert _cell(merged) == QUICK
+
+
+# ---- a quick log's numbers never pass, whichever way the merge is made
+
+
+async def _merge_by_service(keep: str, drop: str) -> None:
+    await _in(lambda s: service.merge_foods(s, HH, keep, drop))
+
+
+async def _merge_by_tool(keep: str, drop: str) -> None:
+    done = await call_tool(ME, "merge_foods", {"keep_id": keep, "drop_id": drop})
+    assert done.get("isError") is not True, text(done)
+
+
+async def _merge_by_job(keep: str, drop: str) -> None:
+    report = await job.run_job(apply=True)
+    mine = next(h for h in report.households if h.household_id == HH)
+    assert [m.result for m in mine.merges] == [("merged", None)]
+
+
+@pytest.mark.parametrize(
+    ("merge", "kept"),
+    [
+        pytest.param(_merge_by_service, "none", id="service-none"),
+        pytest.param(_merge_by_service, "custom", id="service-custom"),
+        pytest.param(_merge_by_tool, "none", id="tool-none"),
+        pytest.param(_merge_by_tool, "custom", id="tool-custom"),
+        pytest.param(_merge_by_job, "none", id="job-none"),
+    ],
+)
+async def test_a_quick_logs_numbers_and_weight_never_reach_the_food_it_is_merged_into(
+    bare: RealDb, merge: Callable[[str, str], Awaitable[None]], kept: str
+) -> None:
+    bare.execute("update public.household_members set agents_can_delete = true")
+    keep, quick = await _two(kept, "quick")
+    # Its references outnumber the kept food's; that decides nothing.
+    _refer_to(bare, quick.id, 3)
+    await merge(keep.id, quick.id)
+    assert _cell(await _reread(keep.id)) == (NO_NUMBERS if kept == "none" else CUSTOM)
+    assert (await _reread(quick.id)).archived_at is not None
+
+
+@pytest.mark.parametrize("key", NUTRIENTS)
+async def test_an_edit_of_any_nutrient_ends_a_quick_logs_mark(
+    bare: RealDb, key: str
+) -> None:
+    food = await _make_of_kind("Brown rice", "quick")
+    edited = await _in(
+        lambda s: service.update_food(
+            s, HH, food.id, service.FoodPatch(**{key: (getattr(food, key) or 0) + 1})
+        )
+    )
+    assert edited.quick_logged is False
+    assert (await _reread(food.id)).quick_logged is False
+
+
+# ---- the automatic merge's survivor
+
+
+def test_an_ordinary_food_is_kept_over_a_quick_log_whatever_the_references_say() -> (
+    None
+):
+    quick = new_food(HH, "food", "Brown rice", quick_logged=True, calories=250)
+    ordinary = new_food(HH, "food", "Brown-rice", calories=250)
+    refs = {quick.id: 9, ordinary.id: 0}
+    planned = service.duplicate_merges([quick, ordinary], refs, {})
+    assert [(m.keep_id, m.drop_id) for m in planned] == [(ordinary.id, quick.id)]
+    assert [
+        f.id for f in service.duplicate_survivor_order([quick, ordinary], refs)
+    ] == [
+        ordinary.id,
+        quick.id,
+    ]
+
+
+def test_foods_alike_in_being_ordinary_or_quick_are_kept_by_references_then_age() -> (
+    None
+):
+    older = replace(new_food(HH, "food", "Rice"), created_at="2026-01-01T00:00:00Z")
+    newer = replace(new_food(HH, "food", "Rice 2"), created_at="2026-01-02T00:00:00Z")
+    busy = replace(new_food(HH, "food", "Rice 3"), created_at="2026-01-03T00:00:00Z")
+    order = service.duplicate_survivor_order([newer, busy, older], {busy.id: 2})
+    assert [f.id for f in order] == [busy.id, older.id, newer.id]
+    for kind in (False, True):
+        group = [replace(f, quick_logged=kind) for f in (newer, busy, older)]
+        again = service.duplicate_survivor_order(group, {busy.id: 2})
+        assert [f.id for f in again] == [busy.id, older.id, newer.id]
+
+
+# ---- undo and the foods that name the dropped one
+
+
+async def test_a_merge_that_changes_the_numbers_is_undone_to_every_column_of_both_foods(
+    held: RealDb,
+) -> None:
+    """A quick log (with a stored Open Food Facts fallback) takes the custom numbers
+    of a bare food: its numbers, source, weight for one piece, mark and fallback
+    columns, and the dropped food's, come back as they were."""
+    held.execute("update public.household_members set agents_can_delete = true")
+    held.execute(
+        "update public.foods set calories = 250, protein_g = 12, carbs_g = 30, "
+        "fat_g = 9, nutrition_source = 'manual', nutrition_basis = '100g', "
+        "grams_per_each = 100, quick_logged = true where id = %s",
+        (HELD_CREAM,),
+    )
+    held.execute(
+        "update public.foods set calories = 200, protein_g = 10, carbs_g = 20, "
+        "fat_g = 8, nutrition_source = 'manual', nutrition_basis = '100g', "
+        "grams_per_each = 50 where id = %s",
+        (HELD_BARE,),
+    )
+    before = held.rows(
+        "select to_jsonb(t) - 'updated_at' from public.foods t order by id"
+    )
+    merged = await call_tool(
+        ME, "merge_foods", {"keep_id": HELD_CREAM, "drop_id": HELD_BARE}
+    )
+    assert merged.get("isError") is not True, text(merged)
+    assert held.rows(
+        "select calories, protein_g, carbs_g, fat_g, nutrition_source, "
+        "grams_per_each, quick_logged, fallback_off_code from public.foods "
+        "where id = %s",
+        (HELD_CREAM,),
+    ) == [(200, 10, 20, 8, "manual", 50, False, "0123456789029")]
+    action = str(
+        held.scalar(
+            "select id::text from public.agent_actions where tool = 'merge_foods'"
+        )
+    )
+    undone = await undo_agent_action(HH, OWNER_ID, action)
+    assert undone.status == "undone"
+    after = held.rows(
+        "select to_jsonb(t) - 'updated_at' from public.foods t order by id"
+    )
+    assert after == before
+
+
+# ============================================================================
+# Refreshing the fallback (real Postgres)
+#
+# ``refresh_fallback`` and the one read of the Open Food Facts copy it chooses from,
+# on a real database.
+#
+# A plain food's fallback is a product filed under it (bought last first) or an Open
+# Food Facts row: the food's own product while its numbers are still OFF's, else the
+# best row of its concept. The loader never raises on another person's data, and the
+# refresh runs in the caller's transaction, in a fixed number of queries, under the
+# foods' row locks taken in id order.
+# ============================================================================
+
+CHEESE_CONCEPT = "en:cheese"
+MILK_CONCEPT = "en:milk"
+Row = tuple[str, Mapping[str, Any], str | None, int]
+
+
+def off_doc(
+    name: str = "Cheddar",
+    *,
+    grade: str | None = None,
+    nova: int | None = None,
+    per_100: Mapping[str, Any] | None = None,
+    **extra: Any,
+) -> dict[str, Any]:
+    """An OFF document with all four macros per 100 g unless a nutriment is
+    overridden (``None`` removes it)."""
+    nutriments: dict[str, Any] = {
+        "energy-kcal_100g": 410,
+        "proteins_100g": 25,
+        "carbohydrates_100g": 1.3,
+        "fat_100g": 33,
+        **(per_100 or {}),
+    }
+    doc: dict[str, Any] = {
+        "product_name": name,
+        "nutriments": {k: v for k, v in nutriments.items() if v is not None},
+        **extra,
+    }
+    if grade is not None:
+        doc["nutriscore_grade"] = grade
+    if nova is not None:
+        doc["nova_group"] = nova
+    return doc
+
+
+def copy(real: RealDb, rows: Sequence[Row], *, ready: bool = True) -> None:
+    """Replace the Open Food Facts copy with these ``(code, document, concept,
+    last_modified_t)`` rows."""
+    real.execute("truncate public.off_products, public.off_import_seen")
+    for code, document, concept, modified in rows:
+        real.execute(
+            "insert into public.off_products (code, product, last_modified_t, concept) "
+            "values (%s, %s::jsonb, %s, %s)",
+            (code, json.dumps(document), modified, concept),
+        )
+    real.execute(
+        "insert into public.off_sync_state (id, region, ready, row_count) "
+        "values (1, 'us', %s, %s) on conflict (id) do update set ready = %s, "
+        "row_count = excluded.row_count",
+        (ready, len(rows), ready),
+    )
+
+
+async def _make(
+    name: str = "Cheese", kind: service.FoodKind = "food", **fields: Any
+) -> service.Food:
+    food = new_food(HH, kind, name, **fields)
+    return await _in(lambda s: service.insert_food(s, food))
+
+
+async def _refresh_fallback(*ids: str) -> None:
+    await _in(lambda s: service.refresh_fallback(s, HH, ids))
+
+
+def _concept(
+    real: RealDb, food: service.Food, concept: str | None = CHEESE_CONCEPT
+) -> None:
+    real.execute(
+        "update public.foods set concept = %s where id = %s", (concept, food.id)
+    )
+
+
+def _store_off(
+    real: RealDb, food: service.Food, code: str, document: Mapping[str, Any]
+) -> None:
+    real.execute(
+        "update public.foods set fallback_off_code = %s, fallback_off = %s::jsonb, "
+        "fallback_product_id = null where id = %s",
+        (code, json.dumps(document), food.id),
+    )
+
+
+def _store_product(real: RealDb, food: service.Food, product: service.Food) -> None:
+    real.execute(
+        "update public.foods set fallback_product_id = %s, fallback_off_code = null, "
+        "fallback_off = null where id = %s",
+        (product.id, food.id),
+    )
+
+
+def _stored(real: RealDb, food: service.Food) -> tuple[str | None, str | None, Any]:
+    """The three fallback columns."""
+    row = real.rows(
+        "select fallback_product_id::text, fallback_off_code, fallback_off "
+        "from public.foods where id = %s",
+        (food.id,),
+    )[0]
+    return row[0], row[1], row[2]
+
+
+def _touched(real: RealDb, food: service.Food) -> str:
+    return str(
+        real.scalar(
+            "select updated_at::text from public.foods where id = %s", (food.id,)
+        )
+    )
+
+
+async def _made_product(
+    plain: service.Food, name: str = "Block", **over: Any
+) -> service.Food:
+    """A product of the plain food with all four macros unless said otherwise."""
+    fields: dict[str, Any] = {
+        "calories": 400,
+        "protein_g": 20,
+        "carbs_g": 2,
+        "fat_g": 30,
+        "nutrition_source": "manual",
+        **over,
+    }
+    return await _make(name, generic_food_id=plain.id, **fields)
+
+
+async def _loaded(
+    codes: Sequence[str] = (), searches: Sequence[tuple[str, str, str]] = ()
+) -> service.OffRows:
+    return await _in(lambda s: service.load_off_rows(s, codes, searches))
+
+
+FOOD_ID = "00000000-0000-4000-8000-0f0000000f01"
+
+
+# ---- the loader
+
+
+async def test_the_loader_reads_rows_by_off_s_own_code_and_a_concept_by_closest_name(
+    bare: RealDb,
+) -> None:
+    copy(
+        bare,
+        [
+            ("0000000000001", off_doc("Brie"), CHEESE_CONCEPT, 10),
+            ("0000000000002", off_doc("Cheddar cheese"), CHEESE_CONCEPT, 10),
+            ("0000000000003", off_doc("Cheddar"), CHEESE_CONCEPT, 10),
+            ("0000000000004", off_doc("Cheddar cheese"), MILK_CONCEPT, 10),
+            ("0000000000005", off_doc("Cheddar cheese"), None, 10),
+        ],
+    )
+    loaded = await _loaded(
+        ["0000000000004", "0000000000009"],
+        [(FOOD_ID, CHEESE_CONCEPT, "Cheddar cheese")],
+    )
+    assert list(loaded.by_code) == ["0000000000004"]
+    assert loaded.by_code["0000000000004"].concept == MILK_CONCEPT
+    assert [r.code for r in loaded.found[FOOD_ID]] == [
+        "0000000000002",
+        "0000000000003",
+        "0000000000001",
+    ]
+    assert [round(r.similarity, 2) for r in loaded.found[FOOD_ID]] == [1.0, 0.67, 0.0]
+
+
+async def test_the_loader_gives_the_rows_of_equal_name_newest_first_then_by_code(
+    bare: RealDb,
+) -> None:
+    copy(
+        bare,
+        [
+            ("0000000000003", off_doc("Cheddar"), CHEESE_CONCEPT, 50),
+            ("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 90),
+            ("0000000000001", off_doc("Cheddar"), CHEESE_CONCEPT, 50),
+        ],
+    )
+    loaded = await _loaded([], [(FOOD_ID, CHEESE_CONCEPT, "Cheddar")])
+    assert [r.code for r in loaded.found[FOOD_ID]] == [
+        "0000000000002",
+        "0000000000001",
+        "0000000000003",
+    ]
+
+
+async def test_the_loader_searches_each_food_in_its_own_concept(bare: RealDb) -> None:
+    other = "00000000-0000-4000-8000-0f0000000f02"
+    copy(
+        bare,
+        [
+            ("0000000000001", off_doc("Cheddar"), CHEESE_CONCEPT, 1),
+            ("0000000000002", off_doc("Whole milk"), MILK_CONCEPT, 1),
+        ],
+    )
+    loaded = await _loaded(
+        [], [(FOOD_ID, CHEESE_CONCEPT, "Cheddar"), (other, MILK_CONCEPT, "Milk")]
+    )
+    assert {k: [r.code for r in v] for k, v in loaded.found.items()} == {
+        FOOD_ID: ["0000000000001"],
+        other: ["0000000000002"],
+    }
+
+
+async def test_the_loader_reads_as_the_app_role_which_cannot_read_the_sync_state(
+    bare: RealDb,
+) -> None:
+    """A person's request runs as ``foodable_app``: it reads ``off_products`` (a select
+    policy) and sees no row of ``off_sync_state`` (none), so the loader cannot wait for
+    a ready copy and reads whatever state it is in."""
+    for ready in (True, False):
+        copy(
+            bare,
+            [("0000000000001", off_doc("Cheddar"), CHEESE_CONCEPT, 1)],
+            ready=ready,
+        )
+        async with run(ME) as tx:
+            assert await tx.rows("select ready from public.off_sync_state") == []
+        loaded = await _loaded(
+            ["0000000000001"], [(FOOD_ID, CHEESE_CONCEPT, "Cheddar")]
+        )
+        assert list(loaded.by_code) == ["0000000000001"]
+        assert [r.code for r in loaded.found[FOOD_ID]] == ["0000000000001"]
+
+
+@pytest.mark.parametrize("read", ["by code", "by concept"])
+async def test_the_loader_leaves_out_a_row_whose_document_cannot_be_read_and_keeps_the_rest(
+    bare: RealDb, read: str
+) -> None:
+    """A number of more than 4,300 digits is a number Postgres stores and the driver
+    cannot turn into a Python number: it fails the one row, not the read or the
+    transaction the caller's write is in."""
+    copy(
+        bare,
+        [
+            ("0000000000001", off_doc("Cheddar"), CHEESE_CONCEPT, 1),
+            ("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 1),
+            ("0000000000003", off_doc("Cheddar"), CHEESE_CONCEPT, 1),
+        ],
+    )
+    bare.execute(
+        "update public.off_products set product = jsonb_set(product, '{quantity}', "
+        "repeat('9', 4400)::jsonb) where code = '0000000000002'"
+    )
+    codes = ["0000000000001", "0000000000002", "0000000000003"]
+    searches = [(FOOD_ID, CHEESE_CONCEPT, "Cheddar")]
+    async with run(ME) as tx:
+        loaded = await service.load_off_rows(
+            FoodsStore(tx), codes if read == "by code" else [], searches
+        )
+        # the caller's transaction is still usable
+        assert await tx.rows("select 1 as one") == [{"one": 1}]
+    wanted = ["0000000000001", "0000000000003"]
+    if read == "by code":
+        assert sorted(loaded.by_code) == wanted
+    else:
+        assert sorted(r.code for r in loaded.found[FOOD_ID]) == wanted
+
+
+async def test_the_loader_sends_no_statement_for_no_codes_and_no_searches(
+    bare: RealDb,
+) -> None:
+    copy(bare, [("0000000000001", off_doc("Cheddar"), CHEESE_CONCEPT, 1)])
+    async with run(ME) as tx:
+        with _Counted(tx) as counted:
+            loaded = await service.load_off_rows(FoodsStore(tx), [], [])
+    assert (loaded.by_code, loaded.found, counted.statements) == ({}, {}, [])
+
+
+async def test_the_loader_gives_at_most_two_hundred_rows_of_a_concept_the_closest_first(
+    bare: RealDb,
+) -> None:
+    copy(bare, [("0000000000001", off_doc("Cheddar"), CHEESE_CONCEPT, 1)])
+    bare.execute(
+        "insert into public.off_products (code, product, last_modified_t, concept) "
+        "select lpad(n::text, 13, '0'), jsonb_build_object('product_name', "
+        "'Cheddar block ' || n, 'nutriments', jsonb_build_object("
+        "'energy-kcal_100g', 400, 'proteins_100g', 20, 'carbohydrates_100g', 1, "
+        "'fat_100g', 30)), n, 'en:cheese' from generate_series(2, 250) as n"
+    )
+    loaded = await _loaded([], [(FOOD_ID, CHEESE_CONCEPT, "Cheddar")])
+    codes = [r.code for r in loaded.found[FOOD_ID]]
+    assert len(codes) == 200
+    assert codes[0] == "0000000000001"
+
+
+# A number Postgres keeps whole and Python reads as infinity (JSON has no word for it,
+# so ``json.dumps`` writes ``Infinity`` and a ``::jsonb`` write refuses it).
+HUGE = "('1' || repeat('0', 400) || '.5')::jsonb"
+# Where another person's OFF document can hold one, as a ``jsonb_set`` path: in a field
+# nothing reads, nested deeper, in a list, in a nutrient nobody needs and in a serving
+# size. In each the row still qualifies as a lookup reads it.
+HUGE_PLACES = {
+    "an unread field": "{quantity}",
+    "a nested object": "{extra,deep}",
+    "a list": "{tags,1}",
+    "a nutrient nobody needs": "{nutriments,fiber_100g}",
+    "a serving size": "{serving_quantity}",
+}
+
+
+def _holding_huge(name: str) -> dict[str, Any]:
+    return off_doc(name, extra={"deep": 1}, tags=["a", "b"])
+
+
+def _bury_in_copy(real: RealDb, code: str, path: str) -> None:
+    real.execute(
+        "update public.off_products set product = jsonb_set(product, %s::text[], "  # noqa: S608 - fixed text
+        + HUGE
+        + ") where code = %s",
+        (path, code),
+    )
+
+
+@pytest.mark.parametrize("path", list(HUGE_PLACES.values()), ids=list(HUGE_PLACES))
+@pytest.mark.parametrize("entry", ["by its own code", "by its concept"])
+async def test_a_row_that_reads_as_infinity_is_no_row_and_one_bad_row_fails_no_refresh(
+    bare: RealDb, entry: str, path: str
+) -> None:
+    """The best row of the concept (the food's own product, or the closest name) holds
+    a number Python reads as infinity. It cannot be written back as it was read, so it
+    is no row: the refresh stores the next one, and fails nothing."""
+    copy(
+        bare,
+        [
+            ("1000000000001", _holding_huge("Cheddar"), CHEESE_CONCEPT, 1),
+            ("1000000000002", off_doc("Cheddar block"), CHEESE_CONCEPT, 1),
+            ("1000000000003", off_doc("Cheddar slice"), CHEESE_CONCEPT, 1),
+        ],
+    )
+    _bury_in_copy(bare, "1000000000001", path)
+    own: dict[str, Any] = {
+        "nutrition_source": "openfoodfacts",
+        "off_source_id": "1000000000001",
+    }
+    food = await _make("Cheddar", **(own if entry == "by its own code" else {}))
+    _concept(bare, food)
+    await _refresh_fallback(food.id)
+    product_id, code, document = _stored(bare, food)
+    assert (product_id, code) == (None, "1000000000002")
+    assert document == off_doc("Cheddar block")
+
+
+@pytest.mark.parametrize("path", list(HUGE_PLACES.values()), ids=list(HUGE_PLACES))
+async def test_a_stored_pick_whose_document_reads_as_infinity_is_no_pick_and_fails_no_read(
+    bare: RealDb, path: str
+) -> None:
+    """The document a food stores as its pick holds one. It reads as no document: the
+    food shows the numbers of its own columns, every read of the catalog works, and the
+    next refresh stores a pick from the copy in its place."""
+    copy(
+        bare,
+        [
+            ("1000000000001", _holding_huge("Cheddar"), CHEESE_CONCEPT, 1),
+            ("1000000000002", off_doc("Cheddar block"), CHEESE_CONCEPT, 1),
+        ],
+    )
+    food = await _make("Cheddar", calories=100)
+    _concept(bare, food)
+    _store_off(bare, food, "1000000000001", _holding_huge("Cheddar"))
+    bare.execute(
+        "update public.foods set fallback_off = jsonb_set(fallback_off, %s::text[], "  # noqa: S608 - fixed text
+        + HUGE
+        + ") where id = %s",
+        (path, food.id),
+    )
+    listed = await _in(lambda s: service.list_foods(s, HH))
+    read = next(f for f in listed if f.id == food.id)
+    assert (read.fallback_off, read.fallback_document) == (None, None)
+    effective = await _in(lambda s: service.effective_foods_by_ids(s, HH, [food.id]))
+    assert (effective[food.id].source, effective[food.id].food.calories) == (
+        "own",
+        100,
+    )
+    payload = await _in(lambda s: service.food_payload_of(s, HH, read))
+    assert payload["calories"] == 100
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (None, "1000000000001", _holding_huge("Cheddar"))
+
+
+@pytest.mark.parametrize(
+    ("document", "writes"),
+    [
+        ({"a": 1, "b": [1.5, {"c": "text"}], "d": None, "e": True}, True),
+        ({"a": 10**400}, True),
+        ({"a": float("inf")}, False),
+        ({"a": float("-inf")}, False),
+        ({"a": float("nan")}, False),
+        ({"a": [1, {"b": [float("inf")]}]}, False),
+        ({"a": {"b": {"c": 1e308}}}, True),
+        ({"a\x00": 1}, False),
+        ({"a": "text\x00"}, False),
+        ({"a": "\ud800"}, False),
+        ({"\udfff": 1}, False),
+        ({"a": "caf\u00e9 \U0001f9c0"}, True),
+    ],
+)
+async def test_a_document_is_a_row_only_if_postgres_takes_it_back_as_it_was_read(
+    bare: RealDb, document: dict[str, Any], writes: bool
+) -> None:
+    """The one rule behind the rows above: a document Python holds can be written to a
+    ``jsonb`` column as it is, or it is no row. The answer is Postgres's own."""
+    assert service.writable_document(document) is writes
+    try:
+        json.dumps(document).encode("utf-8")
+        accepted = bare.scalar("select %s::jsonb is not null", (json.dumps(document),))
+    except psycopg.Error, UnicodeEncodeError:
+        accepted = False
+    assert bool(accepted) is writes
+
+
+# A per-100 macro as another person's document may hold it. ``True`` is a document a
+# lookup reads as all four macros; the search never drops one of those, and never
+# raises on the rest.
+MACRO_VALUES: list[tuple[str, Any, bool]] = [
+    ("a number", 12, True),
+    ("a decimal", 12.5, True),
+    ("zero", 0, True),
+    ("a number as text", "12", True),
+    ("a number with a unit", "12 g", True),
+    ("text with a sign", "+12", True),
+    ("text starting with a point", ".5", True),
+    ("text ending in a point", "5.", True),
+    ("text after a no-break space", "\u00a012", True),
+    ("text after an ideographic space", "\u300012", True),
+    ("a negative number", -3, False),
+    ("a negative as text", "-3", False),
+    ("empty text", "", False),
+    ("text with no number", "n/a", False),
+    ("null", None, False),
+    ("true", True, False),
+    ("a list", [12], False),
+    ("an object", {"value": 12}, False),
+    ("text too big for a float", "1e999", False),
+    ("a huge integer", 10**400, False),
+    ("an infinity as text", "Infinity", False),
+    ("not a number as text", "NaN", False),
+]
+
+
+# What the search keeps without the reader being able to use it: a text with an
+# exponent, which it does not evaluate (the reader makes infinity of this one). A
+# document the reader cannot read at all (a number too big for a float) is left out
+# by the loader.
+SEARCH_KEEPS_UNREADABLE = {"text too big for a float"}
+
+
+async def test_the_loader_never_raises_on_another_person_s_numbers_nor_drops_a_readable_row(
+    bare: RealDb,
+) -> None:
+    rows: list[Row] = []
+    readable: set[str] = set()
+    kept: set[str] = set()
+    for n, (label, value, usable) in enumerate(MACRO_VALUES, start=1):
+        code = f"{n:013d}"
+        document = off_doc("Cheddar")
+        document["nutriments"]["fat_100g"] = value
+        rows.append((code, document, CHEESE_CONCEPT, n))
+        if usable:
+            readable.add(code)
+        if usable or label in SEARCH_KEEPS_UNREADABLE:
+            kept.add(code)
+    copy(bare, rows)
+    loaded = await _loaded([], [(FOOD_ID, CHEESE_CONCEPT, "Cheddar")])
+    found = loaded.found.get(FOOD_ID, [])
+    # the search drops what can never be read and keeps what the reader accepts ...
+    assert {r.code for r in found} == kept
+    # ... and the reader decides the rest
+    assert {r.code for r in found if service.off_row_qualifies(r)} == readable
+
+
+def aggregated_doc(name: str = "Cheddar", **over: Any) -> dict[str, Any]:
+    """An OFF document whose four macros are only in ``nutrition.aggregated_set``, as
+    the copy keeps newer products (no flat ``nutriments`` at all)."""
+    values: dict[str, Any] = {
+        "energy-kcal": 410,
+        "proteins": 25,
+        "carbohydrates": 1.3,
+        "fat": 33,
+    }
+    values.update(over)
+    return {
+        "product_name": name,
+        "nutrition": {
+            "aggregated_set": {
+                "per": "100g",
+                "nutrients": {
+                    key: {"value": value, "unit": "g"}
+                    for key, value in values.items()
+                    if value is not None
+                },
+            }
+        },
+    }
+
+
+async def test_a_row_with_its_four_macros_only_in_the_aggregated_set_is_found_and_picked(
+    bare: RealDb,
+) -> None:
+    """The reader rebuilds a product's nutriments from the aggregated set, so the
+    concept search must let such a row through, and a refresh must store it."""
+    copy(
+        bare,
+        [
+            ("1000000000001", aggregated_doc("Cheddar"), CHEESE_CONCEPT, 1),
+            ("1000000000002", off_doc("Cheddar block"), CHEESE_CONCEPT, 1),
+        ],
+    )
+    food = await _make("Cheddar")
+    _concept(bare, food)
+    loaded = await _loaded([], [(FOOD_ID, CHEESE_CONCEPT, "Cheddar")])
+    assert [r.code for r in loaded.found[FOOD_ID]] == [
+        "1000000000001",
+        "1000000000002",
+    ]
+    assert all(service.off_row_qualifies(r) for r in loaded.found[FOOD_ID])
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (None, "1000000000001", aggregated_doc("Cheddar"))
+
+
+# A value a document may hold where a per-100 macro goes: numbers (including the ones a
+# rounding to one decimal makes zero or leaves negative, and the ones near what a
+# double holds), texts as ``parseFloat`` reads them, and what is no number at all.
+GENERATED_NUMBERS: list[Any] = [
+    0, 1, 12, 12.5, 400, 0.04, -0.0, -0.01, -0.04, -0.05, -0.0501, -0.06, -3,
+    1e300, 1e307, 1.79e307, 1.799e307, 1.7e308, 10**400,
+]  # fmt: skip
+GENERATED_TEXTS: list[str] = [
+    "12", " 12 g", "+12", ".5", "5.", "\u00a012", "\u300012", "00012", "0", "-3",
+    "-0", "-0.04", "-.04", "-0.05", "-0.0501", "-4e-2", "-5e-2", "-6e-2", "1e3",
+    "1e999", "5e307", "Infinity", "-Infinity", "NaN", "", " ", "n/a", "0x10", "12e",
+    "1,5", "e5", "+", ".", "-.", "1" + "0" * 307, "1" + "0" * 308, "9" * 400,
+    "0" * 400, "-" + "0" * 400, "-" + "9" * 400, "-0." + "0" * 1200 + "1",
+]  # fmt: skip
+GENERATED_JUNK: list[Any] = [None, True, False, [12], [], {"value": 12}, {}, [[1]]]
+GENERATED_OBSOLETE: list[Any] = [
+    True, 1, "on", "ON", "1", "true", "True", False, 0, "0", "", "no", 1.0, 2, None,
+    [True],
+]  # fmt: skip
+NOT_A_MAPPING: list[Any] = [[], "text", 5, None, ["x"]]
+NOT_A_NUTRITION: list[Any] = [[], "text", 5, None, {}]
+NOT_A_SET: list[Any] = [[], "text", 5, None, True, [1]]
+NOT_A_BLOCK: list[Any] = [5, "text", [1], None, [{"value": 5}]]
+NOT_NUTRIENTS: list[Any] = [[], "text", 5, None, [{"energy-kcal": 1}]]
+NOT_A_PRODUCT: list[Any] = [[], "text", 5, None, True, [{"a": 1}]]
+SERVING_QUANTITIES: list[Any] = [30, "30", 0, -1, None, "x"]
+SERVING_UNITS: list[Any] = ["g", "ml", "G", None, 5, ["g"], {"u": 1}, ""]
+SERVING_SIZES: list[Any] = ["30 g", "", None, 5]
+GENERATED_PER: list[Any] = [
+    "100g", "100ml", "serving", "", None, " 100G ", 5, ["100g"], {"x": 1}
+]  # fmt: skip
+MACRO_IDS = [
+    ("energy-kcal", "energy-kcal_100g"),
+    ("proteins", "proteins_100g"),
+    ("carbohydrates", "carbohydrates_100g"),
+    ("fat", "fat_100g"),
+]
+ABSENT = object()
+
+
+def _generated_value(rng: random.Random) -> Any:
+    roll = rng.random()
+    if roll < 0.1:
+        return ABSENT
+    if roll < 0.55:
+        return rng.choice(GENERATED_NUMBERS)
+    if roll < 0.9:
+        return rng.choice(GENERATED_TEXTS)
+    return rng.choice(GENERATED_JUNK)
+
+
+def _generated_good_value(rng: random.Random) -> Any:
+    return rng.choice([400, 25, 1.3, 33, 12.5, "12", " 7 g", 0, "0.5"])
+
+
+def _generated_document(rng: random.Random) -> Any:
+    """One document of a few thousand: a flat one, one with an aggregated set, or one
+    that is neither a product nor a mapping. Each part is right, or wrong in a way a
+    document of another person's might be."""
+    shape = rng.random()
+    if shape < 0.03:
+        return rng.choice(NOT_A_PRODUCT)
+    values = {nutrient: _generated_value(rng) for nutrient, _ in MACRO_IDS}
+    if rng.random() < 0.4:  # most documents that are wanted have good numbers
+        values = {nutrient: _generated_good_value(rng) for nutrient, _ in MACRO_IDS}
+    document: dict[str, Any] = {"product_name": "Cheddar"}
+    flat: Any = {
+        flat_key: values[nutrient]
+        for nutrient, flat_key in MACRO_IDS
+        if values[nutrient] is not ABSENT
+    }
+    if shape < 0.55:  # flat nutriments, with a wrong nutrition beside them or none
+        if rng.random() < 0.08:
+            flat = rng.choice(NOT_A_MAPPING)
+        document["nutriments"] = flat
+        roll = rng.random()
+        if roll < 0.15:
+            document["nutrition"] = rng.choice(NOT_A_NUTRITION)
+        elif roll < 0.3:
+            document["nutrition"] = {"aggregated_set": rng.choice(NOT_A_SET)}
+        elif roll < 0.4:
+            document["nutrition"] = {"other": 1}
+    else:  # an aggregated set: the flat nutriments, if any, are never read
+        nutrients: Any = {}
+        for nutrient, _ in MACRO_IDS:
+            value = values[nutrient]
+            if value is ABSENT:
+                continue
+            block: Any = {"value": value, "unit": rng.choice(["g", "kcal", "mg", None])}
+            if rng.random() < 0.06:
+                block = rng.choice(NOT_A_BLOCK)
+            nutrients[nutrient] = block
+        nutrients["saturated-fat"] = {"value": 3, "unit": "g"}
+        if rng.random() < 0.08:
+            nutrients = rng.choice(NOT_NUTRIENTS)
+        aggregated: Any = {"per": rng.choice(GENERATED_PER)}
+        if rng.random() < 0.97:
+            aggregated["nutrients"] = nutrients
+        document["nutrition"] = {"aggregated_set": aggregated}
+        if rng.random() < 0.5:  # a full flat set, which the aggregated one replaces
+            document["nutriments"] = {k: 400 for _, k in MACRO_IDS}
+        if rng.random() < 0.5:
+            document["serving_quantity"] = rng.choice(SERVING_QUANTITIES)
+            document["serving_quantity_unit"] = rng.choice(SERVING_UNITS)
+            document["serving_size"] = rng.choice(SERVING_SIZES)
+    if rng.random() < 0.12:
+        document["obsolete"] = rng.choice(GENERATED_OBSOLETE)
+    return document
+
+
+def _mapping(value: object) -> dict[str, Any]:
+    return cast("dict[str, Any]", value) if isinstance(value, dict) else {}
+
+
+def _loose_value(document: object, macro: tuple[str, str]) -> bool:
+    """Whether the document holds, where the reader looks for this macro, text the
+    search does not evaluate (an exponent) or a number too big to hold ten times."""
+    nutrition = _mapping(_mapping(document).get("nutrition"))
+    if isinstance(nutrition.get("aggregated_set"), dict):
+        aggregated = _mapping(nutrition.get("aggregated_set"))
+        block = _mapping(_mapping(aggregated.get("nutrients")).get(macro[0]))
+        value = block.get("value")
+    else:
+        value = _mapping(_mapping(document).get("nutriments")).get(macro[1])
+    if isinstance(value, str):
+        return any(c in value for c in "eE")
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and abs(value) >= 1e307
+    )
+
+
+async def test_the_search_lets_through_every_row_a_lookup_qualifies_and_drops_what_it_clearly_cannot(
+    bare: RealDb,
+) -> None:
+    """Over a few thousand generated documents of both shapes, junk included, the
+    search never raises and drops no row the reader accepts. What it lets through
+    beyond those is printed, and is only a text the search does not evaluate or a
+    number at the edge of a double: no filter that loose fills the 200 places with
+    rows that are none."""
+    rng = random.Random(20261223)  # noqa: S311 - a repeatable corpus, not a secret
+    documents = [_generated_document(rng) for _ in range(4000)]
+    codes = [f"{n:013d}" for n in range(1, len(documents) + 1)]
+    copy(bare, [])
+    bare.execute(
+        "insert into public.off_products (code, product, last_modified_t, concept) "
+        "select t.c, t.d::jsonb, 1, %s from unnest(%s::text[], %s::text[]) "
+        "as t(c, d)",
+        (CHEESE_CONCEPT, codes, [json.dumps(d) for d in documents]),
+    )
+    searches = [(FOOD_ID, CHEESE_CONCEPT, "Cheddar")]
+    async with run(ME) as tx:
+        sent = await FoodsStore(tx).off_concept_rows(searches, limit=100_000)
+    through = {str(r["code"]) for r in sent}
+    everything = await _loaded(codes, [])
+    accepted = {
+        code
+        for code, row in everything.by_code.items()
+        if service.off_row_qualifies(row)
+    }
+    dropped = sorted(accepted - through)
+    assert dropped == [], [documents[int(c) - 1] for c in dropped[:5]]
+    extra = sorted(through - accepted)
+    loose = [
+        c
+        for c in extra
+        if any(_loose_value(documents[int(c) - 1], m) for m in MACRO_IDS)
+    ]
+    print(
+        f"\nsearch proof: {len(documents)} documents, the reader accepts "
+        f"{len(accepted)}, the search lets through {len(through)}: {len(extra)} "
+        f"extra ({len(loose)} of a text with an exponent or a number past a double)"
+    )
+    assert len(accepted) > 400
+    assert len(extra) == len(loose), [
+        documents[int(c) - 1] for c in sorted(set(extra) - set(loose))[:5]
+    ]
+
+
+@pytest.mark.parametrize(
+    "key", ["energy-kcal_100g", "proteins_100g", "carbohydrates_100g"]
+)
+async def test_each_of_the_four_macros_is_needed_per_100(
+    bare: RealDb, key: str
+) -> None:
+    whole = off_doc("Cheddar")
+    missing = off_doc("Cheddar", per_100={key: None})
+    serving = off_doc(
+        "Cheddar", per_100={key: None, key.replace("_100g", "_serving"): 5}
+    )
+    copy(
+        bare,
+        [
+            ("0000000000001", whole, CHEESE_CONCEPT, 1),
+            ("0000000000002", missing, CHEESE_CONCEPT, 1),
+            ("0000000000003", serving, CHEESE_CONCEPT, 1),
+        ],
+    )
+    loaded = await _loaded([], [(FOOD_ID, CHEESE_CONCEPT, "Cheddar")])
+    assert [r.code for r in loaded.found[FOOD_ID]] == ["0000000000001"]
+
+
+OBSOLETE: list[tuple[Any, bool]] = [
+    (True, True),
+    (1, True),
+    ("on", True),
+    ("ON", True),
+    ("1", True),
+    ("true", True),
+    ("True", True),
+    (False, False),
+    (0, False),
+    ("0", False),
+    ("", False),
+    ("no", False),
+    (1.0, False),
+    (2, False),
+    (None, False),
+    ([True], False),
+]
+
+
+async def test_the_search_and_the_reader_leave_out_the_same_obsolete_products(
+    bare: RealDb,
+) -> None:
+    rows: list[Row] = []
+    kept: set[str] = set()
+    for n, (marker, obsolete) in enumerate(OBSOLETE, start=1):
+        code = f"{n:013d}"
+        rows.append((code, off_doc("Cheddar", obsolete=marker), CHEESE_CONCEPT, n))
+        if not obsolete:
+            kept.add(code)
+    copy(bare, rows)
+    loaded = await _loaded([], [(FOOD_ID, CHEESE_CONCEPT, "Cheddar")])
+    found = loaded.found[FOOD_ID]
+    # the search keeps exactly the rows the reader keeps, so nothing is dropped twice
+    assert {r.code for r in found} == kept
+    assert {r.code for r in found if service.off_row_qualifies(r)} == kept
+
+
+# ---- a refresh
+
+
+async def test_a_refresh_stores_the_best_row_of_the_concept_and_writes_no_updated_at(
+    bare: RealDb,
+) -> None:
+    # "Cheddar" matches the food's name best (a/4: 62 under Balanced); the longer name
+    # matches less but scores 69 (c/1), and the score decides before the name does.
+    copy(
+        bare,
+        [
+            ("0000000000001", off_doc("Cheddar", grade="a", nova=4), CHEESE_CONCEPT, 1),
+            (
+                "0000000000002",
+                off_doc("Cheddar cheese block", grade="c", nova=1),
+                CHEESE_CONCEPT,
+                1,
+            ),
+            (
+                "0000000000003",
+                off_doc("Cheddar cheese block", grade="e", nova=4),
+                MILK_CONCEPT,
+                1,
+            ),
+        ],
+    )
+    food = await _make("Cheddar")
+    _concept(bare, food)
+    before = _touched(bare, food)
+    await _refresh_fallback(food.id)
+    product_id, code, document = _stored(bare, food)
+    assert (product_id, code) == (None, "0000000000002")
+    assert document == off_doc("Cheddar cheese block", grade="c", nova=1)
+    assert _touched(bare, food) == before
+    # a second refresh finds nothing to change
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (None, "0000000000002", document)
+    assert _touched(bare, food) == before
+
+
+@pytest.mark.parametrize(
+    ("preset", "code"),
+    [
+        (None, "0000000000002"),
+        ("balanced", "0000000000002"),
+        ("health_first", "0000000000001"),
+        ("less_processed", "0000000000002"),
+    ],
+)
+async def test_a_refresh_follows_the_household_s_score_default(
+    bare: RealDb, preset: str | None, code: str
+) -> None:
+    # a/4 scores 62 under Balanced, 80 under Health first and 29 under Less processed;
+    # c/1 scores 69, 60 and 86
+    copy(
+        bare,
+        [
+            ("0000000000001", off_doc("Cheddar", grade="a", nova=4), CHEESE_CONCEPT, 1),
+            ("0000000000002", off_doc("Cheddar", grade="c", nova=1), CHEESE_CONCEPT, 1),
+        ],
+    )
+    food = await _make("Cheddar")
+    _concept(bare, food)
+    if preset is not None:
+        bare.execute(
+            "update public.households set household_preferences = "
+            "jsonb_build_object('score.default', jsonb_build_object('preset', %s::text)) "
+            "where id = %s",
+            (preset, HH),
+        )
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food)[1] == code
+
+
+async def test_a_product_with_numbers_replaces_a_stored_off_pick_and_the_other_way_round(
+    bare: RealDb,
+) -> None:
+    copy(
+        bare,
+        [("0000000000002", off_doc("Cheddar", grade="c", nova=1), CHEESE_CONCEPT, 1)],
+    )
+    food = await _make("Cheddar")
+    _concept(bare, food)
+    _store_off(bare, food, "0000000000009", off_doc("Old"))
+    product = await _made_product(food)
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (product.id, None, None)
+    # the product loses its numbers: the concept's row takes its place
+    bare.execute(
+        "update public.foods set protein_g = null where id = %s", (product.id,)
+    )
+    await _refresh_fallback(food.id)
+    product_id, code, document = _stored(bare, food)
+    assert (product_id, code) == (None, "0000000000002")
+    assert document == off_doc("Cheddar", grade="c", nova=1)
+
+
+async def test_the_product_bought_last_is_the_fallback_and_one_never_bought_comes_after(
+    bare: RealDb,
+) -> None:
+    food = await _make("Cheddar")
+    older = await _made_product(food, "Older")
+    newer = await _made_product(food, "Newer")
+    for product, created in ((older, "2026-11-01"), (newer, "2026-12-01")):
+        bare.execute(
+            "update public.foods set created_at = %s where id = %s",
+            (created + "T00:00:00Z", product.id),
+        )
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (newer.id, None, None)
+    bare.execute(
+        "insert into public.stock_movements (household_id, food_id, delta, unit, "
+        "reason, created_at) values (%s, %s, 1, 'each', 'purchase', '2026-12-10T00:00:00Z')",
+        (HH, older.id),
+    )
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (older.id, None, None)
+
+
+async def test_custom_numbers_clear_all_three_columns(bare: RealDb) -> None:
+    copy(bare, [("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 1)])
+    food = await _make(
+        "Cheddar",
+        calories=300,
+        protein_g=20,
+        carbs_g=2,
+        fat_g=20,
+        nutrition_source="manual",
+    )
+    _concept(bare, food)
+    _store_off(bare, food, "0000000000002", off_doc("Cheddar"))
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (None, None, None)
+    product = await _made_product(food)
+    _store_product(bare, food, product)
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (None, None, None)
+
+
+async def test_a_stored_off_pick_stays_with_its_last_numbers_when_nothing_replaces_it(
+    bare: RealDb,
+) -> None:
+    food = await _make("Cheddar")
+    _concept(bare, food)
+    kept = off_doc("Old cheddar", grade="b", nova=2)
+    _store_off(bare, food, "0000000000009", kept)
+    obsolete = off_doc("Cheddar", obsolete=True)
+    short = off_doc("Cheddar", per_100={"fat_100g": None})
+    for rows in [
+        [],
+        [("0000000000001", off_doc("Cheddar"), None, 1)],
+        [
+            ("0000000000001", obsolete, CHEESE_CONCEPT, 1),
+            ("0000000000002", short, CHEESE_CONCEPT, 1),
+        ],
+    ]:
+        copy(bare, rows)
+        await _refresh_fallback(food.id)
+        assert _stored(bare, food) == (None, "0000000000009", kept)
+
+
+async def test_a_stored_pick_is_kept_while_its_row_qualifies_in_the_same_concept(
+    bare: RealDb,
+) -> None:
+    kept = off_doc("Cheddar", grade="c", nova=3)
+    copy(
+        bare,
+        [
+            ("0000000000001", kept, CHEESE_CONCEPT, 1),
+            ("0000000000002", off_doc("Cheddar", grade="a", nova=1), CHEESE_CONCEPT, 1),
+        ],
+    )
+    food = await _make("Cheddar")
+    _concept(bare, food)
+    _store_off(bare, food, "0000000000001", kept)
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (None, "0000000000001", kept)
+    # its row stopped qualifying (obsolete now): the best row of the concept replaces it
+    copy(
+        bare,
+        [
+            ("0000000000001", {**kept, "obsolete": True}, CHEESE_CONCEPT, 1),
+            ("0000000000002", off_doc("Cheddar", grade="a", nova=1), CHEESE_CONCEPT, 1),
+        ],
+    )
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food)[1] == "0000000000002"
+
+
+async def test_a_pick_of_another_concept_is_replaced_when_the_foods_concept_changes(
+    bare: RealDb,
+) -> None:
+    copy(
+        bare,
+        [
+            ("0000000000001", off_doc("Milk"), MILK_CONCEPT, 1),
+            ("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 1),
+        ],
+    )
+    food = await _make("Cheddar")
+    _concept(bare, food, MILK_CONCEPT)
+    _store_off(bare, food, "0000000000001", off_doc("Milk"))
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food)[1] == "0000000000001"
+    _concept(bare, food, CHEESE_CONCEPT)
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food)[1] == "0000000000002"
+
+
+async def test_a_food_scanned_as_twelve_digits_reads_the_row_off_stores_under_thirteen(
+    bare: RealDb,
+) -> None:
+    copy(bare, [("0012345678905", off_doc("Cola", grade="e", nova=4), None, 1)])
+    food = await _make(
+        "Cola",
+        calories=42,
+        protein_g=0,
+        carbs_g=10.6,
+        fat_g=0,
+        nutrition_source="openfoodfacts",
+        off_source_id="012345678905",
+        nutrition_basis="100g",
+    )
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (
+        None,
+        "0012345678905",
+        off_doc("Cola", grade="e", nova=4),
+    )
+
+
+async def test_a_food_whose_own_row_never_qualified_and_has_four_macros_holds_no_fallback(
+    bare: RealDb,
+) -> None:
+    # the own row has no carbs per 100, so it never qualified; the food has four macros
+    # of its own, so it does not look for a row of its concept either
+    copy(
+        bare,
+        [
+            (
+                "0012345678905",
+                off_doc("Cola", per_100={"carbohydrates_100g": None}),
+                None,
+                1,
+            ),
+            ("0000000000003", off_doc("Cola"), CHEESE_CONCEPT, 1),
+        ],
+    )
+    food = await _make(
+        "Cola",
+        calories=42,
+        protein_g=0,
+        carbs_g=10.6,
+        fat_g=0,
+        nutrition_source="openfoodfacts",
+        off_source_id="012345678905",
+        nutrition_basis="100g",
+    )
+    _concept(bare, food)
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (None, None, None)
+
+
+async def test_a_stored_pick_reads_back_as_the_numbers_of_its_row(bare: RealDb) -> None:
+    copy(
+        bare,
+        [("0000000000002", off_doc("Cheddar", grade="c", nova=1), CHEESE_CONCEPT, 1)],
+    )
+    food = await _make("Cheddar")
+    _concept(bare, food)
+    await _refresh_fallback(food.id)
+
+    async def read(store: FoodsStore) -> service.EffectiveFood:
+        found = await service.effective_foods_by_ids(store, HH, [food.id])
+        return found[food.id]
+
+    eff = await _in(read)
+    assert eff.source == "fallback"
+    assert (
+        eff.food.calories,
+        eff.food.protein_g,
+        eff.food.carbs_g,
+        eff.food.fat_g,
+    ) == (
+        410,
+        25,
+        1.3,
+        33,
+    )
+    assert eff.product is None
+    stored = await _in(lambda s: service.get_food(s, HH, food.id))
+    assert stored is not None
+    row = food_source.off_fallback_row(
+        off_doc("Cheddar", grade="c", nova=1), "0000000000002"
+    )
+    assert stored.fallback_off == row
+
+
+async def test_a_product_stands_for_its_plain_food_and_supplies_and_archived_foods_are_skipped(
+    bare: RealDb,
+) -> None:
+    copy(bare, [("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 1)])
+    plain = await _make("Cheddar")
+    _concept(bare, plain)
+    block = await _make("Block", generic_food_id=plain.id)
+    supply = await _make("Foil", "supply")
+    _concept(bare, supply)
+    gone = await _make("Old cheddar")
+    _concept(bare, gone)
+    bare.execute(
+        "update public.foods set archived_at = now() where id = %s", (gone.id,)
+    )
+    foods_before = bare.scalar("select count(*) from public.foods")
+    await _refresh_fallback(block.id, supply.id, gone.id, "not a uuid", "")
+    assert _stored(bare, plain)[1] == "0000000000002"
+    assert _stored(bare, supply) == (None, None, None)
+    assert _stored(bare, gone) == (None, None, None)
+    # no product is made for a fallback
+    assert bare.scalar("select count(*) from public.foods") == foods_before
+
+
+async def test_a_refresh_of_no_foods_does_nothing(bare: RealDb) -> None:
+    await _refresh_fallback()
+    await _refresh_fallback("not a uuid")
+
+
+# ---- what a person types takes effect at once
+
+
+async def _effective(food_id: str) -> service.EffectiveFood:
+    async def read(store: FoodsStore) -> service.EffectiveFood:
+        return (await service.effective_foods_by_ids(store, HH, [food_id]))[food_id]
+
+    return await _in(read)
+
+
+@pytest.mark.parametrize("stored", ["an off pick", "a product"])
+@pytest.mark.parametrize(
+    ("starts", "sent"),
+    [
+        ("with no numbers", None),
+        ("with no numbers", "manual"),
+        ("with no numbers", "openfoodfacts"),
+        ("with off's numbers", None),
+        ("with off's numbers", "openfoodfacts"),
+        ("with off's numbers", "manual"),
+    ],
+)
+async def test_typed_macros_take_effect_at_once_whatever_fallback_is_stored(
+    bare: RealDb, stored: str, starts: str, sent: str | None
+) -> None:
+    copy(bare, [("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 1)])
+    numbers: dict[str, Any] = {}
+    if starts == "with off's numbers":
+        numbers = {
+            "calories": 90,
+            "protein_g": 3,
+            "carbs_g": 4,
+            "fat_g": 2,
+            "nutrition_source": "openfoodfacts",
+            "off_source_id": "1000000000001",
+            "nutrition_basis": "100g",
+        }
+    food = await _make("Cheddar", **numbers)
+    _concept(bare, food)
+    if stored == "an off pick":
+        _store_off(bare, food, "0000000000002", off_doc("Cheddar"))
+    else:
+        _store_product(bare, food, await _made_product(food))
+    assert (await _effective(food.id)).source == "fallback"
+    typed: dict[str, Any] = {"calories": 111, "protein_g": 7, "carbs_g": 3, "fat_g": 5}
+    if sent is not None:
+        typed["nutrition_source"] = sent
+    await _in(lambda s: service.update_food(s, HH, food.id, FoodPatch(**typed)))
+    eff = await _effective(food.id)
+    assert eff.source == "custom"
+    assert (
+        eff.food.calories,
+        eff.food.protein_g,
+        eff.food.carbs_g,
+        eff.food.fat_g,
+    ) == (
+        111,
+        7,
+        3,
+        5,
+    )
+    # and a refresh then holds no fallback for it
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (None, None, None)
+
+
+async def test_a_food_with_a_usual_keeps_showing_the_usual_s_numbers_over_typed_ones(
+    bare: RealDb,
+) -> None:
+    food = await _make("Cheddar")
+    usual = await _made_product(food, "Block", calories=400)
+    bare.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (usual.id, food.id),
+    )
+    patch = FoodPatch(
+        calories=111, protein_g=7, carbs_g=3, fat_g=5, nutrition_source="manual"
+    )
+    await _in(lambda s: service.update_food(s, HH, food.id, patch))
+    eff = await _effective(food.id)
+    assert eff.source == "usual"
+    assert eff.food.calories == 400
+
+
+# ---- in the caller's transaction
+
+
+async def test_a_failing_refresh_rolls_back_the_write_that_caused_it(
+    bare: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copy(bare, [("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 1)])
+    food = await _make("Cheddar")
+    _concept(bare, food)
+
+    async def broken(self: FoodsStore, household_id: str, picks: Any) -> None:
+        raise RuntimeError("the copy is gone")
+
+    monkeypatch.setattr(FoodsStore, "write_fallbacks", broken)
+
+    async def event() -> None:
+        async with run(ME) as tx:
+            store = FoodsStore(tx)
+            await service.update_food(store, HH, food.id, FoodPatch(brand="Tillamook"))
+            await service.refresh_fallback(store, HH, [food.id])
+
+    with pytest.raises(RuntimeError, match="the copy is gone"):
+        await event()
+    assert (
+        bare.scalar("select brand from public.foods where id = %s", (food.id,)) is None
+    )
+    assert _stored(bare, food) == (None, None, None)
+
+
+async def test_a_refresh_commits_with_the_write_that_caused_it(bare: RealDb) -> None:
+    copy(bare, [("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 1)])
+    food = await _make("Cheddar")
+    _concept(bare, food)
+    async with run(ME) as tx:
+        store = FoodsStore(tx)
+        await service.update_food(store, HH, food.id, FoodPatch(brand="Tillamook"))
+        await service.refresh_fallback(store, HH, [food.id])
+    assert (
+        bare.scalar("select brand from public.foods where id = %s", (food.id,))
+        == "Tillamook"
+    )
+    assert _stored(bare, food)[1] == "0000000000002"
+
+
+# ---- a fixed number of queries
+
+
+class _Counted:
+    """What a transaction sends while it is open here (savepoints are not sent as
+    statements)."""
+
+    def __init__(self, tx: Any) -> None:
+        self.statements: list[str] = []
+        self._connection = tx.connection
+        self._send = tx.connection.execute
+
+    def __enter__(self) -> _Counted:
+        send = self._send
+
+        async def counting(query: Any, params: Any = None, **kw: Any) -> Any:
+            self.statements.append(
+                query if isinstance(query, str) else query.as_string(None)
+            )
+            return await send(query, params, **kw)
+
+        self._connection.execute = counting
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        del self._connection.execute
+
+
+async def _refresh_counting(ids: Sequence[str]) -> list[str]:
+    async with run(ME) as tx:
+        with _Counted(tx) as counted:
+            await service.refresh_fallback(FoodsStore(tx), HH, ids)
+    return counted.statements
+
+
+async def test_a_refresh_of_fifty_foods_costs_as_many_queries_as_one_of_three_of_the_same_kinds(
+    bare: RealDb,
+) -> None:
+    copy(
+        bare,
+        [
+            ("0000000000001", off_doc("Cheddar"), CHEESE_CONCEPT, 1),
+            ("0000000000002", off_doc("Whole milk"), MILK_CONCEPT, 1),
+            ("0012345678905", off_doc("Cola"), None, 1),
+        ],
+    )
+    foods: list[service.Food] = []
+    for n in range(50):
+        food = await _make(f"Food {n:02d}")
+        _concept(bare, food, (CHEESE_CONCEPT, MILK_CONCEPT, None)[n % 3])
+        foods.append(food)
+        if n % 5 == 0:
+            await _made_product(food, f"Product {n:02d}")
+        if n % 7 == 0:
+            bare.execute(
+                "update public.foods set nutrition_source = 'openfoodfacts', "
+                "off_source_id = '012345678905' where id = %s",
+                (food.id,),
+            )
+    ids = [f.id for f in foods]
+    # a food that searches its concept (1), one with a code of its own (7) and one with
+    # a product (5): every read is made, as it is for fifty foods
+    three = await _refresh_counting([ids[1], ids[5], ids[7]])
+    bare.execute(
+        "update public.foods set fallback_product_id = null, fallback_off_code = null, "
+        "fallback_off = null"
+    )
+    fifty = await _refresh_counting(ids)
+    # the foods and their ids (twice, the second after the lock), the lock, the
+    # products and when each was bought, the copy by code, the score default, the
+    # concept search and one write
+    assert len(three) == 9
+    assert len(fifty) == 9
+    # the same statements, with the foods in their arrays
+    assert fifty == three
+    # 10 foods have a product (every fifth), 28 more an OFF row (the code of their own,
+    # or their concept's), and 12 have neither: no concept, no product, no code
+    assert (
+        bare.scalar(
+            "select count(*) from public.foods where fallback_product_id is not null"
+        )
+        == 10
+    )
+    assert (
+        bare.scalar(
+            "select count(*) from public.foods where fallback_off_code is not null"
+        )
+        == 28
+    )
+    # settled, a refresh reads the same and the copy by code once more (the codes held)
+    # and writes nothing: no search is made, so no score default is read either
+    again = await _refresh_counting(ids)
+    assert len(again) == 6
+    assert not any("update public.foods" in q for q in again)
+
+
+# ---- locks
+
+
+async def test_a_refresh_takes_the_foods_in_ascending_id_order(bare: RealDb) -> None:
+    """A refresh asked for the higher id first still waits at the lower one: a row
+    lock held on the lower id keeps it from locking the higher."""
+    low = await _make("Cheddar")
+    high = await _make("Cream")
+    low_id, high_id = sorted([low.id, high.id])
+    holding = asyncio.Event()
+    release = asyncio.Event()
+
+    async def holder() -> None:
+        async with run(ME) as tx:
+            await tx.execute(
+                "select 1 from public.foods where id = %s for update", (low_id,)
+            )
+            holding.set()
+            await release.wait()
+
+    held = asyncio.create_task(holder())
+    async with asyncio.timeout(15):
+        await holding.wait()
+    refreshing = asyncio.create_task(_refresh_fallback(high_id, low_id))
+    try:
+        assert await _waiting(bare)
+        # the refresh has not reached the higher id: another session locks it at once
+        async with run(ME) as tx:
+            await tx.execute("set local lock_timeout = '200ms'")
+            await tx.execute(
+                "select 1 from public.foods where id = %s for update", (high_id,)
+            )
+    finally:
+        release.set()
+    async with asyncio.timeout(30):
+        await held
+        await refreshing
+
+
+async def _waiting(real: RealDb) -> bool:
+    for _ in range(100):
+        waiting = real.scalar(
+            "select count(*) from pg_stat_activity "
+            "where datname = current_database() and wait_event_type = 'Lock'"
+        )
+        if waiting:
+            return True
+        await asyncio.sleep(0.05)
+    return False
+
+
+async def test_refreshes_of_overlapping_foods_in_opposite_orders_do_not_deadlock(
+    bare: RealDb,
+) -> None:
+    copy(bare, [("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 1)])
+    foods = [await _make(f"Cheese {n}") for n in range(6)]
+    for food in foods:
+        _concept(bare, food)
+    ids = [f.id for f in foods]
+    async with asyncio.timeout(60):
+        await asyncio.gather(
+            *(
+                _refresh_fallback(*(ids if n % 2 == 0 else list(reversed(ids))))
+                for n in range(8)
+            )
+        )
+    assert [_stored(bare, f)[1] for f in foods] == ["0000000000002"] * 6
+
+
+async def test_a_refresh_waits_for_an_edit_of_the_same_food_and_loses_nothing(
+    bare: RealDb,
+) -> None:
+    copy(bare, [("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 1)])
+    food = await _make("Cheddar")
+    _concept(bare, food)
+    editing = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def edit() -> None:
+        async with run(ME) as tx:
+            await service.update_food(
+                FoodsStore(tx),
+                HH,
+                food.id,
+                FoodPatch(calories=111, protein_g=7, carbs_g=3, fat_g=5),
+            )
+            editing.set()
+            await finish.wait()
+
+    editor = asyncio.create_task(edit())
+    async with asyncio.timeout(15):
+        await editing.wait()
+    refreshing = asyncio.create_task(_refresh_fallback(food.id))
+    try:
+        assert await _waiting(bare)
+    finally:
+        finish.set()
+    async with asyncio.timeout(30):
+        await editor
+        await refreshing
+    # the edit stands, and the refresh that came after it saw custom numbers
+    assert _stored(bare, food) == (None, None, None)
+    row = bare.rows(
+        "select calories, nutrition_source from public.foods where id = %s", (food.id,)
+    )[0]
+    assert (float(row[0]), row[1]) == (111.0, None)
+
+
+async def test_an_edit_that_arrives_while_a_refresh_holds_the_food_still_wins(
+    bare: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copy(bare, [("0000000000002", off_doc("Cheddar"), CHEESE_CONCEPT, 1)])
+    food = await _make("Cheddar")
+    _concept(bare, food)
+    holding = asyncio.Event()
+    release = asyncio.Event()
+    real_load = service.load_off_rows
+
+    async def slow(store: FoodsStore, codes: Any, searches: Any) -> service.OffRows:
+        holding.set()
+        await release.wait()
+        return await real_load(store, codes, searches)
+
+    monkeypatch.setattr(service, "load_off_rows", slow)
+    refreshing = asyncio.create_task(_refresh_fallback(food.id))
+    async with asyncio.timeout(15):
+        await holding.wait()
+    editing = asyncio.create_task(
+        _in(
+            lambda s: service.update_food(
+                s, HH, food.id, FoodPatch(calories=111, protein_g=7, carbs_g=3, fat_g=5)
+            )
+        )
+    )
+    try:
+        assert await _waiting(bare)
+    finally:
+        release.set()
+    async with asyncio.timeout(30):
+        await refreshing
+        await editing
+    row = bare.rows(
+        "select calories, nutrition_source from public.foods where id = %s", (food.id,)
+    )[0]
+    assert (float(row[0]), row[1]) == (111.0, None)
+    # the refresh had chosen before the edit and left its choice (the typed numbers
+    # are read first, so it shows nothing); the next one clears it
+    assert _stored(bare, food)[1] == "0000000000002"
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (None, None, None)
+
+
+# ---- ``lock_foods`` takes a run of one mode in one statement
+
+
+async def test_lock_foods_takes_a_run_of_one_mode_in_one_statement_in_id_order(
+    bare: RealDb,
+) -> None:
+    foods = [await _make(f"Food {n}") for n in range(5)]
+    ids = sorted(f.id for f in foods)
+    async with run(ME) as tx:
+        with _Counted(tx) as counted:
+            found = await FoodsStore(tx).lock_foods(
+                HH, dict.fromkeys(reversed(ids), "no key update")
+            )
+    assert len(counted.statements) == 1
+    assert found == dict.fromkeys(ids, True)
+    assert list(found) == ids
+
+
+async def test_lock_foods_starts_a_statement_where_the_mode_changes(
+    bare: RealDb,
+) -> None:
+    foods = sorted([await _make(f"Food {n}") for n in range(4)], key=lambda f: f.id)
+    modes: dict[str, service.FoodLock] = {
+        foods[0].id: "key share",
+        foods[1].id: "key share",
+        foods[2].id: "update",
+        foods[3].id: "key share",
+    }
+    async with run(ME) as tx:
+        with _Counted(tx) as counted:
+            found = await FoodsStore(tx).lock_foods(HH, modes)
+    assert len(counted.statements) == 3
+    assert list(found) == [f.id for f in foods]
+
+
+async def test_lock_foods_names_a_food_as_the_caller_spelled_it_and_reads_archived(
+    bare: RealDb,
+) -> None:
+    live = await _make("Live")
+    gone = await _make("Gone")
+    bare.execute(
+        "update public.foods set archived_at = now() where id = %s", (gone.id,)
+    )
+    shouted = live.id.upper()
+    async with run(ME) as tx:
+        found = await FoodsStore(tx).lock_foods(
+            HH,
+            {
+                shouted: "no key update",
+                gone.id: "no key update",
+                "not a uuid": "update",
+            },
+        )
+    assert found == {shouted: True, gone.id: False}
+
+
+def _held_by_others(real: RealDb, ids: list[str]) -> list[bool]:
+    """Whether another session already holds a row lock on each food: a probe for
+    ``for update`` (it waits for every other lock) that gives up after 50 ms."""
+    held: list[bool] = []
+    with psycopg.connect(real.owner_url) as conn:
+        for food_id in ids:
+            try:
+                conn.execute("set local lock_timeout = '50ms'")
+                conn.execute(
+                    "select 1 from public.foods where id = %s for update",
+                    (food_id,),
+                )
+                held.append(False)
+            except psycopg.errors.LockNotAvailable:
+                held.append(True)
+            conn.rollback()
+    return held
+
+
+async def test_lock_foods_locks_in_id_order_and_reads_a_food_archived_while_it_waited(
+    bare: RealDb,
+) -> None:
+    """Asked in any order and spelling, the locks are taken one food at a time from
+    the lowest id: with one food held by another session, those below it are already
+    locked and those above are not, so two batches can never wait on each other. A
+    food the holder archives meanwhile reads as archived."""
+    foods = [await _make(f"Food {n}") for n in range(5)]
+    low, low_mid, held, high_mid, high = sorted(f.id for f in foods)
+    holder = psycopg.connect(bare.owner_url)
+    try:
+        holder.execute("select 1 from public.foods where id = %s for update", (held,))
+
+        async def lock() -> dict[str, bool]:
+            async with run(ME) as tx:
+                modes: dict[str, service.FoodLock] = {
+                    high: "update",
+                    high_mid.upper(): "update",
+                    held: "update",
+                    low_mid: "update",
+                    low: "update",
+                }
+                return await FoodsStore(tx).lock_foods(HH, modes)
+
+        locking = asyncio.create_task(lock())
+        assert await _waiting(bare)
+        taken = await asyncio.to_thread(
+            _held_by_others, bare, [low, low_mid, high_mid, high]
+        )
+        assert taken == [True, True, False, False]
+        holder.execute(
+            "update public.foods set archived_at = now() where id = %s", (held,)
+        )
+        holder.commit()
+        async with asyncio.timeout(15):
+            found = await locking
+    finally:
+        holder.close()
+    assert found == {
+        low: True,
+        low_mid: True,
+        held: False,
+        high_mid.upper(): True,
+        high: True,
+    }
+
+
+async def test_overlapping_lock_batches_beside_a_locker_that_takes_one_food_at_a_time_never_deadlock(
+    bare: RealDb,
+) -> None:
+    """The guard's undo and the follow step lock one food at a time, ids sorted as
+    text. A batch takes its foods in id order too, which is that order, so any mix of
+    them over overlapping foods finishes."""
+    ids = [(await _make(f"Food {n}")).id for n in range(12)]
+
+    def one_at_a_time(subset: list[str]) -> None:
+        with psycopg.connect(bare.owner_url) as conn:
+            for food_id in sorted(subset):
+                conn.execute(
+                    "select 1 from public.foods where id = %s for update", (food_id,)
+                )
+                time.sleep(0.002)
+            conn.commit()
+
+    async def batch(subset: list[str]) -> None:
+        async with run(ME) as tx:
+            await FoodsStore(tx).lock_foods(
+                HH, dict.fromkeys(reversed(subset), "no key update")
+            )
+            # the lowest food is held, by this batch or by a locker that got there
+            # before it
+            assert await asyncio.to_thread(_held_by_others, bare, [min(subset)]) == [
+                True
+            ]
+            await asyncio.sleep(0.01)
+
+    rng = random.Random(7)  # noqa: S311 - repeatable overlaps, not a secret
+    for _ in range(25):
+        async with asyncio.timeout(20):
+            await asyncio.gather(
+                batch(rng.sample(ids, 8)),
+                asyncio.to_thread(one_at_a_time, rng.sample(ids, 8)),
+                batch(rng.sample(ids, 8)),
+            )
+
+
+# ============================================================================
+# Choosing the fallback (pure)
+#
+# The fallback a plain food is held by: ``pick_fallback`` (pure) and
+# ``refresh_fallback`` on a real database.
+#
+# Step 1 is a product filed under the food that has all four macros (the one bought
+# last first). Step 2 is an Open Food Facts row: the food's own product while its
+# numbers are still OFF's, else the closest names of its concept. Custom numbers need
+# none. A pick is kept while it stays usable, and never swapped for nothing.
+# ============================================================================
+
+BALANCED = ps.ScoreChoice("balanced", None)
+HEALTH_FIRST = ps.ScoreChoice("health_first", None)
+CONCEPT = "en:cheese"
+
+
+def off_row(
+    code: str = "0000000000001",
+    doc: Mapping[str, Any] | None = None,
+    *,
+    concept: str | None = CONCEPT,
+    similarity: float = 0.5,
+    modified: int = 100,
+) -> service.OffRow:
+    document = dict(doc if doc is not None else off_doc())
+    product = food_source.off_fallback_row(document, code)
+    assert product is not None
+    return service.OffRow(code, document, product, similarity, modified, concept)
+
+
+def plain(name: str = "Cheese", **over: Any) -> Food:
+    return new_food(HH, "food", name, **over)
+
+
+def bought(food: Food, name: str = "Block", **over: Any) -> Food:
+    """A product of the food with all four macros unless said otherwise."""
+    macros: dict[str, Any] = {
+        "calories": 400,
+        "protein_g": 20,
+        "carbs_g": 2,
+        "fat_g": 30,
+        "nutrition_source": "manual",
+    }
+    return new_food(HH, "food", name, generic_food_id=food.id, **{**macros, **over})
+
+
+def pick(
+    food: Food,
+    products: Sequence[Food] = (),
+    rows: Sequence[service.OffRow] = (),
+    score: ps.ScoreChoice = BALANCED,
+    purchases: Mapping[str, datetime] | None = None,
+) -> service.Fallback:
+    return service.pick_fallback(food, products, rows, score, purchases=purchases)
+
+
+def at(day: int) -> datetime:
+    return datetime(2026, 12, day, 12, tzinfo=UTC)
+
+
+# ---- a Fallback names a product or an OFF row, never both
+
+
+def test_a_fallback_holds_a_product_or_an_off_pair_and_never_both() -> None:
+    assert service.Fallback(product_id="p") == service.Fallback("p", None, None)
+    assert service.Fallback(off_code="1", off={"a": 1}).product_id is None
+    for bad in (
+        lambda: service.Fallback(product_id="p", off_code="1", off={"a": 1}),
+        lambda: service.Fallback(off_code="1"),
+        lambda: service.Fallback(off={"a": 1}),
+    ):
+        with pytest.raises(ValueError, match="fallback"):
+            bad()
+
+
+# ---- custom numbers need no fallback
+
+
+def test_a_food_with_custom_numbers_clears_all_three_columns() -> None:
+    food = plain(
+        calories=1,
+        protein_g=1,
+        carbs_g=1,
+        fat_g=1,
+        nutrition_source="manual",
+        fallback_product_id="p",
+        fallback_off_code="0000000000001",
+        fallback_document=off_doc(),
+        concept=CONCEPT,
+    )
+    assert pick(food, [bought(food)], [off_row()]) == service.Fallback()
+
+
+def test_a_food_whose_four_macros_are_off_s_does_not_have_custom_numbers() -> None:
+    food = plain(
+        calories=1,
+        protein_g=1,
+        carbs_g=1,
+        fat_g=1,
+        nutrition_source="openfoodfacts",
+        concept=CONCEPT,
+    )
+    product = bought(food)
+    assert pick(food, [product]) == service.Fallback(product_id=product.id)
+    # the same four numbers typed on the food are custom, and it then holds none
+    typed = replace(food, nutrition_source="manual")
+    assert service.has_custom_numbers(typed)
+    assert pick(typed, [], [off_row("0000000000009")]) == service.Fallback()
+
+
+def test_a_product_a_supply_and_an_archived_food_have_no_fallback() -> None:
+    owner = plain()
+    for food in (
+        new_food(HH, "supply", "Foil", concept=CONCEPT),
+        bought(owner, "Product", concept=CONCEPT),
+        replace(plain(concept=CONCEPT), archived_at="2026-12-01T00:00:00Z"),
+    ):
+        assert pick(food, [bought(food)], [off_row()]) == service.Fallback()
+
+
+# ---- step 1: a product bought
+
+
+def test_a_product_with_all_four_macros_is_the_first_step() -> None:
+    food = plain(concept=CONCEPT)
+    product = bought(food)
+    assert pick(food, [product], [off_row()]) == service.Fallback(product_id=product.id)
+
+
+def test_a_product_missing_a_macro_archived_or_another_foods_is_skipped() -> None:
+    food = plain(concept=CONCEPT)
+    other = plain("Other")
+    skipped = [
+        bought(food, "Three", fat_g=None),
+        replace(bought(food, "Gone"), archived_at="2026-12-01T00:00:00Z"),
+        bought(other, "Elsewhere"),
+    ]
+    got = pick(food, skipped, [off_row("0000000000007")])
+    assert (got.product_id, got.off_code) == (None, "0000000000007")
+
+
+def test_the_product_bought_last_comes_first_then_the_newest_then_the_lowest_id() -> (
+    None
+):
+    food = plain()
+    a, b, c = (bought(food, n) for n in "ABC")
+    for p, day in ((a, "2026-12-01T00:00:00Z"), (b, "2026-12-02T00:00:00Z")):
+        p.created_at = day
+    c.created_at = "2026-12-03T00:00:00Z"
+    # Bought: A on the 5th, B on the 9th. C was never bought and is the newest.
+    assert (
+        pick(food, [a, b, c], purchases={a.id: at(5), b.id: at(9)}).product_id == b.id
+    )
+    assert (
+        pick(food, [a, b, c], purchases={a.id: at(9), b.id: at(5)}).product_id == a.id
+    )
+    # None bought: the newest made.
+    assert pick(food, [a, b, c]).product_id == c.id
+    # Made together: the lowest id.
+    for p in (a, b, c):
+        p.created_at = "2026-12-01T00:00:00Z"
+    lowest = min((a, b, c), key=lambda p: p.id)
+    assert pick(food, [a, b, c]).product_id == lowest.id
+
+
+def test_a_product_never_bought_comes_after_one_bought_whatever_its_age() -> None:
+    food = plain()
+    old, new = bought(food, "Old"), bought(food, "New")
+    old.created_at, new.created_at = "2020-01-01T00:00:00Z", "2026-12-01T00:00:00Z"
+    assert pick(food, [old, new], purchases={old.id: at(1)}).product_id == old.id
+
+
+def test_a_product_pick_clears_a_stored_off_pair() -> None:
+    food = plain(
+        fallback_off_code="0000000000001", fallback_document=off_doc(), concept=CONCEPT
+    )
+    product = bought(food)
+    assert pick(food, [product], [off_row()]) == service.Fallback(product_id=product.id)
+
+
+# ---- step 2: the food's own product
+
+
+@pytest.mark.parametrize(
+    ("scanned", "stored_as"),
+    [
+        ("99999999", "99999999"),
+        ("012345678905", "0012345678905"),
+        ("0012345678905", "0012345678905"),
+        ("0123456789012", "0123456789012"),
+        ("00123456789012", "0123456789012"),
+        ("12345678901234", "12345678901234"),
+    ],
+)
+def test_a_food_scanned_with_a_barcode_reads_the_row_with_off_s_form_of_the_code(
+    scanned: str, stored_as: str
+) -> None:
+    food = plain(off_source_id=scanned, nutrition_source="openfoodfacts")
+    doc = off_doc("Scanned")
+    assert pick(food, [], [off_row(stored_as, doc)]) == service.Fallback(
+        off_code=stored_as, off=doc
+    )
+    # The row filed under the digits as scanned is no row of this product.
+    if scanned != stored_as:
+        assert pick(food, [], [off_row(scanned, doc)]) == service.Fallback()
+
+
+def test_the_own_product_comes_before_a_pick_by_concept() -> None:
+    food = plain(
+        off_source_id="012345678905", nutrition_source="openfoodfacts", concept=CONCEPT
+    )
+    own = off_row("0012345678905", off_doc("Own", grade="e", nova=4), concept=None)
+    better = off_row("0000000000002", off_doc("Better", grade="a", nova=1))
+    assert pick(food, [], [better, own]).off_code == "0012345678905"
+
+
+def test_a_bought_product_comes_before_the_own_product() -> None:
+    food = plain(off_source_id="012345678905", nutrition_source="openfoodfacts")
+    product = bought(food)
+    assert pick(food, [product], [off_row("0012345678905")]).product_id == product.id
+
+
+def test_the_own_product_is_only_used_while_the_numbers_are_still_off_s() -> None:
+    food = plain(off_source_id="012345678905", nutrition_source="manual", calories=10)
+    assert pick(food, [], [off_row("0012345678905")]) == service.Fallback()
+
+
+@pytest.mark.parametrize(
+    "unusable",
+    [
+        off_doc(per_100={"proteins_100g": None}),
+        off_doc(per_100={"energy-kcal_100g": -1}),
+        {**off_doc(), "obsolete": True},
+        {**off_doc(), "obsolete": 1},
+        {**off_doc(), "obsolete": "on"},
+        {
+            "product_name": "Per serving",
+            "nutriments": {
+                "energy-kcal_serving": 150,
+                "proteins_serving": 5,
+                "carbohydrates_serving": 20,
+                "fat_serving": 6,
+            },
+        },
+    ],
+    ids=[
+        "no protein",
+        "negative",
+        "obsolete true",
+        "obsolete 1",
+        "obsolete on",
+        "per serving only",
+    ],
+)
+def test_an_own_row_that_stops_qualifying_leaves_the_numbers_the_food_last_had(
+    unusable: dict[str, Any],
+) -> None:
+    kept = off_doc("Kept")
+    food = plain(
+        off_source_id="012345678905",
+        nutrition_source="openfoodfacts",
+        calories=1,
+        protein_g=1,
+        carbs_g=1,
+        fat_g=1,
+        fallback_off_code="0012345678905",
+        fallback_document=kept,
+    )
+    got = pick(food, [], [off_row("0012345678905", unusable)])
+    assert got == service.Fallback(off_code="0012345678905", off=kept)
+
+
+def test_an_own_row_that_is_gone_leaves_the_numbers_the_food_last_had() -> None:
+    kept = off_doc("Kept")
+    food = plain(
+        off_source_id="012345678905",
+        nutrition_source="openfoodfacts",
+        calories=1,
+        protein_g=1,
+        carbs_g=1,
+        fat_g=1,
+        fallback_off_code="0012345678905",
+        fallback_document=kept,
+    )
+    assert pick(food, [], []) == service.Fallback(off_code="0012345678905", off=kept)
+
+
+def test_an_own_row_that_never_qualified_leaves_a_food_with_four_macros_its_own() -> (
+    None
+):
+    food = plain(
+        off_source_id="012345678905",
+        nutrition_source="openfoodfacts",
+        calories=1,
+        protein_g=1,
+        carbs_g=1,
+        fat_g=1,
+        concept=CONCEPT,
+    )
+    unusable = off_row(
+        "0012345678905", off_doc(per_100={"proteins_100g": None}), concept=None
+    )
+    assert pick(food, [], [unusable, off_row("0000000000003")]) == service.Fallback()
+
+
+_OWN_SCANNED = "012345678905"
+_OWN_ROW = "0012345678905"
+_CONCEPT_ROW = "0000000000017"
+_FOUR: dict[str, Any] = {
+    "calories": 200,
+    "protein_g": 10,
+    "carbs_g": 10,
+    "fat_g": 10,
+}
+_THREE: dict[str, Any] = {"calories": 200, "protein_g": 10, "carbs_g": 10}
+
+
+@pytest.mark.parametrize(
+    ("macros", "held", "own_row", "expected"),
+    [
+        # its own row while it qualifies, whatever it holds
+        (_FOUR, "concept", "qualifies", "own"),
+        (_THREE, "concept", "qualifies", "own"),
+        (_THREE, "own", "qualifies", "own"),
+        # the document it holds, only if that document is from its own code
+        (_FOUR, "own", "gone", "held"),
+        (_THREE, "own", "gone", "held"),
+        (_THREE, "own", "unusable", "held"),
+        # else its own columns when they have all four macros: a pick by concept loses
+        (_FOUR, "concept", "gone", "none"),
+        (_FOUR, "concept", "unusable", "none"),
+        (_FOUR, None, "gone", "none"),
+        (_FOUR, None, "unusable", "none"),
+        # else a pick by concept, and a held one is kept
+        (_THREE, "concept", "gone", "held"),
+        (_THREE, "concept", "unusable", "held"),
+        (_THREE, None, "gone", "concept"),
+        (_THREE, None, "unusable", "concept"),
+    ],
+)
+def test_a_food_with_its_own_off_code_reads_its_row_then_its_held_row_then_its_own_four_then_the_concept(
+    macros: dict[str, Any],
+    held: str | None,
+    own_row: str,
+    expected: str,
+) -> None:
+    own_doc, kept_own = off_doc("Own"), off_doc("Last own")
+    kept_concept, better = off_doc("Concept pick"), off_doc("Better")
+    code, document = {
+        None: (None, None),
+        "own": (_OWN_ROW, kept_own),
+        "concept": (_CONCEPT_ROW, kept_concept),
+    }[held]
+    food = plain(
+        off_source_id=_OWN_SCANNED,
+        nutrition_source="openfoodfacts",
+        concept=CONCEPT,
+        fallback_off_code=code,
+        fallback_document=document,
+        **macros,
+    )
+    rows = [off_row(_CONCEPT_ROW, kept_concept), off_row("0000000000005", better)]
+    if own_row == "qualifies":
+        rows.append(off_row(_OWN_ROW, own_doc, concept=None))
+    if own_row == "unusable":
+        rows.append(
+            off_row(_OWN_ROW, off_doc(per_100={"proteins_100g": None}), concept=None)
+        )
+    wanted = {
+        "own": service.Fallback(off_code=_OWN_ROW, off=own_doc),
+        "held": service.Fallback(off_code=code, off=document),
+        "none": service.Fallback(),
+        "concept": service.Fallback(off_code="0000000000005", off=better),
+    }[expected]
+    assert pick(food, [], rows, BALANCED) == wanted
+
+
+def test_a_food_with_no_code_of_its_own_keeps_a_held_pick_only_while_it_lacks_a_macro() -> (
+    None
+):
+    kept = off_doc("Concept pick")
+    rows = [off_row(_CONCEPT_ROW, kept), off_row("0000000000005", off_doc("Better"))]
+    held = {"fallback_off_code": _CONCEPT_ROW, "fallback_document": kept}
+    for source in ("manual", "openfoodfacts"):
+        food = plain(nutrition_source=source, concept=CONCEPT, **held, **_THREE)
+        assert pick(food, [], rows) == service.Fallback(off_code=_CONCEPT_ROW, off=kept)
+    # Its own four numbers are the product's an agent looked up: no other product's
+    # are read over them, held or found.
+    for pair in (held, {}):
+        unscanned = plain(
+            nutrition_source="openfoodfacts", concept=CONCEPT, **pair, **_FOUR
+        )
+        assert pick(unscanned, [], rows) == service.Fallback()
+
+
+async def test_a_refresh_clears_a_pick_by_concept_from_a_food_with_its_own_four_off_numbers(
+    bare: RealDb,
+) -> None:
+    doc = off_doc("Cheddar")
+    copy(bare, [(_CONCEPT_ROW, doc, CHEESE_CONCEPT, 5)])
+    food = await _make(
+        "Cheese",
+        off_source_id=_OWN_SCANNED,
+        nutrition_source="openfoodfacts",
+        calories=200,
+        protein_g=10,
+        carbs_g=10,
+        fat_g=10,
+    )
+    _concept(bare, food)
+    _store_off(bare, food, _CONCEPT_ROW, doc)
+    assert (await _effective(food.id)).food.calories == 410
+    await _refresh_fallback(food.id)
+    assert _stored(bare, food) == (None, None, None)
+    eff = await _effective(food.id)
+    assert eff.source != "fallback"
+    assert eff.food.calories == 200
+
+
+# ---- step 2: the concept's best row
+
+
+def test_the_best_score_wins_then_the_closest_spelling_then_the_newest_then_the_lowest_code() -> (
+    None
+):
+    food = plain(concept=CONCEPT)
+    good = off_row("0000000000005", off_doc("A", grade="a", nova=1), similarity=0.1)
+    middling = off_row("0000000000004", off_doc("B", grade="c", nova=1), similarity=0.9)
+    assert pick(food, [], [middling, good]).off_code == "0000000000005"
+    # Equal scores: the closest spelling.
+    far = off_row("0000000000003", off_doc("C", grade="a", nova=1), similarity=0.2)
+    near = off_row("0000000000006", off_doc("D", grade="a", nova=1), similarity=0.8)
+    assert pick(food, [], [far, near]).off_code == "0000000000006"
+    # Equal spellings: the newest change.
+    old = off_row("0000000000002", off_doc("E", grade="a", nova=1), modified=1)
+    new = off_row("0000000000008", off_doc("F", grade="a", nova=1), modified=2)
+    assert pick(food, [], [old, new]).off_code == "0000000000008"
+    # Equal changes: the lowest code.
+    low = off_row("0000000000001", off_doc("G", grade="a", nova=1))
+    high = off_row("0000000000009", off_doc("H", grade="a", nova=1))
+    assert pick(food, [], [high, low]).off_code == "0000000000001"
+
+
+def test_a_row_with_no_score_comes_after_every_row_with_one() -> None:
+    food = plain(concept=CONCEPT)
+    scored = off_row(
+        "0000000000009", off_doc("Poor", grade="e", nova=4), similarity=0.1
+    )
+    unscored = off_row("0000000000001", off_doc("Unknown"), similarity=0.9)
+    assert pick(food, [], [unscored, scored]).off_code == "0000000000009"
+    assert pick(food, [], [unscored]).off_code == "0000000000001"
+
+
+def test_the_household_s_score_default_decides_between_close_rows() -> None:
+    food = plain(concept=CONCEPT)
+    processed = off_row("0000000000001", off_doc("Processed", grade="a", nova=4))
+    plainer = off_row("0000000000002", off_doc("Plain", grade="c", nova=1))
+    assert pick(food, [], [processed, plainer], BALANCED).off_code == plainer.code
+    assert pick(food, [], [processed, plainer], HEALTH_FIRST).off_code == processed.code
+
+
+def test_only_rows_of_the_foods_concept_that_qualify_are_picked() -> None:
+    food = plain(concept=CONCEPT)
+    rows = [
+        off_row("0000000000001", concept="en:butter"),
+        off_row("0000000000002", concept=None),
+        off_row("0000000000003", off_doc(per_100={"fat_100g": None})),
+        off_row("0000000000004", {**off_doc(), "obsolete": "1"}),
+        off_row("0000000000005", {**off_doc(), "obsolete": "true"}),
+        off_row("0000000000006"),
+    ]
+    assert pick(food, [], rows).off_code == "0000000000006"
+    assert pick(food, [], rows[:-1]) == service.Fallback()
+
+
+def test_a_food_with_no_concept_and_no_own_product_picks_nothing_and_changes_nothing() -> (
+    None
+):
+    assert pick(plain(), [], [off_row(concept=None)]) == service.Fallback()
+    kept = off_doc("Kept")
+    held = plain(fallback_off_code="0000000000001", fallback_document=kept)
+    assert pick(held, [], [off_row("0000000000002")]) == service.Fallback(
+        off_code="0000000000001", off=kept
+    )
+
+
+# ---- a stored pick stays
+
+
+def test_a_stored_row_that_still_qualifies_in_the_same_concept_is_kept() -> None:
+    kept = off_doc("Kept")
+    food = plain(
+        concept=CONCEPT, fallback_off_code="0000000000001", fallback_document=kept
+    )
+    stored = off_row("0000000000001", off_doc("Kept, newer", grade="e", nova=4))
+    better = off_row("0000000000002", off_doc("Better", grade="a", nova=1))
+    assert pick(food, [], [better, stored]) == service.Fallback(
+        off_code="0000000000001", off=kept
+    )
+
+
+def stopped_stored_row(kind: str) -> service.OffRow | None:
+    """The row a food's stored pick names, as it is once it no longer qualifies."""
+    if kind == "lost a macro":
+        return off_row("0000000000001", off_doc(per_100={"fat_100g": None}))
+    if kind == "obsolete":
+        return off_row("0000000000001", {**off_doc(), "obsolete": True})
+    if kind == "other concept":
+        return off_row("0000000000001", concept="en:butter")
+    assert kind == "gone"
+    return None
+
+
+@pytest.mark.parametrize("kind", ["lost a macro", "obsolete", "other concept", "gone"])
+def test_a_stored_row_that_stopped_qualifying_gives_way_to_the_best_candidate(
+    kind: str,
+) -> None:
+    stored_row = stopped_stored_row(kind)
+    food = plain(
+        concept=CONCEPT,
+        fallback_off_code="0000000000001",
+        fallback_document=off_doc("Kept"),
+    )
+    candidate = off_row("0000000000002", off_doc("New"))
+    rows = [candidate] if stored_row is None else [stored_row, candidate]
+    assert pick(food, [], rows) == service.Fallback(
+        off_code="0000000000002", off=dict(candidate.document)
+    )
+
+
+def test_a_stored_pick_stays_when_nothing_else_qualifies() -> None:
+    kept = off_doc("Kept")
+    food = plain(
+        concept=CONCEPT, fallback_off_code="0000000000001", fallback_document=kept
+    )
+    gone = off_row("0000000000001", {**off_doc(), "obsolete": True})
+    assert pick(food, [], [gone]) == service.Fallback(
+        off_code="0000000000001", off=kept
+    )
+    assert pick(food, [], []) == service.Fallback(off_code="0000000000001", off=kept)
+
+
+# ---- what the document keeps
+
+
+def test_the_document_picked_reads_back_with_the_numbers_of_the_row() -> None:
+    doc = off_doc("Round trip", grade="b", nova=2, per_100={"energy-kcal_100g": 123.4})
+    food = plain(concept=CONCEPT)
+    got = pick(food, [], [off_row("0000000000001", doc)])
+    assert got.off is not None
+    read = food_source.off_fallback_row(got.off, "0000000000001")
+    assert read is not None
+    numbers = service.off_fallback_numbers(read)
+    assert numbers is not None
+    assert (numbers["calories"], numbers["protein_g"]) == (123.4, 25)
+
+
+# ---- what an OFF row has to have
+
+
+@pytest.mark.parametrize(
+    ("value", "qualifies"),
+    [
+        (12, True),
+        (0, True),
+        ("12", True),
+        ("12 g", True),
+        ("+12", True),
+        (-3, False),
+        ("-3", False),
+        ("", False),
+        ("abc", False),
+        (None, False),
+        (True, False),
+        ([1], False),
+        ({"a": 1}, False),
+        ("1e999", False),
+        (float("inf"), False),
+        (float("nan"), False),
+        (10**400, False),
+    ],
+    ids=repr,
+)
+def test_a_per_100_macro_qualifies_as_a_lookup_reads_it(
+    value: Any, qualifies: bool
+) -> None:
+    doc = off_doc(per_100={"proteins_100g": value})
+    built = food_source.off_fallback_row(doc, "0000000000001")
+    if built is None:
+        assert not qualifies
+        return
+    candidate = service.OffRow("0000000000001", doc, built, 0.5, 1, CONCEPT)
+    assert service.off_row_qualifies(candidate) is qualifies
+
+
+@pytest.mark.parametrize(
+    ("marker", "obsolete"),
+    [
+        (True, True),
+        (1, True),
+        ("on", True),
+        ("On", True),
+        ("1", True),
+        ("true", True),
+        ("TRUE", True),
+        (False, False),
+        (0, False),
+        ("", False),
+        ("off", False),
+        (None, False),
+        (2, False),
+        (1.0, False),
+    ],
+    ids=repr,
+)
+def test_obsolete_is_true_one_on_or_true(marker: Any, obsolete: bool) -> None:
+    assert service.off_obsolete({**off_doc(), "obsolete": marker}) is obsolete
+    assert service.off_obsolete(off_doc()) is False

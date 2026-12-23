@@ -13,7 +13,6 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 from foodable_api.core.actor import SystemActor
-from foodable_api.core.collation import sort_key
 from foodable_api.core.db import run
 from foodable_api.core.js_number import number_to_string
 from foodable_api.core.js_text import json_stringify
@@ -182,6 +181,8 @@ def _fields_filled(state: Food, drop: Food, merged: Mapping[str, Any]) -> list[s
 
 
 def _merge_reason(keep: Food, drop: Food, refs: Mapping[str, int]) -> str:
+    if keep.quick_logged != drop.quick_logged:
+        return "not a quick log (its numbers are per serving)"
     kr, dr = refs.get(keep.id, 0), refs.get(drop.id, 0)
     if kr != dr:
         return f"more references ({kr} vs {dr})"
@@ -253,10 +254,7 @@ def duplicate_pairs(
     merges: list[Merge] = []
     skipped: list[Skip] = []
     for group in groups:
-        rows = sorted(
-            group,
-            key=lambda r: (-refs.get(r.id, 0), sort_key(r.created_at), sort_key(r.id)),
-        )
+        rows = service.duplicate_survivor_order(group, refs)
         keep_original = rows[0]
         state: Food = service.copy_food(keep_original)
         accepted: list[str] = []

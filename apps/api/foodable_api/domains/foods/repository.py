@@ -7,7 +7,9 @@ as one. Numbers are bound as float8, as Bun.sql binds a JS number, so a value bo
 servers store is the same numeric.
 """
 
+import itertools
 import json
+import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, Literal, LiteralString, cast
 
@@ -39,17 +41,26 @@ FOOD_COLS = (
     "additives_tags, allergens_tags, traces_tags, ingredients_analysis_tags, "
     "labels_tags, off_quality_fetched_at, "
     "fallback_product_id, fallback_off_code, fallback_off::text as fallback_off, "
+    "concept, quick_logged, "
     "created_by, archived_at, created_at, updated_at"
 )
 
 FoodLock = Literal["update", "no key update", "key share"]
+# One statement takes a run of foods of one mode in id order: the rows are locked as
+# the sort hands them over, so the order is the one a lock per food gave. It reads
+# each id as the caller spelled it (a uuid has more than one spelling).
 _FOOD_LOCKS: dict[FoodLock, LiteralString] = {
-    "update": "select archived_at from public.foods where household_id = %s "
-    "and id = %s::uuid for update",
-    "no key update": "select archived_at from public.foods where household_id = %s "
-    "and id = %s::uuid for no key update",
-    "key share": "select archived_at from public.foods where household_id = %s "
-    "and id = %s::uuid for key share",
+    "update": "select i.raw as id, f.archived_at from unnest(%s::text[]) as i(raw) "
+    "join public.foods f on f.id = i.raw::uuid and f.household_id = %s "
+    "order by f.id for update of f",
+    "no key update": "select i.raw as id, f.archived_at "
+    "from unnest(%s::text[]) as i(raw) "
+    "join public.foods f on f.id = i.raw::uuid and f.household_id = %s "
+    "order by f.id for no key update of f",
+    "key share": "select i.raw as id, f.archived_at "
+    "from unnest(%s::text[]) as i(raw) "
+    "join public.foods f on f.id = i.raw::uuid and f.household_id = %s "
+    "order by f.id for key share of f",
 }
 _LOCK_STRENGTH: dict[FoodLock, int] = {"key share": 0, "no key update": 1, "update": 2}
 
@@ -139,6 +150,129 @@ def _placeholder(column: str) -> sql.Composable:
     return sql.SQL("%s")
 
 
+# The most rows of one concept a search loads for a food: the closest names, which
+# the caller then scores.
+OFF_CANDIDATES = 200
+# What JavaScript's ``parseFloat`` skips before a number, as a Postgres bracket list
+# (``core.js_text.JS_WHITESPACE``).
+_JS_SPACE: LiteralString = (
+    "\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f"
+    "\\u3000\\ufeff"
+)
+
+
+# What a lookup reads a per-100 macro from (``core.food_source._adapt_off_product``): a
+# document with an ``aggregated_set`` object has its nutriments rebuilt from it alone,
+# the flat ``nutriments`` ignored, and the value is that nutrient's ``value`` whatever
+# the set's ``per`` and the block's ``unit`` say (they only decide the serving
+# figures); any other document keeps its flat ``nutriments``. A wrong type anywhere on
+# either path is a missing value (``#>`` answers null, it never raises), as the reader
+# reads it.
+_OFF_AGGREGATED: LiteralString = (
+    "select jsonb_typeof(p.product #> '{nutrition,aggregated_set}') = 'object' "
+    "as aggregated offset 0"
+)
+
+
+def _off_macro(nutrient: LiteralString, flat: LiteralString) -> LiteralString:
+    """The JSON value a lookup reads the per-100 ``nutrient`` from, null if none."""
+    return (
+        "case when a.aggregated then p.product #> '{nutrition,aggregated_set,nutrients,"
+        + nutrient
+        + ",value}' else p.product #> '{nutriments,"
+        + flat
+        + "}' end"
+    )
+
+
+# A regular expression for what ``parseFloat`` reads off the start of a text: the
+# whitespace it skips, a sign and a decimal literal with its exponent
+# (``food_source._parse_float``; "Infinity" is infinity to it and no number to a lookup).
+_JS_NUMBER: LiteralString = (
+    "'^[" + _JS_SPACE + "]*([+-]?(?:[0-9]+[.]?[0-9]*|[.][0-9]+)(?:[eE][+-]?[0-9]+)?)'"
+)
+
+
+def _off_macro_ok(value: LiteralString) -> LiteralString:
+    """A necessary test for a per-100 macro (``value``, a ``jsonb`` or null) as a
+    lookup reads it (``food_source.num``): a JSON number, or a text that starts as one
+    (a ``parseFloat`` prefix), that is not below zero once rounded to one decimal (so
+    -0.05 still is zero, as the reader makes it) and that ten times over still fits a
+    double. It never raises on a wrong type. It is loose only where the reader needs
+    more than a database can say cheaply: a text with an exponent, a number within a
+    tenth of a percent of that edge and a negative text of over a thousand characters
+    pass, and the reader drops the ones that are infinite."""
+    text = "(" + value + " #>> '{}')"
+    literal = "substring(" + text + " from " + _JS_NUMBER + ")"
+    return (
+        "(case jsonb_typeof("
+        + value
+        + ") when 'number' then "
+        + text
+        + "::numeric between -0.0500000000000001 and 1.8e307 "
+        + "when 'string' then (case when "
+        + literal
+        + " is null then false when "
+        + literal
+        + " ~ '^[+]?0*[1-9]([0-9]{100}){3}[0-9]{8}' then false when "
+        + literal
+        + " !~ '^-' then true when "
+        + literal
+        + " ~ '[eE]' then true when length("
+        + literal
+        + ") > 1000 then true else substring("
+        + literal
+        + " from 2)::numeric <= 0.0500000000000001 end) else false end)"
+    )
+
+
+_OFF_MACROS: LiteralString = (
+    "select "
+    + _off_macro("energy-kcal", "energy-kcal_100g")
+    + " as kcal, "
+    + _off_macro("proteins", "proteins_100g")
+    + " as protein, "
+    + _off_macro("carbohydrates", "carbohydrates_100g")
+    + " as carbs, "
+    + _off_macro("fat", "fat_100g")
+    + " as fat offset 0"
+)
+_OFF_HAS_FOUR_MACROS: LiteralString = (
+    _off_macro_ok("m.kcal")
+    + " and "
+    + _off_macro_ok("m.protein")
+    + " and "
+    + _off_macro_ok("m.carbs")
+    + " and "
+    + _off_macro_ok("m.fat")
+)
+# ``obsolete`` as OFF writes it: true, 1, "on", "1" or "true" (``service.off_obsolete``
+# reads the same ones).
+_OFF_NOT_OBSOLETE: LiteralString = (
+    "coalesce(lower(p.product->>'obsolete'), '') not in ('true', '1', 'on')"
+)
+_OFF_CONCEPT_QUERY: LiteralString = (
+    "select w.food_id::text as food_id, c.code, c.product, c.last_modified_t, "
+    "c.concept, c.similarity "
+    "from unnest(%s::uuid[], %s::text[], %s::text[]) as w(food_id, concept, name) "
+    "cross join lateral (select p.code, p.product::text as product, "
+    "p.last_modified_t, p.concept, "
+    "similarity(lower(coalesce(nullif(p.product->>'product_name_en', ''), "
+    "nullif(p.product->>'product_name', ''), '')), lower(w.name)) as similarity "
+    "from public.off_products p cross join lateral (" + _OFF_AGGREGATED + ") a "
+    "cross join lateral (" + _OFF_MACROS + ") m "
+    "where p.concept = w.concept and "
+    + _OFF_HAS_FOUR_MACROS
+    + " and "
+    + _OFF_NOT_OBSOLETE
+    + " order by similarity desc, p.last_modified_t desc, p.code asc limit %s) c"
+)
+_OFF_BY_CODE_QUERY: LiteralString = (
+    "select p.code, p.product::text as product, p.last_modified_t, p.concept "
+    "from public.off_products p where p.code = any(%s::text[])"
+)
+
+
 class FoodsStore:
     """The catalog's reads and writes, in one open transaction."""
 
@@ -211,25 +345,120 @@ class FoodsStore:
     async def lock_foods(
         self, household_id: str, modes: Mapping[str, FoodLock]
     ) -> dict[str, bool]:
-        """Row locks on these foods, one at a time by id: step 0 of the api's one
-        lock order (``domains/kitchen/repository.py``), before any item, place,
-        store or line. ``update`` for a merge's foods, ``no key update`` for a food
-        an edit rewrites, ``key share`` for one a write files a row under (what the
-        foreign key would take, taken first so a merge holding the food is waited
-        for). Returns each found id with whether it is live, read after the lock,
-        so a food merged away meanwhile reads as archived. A text that is not a
-        uuid names no food and is skipped."""
+        """Row locks on these foods in id order: step 0 of the api's one lock order
+        (``domains/kitchen/repository.py``), before any item, place, store or line.
+        ``update`` for a merge's foods, ``no key update`` for a food an edit rewrites,
+        ``key share`` for one a write files a row under (what the foreign key would
+        take, taken first so a merge holding the food is waited for). A run of foods
+        of one mode is one statement, so the number of round trips follows the
+        number of changes of mode, not of foods. Returns each found id with whether
+        it is live, read after the lock, so a food merged away meanwhile reads as
+        archived. A text that is not a uuid names no food and is skipped."""
+        ordered = sorted(
+            (i for i in modes if is_pg_uuid(i)), key=lambda i: uuid.UUID(i).int
+        )
         found: dict[str, bool] = {}
         with failing_as("lock foods"):
-            for food_id in sorted(modes):
-                if not is_pg_uuid(food_id):
-                    continue
-                rows = await self.tx.rows(
-                    _FOOD_LOCKS[modes[food_id]], (household_id, food_id)
-                )
-                if rows:
-                    found[food_id] = rows[0]["archived_at"] is None
+            for _, run in itertools.groupby(ordered, key=lambda i: modes[i]):
+                ids = list(run)
+                for row in await self.tx.rows(
+                    _FOOD_LOCKS[modes[ids[0]]], (ids, household_id)
+                ):
+                    found[str(row["id"])] = row["archived_at"] is None
         return found
+
+    # ---- stored fallbacks
+
+    async def plain_food_ids(self, household_id: str, ids: Sequence[str]) -> list[str]:
+        """The live plain foods (no supplies) the ids stand for, in id order: a plain
+        food stands for itself, a product for the plain food it is filed under."""
+        with failing_as("read plain foods"):
+            rows = await self.tx.rows(
+                "select distinct p.id::text as id from public.foods f "
+                "join public.foods p on p.household_id = f.household_id "
+                "and p.id = coalesce(f.generic_food_id, f.id) "
+                "where f.household_id = %s and f.id = any(%s::uuid[]) "
+                "and p.kind = 'food' and p.generic_food_id is null "
+                "and p.archived_at is null order by id",
+                (household_id, list(ids)),
+            )
+        return [str(r["id"]) for r in rows]
+
+    async def plain_foods_with_products(
+        self, household_id: str, plain_ids: Sequence[str]
+    ) -> list[dict[str, Any]]:
+        """The live plain foods and the live products filed under them, one read."""
+        with failing_as("read plain foods and products"):
+            return await self.tx.rows(
+                f"select {FOOD_COLS} from public.foods "  # noqa: S608 - fixed text
+                "where household_id = %s and archived_at is null "
+                "and (id = any(%s::uuid[]) or generic_food_id = any(%s::uuid[]))",
+                (household_id, list(plain_ids), list(plain_ids)),
+            )
+
+    async def off_rows_by_code(self, codes: Sequence[str]) -> list[dict[str, Any]]:
+        """The rows of the Open Food Facts copy with these codes (OFF's own form of
+        them). Whatever the sync state says: ``foodable_app``, the role a person's
+        request runs as, can read ``off_products`` and not ``off_sync_state``. The
+        document comes as text, so one the driver cannot read as JSON (a number of
+        more than 4,300 digits) fails only its own row, in the caller."""
+        if not codes:
+            return []
+        with failing_as("read Open Food Facts rows"):
+            return await self.tx.rows(_OFF_BY_CODE_QUERY, (list(codes),))
+
+    async def off_concept_rows(
+        self,
+        searches: Sequence[tuple[str, str, str]],
+        limit: int = OFF_CANDIDATES,
+    ) -> list[dict[str, Any]]:
+        """For each ``(food id, concept, name)``, the rows of its concept that have
+        all four per-100 macros and are not obsolete, the 200 whose product name is
+        closest to the name by trigram similarity (ties: newest, then lowest code).
+        The search reads the indexed concept first, so only that concept's rows. A
+        necessary test only: the caller reads each row as a lookup does and drops
+        what it cannot use. Whatever the sync state says, and the document as text
+        (see ``off_rows_by_code``)."""
+        if not searches:
+            return []
+        with failing_as("search Open Food Facts rows"):
+            return await self.tx.rows(
+                _OFF_CONCEPT_QUERY,
+                (
+                    [s[0] for s in searches],
+                    [s[1] for s in searches],
+                    [s[2] for s in searches],
+                    limit,
+                ),
+            )
+
+    async def write_fallbacks(
+        self,
+        household_id: str,
+        picks: Sequence[tuple[str, str | None, str | None, Mapping[str, Any] | None]],
+    ) -> None:
+        """Each ``(food id, fallback product, OFF code, OFF document)`` onto the food,
+        the three fallback columns only (no ``updated_at``: nothing a person edited
+        changed), and only where one differs."""
+        if not picks:
+            return
+        with failing_as("store fallbacks"):
+            await self.tx.execute(
+                "update public.foods f set fallback_product_id = v.product_id, "
+                "fallback_off_code = v.off_code, fallback_off = v.off::jsonb "
+                "from unnest(%s::uuid[], %s::uuid[], %s::text[], %s::text[]) "
+                "as v(id, product_id, off_code, off) "
+                "where f.household_id = %s and f.id = v.id "
+                "and (f.fallback_product_id, f.fallback_off_code, f.fallback_off) "
+                "is distinct from (v.product_id, v.off_code, v.off::jsonb)",
+                (
+                    [p[0] for p in picks],
+                    [p[1] for p in picks],
+                    [p[2] for p in picks],
+                    [None if p[3] is None else json.dumps(p[3]) for p in picks],
+                    household_id,
+                ),
+            )
 
     async def insert_food(self, row: Mapping[str, Any]) -> dict[str, Any]:
         columns = list(row)

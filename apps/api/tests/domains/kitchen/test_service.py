@@ -13,6 +13,7 @@ import dataclasses
 import random
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, LiteralString, cast
 
@@ -2380,3 +2381,70 @@ async def test_two_restock_adds_started_together_leave_one_line(shop: Shop) -> N
     )
     assert lines[0].line.id == lines[1].line.id
     assert _line_count(shop.real) == 1
+
+
+# ============================================================================
+# When each food was last bought
+#
+# When each food was last bought: the newest ``purchase`` movement of the stock
+# ledger, which a put-away writes. A fallback picks the product bought last by it.
+# ============================================================================
+
+ME = UserActor(OWNER_ID, HOUSEHOLD_ID)
+
+
+def _move(
+    real: RealDb, food: str, reason: str, at: str, household: str = HOUSEHOLD_ID
+) -> None:
+    real.execute(
+        "insert into public.stock_movements "
+        "(household_id, food_id, delta, unit, reason, created_at) "
+        "values (%s, %s, 1, 'each', %s, %s)",
+        (household, food, reason, at),
+    )
+
+
+async def _newest(ids: list[str]) -> dict[str, datetime]:
+    async with run(ME) as tx:
+        return await service.newest_purchases(tx, HOUSEHOLD_ID, ids)
+
+
+async def test_the_newest_purchase_of_each_food_is_the_latest_purchase_movement(
+    kitchen: RealDb,
+) -> None:
+    _move(kitchen, EGGS, "purchase", "2026-12-01T10:00:00Z")
+    _move(kitchen, EGGS, "purchase", "2026-12-05T08:30:00Z")
+    _move(kitchen, EGGS, "purchase", "2026-12-03T09:00:00Z")
+    _move(kitchen, MILK, "purchase", "2026-11-20T00:00:00Z")
+    assert await _newest([EGGS, MILK]) == {
+        EGGS: datetime(2026, 12, 5, 8, 30, tzinfo=UTC),
+        MILK: datetime(2026, 11, 20, tzinfo=UTC),
+    }
+
+
+async def test_only_a_purchase_counts_and_a_food_never_bought_is_left_out(
+    kitchen: RealDb,
+) -> None:
+    _move(kitchen, EGGS, "eat", "2026-12-09T10:00:00Z")
+    _move(kitchen, EGGS, "adjust", "2026-12-10T10:00:00Z")
+    _move(kitchen, EGGS, "purchase", "2026-12-02T10:00:00Z")
+    _move(kitchen, MILK, "cook", "2026-12-09T10:00:00Z")
+    assert await _newest([EGGS, MILK, FLOUR]) == {
+        EGGS: datetime(2026, 12, 2, 10, tzinfo=UTC)
+    }
+
+
+async def test_another_household_s_purchase_and_text_that_is_no_uuid_are_not_read(
+    kitchen: RealDb,
+) -> None:
+    _move(
+        kitchen,
+        FOREIGN_FOOD,
+        "purchase",
+        "2026-12-02T10:00:00Z",
+        "00000000-0000-4000-8000-020000000002",
+    )
+    _move(kitchen, EGGS, "purchase", "2026-12-02T10:00:00Z")
+    assert await _newest([FOREIGN_FOOD, "not a uuid", ""]) == {}
+    assert await _newest([]) == {}
+    assert await _newest([EGGS, EGGS]) == {EGGS: datetime(2026, 12, 2, 10, tzinfo=UTC)}

@@ -426,6 +426,25 @@ async def item_display_names(tx: Tx, household_id: str) -> list[str]:
 
 # ---- the catalog's references (foods' merge and duplicate counts call these)
 
+
+async def newest_purchases(
+    tx: Tx, household_id: str, food_ids: Sequence[str]
+) -> list[Row]:
+    """The time of the newest ``purchase`` movement of each of these foods, the
+    foods with none left out (``tx.fetch``: ``at`` is a ``datetime``)."""
+    if not food_ids:
+        return []
+    with failing_as("read newest purchases"):
+        return await tx.fetch(
+            "select food_id::text as food_id, max(created_at) as at "
+            "from public.stock_movements where household_id = %s "
+            "and food_id = any(%s::uuid[]) "
+            "and reason = 'purchase' "
+            "group by food_id",
+            (household_id, list(food_ids)),
+        )
+
+
 # The kitchen tables that hold a ``food_id``, in the order a merge repoints them.
 FOOD_REF_TABLES = ("fridge_items", "grocery_lines", "stock_movements")
 _CAPTURE_ORDER: dict[str, LiteralString] = {
