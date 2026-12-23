@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { FoodsInputError } from "./foods.js";
+import { FoodsInputError, newFood } from "./foods.js";
 import { RecipeInputError } from "./recipes.js";
 import { RecipeUnverifiedError } from "./recipe-import.js";
 import {
@@ -7,6 +7,7 @@ import {
     listExpiring,
     utcTodayFromDate,
     isCookPreviewUnavailable,
+    previewCookRecipe,
     StockInputError,
 } from "./stock.js";
 
@@ -84,7 +85,7 @@ test("list_expiring includes items within the window, oldest first", () => {
                 locationId: "loc",
                 kind: "food",
                 displayName: "Rice",
-                quantity: { amount: 500, unit: "g" },
+                quantity: { amount: 480, unit: "g" },
                 foodId: "f3",
             },
         ],
@@ -103,4 +104,80 @@ test("cook preview is unavailable for the four domain errors and nothing else", 
     expect(isCookPreviewUnavailable(new Error("db down"))).toBe(false);
     expect(isCookPreviewUnavailable("nope")).toBe(false);
     expect(isCookPreviewUnavailable(null)).toBe(false);
+});
+
+test("a cook preview reads the conversion factors the api sent for each food", async () => {
+    const eggs = newFood({ householdId: HH, kind: "food", name: "Eggs" });
+    const recipe = {
+        id: "r1",
+        householdId: HH,
+        creatorId: "u1",
+        name: "Omelette",
+        yieldPortions: 1,
+        instructions: null,
+        sourceUrl: null,
+        tags: [],
+        notes: null,
+        prepMinutes: null,
+        cookMinutes: null,
+        verification: "verified" as const,
+        updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    const line = {
+        id: "i1",
+        householdId: HH,
+        recipeId: "r1",
+        kind: "food" as const,
+        displayName: "Eggs",
+        quantity: { amount: 4, unit: "each" },
+        foodId: eggs.id,
+        sortOrder: 0,
+        note: null,
+    };
+    const item = {
+        id: "stock1",
+        householdId: HH,
+        locationId: "loc",
+        kind: "food" as const,
+        displayName: "Eggs",
+        quantity: { amount: 480, unit: "g" },
+        foodId: eggs.id,
+    };
+    const reads = {
+        recipes: {
+            getRecipe: async () => recipe,
+            listIngredients: async () => [line],
+        } as unknown as Parameters<typeof previewCookRecipe>[0],
+        fridge: {
+            listItems: async () => [item],
+        } as unknown as Parameters<typeof previewCookRecipe>[1],
+        foods: {
+            listFoods: async () => [eggs],
+            getFoodsByIds: async () => new Map([[eggs.id, eggs]]),
+        } as unknown as Parameters<typeof previewCookRecipe>[2],
+    };
+    const input = { householdId: HH, recipeId: "r1", totalPortions: 1 };
+    // The plain food has no weight for one egg; the api says its usual
+    // product's is 60 g, so four eggs leave 240 g of the 480 g.
+    const withFactor = await previewCookRecipe(
+        reads.recipes,
+        reads.fridge,
+        reads.foods,
+        new Map([[eggs.id, { gramsPerEach: 60, gramsPerMl: null }]]),
+        input,
+    );
+    expect(withFactor.lines.map((l) => [l.before, l.after, l.unit])).toEqual([
+        [480, 240, "g"],
+    ]);
+    expect(withFactor.shortfalls).toEqual([]);
+    // With nothing sent for the food the same cook cannot count the stock.
+    const without = await previewCookRecipe(
+        reads.recipes,
+        reads.fridge,
+        reads.foods,
+        new Map(),
+        input,
+    );
+    expect(without.lines).toEqual([]);
+    expect(without.shortfalls.map((s) => s.unknownFactor)).toEqual([true]);
 });

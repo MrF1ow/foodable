@@ -4,17 +4,23 @@
 import random
 from typing import Any
 
+import pytest
+
 from foodable_api.core.quantity import (
     _TO_CANONICAL,  # pyright: ignore[reportPrivateUsage]
     ConversionRow,
     Converted,
     Factors,
+    Measure,
     Refused,
     ResolvedFactors,
+    ServingLine,
     convert_amount,
     convert_quantity,
+    density_from_serving,
     dimension_of,
     from_grams,
+    measures_in_label,
     resolve_factors,
     to_grams,
 )
@@ -146,3 +152,119 @@ def test_an_unknown_unit_is_refused_never_read_as_grams() -> None:
     r = convert_amount(1, "bunch", "g", _CREAM)
     assert isinstance(r, Refused)
     assert (r.reason, r.unknown_unit) == ("unknown_unit", "bunch")
+
+
+# ---- grams per ml from a serving line (the deleted web unit-conversion tests'
+#      "densityFromServing", "measuresInLabel" and "resolveFactors")
+
+
+def _serving(label: str, amount: float, unit: Any) -> ServingLine:
+    return ServingLine(label=label, amount=amount, unit=unit)
+
+
+@pytest.mark.parametrize(
+    ("label", "amount", "unit", "density"),
+    [
+        ("2 tbsp (30 g)", 30, "g", 1.0),
+        ("2 Tbsp (32g)", 32, "g", 1.067),
+        ("1/4 cup (30 g)", 30, "g", 0.5),
+        ("\u00bd cup (120 ml) 113 g", 113, "g", 0.942),
+    ],
+)
+def test_a_line_that_states_a_volume_and_a_weight_gives_grams_per_ml(
+    label: str, amount: float, unit: str, density: float
+) -> None:
+    assert density_from_serving(_serving(label, amount, unit)) == density
+
+
+@pytest.mark.parametrize(
+    ("label", "amount", "unit"),
+    [
+        # A database can store "1 tbsp (15 ml)" as 15 g by assuming 1 g = 1 ml.
+        ("1 tbsp (15 ml)", 15, "g"),
+        ("2 tbsp", 30, "g"),
+        ("1 cup (240 ml)", 240, "ml"),
+        ("30 g", 30, "g"),
+    ],
+)
+def test_a_line_with_only_one_side_is_not_evidence_whatever_the_amount_says(
+    label: str, amount: float, unit: str
+) -> None:
+    assert density_from_serving(_serving(label, amount, unit)) is None
+
+
+def test_no_serving_gives_no_density() -> None:
+    assert density_from_serving(None) is None
+
+
+def test_a_serving_amount_that_disagrees_with_its_own_line_is_refused() -> None:
+    assert density_from_serving(_serving("2 tbsp (30 g)", 45, "g")) is None
+
+
+@pytest.mark.parametrize(
+    ("label", "amount", "unit"),
+    [
+        ("1 tsp (40 g)", 40, "g"),  # 8 g per ml, above any food
+        ("1 cup (1 g)", 1, "g"),  # 0.004 g per ml, below any food
+    ],
+)
+def test_a_density_no_food_has_is_refused(label: str, amount: float, unit: str) -> None:
+    assert density_from_serving(_serving(label, amount, unit)) is None
+
+
+def test_measures_read_fractions_and_fluid_ounces() -> None:
+    assert measures_in_label("1 1/2 cups (8 fl oz)") == [
+        Measure(1.5, "cup"),
+        Measure(8, "fl oz"),
+    ]
+
+
+def test_the_usual_product_is_read_before_the_plain_food_and_stored_before_a_serving() -> (
+    None
+):
+    plain = _row(grams_per_ml=0.9, grams_per_each=5)
+    product = _row(
+        id="prod",
+        name="Kirkland Heavy Cream",
+        serving=_serving("1 tbsp (15 g)", 15, "g"),
+    )
+    f = resolve_factors(plain, product)
+    assert f.grams_per_ml is not None
+    assert (f.grams_per_ml.value, f.grams_per_ml.source) == (1.0, "product_serving")
+    assert f.grams_per_ml.food_id == "prod"
+    assert f.grams_per_ml.serving_label == "1 tbsp (15 g)"
+    assert f.grams_per_each is not None
+    assert (f.grams_per_each.value, f.grams_per_each.source) == (5, "food")
+    stored = resolve_factors(
+        plain,
+        _row(
+            id="prod",
+            name="Kirkland Heavy Cream",
+            grams_per_ml=1.01,
+            serving=_serving("1 tbsp (15 g)", 15, "g"),
+        ),
+    )
+    assert stored.grams_per_ml is not None
+    assert (stored.grams_per_ml.value, stored.grams_per_ml.source) == (1.01, "product")
+
+
+def test_a_stored_density_is_read_before_the_one_its_own_serving_label_states() -> None:
+    row = _row(grams_per_ml=0.9, serving=_serving("2 tbsp (30 g)", 30, "g"))
+    f = resolve_factors(row, None)
+    assert f.grams_per_ml is not None
+    assert (f.grams_per_ml.value, f.grams_per_ml.source) == (0.9, "food")
+    assert f.grams_per_ml.serving_label is None
+
+
+def test_the_plain_foods_serving_is_read_when_nothing_is_stored() -> None:
+    row = _row(serving=_serving("2 tbsp (30 g)", 30, "g"))
+    f = resolve_factors(row, _row(id="prod"))
+    assert f.grams_per_ml is not None
+    assert (f.grams_per_ml.value, f.grams_per_ml.source) == (1.0, "food_serving")
+    assert f.grams_per_ml.food_id == "plain"
+
+
+def test_nothing_stored_and_no_usable_serving_leaves_the_factor_unknown() -> None:
+    assert resolve_factors(_row(), None) == ResolvedFactors(
+        grams_per_ml=None, grams_per_each=None
+    )

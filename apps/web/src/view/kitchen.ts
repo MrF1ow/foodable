@@ -5,7 +5,6 @@
 // built from these is the page the TS stores drew.
 import type { ApiSchemas } from "@foodable/contract";
 import {
-    effectiveFood,
     type EffectiveFood,
     type Food,
     type FoodQuality,
@@ -151,34 +150,76 @@ export type Catalog = {
     barcodedFoodIds: Set<string>;
     /** Archived foods a line or an item still names (asked for by id). */
     extra: Food[];
+    /** Every food of `foods` and `extra` as the api reads it (`effective`), by id. */
+    effective: Map<string, EffectiveFood>;
 };
 
+/**
+ * A catalog row read through what the api sent as `effective`: the numbers,
+ * conversion factors, allergens, usual store and amount, and the usual product
+ * a food reads, over the row's identity, serving and quality. This is the one
+ * place an `EffectiveFood` is made. A row without `effective` (an api that does
+ * not send it yet) reads as its own columns, with no product.
+ */
+export function effectiveFoodOf(row: ApiFoodRow): EffectiveFood {
+    const own = foodOf(row);
+    const eff = row.effective;
+    if (!eff) return { ...own, product: null };
+    return {
+        ...own,
+        calories: eff.calories ?? null,
+        proteinG: eff.protein_g ?? null,
+        carbsG: eff.carbs_g ?? null,
+        fatG: eff.fat_g ?? null,
+        fiberG: eff.fiber_g ?? null,
+        sugarG: eff.sugar_g ?? null,
+        saturatedFatG: eff.saturated_fat_g ?? null,
+        alcoholG: eff.alcohol_g ?? null,
+        caffeineMg: eff.caffeine_mg ?? null,
+        nutritionSource: (eff.nutrition_source ??
+            null) as NutritionSource | null,
+        nutritionBasis: (eff.nutrition_basis ?? null) as NutritionBasis | null,
+        gramsPerEach: eff.grams_per_each ?? null,
+        gramsPerMl: eff.grams_per_ml ?? null,
+        allergens: [...eff.allergens],
+        usualStoreId: eff.usual_store_id ?? null,
+        usualAmount: eff.usual_amount
+            ? { amount: eff.usual_amount.amount, unit: eff.usual_amount.unit }
+            : null,
+        product: eff.product
+            ? {
+                  id: eff.product.id,
+                  name: eff.product.name,
+                  brand: eff.product.brand ?? null,
+              }
+            : null,
+    };
+}
+
 export function catalogOf(rows: ApiFoodCatalog): Catalog {
+    const effective = new Map<string, EffectiveFood>();
+    for (const row of [...rows.foods, ...rows.extra]) {
+        effective.set(row.id, effectiveFoodOf(row));
+    }
     return {
         foods: rows.foods.map(foodOf),
         aliases: new Map(Object.entries(rows.aliases)),
         barcodedFoodIds: new Set(rows.barcoded_food_ids),
         extra: rows.extra.map(foodOf),
+        effective,
     };
 }
 
-/**
- * `effectiveFoodsByIds` over the catalog the api sent: each named food (live or
- * in `extra`) with its usual product's figures read through.
- */
-export function effectiveFoodsOf(
+/** The named foods (live or in `extra`) of the catalog's `effective`, by id. */
+export function effectiveFoodsNamed(
     catalog: Catalog,
     ids: Iterable<string | null | undefined>,
 ): Map<string, EffectiveFood> {
-    const byId = new Map<string, Food>();
-    for (const food of [...catalog.foods, ...catalog.extra]) {
-        byId.set(food.id, food);
-    }
     const out = new Map<string, EffectiveFood>();
     for (const id of ids) {
         if (!id || out.has(id)) continue;
-        const food = byId.get(id);
-        if (food) out.set(id, effectiveFood(food, byId));
+        const food = catalog.effective.get(id);
+        if (food) out.set(id, food);
     }
     return out;
 }

@@ -1,6 +1,5 @@
 import { now as clockNow } from "./clock.js";
 import {
-    effectiveFoodsByIds,
     familyOf,
     foodsByIds,
     FoodsInputError,
@@ -773,11 +772,16 @@ export function isCookPreviewUnavailable(err: unknown): err is Error {
     );
 }
 
-/** Load what {@link cookPreview} needs for a stored recipe and run it. */
+/**
+ * Load what {@link cookPreview} needs for a stored recipe and run it.
+ * `effective` is what the api sent for each food: the quantity factors it
+ * reads through its usual product.
+ */
 export async function previewCookRecipe(
     recipes: RecipeReads,
     fridge: FridgeReads,
     foods: FoodReads,
+    effective: ReadonlyMap<string, FoodQuantityFactors>,
     input: CookVersions & {
         householdId: string;
         recipeId: string;
@@ -794,10 +798,7 @@ export async function previewCookRecipe(
         ...items.map((item) => item.foodId),
         ...ingredients.map((ingredient) => ingredient.foodId),
     ];
-    const [catalog, effective] = await Promise.all([
-        foodsByIds(foods, input.householdId, ids),
-        effectiveFoodsByIds(foods, input.householdId, ids),
-    ]);
+    const catalog = await foodsByIds(foods, input.householdId, ids);
     return cookPreview({ yieldPortions, ingredients }, input.totalPortions, {
         items,
         foods: catalog,

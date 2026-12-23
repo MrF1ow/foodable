@@ -1,10 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-    effectiveFood,
-    mergedFoodFields,
-    NO_USUAL_SCHEDULE,
-    type Food,
-} from "./foods.js";
+import { mergedFoodFields, NO_USUAL_SCHEDULE, type Food } from "./foods.js";
 
 const HH = "hh-merge";
 
@@ -300,32 +295,4 @@ test("mergedFoodFields: keep's serving wins over drop's", () => {
         amount: 240,
         unit: "ml",
     });
-});
-
-test("effectiveFood: the usual product's nutrition block brings its basis", () => {
-    const plain = sampleRow({
-        id: "plain",
-        name: "Cream",
-        usualProductId: "prod",
-        saturatedFatG: 1,
-    });
-    const product = sampleRow({
-        id: "prod",
-        name: "Half & Half",
-        genericFoodId: "plain",
-        calories: 133.33,
-        nutritionBasis: "100ml",
-        saturatedFatG: null,
-    });
-    const effective = effectiveFood(
-        plain,
-        new Map([
-            [plain.id, plain],
-            [product.id, product],
-        ]),
-    );
-    expect(effective.calories).toBe(133.33);
-    expect(effective.nutritionBasis).toBe("100ml");
-    // The plain food's saturated fat is per 100 g: not mixed into a 100 ml block.
-    expect(effective.saturatedFatG).toBeNull();
 });

@@ -1350,5 +1350,62 @@ describeDb(
                 ).toEqual([{ n: 1 }]);
             });
         });
+
+        describe("a recipe page shows each food's numbers as the api reads them", () => {
+            /** A plain food with no numbers of its own, and a product filed under it. */
+            async function oatsWithProduct(): Promise<{
+                recipe: string;
+                oats: string;
+                product: string;
+            }> {
+                const { sql } = getCtx();
+                const oats = await seedFood(sql, householdId, { name: "Oats" });
+                const [product] = await sql`
+                    insert into public.foods (
+                        household_id, kind, name, normalized_name, brand,
+                        default_unit, allergens, generic_food_id, calories,
+                        protein_g, carbs_g, fat_g, nutrition_basis
+                    )
+                    values (
+                        ${householdId}, 'food', 'Rolled oats', 'rolled oats',
+                        'Quaker', 'g', ${sql.array([], "text")}, ${oats}, 400,
+                        10, 60, 8, '100g'
+                    )
+                    returning id::text as id
+                `;
+                const { id } = await seedRecipe(sql, householdId, owner, {
+                    name: "Porridge",
+                    yieldPortions: 1,
+                    ingredients: [
+                        { name: "Oats", amount: 100, unit: "g", foodId: oats },
+                    ],
+                });
+                return { recipe: id, oats, product: product.id as string };
+            }
+
+            function kcalTile(html: string): string | undefined {
+                return /kcal<\/dt><dd class="fd-tile__value">([^<]*)<\/dd>/.exec(
+                    html,
+                )?.[1];
+            }
+
+            test("a plain food reads its usual product's numbers", async () => {
+                const { recipe, oats, product } = await oatsWithProduct();
+                await getCtx()
+                    .sql`update public.foods set usual_product_id = ${product} where id = ${oats}`;
+                const res = await get(owner, `/recipes/${recipe}`);
+                expect(res.status).toBe(200);
+                expect(kcalTile(res.html)).toBe("400");
+            });
+
+            test("a plain food reads the numbers of the fallback product the api keeps for it", async () => {
+                const { recipe, oats, product } = await oatsWithProduct();
+                await getCtx()
+                    .sql`update public.foods set fallback_product_id = ${product} where id = ${oats}`;
+                const res = await get(owner, `/recipes/${recipe}`);
+                expect(res.status).toBe(200);
+                expect(kcalTile(res.html)).toBe("400");
+            });
+        });
     },
 );
