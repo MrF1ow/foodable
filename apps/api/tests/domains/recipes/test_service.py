@@ -33,6 +33,7 @@ import pytest
 
 from foodable_api.core import food_source, safe_fetch
 from foodable_api.core.js_number import number_to_string
+from foodable_api.domains.foods import service as foods_service
 from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.service import EffectiveFood, Food, normalize_food_name
 from foodable_api.domains.kitchen.service import Item
@@ -47,6 +48,7 @@ from tests.core.conftest import (
     RealDb,
     seed_household,
 )
+from tests.domains.foods.conftest import EGG_OFF
 from tests.domains.kitchen.conftest import EGGS, FLOUR, MILK, ROLL, STORE
 from tests.domains.recipes.conftest import (
     OWNER,
@@ -128,6 +130,27 @@ def test_a_per_100_ml_food_counts_by_millilitres_not_grams() -> None:
     )
     assert macros["calories"] == 108
     assert macros["carbs_g"] == 25
+
+
+def test_a_food_held_by_a_fallback_counts_by_the_fallback_s_numbers() -> None:
+    # 200 g of a food whose only numbers are the Open Food Facts ones it keeps
+    # (143 kcal per 100 g): 286 kcal; without the fallback it has none.
+    held = _macro_food(
+        "eggs",
+        fallback_off_code="0123456789012",
+        fallback_off=food_source.off_fallback_row(EGG_OFF, "0123456789012"),
+    )
+    bare = dataclasses.replace(held, fallback_off_code=None, fallback_off=None)
+    line = [_line("eggs", 200, "g")]
+    resolved = foods_service.effective_food(held, {held.id: held})
+    macros = service.macros_for_person(line, 1, 1, {"eggs": resolved})
+    assert (macros["calories"], macros["protein_g"], macros["incomplete"]) == (
+        286,
+        25.2,
+        False,
+    )
+    unresolved = foods_service.effective_food(bare, {bare.id: bare})
+    assert service.macros_for_person(line, 1, 1, {"eggs": unresolved})["incomplete"]
 
 
 def test_an_ingredient_with_a_gap_makes_the_sum_incomplete() -> None:
@@ -5841,3 +5864,145 @@ async def test_a_take_that_rounds_away_leaves_the_item_and_reports_a_shortfall(
     item = next(i for i in items if i.food_id == plain.id)
     assert (item.amount, item.unit) == (2, "each")
     await _ledger_true(plain)
+
+
+# ---- a shared recipe writes a food held by a fallback with the fallback's numbers
+
+
+def _shared(*foods: Food, catalog: dict[str, Food] | None = None) -> dict[str, Any]:
+    held = catalog or {f.id: f for f in foods}
+    resolved = {f.id: foods_service.effective_food(f, held) for f in foods}
+    doc = service.recipe_share_document(
+        _share_recipe(), [_share_line()], {f.id: f for f in foods}, effective=resolved
+    )
+    assert doc is not None
+    return doc["ingredients"][0]["food"]
+
+
+def test_a_food_held_by_a_fallback_product_is_shared_with_its_numbers() -> None:
+    plain = _share_food(
+        calories=None, protein_g=None, carbs_g=None, fiber_g=None, sugar_g=None,
+        saturated_fat_g=None, grams_per_ml=None, nutrition_source=None,
+    )  # fmt: skip
+    product = _share_food(
+        id="55555555-5555-4555-8555-555555555555",
+        generic_food_id=SHARE_FOOD,
+        grams_per_each=61,
+        grams_per_ml=None,
+        fat_g=1.1,
+    )
+    plain = dataclasses.replace(plain, fallback_product_id=product.id)
+    block = _shared(plain, catalog={plain.id: plain, product.id: product})
+    assert (block["calories"], block["protein_g"], block["fat_g"]) == (352, 24.6, 1.1)
+    assert block["grams_per_each"] == 61
+    assert "brand" not in json.dumps(block)
+
+
+def test_a_food_held_by_an_open_food_facts_fallback_is_shared_per_100_ml() -> None:
+    plain = _share_food(
+        calories=None, protein_g=None, carbs_g=None, fiber_g=None, sugar_g=None,
+        saturated_fat_g=None, grams_per_ml=None, nutrition_source=None,
+        fallback_off_code="0123456789029",
+        fallback_off=food_source.off_fallback_row(
+            {
+                "product_name": "Half & Half",
+                "nutrition_data_per": "100ml",
+                "nutriments": {
+                    "energy-kcal_100g": 133.33, "proteins_100g": 3.33,
+                    "carbohydrates_100g": 3.33, "fat_100g": 10,
+                },
+            },
+            "0123456789029",
+        ),
+    )  # fmt: skip
+    block = _shared(plain)
+    assert (block["calories"], block["fat_g"], block["nutrition_basis"]) == (
+        133.3,
+        10,
+        "100ml",
+    )
+    assert "Half" not in json.dumps(block)
+    assert "0123456789029" not in json.dumps(block)
+
+
+def test_a_food_read_through_its_usual_product_is_shared_as_its_own_row() -> None:
+    plain = _share_food(calories=352)
+    usual = _share_food(
+        id="66666666-6666-4666-8666-666666666666",
+        generic_food_id=SHARE_FOOD,
+        calories=999,
+        grams_per_each=77,
+    )
+    plain = dataclasses.replace(plain, usual_product_id=usual.id)
+    block = _shared(plain, catalog={plain.id: plain, usual.id: usual})
+    assert (block["calories"], block["grams_per_each"]) == (352, None)
+
+
+_NO_NUMBERS = dict(
+    calories=None, protein_g=None, carbs_g=None, fiber_g=None, sugar_g=None,
+    saturated_fat_g=None, nutrition_source=None,
+)  # fmt: skip
+PRODUCT_ID = "55555555-5555-4555-8555-555555555555"
+USUAL_ID = "66666666-6666-4666-8666-666666666666"
+
+
+def _fallback_product(**over: Any) -> Food:
+    """A product with all four macros, filed under the shared food."""
+    return _share_food(id=PRODUCT_ID, generic_food_id=SHARE_FOOD, fat_g=1.1, **over)
+
+
+def test_a_food_held_by_a_fallback_is_shared_with_the_fallback_s_factors_first() -> (
+    None
+):
+    # The food weighs an item 10 g and a millilitre 0.85 g itself; its numbers come
+    # from the fallback product, which weighs 61 g and 1.2 g. Logging, totals and
+    # cooking read the fallback's, so the shared recipe does too.
+    plain = _share_food(grams_per_each=10, **_NO_NUMBERS)
+    plain = dataclasses.replace(plain, fallback_product_id=PRODUCT_ID)
+    product = _fallback_product(grams_per_each=61, grams_per_ml=1.2)
+    catalog = {plain.id: plain, product.id: product}
+    block = _shared(plain, catalog=catalog)
+    assert (block["grams_per_each"], block["grams_per_ml"]) == (61, 1.2)
+    eff = foods_service.effective_food(plain, catalog)
+    assert eff.source == "fallback"
+    assert (block["grams_per_each"], block["grams_per_ml"]) == (
+        eff.food.grams_per_each,
+        eff.food.grams_per_ml,
+    )
+
+
+def test_a_food_held_by_a_fallback_is_shared_with_the_usual_product_s_factors_next() -> (
+    None
+):
+    # A fallback with no weight leaves the item to the usual product (it has no
+    # nutrients, so the numbers are the fallback's), and the millilitre to the food.
+    plain = _share_food(grams_per_each=10, **_NO_NUMBERS)
+    plain = dataclasses.replace(
+        plain, usual_product_id=USUAL_ID, fallback_product_id=PRODUCT_ID
+    )
+    usual = _share_food(
+        id=USUAL_ID,
+        generic_food_id=SHARE_FOOD,
+        grams_per_each=30,
+        grams_per_ml=None,
+        **_NO_NUMBERS,
+    )
+    product = _fallback_product(grams_per_each=None, grams_per_ml=None)
+    block = _shared(
+        plain, catalog={plain.id: plain, usual.id: usual, product.id: product}
+    )
+    assert (block["grams_per_each"], block["grams_per_ml"]) == (30, 0.85)
+    assert block["calories"] == 352
+
+
+def test_a_food_with_custom_numbers_is_shared_with_its_own_factors_beside_a_fallback() -> (
+    None
+):
+    # All four macros typed on the food: custom numbers, so the fallback is not read.
+    plain = _share_food(grams_per_each=10, fat_g=1.0)
+    plain = dataclasses.replace(plain, fallback_product_id=PRODUCT_ID)
+    product = _fallback_product(grams_per_each=61, grams_per_ml=1.2)
+    catalog = {plain.id: plain, product.id: product}
+    assert foods_service.effective_food(plain, catalog).source == "custom"
+    block = _shared(plain, catalog=catalog)
+    assert (block["grams_per_each"], block["grams_per_ml"]) == (10, 0.85)

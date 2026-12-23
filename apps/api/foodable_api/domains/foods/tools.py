@@ -317,7 +317,9 @@ async def _upsert(
                 raise service.SimilarFoodsError(entries)
         food = resolved.food or await service.insert_food(
             store,
-            service.new_food(household_id, kind, resolved.name, brand=resolved.brand),
+            service.new_food_from_patch(
+                household_id, kind, resolved.name, resolved.brand, patch
+            ),
         )
     saved = await service.update_food(store, household_id, food.id, patch)
     if barcode:
