@@ -58,7 +58,7 @@ import {
     settingsUnitsPage,
 } from "../settings-api.js";
 import { formRefusal } from "../kitchen-api.js";
-import type { ScoreChoice } from "../../view/lib/product-score.js";
+import type { ScoreChoice } from "../../view/kitchen.js";
 import {
     ApiCallError,
     firstErrorMessage,

@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { describeDb, realApiAvailable } from "../support/db.js";
 import { useRealApi } from "../support/web-db.js";
 import { seedHousehold } from "../support/fixtures.js";
-import { SCORE_PRESETS } from "../../src/view/lib/product-score.js";
+import { SCORE_PRESETS } from "../../src/web/pages/v2/settings-score.js";
 import type { WebDb } from "../support/web-db.js";
 import { settingsRoutes } from "../../src/web/routes/settings.js";
 

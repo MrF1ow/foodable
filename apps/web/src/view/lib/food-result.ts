@@ -1,8 +1,6 @@
 // An Open Food Facts hit as the api's food lookups return it, and the barcode
 // rule every form applies. Types and pure checks only: the api looks foods up.
 
-import type { OffProductQuality } from "./off-quality.js";
-
 export const SOURCE_OFF = "openfoodfacts" as const;
 
 /** What a `per_100` block (and a food's stored nutrition) is measured per. */
@@ -56,7 +54,12 @@ export interface FoodResult {
     // fiber/sugar we don't advise the caller to estimate a replacement.
     nutriscore_grade: "a" | "b" | "c" | "d" | "e" | null;
     nova_group: 1 | 2 | 3 | 4 | null; // processing classification, 1=least to 4=ultra-processed
-    quality?: OffProductQuality;
+    /**
+     * The viewer's badge for the hit, as the api scored it: 0 to 100 or null,
+     * and its machine label. Absent on a hit the api did not score.
+     */
+    score?: number | null;
+    score_label?: string;
     source: string; // stable id, e.g. "off:737628064502"
     source_name: typeof SOURCE_OFF;
     barcode: string;

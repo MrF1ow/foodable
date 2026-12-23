@@ -324,6 +324,61 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
             expect(custom).toBe(0);
         });
 
+        test("a plain food shows its usual product's badge in a search and a past meal's prefill; a food with nothing to score shows none", async () => {
+            const quality = {
+                nutriscore_grade: "c",
+                nova_group: 3,
+                ecoscore_grade: "d",
+                off_quality_fetched_at: new Date().toISOString(),
+            };
+            const milk = await s.food("Milk plain", { calories: 50 });
+            const kirkland = await s.food("Kirkland milk", {
+                calories: 50,
+                generic_food_id: milk,
+                ...quality,
+            });
+            await s.sql()`update public.foods set usual_product_id = ${kirkland}::uuid where id = ${milk}::uuid`;
+            const plainDrink = await s.food("Plain drink", { calories: 30 });
+            const place = await web.as(
+                s.alice,
+                "POST",
+                "/api/v1/kitchen/fridge-locations",
+                { name: "Fridge" },
+            );
+            await web.as(s.alice, "POST", "/api/v1/kitchen/fridge-items", {
+                kind: "food",
+                food_id: milk,
+                amount: 1,
+                unit: "each",
+                location_id: place.id,
+            });
+            const mealId = crypto.randomUUID();
+            await s.sql()`
+                insert into public.meals (id, user_id, logged_at, meal_type, description, calories, idempotency_key)
+                values (${mealId}, ${s.alice}, now() - interval '1 day', 'lunch', 'Milk plain', 50, ${`auto:${mealId}`})
+            `;
+            await s.sql()`
+                insert into public.meal_items (meal_id, user_id, household_id, food_id, label, amount, unit, calories, sort_order)
+                values (${mealId}, ${s.alice}, ${s.householdId}, ${milk}, 'Milk plain', 100, 'g', 50, 0)
+            `;
+            const body = await s.search("milk");
+            const badge = (kind: string, foodId: string) =>
+                group(body, kind)?.items.find((i) => i.food_id === foodId)
+                    ?.product_score;
+            const usual = badge("food", kirkland);
+            expect(typeof usual).toBe("number");
+            expect(badge("food", milk)).toBe(usual);
+            const drink = group(await s.search("drink"), "food")?.items.find(
+                (i) => i.food_id === plainDrink,
+            );
+            expect(drink).toBeDefined();
+            expect(drink).not.toHaveProperty("product_score");
+            const prefill = (await (
+                await s.get(`/api/log/meal/${mealId}`)
+            ).json()) as Item;
+            expect(prefill.product_score).toBe(usual);
+        });
+
         test("the api's rate-limit refusal is a 429 with its headers, not a 500", async () => {
             const real = globalThis.fetch;
             globalThis.fetch = (async (
@@ -809,6 +864,8 @@ describeDb(
             code: BARCODE,
             product_name: "Choco cookie",
             brands: "OE",
+            nutriscore_grade: "e",
+            nova_group: 4,
             serving_size: "30 g",
             serving_quantity: 30,
             nutriments: {
@@ -881,6 +938,18 @@ describeDb(
                 open: `/foods/by-barcode/${BARCODE}`,
                 loggable: true,
             });
+        });
+
+        test("a hit carries the badge the api scored it with, drawn as it came", async () => {
+            const hit = group(await s.search("cookie"), "off")?.items[0];
+            const asked = (await web.as(
+                s.alice,
+                "GET",
+                "/api/v1/views/log-pages/search/off?q=cookie",
+            )) as { hits: { barcode: string; score: number | null }[] };
+            const scored = asked.hits.find((h) => h.barcode === BARCODE);
+            expect(typeof scored?.score).toBe("number");
+            expect(hit?.product_score).toBe(scored?.score);
         });
 
         test("a barcode the household already saved shows that food, not the hit", async () => {

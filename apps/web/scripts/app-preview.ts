@@ -146,9 +146,9 @@ import { renderSettingsAiV2Page } from "../src/web/pages/v2/settings-ai.js";
 import {
     renderSettingsScoreHouseholdV2Page,
     renderSettingsScoreV2Page,
+    SCORE_PRESETS,
     type SettingsScoreV2View,
 } from "../src/web/pages/v2/settings-score.js";
-import { SCORE_PRESETS } from "../src/view/lib/product-score.js";
 import { goalsResolver } from "../src/view/lib/insights.js";
 import type { NutritionGoals } from "../src/view/lib/nutrition.js";
 import { renderAppShell, viewerChromeFromProfile } from "../src/web/shell.js";
@@ -3397,14 +3397,10 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
         ),
         "product-full": previewProductFull(chrome),
         "product-serving": previewProductServing(chrome),
+        // The processing-only view of the same yogurt: NOVA 1 is 100.
         "product-full-custom": previewProductFull(chrome, {
-            weights: {
-                nutrition: 0,
-                processing: 100,
-                additives: 0,
-                environment: 0,
-            },
-            preset: "custom",
+            score: 100,
+            presetLabel: "Custom",
         }),
         "product-partial": (() => {
             const partialFood = food("f-product-partial", "Trail mix", 120, {
@@ -3435,6 +3431,8 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
                         dislikes: [],
                     },
                 ]),
+                // Two of the four parts have data (Nutri-Score C, NOVA 3).
+                { score: 43, partsUsed: 2 },
             );
             return renderProductV2Page(
                 buildPreviewProductPageView(chrome, partialFood, {

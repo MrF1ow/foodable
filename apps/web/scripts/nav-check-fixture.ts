@@ -84,7 +84,6 @@ import {
     buildPreviewProductPageView,
     renderProductV2Page,
 } from "../src/web/pages/v2/product.js";
-import { SCORE_PRESETS } from "../src/view/lib/product-score.js";
 import { renderSettingsGoalsV2Page } from "../src/web/pages/v2/settings-goals.js";
 import { goalsDraftFrom } from "../src/web/pages/v2/settings-goals-form.js";
 import { renderSettingsSavedV2Page } from "../src/web/pages/v2/settings-saved.js";
@@ -92,7 +91,10 @@ import { renderSettingsAiV2Page } from "../src/web/pages/v2/settings-ai.js";
 import { renderSettingsNutrientsV2Page } from "../src/web/pages/v2/settings-nutrients.js";
 import { renderSettingsFlagsPage } from "../src/web/pages/v2/settings-flags.js";
 import { renderSettingsUnitsV2Page } from "../src/web/pages/v2/settings-units.js";
-import { renderSettingsScoreV2Page } from "../src/web/pages/v2/settings-score.js";
+import {
+    renderSettingsScoreV2Page,
+    SCORE_PRESETS,
+} from "../src/web/pages/v2/settings-score.js";
 import { legacyRedirectTarget } from "../src/web/route-map.js";
 import { renderAppShell, viewerChromeFromProfile } from "../src/web/shell.js";
 

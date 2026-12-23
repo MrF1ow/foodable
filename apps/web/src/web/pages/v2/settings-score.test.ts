@@ -1,15 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { FIXTURE_APP_CHROME_FLAGS } from "../../../test-support/chrome-flags.js";
-import { SCORE_PRESETS } from "../../../view/lib/product-score.js";
 import {
     DOLLAR_PAYLOADS,
     injectedAttributes,
 } from "../../components/v2/test-helpers.js";
 import {
+    isUsableChoice,
     parseScoreForm,
     parseScoreIntent,
     renderSettingsScoreHouseholdV2Page,
     renderSettingsScoreV2Page,
+    resolveWeights,
+    SCORE_PRESETS,
     weightShares,
     weightsForShare,
     type SettingsScoreV2View,
@@ -109,6 +111,103 @@ describe("parseScoreForm", () => {
     test("an unknown or missing preset is refused", () => {
         expect(parseScoreForm({ preset: "nope" }).ok).toBe(false);
         expect(parseScoreForm({}).ok).toBe(false);
+    });
+
+    test("each refusal says what to fix, in these words", () => {
+        const error = (body: Record<string, unknown>) => {
+            const parsed = parseScoreForm(body);
+            return parsed.ok ? null : parsed.error;
+        };
+        expect(error({ preset: "nope" })).toBe("Pick a score preset.");
+        expect(error({})).toBe("Pick a score preset.");
+        expect(error({ ...CUSTOM, weight_nutrition: "101" })).toBe(
+            "Each weight is a whole number from 0 to 100.",
+        );
+        expect(
+            error({
+                preset: "custom",
+                weight_nutrition: "0",
+                weight_processing: "0",
+                weight_additives: "0",
+                weight_environment: "0",
+            }),
+        ).toBe("Give at least one part a weight above 0.");
+    });
+});
+
+describe("resolveWeights", () => {
+    const OWN = {
+        nutrition: 10,
+        processing: 10,
+        additives: 10,
+        environment: 70,
+    };
+    const planetDefault = { preset: "planet", weights: null } as const;
+
+    test("a member's own preset wins over the household default", () => {
+        expect(
+            resolveWeights(
+                { preset: "health_first", weights: null },
+                planetDefault,
+            ),
+        ).toEqual(SCORE_PRESETS.health_first);
+    });
+
+    test("a member's custom weights win over the household default", () => {
+        expect(
+            resolveWeights({ preset: "custom", weights: OWN }, planetDefault),
+        ).toEqual(OWN);
+    });
+
+    test("a member with no choice follows the household default", () => {
+        expect(resolveWeights(null, planetDefault)).toEqual(
+            SCORE_PRESETS.planet,
+        );
+        expect(
+            resolveWeights(null, { preset: "custom", weights: OWN }),
+        ).toEqual(OWN);
+    });
+
+    test("with no choice anywhere the weights are Balanced", () => {
+        expect(resolveWeights(null, null)).toEqual(SCORE_PRESETS.balanced);
+    });
+
+    test("a custom choice that gives no usable weights falls through to the next level", () => {
+        const none = { preset: "custom", weights: null } as const;
+        const allZero = {
+            preset: "custom",
+            weights: {
+                nutrition: 0,
+                processing: 0,
+                additives: 0,
+                environment: 0,
+            },
+        } as const;
+        expect(resolveWeights(none, planetDefault)).toEqual(
+            SCORE_PRESETS.planet,
+        );
+        expect(resolveWeights(allZero, planetDefault)).toEqual(
+            SCORE_PRESETS.planet,
+        );
+        expect(resolveWeights(none, none)).toEqual(SCORE_PRESETS.balanced);
+        expect(resolveWeights(none, null)).toEqual(SCORE_PRESETS.balanced);
+    });
+
+    test("a preset choice ignores stored weights", () => {
+        expect(
+            resolveWeights({ preset: "planet", weights: OWN }, null),
+        ).toEqual(SCORE_PRESETS.planet);
+    });
+});
+
+describe("isUsableChoice", () => {
+    test("a preset is usable, and custom only with weights; no choice is not", () => {
+        expect(isUsableChoice(null)).toBe(false);
+        expect(isUsableChoice({ preset: "planet", weights: null })).toBe(true);
+        expect(isUsableChoice({ preset: "custom", weights: null })).toBe(false);
+        expect(
+            isUsableChoice({ preset: "custom", weights: SCORE_PRESETS.planet }),
+        ).toBe(true);
     });
 });
 

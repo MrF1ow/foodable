@@ -7,15 +7,13 @@
  * to the page, or 4xx in place with the refusal on top.
  */
 import type { AppChromeBase } from "../../attention.js";
-import {
-    SCORE_PARTS,
-    SCORE_PRESET_LABELS,
-    validateScoreChoice,
-    type ScoreChoice,
-    type ScoreChoicePreset,
-    type ScorePart,
-    type ScoreWeights,
-} from "../../../view/lib/product-score.js";
+import { z } from "zod";
+import type {
+    ScoreChoice,
+    ScoreChoicePreset,
+    ScorePart,
+    ScoreWeights,
+} from "../../../view/kitchen.js";
 import { choiceGroup } from "../../components/v2/chips.js";
 import { esc, join, raw, type Html } from "../../components/v2/html.js";
 import { itemRow } from "../../components/v2/item-row.js";
@@ -24,6 +22,146 @@ import { menu, menuRow, type MenuItem } from "../../components/v2/menu.js";
 import { sectionHeader } from "../../components/v2/section-header.js";
 import { renderHouseholdLayout } from "./settings-household-layout.js";
 import { settingsErrorBanner } from "./settings-shared.js";
+
+export const SCORE_PARTS: readonly ScorePart[] = [
+    "nutrition",
+    "processing",
+    "additives",
+    "environment",
+] as const;
+
+export const SCORE_PRESETS = {
+    balanced: {
+        nutrition: 40,
+        processing: 25,
+        additives: 20,
+        environment: 15,
+    },
+    health_first: {
+        nutrition: 60,
+        processing: 15,
+        additives: 20,
+        environment: 5,
+    },
+    less_processed: {
+        nutrition: 20,
+        processing: 50,
+        additives: 25,
+        environment: 5,
+    },
+    planet: {
+        nutrition: 25,
+        processing: 15,
+        additives: 10,
+        environment: 50,
+    },
+} as const satisfies Record<string, ScoreWeights>;
+
+type ScorePresetId = keyof typeof SCORE_PRESETS;
+
+export const DEFAULT_SCORE_PRESET: ScorePresetId = "balanced";
+
+export const SCORE_PRESET_LABELS: Record<ScoreChoicePreset, string> = {
+    balanced: "Balanced",
+    health_first: "Health first",
+    less_processed: "Less processed",
+    planet: "Planet",
+    custom: "Custom",
+};
+
+/** Each custom weight is a whole number from 0 to 100 (a slider step). */
+const SCORE_WEIGHT_MIN = 0;
+const SCORE_WEIGHT_MAX = 100;
+
+const SCORE_WEIGHTS_SUM_ERROR = "Give at least one part a weight above 0.";
+const SCORE_WEIGHT_RANGE_ERROR = `Each weight is a whole number from ${SCORE_WEIGHT_MIN} to ${SCORE_WEIGHT_MAX}.`;
+const SCORE_PRESET_ERROR = "Pick a score preset.";
+
+const weightSchema = z
+    .number()
+    .int()
+    .min(SCORE_WEIGHT_MIN)
+    .max(SCORE_WEIGHT_MAX);
+
+const weightsSchema = z.object({
+    nutrition: weightSchema,
+    processing: weightSchema,
+    additives: weightSchema,
+    environment: weightSchema,
+});
+
+const presetSchema = z.enum([
+    "balanced",
+    "health_first",
+    "less_processed",
+    "planet",
+    "custom",
+] satisfies ScoreChoicePreset[]);
+
+function weightsSum(w: ScoreWeights): number {
+    return SCORE_PARTS.reduce((s, p) => s + w[p], 0);
+}
+
+/** Custom weights that are well-formed and not all zero, else null. */
+function usableCustomWeights(raw: unknown): ScoreWeights | null {
+    const parsed = weightsSchema.safeParse(raw);
+    if (!parsed.success) return null;
+    return weightsSum(parsed.data) > 0 ? parsed.data : null;
+}
+
+/** Checks a choice a person is saving; the handler calls this before any write. */
+function validateScoreChoice(
+    raw: unknown,
+): { ok: true; value: ScoreChoice } | { ok: false; error: string } {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return { ok: false, error: SCORE_PRESET_ERROR };
+    }
+    const record = raw as Record<string, unknown>;
+    const preset = presetSchema.safeParse(record.preset);
+    if (!preset.success) return { ok: false, error: SCORE_PRESET_ERROR };
+    if (preset.data !== "custom") {
+        return { ok: true, value: { preset: preset.data, weights: null } };
+    }
+    const weights = weightsSchema.safeParse(record.weights);
+    if (!weights.success) {
+        return { ok: false, error: SCORE_WEIGHT_RANGE_ERROR };
+    }
+    if (weightsSum(weights.data) <= 0) {
+        return { ok: false, error: SCORE_WEIGHTS_SUM_ERROR };
+    }
+    return { ok: true, value: { preset: "custom", weights: weights.data } };
+}
+
+/** A choice that yields weights: a preset, or custom with usable weights. */
+export function isUsableChoice(
+    choice: ScoreChoice | null,
+): choice is ScoreChoice {
+    return (
+        choice != null && (choice.preset !== "custom" || choice.weights != null)
+    );
+}
+
+function weightsOfChoice(choice: ScoreChoice | null): ScoreWeights | null {
+    if (!choice) return null;
+    if (choice.preset === "custom") return usableCustomWeights(choice.weights);
+    return SCORE_PRESETS[choice.preset];
+}
+
+/**
+ * The weights behind a choice for the page that shows them: the person's own,
+ * else the household default, else Balanced. A choice that cannot produce
+ * weights (custom with none or all-zero) counts as unset.
+ */
+export function resolveWeights(
+    member: ScoreChoice | null,
+    householdDefault: ScoreChoice | null,
+): ScoreWeights {
+    return (
+        weightsOfChoice(member) ??
+        weightsOfChoice(householdDefault) ??
+        SCORE_PRESETS[DEFAULT_SCORE_PRESET]
+    );
+}
 
 export const SCORE_PATH = "/settings/product-score";
 export const SCORE_HOUSEHOLD_PATH = "/settings/product-score/household";
