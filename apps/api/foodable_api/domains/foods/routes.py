@@ -137,6 +137,7 @@ async def read_catalog(
     found = await service.foods_by_ids(store, household_id, wanted) if wanted else {}
     extra: list[service.Food] = list(found.values())
     # ``effectiveFoodsByIds`` reads each asked food's usual product too, live or not.
+    # A fallback product is only ever read live, so it is already in the listing.
     named = [live[i] for i in asked if i in live] + extra
     usual = list(
         dict.fromkeys(
@@ -149,11 +150,15 @@ async def read_catalog(
     )
     if usual:
         extra += list((await service.foods_by_ids(store, household_id, usual)).values())
+    # Each row carries its numbers and factors as every reader resolves them, read
+    # through the usual and fallback products of the same listing (a product that is
+    # archived or not filed under the food counts as none, as everywhere).
+    by_id = {f.id: f for f in [*listed, *extra]}
     return FoodCatalog(
-        foods=[service.food_row(f) for f in listed],
+        foods=[service.food_row(f, service.effective_food(f, by_id)) for f in listed],
         aliases=aliases,
         barcoded_food_ids=sorted(barcoded),
-        extra=[service.food_row(f) for f in extra],
+        extra=[service.food_row(f, service.effective_food(f, by_id)) for f in extra],
     )
 
 

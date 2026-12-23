@@ -248,6 +248,31 @@ class UsualAmountRow(BaseModel):
     unit: str
 
 
+class EffectiveFoodRow(BaseModel):
+    """What a food's numbers and conversion factors are once read through
+    (``effective_food``): its usual product's, else the numbers typed on it, else its
+    fallback's, else its own columns, and the factors the same way. A food that is
+    only a fallback's never names it: ``product`` is the usual product or ``null``."""
+
+    calories: float | None
+    protein_g: float | None
+    carbs_g: float | None
+    fat_g: float | None
+    fiber_g: float | None
+    sugar_g: float | None
+    saturated_fat_g: float | None
+    alcohol_g: float | None
+    caffeine_mg: float | None
+    nutrition_source: str | None
+    nutrition_basis: Literal["100g", "100ml"] | None
+    grams_per_each: float | None
+    grams_per_ml: float | None
+    allergens: list[str]
+    usual_store_id: str | None
+    usual_amount: UsualAmountRow | None
+    product: ProductRef | None
+
+
 class FoodRow(BaseModel):
     """A catalog row with every column the web's Kitchen pages read: the stored
     food as the TypeScript catalog type has it, field for field (snake_case)."""
@@ -299,6 +324,17 @@ class FoodRow(BaseModel):
     # it leaves them at these values.
     score: int | None = None
     score_label: str = NOT_ENOUGH_DATA
+    # The food's numbers and factors as every reader uses them, beside its own
+    # columns above (the Edit food sheet shows those): set by the catalog, ``null``
+    # on a row sent any other way. ``needs_macros``: the resolved numbers hold fewer
+    # than four of calories, protein, carbs and fat (never a supply), so a form knows
+    # to ask for them when the food is picked.
+    effective: EffectiveFoodRow | None = None
+    needs_macros: bool = False
+    # What the score reads when the numbers come from a fallback. Never sent: a row
+    # does not name the fallback.
+    fallback_product_id: str | None = Field(default=None, exclude=True)
+    fallback_off: dict[str, Any] | None = Field(default=None, exclude=True)
 
 
 class FoodCatalog(BaseModel):

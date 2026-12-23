@@ -949,6 +949,214 @@
                 "title": "DuplicatePairOut",
                 "type": "object"
             },
+            "EffectiveFoodRow": {
+                "description": "What a food's numbers and conversion factors are once read through\n(``effective_food``): its usual product's, else the numbers typed on it, else its\nfallback's, else its own columns, and the factors the same way. A food that is\nonly a fallback's never names it: ``product`` is the usual product or ``null``.",
+                "properties": {
+                    "alcohol_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Alcohol G"
+                    },
+                    "allergens": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "title": "Allergens",
+                        "type": "array"
+                    },
+                    "caffeine_mg": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Caffeine Mg"
+                    },
+                    "calories": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Calories"
+                    },
+                    "carbs_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Carbs G"
+                    },
+                    "fat_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fat G"
+                    },
+                    "fiber_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fiber G"
+                    },
+                    "grams_per_each": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Grams Per Each"
+                    },
+                    "grams_per_ml": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Grams Per Ml"
+                    },
+                    "nutrition_basis": {
+                        "anyOf": [
+                            {
+                                "enum": ["100g", "100ml"],
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Nutrition Basis"
+                    },
+                    "nutrition_source": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Nutrition Source"
+                    },
+                    "product": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ProductRef"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "protein_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Protein G"
+                    },
+                    "saturated_fat_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Saturated Fat G"
+                    },
+                    "sugar_g": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Sugar G"
+                    },
+                    "usual_amount": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/UsualAmountRow"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "usual_store_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Usual Store Id"
+                    }
+                },
+                "required": [
+                    "calories",
+                    "protein_g",
+                    "carbs_g",
+                    "fat_g",
+                    "fiber_g",
+                    "sugar_g",
+                    "saturated_fat_g",
+                    "alcohol_g",
+                    "caffeine_mg",
+                    "nutrition_source",
+                    "nutrition_basis",
+                    "grams_per_each",
+                    "grams_per_ml",
+                    "allergens",
+                    "usual_store_id",
+                    "usual_amount",
+                    "product"
+                ],
+                "title": "EffectiveFoodRow",
+                "type": "object"
+            },
             "EffectiveNutritionOut": {
                 "description": "What recipes, grocery lines and new meal logs read: the usual product's\nnutrition through the plain food (``product`` names it, else ``null``).",
                 "properties": {
@@ -2554,6 +2762,16 @@
                         "title": "Default Unit",
                         "type": "string"
                     },
+                    "effective": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/EffectiveFoodRow"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "fat_g": {
                         "anyOf": [
                             {
@@ -2636,6 +2854,11 @@
                     "name": {
                         "title": "Name",
                         "type": "string"
+                    },
+                    "needs_macros": {
+                        "default": false,
+                        "title": "Needs Macros",
+                        "type": "boolean"
                     },
                     "normalized_name": {
                         "title": "Normalized Name",

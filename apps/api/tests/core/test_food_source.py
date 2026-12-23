@@ -235,6 +235,108 @@ def test_a_millilitre_serving_makes_the_basis_per_100_ml_unless_told_otherwise(
         assert (food["calories"], food["per_100"]["calories"]) == (150, 62.5)
 
 
+# A stored fallback is read as a lookup of its code reads a row.
+
+_STORED_EGGS = {
+    "product_name": "Free Range Eggs",
+    "serving_size": "1 egg (50 g)",
+    "serving_quantity": 50,
+    "serving_quantity_unit": "g",
+    "nutrition_data_per": "serving",
+    "nutriments": {
+        "energy-kcal_100g": 143,
+        "energy-kcal_serving": 71.5,
+        "proteins_100g": 12.6,
+        "carbohydrates_100g": 0.7,
+        "fat_100g": 9.5,
+    },
+}
+
+
+@pytest.mark.parametrize("stored", [_STORED_EGGS, json.dumps(_STORED_EGGS)])
+def test_a_stored_fallback_reads_as_the_product_the_copy_would_give(
+    stored: object,
+) -> None:
+    row = food_source.off_fallback_row(stored, BARCODE)
+    assert row is not None
+    assert row["barcode"] == BARCODE
+    assert row["name"] == "Free Range Eggs"
+    assert row["per_100"]["calories"] == 143
+    assert row["calories"] == 71.5
+    assert row["quality"]["fetched_at"] == ""
+    assert row == food_source.normalize_off_product(_STORED_EGGS, BARCODE, "")
+
+
+def test_a_stored_fallback_that_lost_its_macros_still_reads_as_what_it_kept() -> None:
+    row = food_source.off_fallback_row(
+        {"product_name": "Eggs", "nutriments": {"energy-kcal_100g": 143}}, BARCODE
+    )
+    assert row is not None
+    assert row["per_100"]["calories"] == 143
+    assert row["per_100"]["protein_g"] is None
+
+
+@pytest.mark.parametrize("stored", [None, 12, ["a"], "[1]", "null", "not json"])
+def test_a_stored_fallback_that_is_not_an_object_reads_as_none(stored: object) -> None:
+    assert food_source.off_fallback_row(stored, BARCODE) is None
+
+
+def _nested(depth: int) -> list[object]:
+    out: list[object] = []
+    for _ in range(depth):
+        out = [out]
+    return out
+
+
+def _with_nutriment(**nutriments: object) -> dict[str, Any]:
+    return {
+        "nutriments": {
+            "energy-kcal_100g": 100,
+            "proteins_100g": 1,
+            "carbohydrates_100g": 2,
+            "fat_100g": 3,
+            **nutriments,
+        }
+    }
+
+
+_UNREADABLE: dict[str, object] = {
+    "an integer too big for a float": _with_nutriment(**{"energy-kcal_100g": 10**400}),
+    "a number that rounds to infinity": _with_nutriment(**{"fat_100g": 1.7e308}),
+    "a serving too big for a float": {**_with_nutriment(), "serving_quantity": 10**400},
+    "a serving that rounds to infinity": {
+        **_with_nutriment(),
+        "serving_quantity": 1.7e308,
+    },
+    "a value too big in the aggregated set": {
+        **_with_nutriment(),
+        "nutrition": {
+            "aggregated_set": {
+                "per": "100g",
+                "nutrients": {"energy-kcal": {"value": 10**400, "unit": "kcal"}},
+            }
+        },
+    },
+    "a grade nested past the stack": {
+        **_with_nutriment(),
+        "ecoscore_grade": _nested(5000),
+    },
+    "a basis nested past the stack": {
+        **_with_nutriment(),
+        "nutrition_data_per": _nested(5000),
+    },
+    "a text nested past the stack": "[" * 100_000,
+    "a text whose number is too long": '{"nutriments": {"energy-kcal_100g": '
+    + "1" * 5000
+    + "}}",
+}
+
+
+@pytest.mark.parametrize("stored", _UNREADABLE.values(), ids=_UNREADABLE.keys())
+def test_a_stored_fallback_that_cannot_be_read_reads_as_none(stored: object) -> None:
+    assert food_source.off_fallback_row(stored, BARCODE) is None
+
+
 # The local copy. These read a throwaway Postgres; the HTTP tests above do not.
 
 

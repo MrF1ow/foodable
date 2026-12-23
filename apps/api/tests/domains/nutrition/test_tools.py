@@ -1,6 +1,7 @@
 """The nutrition and goals tools as each bearer calls them: who may log, read and
 delete whose meals, and delete_meal behind the guard."""
 
+import json
 import random
 from pathlib import Path
 from typing import Any, cast
@@ -25,8 +26,9 @@ from tests.core.conftest import (
     OWNER_ID,
     RealDb,
 )
+from tests.domains.foods.conftest import EGG_CODE, EGG_OFF
 from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]
-from tests.domains.nutrition.conftest import EGGS, ts
+from tests.domains.nutrition.conftest import EGGS, MYSTERY, ts
 
 BOT = HouseholdActor(HOUSEHOLD_ID)
 OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
@@ -258,6 +260,93 @@ async def test_a_deleted_meal_and_its_items_come_back_on_undo(seeded: RealDb) ->
         "select to_jsonb(i) from public.meal_items i order by 1"
     )
     assert after == before
+
+
+async def test_a_deleted_meal_item_comes_back_with_its_typed_totals_mark(
+    seeded: RealDb,
+) -> None:
+    seeded.execute("update public.household_members set agents_can_delete = true")
+    logged = await _log(
+        OWNER,
+        description="Eggs",
+        items=[{"food_id": EGGS, "amount": 2, "unit": "each"}],
+    )
+    assert logged.get("isError") is not True, text(logged)
+    seeded.execute("update public.meal_items set typed_totals = true")
+    before = seeded.rows("select to_jsonb(i) from public.meal_items i")
+    assert before[0][0]["typed_totals"] is True
+    meal_id = seeded.scalar("select id::text from public.meals")
+    result = await call_tool(OWNER, "delete_meal", {"id": meal_id})
+    assert result.get("isError") is not True, text(result)
+    action = seeded.scalar(
+        "select id::text from public.agent_actions where tool = 'delete_meal'"
+    )
+    undone = await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, str(action))
+    assert undone.status == "undone"
+    assert seeded.rows("select to_jsonb(i) from public.meal_items i") == before
+
+
+async def test_a_meal_item_of_a_food_held_by_a_fallback_snapshots_the_fallback_s_numbers(
+    seeded: RealDb,
+) -> None:
+    seeded.execute(
+        "update public.foods set fallback_off_code = %s, fallback_off = %s::jsonb "
+        "where id = %s",
+        (EGG_CODE, json.dumps(EGG_OFF), MYSTERY),
+    )
+    logged = await call_tool(
+        OWNER,
+        "log_meal",
+        {
+            "meal_type": "lunch",
+            "description": "Stew",
+            "logged_at": AT,
+            "items": [{"food_id": MYSTERY, "amount": 200, "unit": "g"}],
+        },
+    )
+    assert logged.get("isError") is not True, text(logged)
+    assert seeded.rows(
+        "select i.calories::float8, i.protein_g::float8, m.calories::float8 "
+        "from public.meal_items i "
+        "join public.meals m on m.id = i.meal_id"
+    ) == [(286.0, 25.2, 286.0)]
+
+
+async def test_a_meal_item_of_a_usual_with_no_nutrients_beside_a_fallback_weighs_by_the_fallback(
+    seeded: RealDb,
+) -> None:
+    usual, fallback = (
+        "00000000-0000-4000-8000-0f0000000031",
+        "00000000-0000-4000-8000-0f0000000032",
+    )
+    seeded.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, grams_per_each, calories, protein_g, carbs_g, fat_g, "
+        "nutrition_source) values "
+        "(%s, %s, 'food', 'Mystery Co', 'mystery co', %s, 20, null, null, null, null, "
+        "null), "
+        "(%s, %s, 'food', 'Mystery Block', 'mystery block', %s, 50, 410, 25, 1.3, 33, "
+        "'manual')",
+        (usual, HOUSEHOLD_ID, MYSTERY, fallback, HOUSEHOLD_ID, MYSTERY),
+    )
+    seeded.execute(
+        "update public.foods set usual_product_id = %s, fallback_product_id = %s "
+        "where id = %s",
+        (usual, fallback, MYSTERY),
+    )
+    logged = await call_tool(
+        OWNER,
+        "log_meal",
+        {
+            "meal_type": "lunch",
+            "description": "Stew",
+            "logged_at": AT,
+            "items": [{"food_id": MYSTERY, "amount": 1, "unit": "each"}],
+        },
+    )
+    assert logged.get("isError") is not True, text(logged)
+    # The fallback's 410 kcal a hundred grams, and its 50 g an item (not the usual's 20).
+    assert seeded.rows("select calories::float8 from public.meal_items") == [(205.0,)]
 
 
 # ---- every date argument read as TypeScript reads it

@@ -16,7 +16,16 @@ from foodable_api.domains.foods import service
 from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.service import Additive, FoodQuality, UsualAmount
 from tests.core.conftest import HOUSEHOLD_ID, OWNER_ID, RealDb, seed_household
+from tests.domains.foods.conftest import (
+    EGG_CODE,
+    HELD_EGGS,
+    HELD_OATS,
+    HELD_QUAKER,
+    held,
+)
 from tests.support.ts_server import run_ts, user_actor
+
+__all__ = ["held"]
 
 OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
 
@@ -301,3 +310,136 @@ def test_foods_runs_no_sql_on_the_kitchen_tables() -> None:
         if re.search(rf"\bpublic\.{table}\b", path.read_text())
     ]
     assert hits == []
+
+
+# ---- a stored fallback: read with the food, left alone by an edit, never a row
+
+
+async def test_a_food_reads_the_fallback_columns_its_row_holds(held: RealDb) -> None:
+    async with run(OWNER) as tx:
+        store = FoodsStore(tx)
+        oats = await service.find_food_by_id(store, HOUSEHOLD_ID, HELD_OATS)
+        eggs = await service.find_food_by_id(store, HOUSEHOLD_ID, HELD_EGGS)
+    assert (oats.fallback_product_id, oats.fallback_off_code) == (HELD_QUAKER, None)
+    assert oats.fallback_off is None
+    assert (eggs.fallback_product_id, eggs.fallback_off_code) == (None, EGG_CODE)
+    assert eggs.fallback_off is not None
+    assert eggs.fallback_off["per_100"]["calories"] == 143
+
+
+async def test_a_new_food_has_no_fallback_and_the_new_flags_off(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    food = service.new_food(HOUSEHOLD_ID, "food", "Rice")
+    async with run(OWNER) as tx:
+        await service.insert_food(FoodsStore(tx), food)
+    assert real_db.rows(
+        "select fallback_product_id, fallback_off_code, fallback_off, concept, "
+        "concept_source, ai_made, quick_logged from public.foods where id = %s",
+        (food.id,),
+    ) == [(None, None, None, None, None, False, False)]
+
+
+async def test_an_edit_that_writes_the_whole_row_keeps_the_stored_fallback(
+    held: RealDb,
+) -> None:
+    before = held.rows(
+        "select fallback_product_id::text, fallback_off_code, fallback_off::text "
+        "from public.foods where id in (%s, %s) order by id",
+        (HELD_OATS, HELD_EGGS),
+    )
+    async with run(OWNER) as tx:
+        store = FoodsStore(tx)
+        for food_id in (HELD_OATS, HELD_EGGS):
+            food = await service.find_food_by_id(store, HOUSEHOLD_ID, food_id)
+            await service.write_food(store, replace(food, brand="Edited", calories=1))
+    assert held.rows(
+        "select brand, calories from public.foods where id in (%s, %s) order by id",
+        (HELD_OATS, HELD_EGGS),
+    ) == [("Edited", 1), ("Edited", 1)]
+    assert (
+        held.rows(
+            "select fallback_product_id::text, fallback_off_code, fallback_off::text "
+            "from public.foods where id in (%s, %s) order by id",
+            (HELD_OATS, HELD_EGGS),
+        )
+        == before
+    )
+    assert any(row != (None, None, None) for row in before)
+    async with run(OWNER) as tx:
+        store = FoodsStore(tx)
+        oats = await service.find_food_by_id(store, HOUSEHOLD_ID, HELD_OATS)
+        eggs = await service.find_food_by_id(store, HOUSEHOLD_ID, HELD_EGGS)
+    assert (oats.fallback_product_id, oats.fallback_off_code) == (HELD_QUAKER, None)
+    assert (eggs.fallback_product_id, eggs.fallback_off_code) == (None, EGG_CODE)
+
+
+async def test_foods_by_id_read_the_fallback_product_they_were_not_asked_for(
+    held: RealDb,
+) -> None:
+    async with run(OWNER) as tx:
+        found = await service.effective_foods_by_ids(
+            FoodsStore(tx), HOUSEHOLD_ID, [HELD_OATS, HELD_EGGS]
+        )
+    assert set(found) == {HELD_OATS, HELD_EGGS}
+    assert (found[HELD_OATS].source, found[HELD_OATS].food.calories) == (
+        "fallback",
+        379,
+    )
+    assert found[HELD_OATS].product is None
+    assert (found[HELD_EGGS].source, found[HELD_EGGS].food.calories) == (
+        "fallback",
+        143,
+    )
+
+
+async def test_a_fallback_product_archived_since_leaves_the_food_its_own_columns(
+    held: RealDb,
+) -> None:
+    held.execute(
+        "update public.foods set archived_at = now() where id = %s", (HELD_QUAKER,)
+    )
+    async with run(OWNER) as tx:
+        found = await service.effective_foods_by_ids(
+            FoodsStore(tx), HOUSEHOLD_ID, [HELD_OATS]
+        )
+    assert (found[HELD_OATS].source, found[HELD_OATS].food.calories) == ("own", None)
+    held.execute("delete from public.foods where id = %s", (HELD_QUAKER,))
+    assert (
+        held.scalar(
+            "select fallback_product_id from public.foods where id = %s", (HELD_OATS,)
+        )
+        is None
+    )
+    async with run(OWNER) as tx:
+        gone = await service.effective_foods_by_ids(
+            FoodsStore(tx), HOUSEHOLD_ID, [HELD_OATS]
+        )
+    assert gone[HELD_OATS].food.calories is None
+
+
+async def test_an_open_food_facts_fallback_makes_no_household_row(
+    held: RealDb,
+) -> None:
+    # A food made from a scan of another code is found by it, as it always was.
+    held.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "off_source_id) values (%s, %s, 'food', 'Scanned', 'scanned', %s)",
+        (service.new_id(), HOUSEHOLD_ID, "5000000000017"),
+    )
+    foods = held.scalar("select count(*) from public.foods")
+    async with run(OWNER) as tx:
+        store = FoodsStore(tx)
+        found = await store.get_by_off_source_id(HOUSEHOLD_ID, "5000000000017")
+        assert found is not None
+        assert await store.get_by_off_source_id(HOUSEHOLD_ID, EGG_CODE) is None
+        names = {food.name for food in await service.list_foods(store, HOUSEHOLD_ID)}
+    assert "Free Range Eggs" not in names
+    assert held.scalar("select count(*) from public.foods") == foods
+    assert (
+        held.scalar(
+            "select count(*) from public.food_barcodes where barcode = %s", (EGG_CODE,)
+        )
+        == 0
+    )

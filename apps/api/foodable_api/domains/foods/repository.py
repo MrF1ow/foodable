@@ -37,8 +37,9 @@ FOOD_COLS = (
     "restock_when_low, restock_low_level, last_restocked_on::text as "
     "last_restocked_on, usual_added_at, nutriscore_grade, nova_group, ecoscore_grade, "
     "additives_tags, allergens_tags, traces_tags, ingredients_analysis_tags, "
-    "labels_tags, off_quality_fetched_at, created_by, archived_at, created_at, "
-    "updated_at"
+    "labels_tags, off_quality_fetched_at, "
+    "fallback_product_id, fallback_off_code, fallback_off::text as fallback_off, "
+    "created_by, archived_at, created_at, updated_at"
 )
 
 FoodLock = Literal["update", "no key update", "key share"]

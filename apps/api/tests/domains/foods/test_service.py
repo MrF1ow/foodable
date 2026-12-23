@@ -43,7 +43,15 @@ from tests.core.conftest import (
     RealDb,
     seed_household,
 )
-from tests.domains.foods.conftest import EGGS, KIRKLAND, LARGE_EGGS, MILK
+from tests.domains.foods.conftest import (
+    CREAM_OFF,
+    EGG_OFF,
+    EGGS,
+    KIRKLAND,
+    LARGE_EGGS,
+    MILK,
+    PER_SERVING_OFF,
+)
 from tests.support.bun_eval import bun_eval
 from tests.support.pg import APP_ROLE, TempPostgres, copy_database
 from tests.support.ts_server import run_ts, user_actor
@@ -513,7 +521,8 @@ def _seed(conn: psycopg.Connection) -> None:
         "(%(keep2)s, %(h)s, 'food', 'Quaker Oats', 'quaker oats', null, null), "
         "(%(drop2)s, %(h)s, 'food', 'Quaker Rolled Oats', 'quaker rolled oats', "
         "%(plain)s, null)",
-        "update public.foods set usual_product_id = %(drop2)s where id = %(plain)s",
+        "update public.foods set usual_product_id = %(drop2)s, "
+        "fallback_product_id = %(drop2)s where id = %(plain)s",
         "insert into public.food_barcodes (household_id, barcode, food_id) values "
         "(%(h)s, '12345678', %(drop)s), (%(h)s, '87654321', %(drop2)s)",
         "insert into public.food_aliases (household_id, food_id, alias) values "
@@ -712,12 +721,19 @@ async def test_a_merge_leaves_the_same_rows_on_both_servers(
         if rows != api.get(table)
     }
     assert differences == {}
-    # The merge did merge: nothing live still names a dropped food.
+    # The merge did merge: nothing live still names a dropped food. A food's stored
+    # fallback product is left as it was (a read treats an archived one as none, so
+    # the food reads its own numbers), as the TS server leaves it.
     with psycopg.connect(twins.api.owner_url, autocommit=True) as conn:
         left = [
             key
             for key in _keys_to_foods(conn)
-            if key not in {("foods", "generic_food_id"), ("foods", "usual_product_id")}
+            if key
+            not in {
+                ("foods", "generic_food_id"),
+                ("foods", "usual_product_id"),
+                ("foods", "fallback_product_id"),
+            }
             and conn.execute(
                 sql.SQL(
                     "select count(*) from public.{} where {}::text = any(%s)"
@@ -2694,3 +2710,414 @@ def test_the_schedule_wins_over_low_when_both_apply() -> None:
         last_restocked_on="2026-05-01",
     )
     assert [t for t, _ in _due(food)] == ["schedule"]
+
+
+# ----------------------------------------------------------------------------
+# The order a plain food's numbers are read in: its usual product, the numbers
+# typed on it, its stored fallback, then its own columns.
+# ----------------------------------------------------------------------------
+
+_MACROS = ("calories", "protein_g", "carbs_g", "fat_g")
+_ALL_MACROS: dict[str, Any] = {
+    "calories": 143.0,
+    "protein_g": 12.6,
+    "carbs_g": 0.7,
+    "fat_g": 9.5,
+}
+
+
+def _off_fallback(
+    document: dict[str, Any], code: str = "0123456789012"
+) -> dict[str, Any]:
+    row = food_source.off_fallback_row(document, code)
+    assert row is not None
+    return {"fallback_off": row, "fallback_off_code": code}
+
+
+def _plain(**over: Any) -> service.Food:
+    return new_food(HH, "food", "Eggs", **over)
+
+
+def _filed(
+    plain: service.Food, name: str = "Happy Hens Eggs", **over: Any
+) -> service.Food:
+    return new_food(HH, "food", name, generic_food_id=plain.id, **over)
+
+
+def _resolved(food: service.Food, *others: service.Food) -> service.EffectiveFood:
+    return service.effective_food(food, {f.id: f for f in (food, *others)})
+
+
+@pytest.mark.parametrize(
+    ("source", "custom"),
+    [
+        (None, True),
+        ("manual", True),
+        ("estimate", True),
+        ("recipe", True),
+        ("openfoodfacts", False),
+    ],
+)
+def test_numbers_typed_on_a_food_are_custom_unless_they_came_from_open_food_facts(
+    source: str | None, custom: bool
+) -> None:
+    food = _plain(**_ALL_MACROS, nutrition_source=source)
+    assert service.has_custom_numbers(food) is custom
+
+
+@pytest.mark.parametrize("have", [0, 1, 2, 3, 4])
+def test_a_food_has_custom_numbers_only_with_all_four_macros(have: int) -> None:
+    food = _plain(**{key: 1.0 for key in _MACROS[:have]}, nutrition_source="manual")
+    assert service.has_custom_numbers(food) is (have == 4)
+
+
+@pytest.mark.parametrize("missing", _MACROS)
+def test_any_one_missing_macro_leaves_a_food_without_custom_numbers(
+    missing: str,
+) -> None:
+    typed = _plain(**_ALL_MACROS, nutrition_source="manual")
+    assert service.has_custom_numbers(typed)
+    food = _plain(**(_ALL_MACROS | {missing: None}), nutrition_source="manual")
+    assert not service.has_custom_numbers(food)
+
+
+def test_the_openfoodfacts_source_is_not_custom_with_or_without_a_barcode() -> None:
+    scanned = _plain(
+        **_ALL_MACROS, nutrition_source="openfoodfacts", off_source_id="0123"
+    )
+    typed_over = _plain(**_ALL_MACROS, nutrition_source="openfoodfacts")
+    assert not service.has_custom_numbers(scanned)
+    assert not service.has_custom_numbers(typed_over)
+    # The same numbers and barcode under any other source are typed numbers.
+    manual = _plain(**_ALL_MACROS, nutrition_source="manual", off_source_id="0123")
+    assert service.has_custom_numbers(manual)
+
+
+def test_a_usual_product_s_numbers_win_over_custom_numbers_and_a_fallback() -> None:
+    plain = _plain(**_ALL_MACROS, nutrition_source="manual")
+    usual = _filed(plain, calories=200, protein_g=20, nutrition_source="manual")
+    fallback = _filed(plain, "Other Eggs", **_ALL_MACROS | {"calories": 90})
+    plain = replace(plain, usual_product_id=usual.id, fallback_product_id=fallback.id)
+    eff = _resolved(plain, usual, fallback)
+    assert (eff.source, eff.food.calories, eff.food.protein_g) == ("usual", 200, 20)
+    assert eff.product == service.ProductRef(usual.id, usual.name, usual.brand)
+
+
+def test_custom_numbers_win_over_a_stored_fallback() -> None:
+    fallback_product = _filed(_plain(), "Other Eggs", **_ALL_MACROS | {"calories": 90})
+    plain = _plain(**_ALL_MACROS, nutrition_source="manual")
+    plain = replace(plain, fallback_product_id=fallback_product.id)
+    typed = _resolved(plain, fallback_product)
+    assert (typed.source, typed.food.calories) == ("custom", 143)
+    plain = replace(plain, fallback_product_id=None, **_off_fallback(EGG_OFF))
+    assert (_resolved(plain).source, _resolved(plain).food.calories) == ("custom", 143)
+
+
+def test_a_fallback_product_gives_a_food_with_none_or_some_numbers_its_own() -> None:
+    for own in ({}, {"calories": 100.0, "protein_g": 5.0}):
+        plain = _plain(**own, nutrition_source="manual")
+        product = _filed(plain, **_ALL_MACROS | {"nutrition_source": "manual"})
+        plain = replace(plain, fallback_product_id=product.id)
+        eff = _resolved(plain, product)
+        assert eff.source == "fallback"
+        assert (eff.food.calories, eff.food.fat_g) == (143, 9.5)
+        assert eff.food.nutrition_source == "manual"
+
+
+def test_a_scanned_food_s_own_numbers_do_not_stop_its_fallback() -> None:
+    scanned = _plain(
+        **_ALL_MACROS,
+        nutrition_source="openfoodfacts",
+        **_off_fallback(CREAM_OFF),
+    )
+    eff = _resolved(scanned)
+    assert eff.source == "fallback"
+    assert (eff.food.calories, eff.food.nutrition_basis) == (133.3, "100ml")
+    # The same numbers typed by hand are the food's own, and the fallback waits.
+    typed = _plain(**_ALL_MACROS, nutrition_source="manual", **_off_fallback(CREAM_OFF))
+    assert _resolved(typed).source == "custom"
+
+
+def test_an_open_food_facts_fallback_reads_per_100_never_the_serving_values() -> None:
+    plain = _plain(**_off_fallback(EGG_OFF))
+    eff = _resolved(plain)
+    assert eff.source == "fallback"
+    assert (eff.food.calories, eff.food.protein_g, eff.food.fat_g) == (143, 12.6, 9.5)
+    assert (eff.food.nutrition_source, eff.food.nutrition_basis) == (
+        "openfoodfacts",
+        "100g",
+    )
+    # The pack's 50 g egg goes with the numbers, as a scan of it would store it.
+    assert eff.food.grams_per_each == 50
+    assert (plain.calories, plain.nutrition_source) == (None, None)
+
+
+def test_a_fallback_row_with_only_per_serving_numbers_is_no_fallback() -> None:
+    plain = _plain(**_off_fallback(PER_SERVING_OFF), calories=100.0)
+    eff = _resolved(plain)
+    assert (eff.source, eff.food.calories) == ("own", 100)
+
+
+def test_a_fallback_a_food_cannot_use_is_no_fallback_and_it_reads_its_own() -> None:
+    plain = _plain(calories=100.0, protein_g=5.0, nutrition_source="manual")
+    complete = _filed(plain, **_ALL_MACROS)
+    short = _filed(plain, "Short", **_ALL_MACROS | {"fat_g": None})
+    archived = _filed(plain, "Old", **_ALL_MACROS, archived_at="2026-11-01T00:00:00Z")
+    elsewhere = _filed(_plain(), "Alien", **_ALL_MACROS)
+    cases = {
+        "missing": (service.new_id(), None),
+        "short a macro": (short.id, short),
+        "archived": (archived.id, archived),
+        "filed under another food": (elsewhere.id, elsewhere),
+    }
+    assert _resolved(
+        replace(plain, fallback_product_id=complete.id), complete
+    ).source == ("fallback")
+    for label, (fallback_id, held) in cases.items():
+        food = replace(plain, fallback_product_id=fallback_id)
+        eff = _resolved(food, *([held] if held else []))
+        assert (label, eff.source, eff.food.calories) == (label, "own", 100)
+
+
+def test_a_fallback_product_of_another_household_is_no_fallback() -> None:
+    plain = _plain(calories=100.0, nutrition_source="manual")
+    product = _filed(plain, **_ALL_MACROS)
+    held = replace(plain, fallback_product_id=product.id)
+    assert _resolved(held, product).source == "fallback"
+    foreign = replace(product, household_id=service.new_id())
+    eff = _resolved(held, foreign)
+    assert (eff.source, eff.food.calories) == ("own", 100)
+
+
+def test_a_supply_and_a_product_never_read_a_fallback() -> None:
+    plain = _plain()
+    product = _filed(plain, **_ALL_MACROS)
+    supply = new_food(HH, "supply", "Foil", **_off_fallback(EGG_OFF))
+    brand = _filed(plain, "Brand", **_off_fallback(EGG_OFF))
+    filed_under = replace(brand, fallback_product_id=product.id)
+    assert _resolved(supply).source == "own"
+    assert _resolved(supply).food.calories is None
+    assert _resolved(filed_under, product, plain).source == "own"
+    assert _resolved(brand, plain).food.calories is None
+
+
+def test_a_usual_with_no_numbers_is_skipped_but_still_named_and_still_gives_factors() -> (
+    None
+):
+    plain = _plain(**_ALL_MACROS, nutrition_source="manual")
+    usual = _filed(plain, grams_per_each=64, usual_store_id="s-1")
+    plain = replace(plain, usual_product_id=usual.id)
+    eff = _resolved(plain, usual)
+    assert (eff.source, eff.food.calories) == ("custom", 143)
+    assert eff.product == service.ProductRef(usual.id, usual.name, usual.brand)
+    assert (eff.food.grams_per_each, eff.food.usual_store_id) == (64, "s-1")
+    held = replace(plain, calories=None, **_off_fallback(EGG_OFF))
+    held_eff = _resolved(held, usual)
+    assert (held_eff.source, held_eff.food.calories) == ("fallback", 143)
+    assert held_eff.product == service.ProductRef(usual.id, usual.name, usual.brand)
+
+
+def test_a_fallback_gives_the_factors_before_the_usual_product_and_the_food() -> None:
+    # The usual product has no nutrients, so the numbers are the fallback's; so is
+    # the weight of an item. The millilitre, which the fallback does not give, comes
+    # from the usual product before the food's own, and the usual stays the food's
+    # named product, with its store and amount.
+    plain = _plain(grams_per_each=40, grams_per_ml=0.9, calories=1.0)
+    usual = _filed(
+        plain,
+        "Usual",
+        grams_per_each=20,
+        grams_per_ml=1.1,
+        usual_store_id="s-1",
+        usual_amount=service.UsualAmount(2, "each"),
+    )
+    fallback = _filed(plain, "Block", **_ALL_MACROS, grams_per_each=50)
+    plain = replace(plain, usual_product_id=usual.id, fallback_product_id=fallback.id)
+    eff = _resolved(plain, usual, fallback)
+    assert (eff.source, eff.food.calories) == ("fallback", 143)
+    assert (eff.food.grams_per_each, eff.food.grams_per_ml) == (50, 1.1)
+    assert eff.product == service.ProductRef(usual.id, usual.name, usual.brand)
+    assert eff.food.usual_store_id == "s-1"
+    assert eff.food.usual_amount == service.UsualAmount(2, "each")
+    # Neither the fallback nor the usual gives the item: the food's own does.
+    bare = _filed(plain, "Bare Usual", grams_per_each=None, grams_per_ml=None)
+    held = replace(plain, usual_product_id=bare.id)
+    unweighed = replace(fallback, grams_per_each=None)
+    assert _resolved(held, bare, unweighed).food.grams_per_each == 40
+
+
+def test_an_open_food_facts_fallback_gives_the_item_before_the_usual_product() -> None:
+    plain = _plain(grams_per_each=40, **_off_fallback(EGG_OFF))
+    usual = _filed(plain, "Usual", grams_per_each=20)
+    plain = replace(plain, usual_product_id=usual.id)
+    eff = _resolved(plain, usual)
+    assert (eff.source, eff.food.calories) == ("fallback", 143)
+    # One egg is 50 g in the product's own serving.
+    assert eff.food.grams_per_each == 50
+    assert eff.product == service.ProductRef(usual.id, usual.name, usual.brand)
+
+
+def test_a_usual_with_no_nutrients_gives_the_factors_when_no_fallback_gives_the_numbers() -> (
+    None
+):
+    plain = _plain(grams_per_each=40, calories=1.0)
+    usual = _filed(plain, "Usual", grams_per_each=20)
+    broken = _filed(plain, "Archived", **_ALL_MACROS, grams_per_each=50)
+    broken = replace(broken, archived_at="2026-01-01T00:00:00Z")
+    held = replace(plain, usual_product_id=usual.id, fallback_product_id=broken.id)
+    eff = _resolved(held, usual, broken)
+    assert (eff.source, eff.food.grams_per_each) == ("own", 20)
+    typed = replace(held, **_ALL_MACROS, nutrition_source="manual")
+    custom = _resolved(typed, usual, broken)
+    assert (custom.source, custom.food.grams_per_each) == ("custom", 20)
+
+
+def _factor_cases() -> dict[str, tuple[service.Food, tuple[service.Food, ...]]]:
+    plain = _plain(grams_per_each=40, grams_per_ml=0.9)
+    usual = _filed(plain, "Usual", grams_per_each=20, grams_per_ml=1.1)
+    stocked = _filed(plain, "Stocked", calories=5.0, grams_per_each=21)
+    block = _filed(plain, "Block", **_ALL_MACROS, grams_per_each=50)
+    typed = {**_ALL_MACROS, "nutrition_source": "manual"}
+    ids = {"usual_product_id": usual.id, "fallback_product_id": block.id}
+    return {
+        "a fallback beside a usual with no nutrients": (
+            replace(plain, **ids),
+            (usual, block),
+        ),
+        "a fallback beside a usual with nutrients": (
+            replace(plain, usual_product_id=stocked.id, fallback_product_id=block.id),
+            (stocked, block),
+        ),
+        "custom numbers beside a fallback": (
+            replace(plain, **ids, **typed),
+            (usual, block),
+        ),
+        "a fallback alone": (replace(plain, fallback_product_id=block.id), (block,)),
+        "an open food facts fallback beside a usual": (
+            replace(plain, usual_product_id=usual.id, **_off_fallback(EGG_OFF)),
+            (usual,),
+        ),
+        "no fallback": (replace(plain, usual_product_id=usual.id), (usual,)),
+        "a product": (usual, (plain,)),
+    }
+
+
+@pytest.mark.parametrize("case", list(_factor_cases()))
+def test_the_effective_food_carries_the_factors_resolved_factors_reads_and_names_no_fallback(
+    case: str,
+) -> None:
+    food, others = _factor_cases()[case]
+    catalog = {f.id: f for f in (food, *others)}
+    eff = service.effective_food(food, catalog)
+    factors = service.resolved_factors(food, service.resolve_product(food, catalog))
+    assert factors.grams_per_each is not None
+    assert factors.grams_per_each.value == eff.food.grams_per_each
+    assert (factors.grams_per_ml.value if factors.grams_per_ml else None) == (
+        eff.food.grams_per_ml
+    )
+    # Nothing a conversion names is the fallback: the food's own id and name, or the
+    # usual product the food stands by.
+    named = {factors.grams_per_each.food_id, factors.grams_per_ml.food_id}  # pyright: ignore[reportOptionalMemberAccess]
+    assert named <= {food.id, food.usual_product_id}
+
+
+def test_with_no_fallback_a_food_reads_what_it_always_read() -> None:
+    for own in (
+        {},
+        {"calories": 100.0},
+        _ALL_MACROS | {"nutrition_source": "manual"},
+        _ALL_MACROS | {"nutrition_source": "openfoodfacts"},
+    ):
+        plain = _plain(**own)
+        eff = _resolved(plain)
+        assert eff.product is None
+        assert eff.food.calories == plain.calories
+        assert eff.food.nutrition_source == plain.nutrition_source
+        assert eff.source == ("custom" if service.has_custom_numbers(plain) else "own")
+
+
+def test_a_fallback_never_names_a_product_and_the_food_keeps_its_own_identity() -> None:
+    plain = _plain(usual_added_at="2026-11-01T00:00:00Z")
+    product = _filed(plain, **_ALL_MACROS, grams_per_each=61)
+    by_product = _resolved(replace(plain, fallback_product_id=product.id), product)
+    by_off = _resolved(replace(plain, **_off_fallback(EGG_OFF)))
+    for eff in (by_product, by_off):
+        assert eff.source == "fallback"
+        assert eff.product is None
+        assert (eff.food.id, eff.food.name) == (plain.id, "Eggs")
+        assert eff.food.usual_product_id is None
+        assert eff.food.generic_food_id is None
+    assert by_product.food.grams_per_each == 61
+
+
+def test_the_serving_of_a_fallback_product_goes_with_its_numbers() -> None:
+    plain = _plain(grams_per_each=40)
+    product = _filed(plain, **_ALL_MACROS, grams_per_each=61, grams_per_ml=1.03)
+    eff = _resolved(replace(plain, fallback_product_id=product.id), product)
+    assert (eff.food.grams_per_each, eff.food.grams_per_ml) == (61, 1.03)
+    own = _resolved(replace(plain, calories=None))
+    assert own.food.grams_per_each == 40
+
+
+def test_a_fallback_fills_the_saturated_fat_the_food_lacks_on_the_same_basis() -> None:
+    plain = _plain(saturated_fat_g=3.1)
+    product = _filed(plain, **_ALL_MACROS, saturated_fat_g=None)
+    eff = _resolved(replace(plain, fallback_product_id=product.id), product)
+    assert (eff.source, eff.food.saturated_fat_g) == ("fallback", 3.1)
+    per_ml = _filed(plain, "Cream", **_ALL_MACROS, nutrition_basis="100ml")
+    other = _resolved(replace(plain, fallback_product_id=per_ml.id), per_ml)
+    assert (other.food.nutrition_basis, other.food.saturated_fat_g) == ("100ml", None)
+
+
+def test_a_usual_with_no_nutrients_adds_nothing_to_the_numbers_a_fallback_gives() -> (
+    None
+):
+    plain = _plain()
+    usual = _filed(plain, "Usual", saturated_fat_g=2.0)
+    product = _filed(plain, **_ALL_MACROS, saturated_fat_g=None)
+    held = replace(plain, usual_product_id=usual.id, fallback_product_id=product.id)
+    eff = _resolved(held, usual, product)
+    assert (eff.source, eff.food.saturated_fat_g) == ("fallback", None)
+    # Where no fallback gives the numbers the usual fills it, as it always did.
+    none = _resolved(replace(held, fallback_product_id=None), usual)
+    assert (none.source, none.food.saturated_fat_g) == ("own", 2.0)
+
+
+def test_the_stored_fallback_is_read_from_the_columns_the_row_holds() -> None:
+    row = {
+        "id": service.new_id(),
+        "household_id": HH,
+        "kind": "food",
+        "name": "Eggs",
+        "normalized_name": "eggs",
+        "fallback_product_id": None,
+        "fallback_off_code": "0123456789012",
+        "fallback_off": json.dumps(EGG_OFF),
+    }
+    food = service.food_from_row(row)
+    assert food.fallback_off_code == "0123456789012"
+    assert food.fallback_off is not None
+    assert food.fallback_off["per_100"]["calories"] == 143
+    assert (
+        service.food_to_row(food)
+        .keys()
+        .isdisjoint({"fallback_product_id", "fallback_off_code", "fallback_off"})
+    )
+    assert (
+        service.food_from_row(row | {"fallback_off": "not json"}).fallback_off is None
+    )
+    assert service.food_from_row(row | {"fallback_off": None}).fallback_off is None
+    product = service.new_id()
+    held = service.food_from_row(
+        row
+        | {
+            "fallback_product_id": product,
+            "fallback_off_code": None,
+            "fallback_off": None,
+        }
+    )
+    assert (held.fallback_product_id, held.fallback_off_code, held.fallback_off) == (
+        product,
+        None,
+        None,
+    )

@@ -684,3 +684,21 @@ async def test_add_missing_to_groceries_refuses_a_range_that_makes_no_sense(
     assert failed(result)
     assert message in text(result)
     assert _list(kitchen) == []
+
+
+async def test_a_deleted_recipe_comes_back_with_its_ai_made_mark(
+    kitchen: RealDb,
+) -> None:
+    rid = await _recipe(kitchen)
+    kitchen.execute("update public.household_members set agents_can_delete = true")
+    kitchen.execute("update public.recipes set ai_made = true where id = %s", (rid,))
+    before = kitchen.rows("select to_jsonb(r) from public.recipes r")
+    assert before[0][0]["ai_made"] is True
+    removed = await call_tool(OWNER, "delete_recipe", {"id": rid})
+    assert not failed(removed), text(removed)
+    assert kitchen.scalar("select count(*) from public.recipes") == 0
+    undone = await undo_agent_action(
+        HOUSEHOLD_ID, OWNER_ID, _action(kitchen, "delete_recipe")
+    )
+    assert undone.status == "undone", undone.message
+    assert kitchen.rows("select to_jsonb(r) from public.recipes r") == before

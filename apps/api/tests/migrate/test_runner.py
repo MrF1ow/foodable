@@ -15,6 +15,7 @@ from pathlib import Path
 import psycopg
 import pytest
 from psycopg import errors as pg_errors
+from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
 from foodable_api.core.db import Pool, Pools
@@ -1242,3 +1243,405 @@ async def test_a_lookup_under_way_finishes_while_the_migration_waits(
         found = lookup.execute("select code from public.off_products").fetchall()
         assert found == [("0012345678905",)]
     assert len(await deploy) == 1
+
+
+# ---- the migrations that add the columns of the product model ------------------------
+
+# One file per table the model adds columns to, in the order they apply: a file that
+# locked a second table while it waited for the first could close a cycle with a
+# request that takes the two the other way round.
+MODEL_FILES = (
+    "add_product_model_columns",
+    "add_off_concepts_assigned_at",
+    "add_meal_item_typed_totals",
+    "add_recipe_ai_made",
+    "add_profile_show_ai",
+)
+MODEL_TABLES = ("foods", "off_sync_state", "meal_items", "recipes", "profiles")
+MODEL_TABLE_OF: dict[str, str] = dict(zip(MODEL_FILES, MODEL_TABLES, strict=True))
+MODEL_LEDGER = "select version from foodable_migrations.schema_migrations order by 1"
+
+MODEL_BASMATI = "00000000-0000-4000-8000-0000000000e2"
+MODEL_OATS = "00000000-0000-4000-8000-0000000000e3"
+
+MODEL_SEED = """
+insert into public.users (id, email) values ('00000000-0000-4000-8000-0000000000b1', 'p@example.invalid');
+insert into public.households (id, name) values ('00000000-0000-4000-8000-0000000000a1', 'Home');
+insert into public.household_members (household_id, user_id, role, display_name)
+    values ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1', 'owner', 'Pat');
+insert into public.profiles (user_id) values ('00000000-0000-4000-8000-0000000000b1');
+insert into public.foods (id, household_id, kind, name, normalized_name, calories)
+    values ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a1', 'food', 'Rice', 'rice', 130),
+           ('00000000-0000-4000-8000-0000000000e3', '00000000-0000-4000-8000-0000000000a1', 'food', 'Oats', 'oats', null);
+insert into public.foods (id, household_id, kind, name, normalized_name, generic_food_id)
+    values ('00000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-8000-0000000000a1', 'food', 'Basmati', 'basmati', '00000000-0000-4000-8000-0000000000e1');
+insert into public.recipes (id, household_id, creator_id, name, yield_portions, verification)
+    values ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000b1', 'Pilaf', 4, 'verified');
+insert into public.meals (id, user_id, description)
+    values ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000b1', 'Lunch');
+insert into public.meal_items (meal_id, user_id, household_id, food_id, label)
+    values ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000e1', 'Rice');
+insert into public.off_products (code, product, last_modified_t)
+    values ('0012345678905', '{"product_name": "Rolled oats"}', 10);
+insert into public.off_sync_state (id, region, ready, row_count)
+    values (1, 'us', true, 1);
+"""
+
+MODEL_NEW_COLUMNS = {
+    "foods": [
+        ("concept", "text", "YES", None),
+        ("concept_source", "text", "YES", None),
+        ("fallback_product_id", "uuid", "YES", None),
+        ("fallback_off_code", "text", "YES", None),
+        ("fallback_off", "jsonb", "YES", None),
+        ("ai_made", "boolean", "NO", "false"),
+        ("quick_logged", "boolean", "NO", "false"),
+    ],
+    "meal_items": [("typed_totals", "boolean", "NO", "false")],
+    "recipes": [("ai_made", "boolean", "NO", "false")],
+    "profiles": [("show_ai", "boolean", "NO", "false")],
+    "off_sync_state": [
+        ("concepts_assigned_at", "timestamp with time zone", "YES", None)
+    ],
+}
+MODEL_COLUMNS_SQL = (
+    "select column_name, data_type, is_nullable, column_default "
+    "from information_schema.columns where table_schema = 'public' "
+    "and table_name = %s order by ordinal_position"
+)
+
+
+def model_columns(url: str, table: str) -> list[tuple[object, ...]]:
+    with psycopg.connect(url, autocommit=True) as conn:
+        return conn.execute(MODEL_COLUMNS_SQL, (table,)).fetchall()  # pyright: ignore[reportArgumentType]
+
+
+def model_new_columns(url: str, table: str) -> list[tuple[object, ...]]:
+    wanted = {name for name, *_ in MODEL_NEW_COLUMNS[table]}
+    return [row for row in model_columns(url, table) if row[0] in wanted]
+
+
+async def model_run(url: str) -> list[str]:
+    pools = await Pools.open(url, None)
+    try:
+        return await migrate(pools.owner)
+    finally:
+        await pools.close()
+
+
+def model_file_text(name: str) -> str:
+    return next(f for f in list_migration_files() if f.name == name).text()
+
+
+def model_names(applied: list[str]) -> list[str]:
+    return [label.split("_", 1)[1] for label in applied]
+
+
+@pytest.fixture(scope="module")
+async def before_the_model_columns(
+    pg: TempPostgres, tmp_path_factory: pytest.TempPathFactory
+) -> AsyncIterator[str]:
+    """A database holding every migration but these, with a household's rows in it
+    (never connected to by a test: each makes its own copy)."""
+    folder: Path = tmp_path_factory.mktemp("before_the_model_columns")
+    for file in list_migration_files():
+        if file.name not in MODEL_FILES:
+            (folder / f"{file.label}.sql").write_text(
+                file.text(), encoding="utf-8", newline=""
+            )
+    name = create_database(pg)
+    pools = await Pools.open(pg.url_for("postgres", name), None)
+    try:
+        await migrate(pools.owner, directory=folder)
+    finally:
+        await pools.close()
+    execute(pg.url_for("postgres", name), MODEL_SEED)
+    try:
+        yield name
+    finally:
+        drop_database(pg, name)
+
+
+@pytest.fixture
+def model_columns_url(pg: TempPostgres, before_the_model_columns: str) -> Iterator[str]:
+    name = create_database(pg, template=before_the_model_columns)
+    try:
+        yield pg.url_for("postgres", name)
+    finally:
+        drop_database(pg, name)
+
+
+async def test_the_files_add_every_column_and_keep_every_row_as_it_was(
+    model_columns_url: str,
+) -> None:
+    before = {
+        table: model_columns(model_columns_url, table) for table in MODEL_NEW_COLUMNS
+    }
+    for table in MODEL_NEW_COLUMNS:
+        assert model_new_columns(model_columns_url, table) == [], table
+    rows_before = rows(model_columns_url, "select * from public.foods order by id")
+
+    applied = await model_run(model_columns_url)
+
+    assert model_names(applied) == list(MODEL_FILES)
+    for table, wanted in MODEL_NEW_COLUMNS.items():
+        assert model_new_columns(model_columns_url, table) == wanted, table
+        # Additive only: every column that stood is still there, in its place.
+        assert (
+            model_columns(model_columns_url, table)[: len(before[table])]
+            == before[table]
+        )
+    # Rows that stood read as they did: nothing is filled in, flags are off.
+    after = rows(model_columns_url, "select * from public.foods order by id")
+    assert [r[: len(rows_before[0])] for r in after] == rows_before
+    assert (
+        rows(
+            model_columns_url,
+            "select concept, concept_source, fallback_product_id, fallback_off_code, "
+            "fallback_off, ai_made, quick_logged from public.foods",
+        )
+        == [(None, None, None, None, None, False, False)] * 3
+    )
+    assert rows(model_columns_url, "select typed_totals from public.meal_items") == [
+        (False,)
+    ]
+    assert rows(model_columns_url, "select ai_made from public.recipes") == [(False,)]
+    assert rows(model_columns_url, "select show_ai from public.profiles") == [(False,)]
+    assert (
+        scalar(
+            model_columns_url, "select concepts_assigned_at from public.off_sync_state"
+        )
+        is None
+    )
+    assert scalar(model_columns_url, "select count(*) from public.off_products") == 1
+
+
+@pytest.mark.parametrize("name", MODEL_FILES)
+async def test_each_file_adds_the_columns_of_its_own_table_and_names_no_other(
+    model_columns_url: str, name: str
+) -> None:
+    table = MODEL_TABLE_OF[name]
+    text = model_file_text(name)
+    code = "\n".join(line for line in text.splitlines() if not line.startswith("--"))
+    assert set(re.findall(r"public\.(\w+)", code)) == {table}
+
+    execute(model_columns_url, text)
+
+    for other in MODEL_TABLES:
+        found = model_new_columns(model_columns_url, other)
+        assert found == (MODEL_NEW_COLUMNS[other] if other == table else []), other
+
+
+async def test_the_indexes_hold_only_the_foods_that_have_the_column_set(
+    model_columns_url: str,
+) -> None:
+    await model_run(model_columns_url)
+    found = dict(
+        rows(
+            model_columns_url,
+            "select indexname, indexdef from pg_indexes where schemaname = 'public' "
+            "and tablename = 'foods' and indexname in ('foods_fallback_product_idx', "
+            "'foods_fallback_off_code_idx', 'foods_concept_idx')",
+        )
+    )
+    assert set(found) == {
+        "foods_fallback_product_idx",
+        "foods_fallback_off_code_idx",
+        "foods_concept_idx",
+    }
+    assert "(household_id, fallback_product_id)" in found["foods_fallback_product_idx"]
+    assert (
+        "WHERE (fallback_product_id IS NOT NULL)" in found["foods_fallback_product_idx"]
+    )
+    assert "(household_id, fallback_off_code)" in found["foods_fallback_off_code_idx"]
+    assert (
+        "WHERE (fallback_off_code IS NOT NULL)" in found["foods_fallback_off_code_idx"]
+    )
+    assert "(household_id, concept)" in found["foods_concept_idx"]
+    assert "WHERE (concept IS NOT NULL)" in found["foods_concept_idx"]
+
+
+async def test_a_rerun_finds_nothing_to_do_and_every_file_applies_over_itself(
+    model_columns_url: str,
+) -> None:
+    await model_run(model_columns_url)
+    ledger = rows(model_columns_url, MODEL_LEDGER)
+    assert await model_run(model_columns_url) == []
+    for name in MODEL_FILES:
+        execute(model_columns_url, model_file_text(name))
+    assert rows(model_columns_url, MODEL_LEDGER) == ledger
+    for table, wanted in MODEL_NEW_COLUMNS.items():
+        assert model_new_columns(model_columns_url, table) == wanted, table
+    assert scalar(model_columns_url, "select count(*) from public.foods") == 3
+    constraints = rows(
+        model_columns_url,
+        "select conname from pg_constraint where conrelid = 'public.foods'::regclass "
+        "and conname in ('foods_concept_source_check', 'foods_fallback_one_source', "
+        "'foods_fallback_off_pair') order by 1",
+    )
+    assert constraints == [
+        ("foods_concept_source_check",),
+        ("foods_fallback_off_pair",),
+        ("foods_fallback_one_source",),
+    ]
+
+
+async def test_a_food_keeps_its_fallback_to_one_source_and_its_pair_together(
+    model_columns_url: str,
+) -> None:
+    await model_run(model_columns_url)
+    with psycopg.connect(model_columns_url, autocommit=True) as conn:
+        for sets in (
+            "fallback_product_id = %(product)s, fallback_off_code = '1', "
+            "fallback_off = '{}'",
+            "fallback_off_code = '1'",
+            "fallback_off = '{}'",
+            "concept_source = 'robot'",
+        ):
+            with pytest.raises(pg_errors.CheckViolation):
+                conn.execute(
+                    f"update public.foods set {sets} where id = %(food)s",  # noqa: S608 - fixed text
+                    {"product": MODEL_BASMATI, "food": MODEL_OATS},
+                )
+        # What each allows: a product alone, an OFF product with its row, a concept
+        # said by the name or by a person, and nothing at all.
+        conn.execute(
+            "update public.foods set fallback_product_id = %s where id = %s",
+            (MODEL_BASMATI, MODEL_OATS),
+        )
+        conn.execute(
+            "update public.foods set fallback_product_id = null, "
+            "fallback_off_code = '0012345678905', fallback_off = '{}' where id = %s",
+            (MODEL_OATS,),
+        )
+        for source in ("name", "person", None):
+            conn.execute(
+                "update public.foods set concept = 'en:oat', concept_source = %s "
+                "where id = %s",
+                (source, MODEL_OATS),
+            )
+        conn.execute(
+            "update public.foods set fallback_off_code = null, fallback_off = null "
+            "where id = %s",
+            (MODEL_OATS,),
+        )
+
+
+async def test_a_fallback_product_that_goes_leaves_the_food_with_none(
+    model_columns_url: str,
+) -> None:
+    await model_run(model_columns_url)
+    execute(
+        model_columns_url,
+        "update public.foods set fallback_product_id = "
+        "'00000000-0000-4000-8000-0000000000e2' "
+        "where id = '00000000-0000-4000-8000-0000000000e3'",
+    )
+    # Never a row in another table to join: the food's own id is the only link.
+    assert (
+        scalar(
+            model_columns_url,
+            "select pg_get_constraintdef(oid) from pg_constraint "
+            "where conrelid = 'public.foods'::regclass and contype = 'f' "
+            "and conkey = (select array[attnum] from pg_attribute "
+            "where attrelid = 'public.foods'::regclass and attname = 'fallback_product_id')",
+        )
+        == "FOREIGN KEY (fallback_product_id) REFERENCES foods(id) ON DELETE SET NULL"
+    )
+    execute(
+        model_columns_url,
+        "delete from public.foods where id = '00000000-0000-4000-8000-0000000000e2'",
+    )
+    assert (
+        scalar(
+            model_columns_url,
+            "select fallback_product_id from public.foods "
+            "where id = '00000000-0000-4000-8000-0000000000e3'",
+        )
+        is None
+    )
+
+
+async def test_a_failing_statement_in_the_foods_file_stops_the_deploy_and_changes_nothing(
+    model_columns_url: str,
+) -> None:
+    # An index the file builds is refused after its columns and checks are in. The file
+    # is one transaction, so they go with it, the ledger does not record it, and no
+    # later file runs.
+    execute(
+        model_columns_url,
+        "create function public.refuse_the_index() returns event_trigger "
+        "language plpgsql as $$ begin raise exception 'no index today'; end $$; "
+        "create event trigger refuse_the_index on ddl_command_end "
+        "when tag in ('CREATE INDEX') execute function public.refuse_the_index()",
+    )
+    ledger = rows(model_columns_url, MODEL_LEDGER)
+
+    with pytest.raises(MigrationError, match=f"_{MODEL_FILES[0]}"):
+        await model_run(model_columns_url)
+
+    assert rows(model_columns_url, MODEL_LEDGER) == ledger
+    for table in MODEL_TABLES:
+        assert model_new_columns(model_columns_url, table) == [], table
+    assert not rows(
+        model_columns_url,
+        "select 1 from pg_constraint where conname in ('foods_fallback_one_source', "
+        "'foods_fallback_off_pair', 'foods_concept_source_check')",
+    )
+    assert scalar(model_columns_url, "select count(*) from public.foods") == 3
+
+
+async def test_a_failing_last_file_keeps_the_files_before_it_and_changes_nothing_more(
+    model_columns_url: str,
+) -> None:
+    # Each file is its own transaction: the profiles file fails, the four before it
+    # stay applied and recorded, and a re-run starts again at the one that failed.
+    execute(
+        model_columns_url,
+        "drop table public.profiles cascade; "
+        "create view public.profiles as select 1 as user_id",
+    )
+    ledger = rows(model_columns_url, MODEL_LEDGER)
+
+    with pytest.raises(MigrationError, match=f"_{MODEL_FILES[-1]}"):
+        await model_run(model_columns_url)
+
+    recorded = rows(model_columns_url, MODEL_LEDGER)[len(ledger) :]
+    assert [v.split("_")[0] for (v,) in recorded] == [
+        label.split("_", 1)[0]
+        for label in (f.label for f in list_migration_files() if f.name in MODEL_FILES)
+    ][:-1]
+    for table in MODEL_TABLES[:-1]:
+        assert model_new_columns(model_columns_url, table) == MODEL_NEW_COLUMNS[table]
+
+
+def _count_of(table: str) -> sql.Composed:
+    """A read of one table, which takes the table's lock as a request does."""
+    return sql.SQL("select count(*) from public.{}").format(sql.Identifier(table))
+
+
+@pytest.mark.parametrize("held", MODEL_TABLES)
+async def test_a_request_holding_a_table_takes_every_other_while_its_file_waits(
+    model_columns_url: str, held: str
+) -> None:
+    waiting = (
+        "select count(*) from pg_locks where not granted and database = "
+        "(select oid from pg_database where datname = current_database())"
+    )
+    # The request has the table and the file that alters it waits for the request. Then
+    # the request goes on to the other four, one at a time, as a request that touches
+    # several tables does. The file must hold none of them while it waits, or the
+    # request would wait for the file and the file for the request.
+    with psycopg.connect(model_columns_url) as request:
+        request.execute(_count_of(held))
+        deploy = asyncio.create_task(model_run(model_columns_url))
+        await until(
+            lambda: scalar(model_columns_url, waiting) == 1, "the migration to wait"
+        )
+        request.execute("set local lock_timeout = '2s'")
+        for other in MODEL_TABLES:
+            if other != held:
+                request.execute(_count_of(other))
+    assert model_names(await deploy) == list(MODEL_FILES)
+    for table, wanted in MODEL_NEW_COLUMNS.items():
+        assert model_new_columns(model_columns_url, table) == wanted, table

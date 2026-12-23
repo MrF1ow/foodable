@@ -31,12 +31,24 @@ from tests.core.conftest import (
     served,
 )
 from tests.domains.foods.conftest import (
+    CHEDDAR,
+    CHEESE,
     COLA,
     EGGS,
     ELSEWHERE,
+    HELD_BARE,
+    HELD_CREAM,
+    HELD_EGGS,
+    HELD_FOIL,
+    HELD_HALF,
+    HELD_OATS,
+    HELD_QUAKER,
     KIRKLAND,
     LARGE_EGGS,
     MILK,
+    call_tool,
+    cheese,
+    held,
 )
 from tests.domains.kitchen.conftest import EGGS as K_EGGS
 from tests.domains.kitchen.conftest import (
@@ -49,7 +61,7 @@ from tests.domains.kitchen.conftest import (
 )
 from tests.domains.kitchen.conftest import MILK as K_MILK
 
-__all__ = ["kitchen"]
+__all__ = ["cheese", "held", "kitchen"]
 
 
 async def call(
@@ -2165,3 +2177,196 @@ async def test_every_food_write_tells_the_recipes_which_foods_changed(
         {"keep_id": MILK, "drop_id": WHOLE_MILK, "picks": {"calories": WHOLE_MILK}},
     )
     assert pair == [sorted([MILK, WHOLE_MILK])]
+
+
+async def _catalog_rows(real: RealDb) -> dict[str, dict[str, Any]]:
+    res = await call(real, MEMBER_ID, "GET", "/api/v1/foods/food-rows")
+    assert res.status_code == 200, res.text
+    return {row["id"]: row for row in res.json()["foods"]}
+
+
+async def test_a_catalog_row_carries_the_food_s_effective_numbers_beside_its_own(
+    held: RealDb,
+) -> None:
+    rows = await _catalog_rows(held)
+    oats = rows[HELD_OATS]
+    assert oats["calories"] is None
+    assert oats["effective"]["calories"] == 379
+    assert (oats["effective"]["protein_g"], oats["effective"]["fat_g"]) == (13, 6.5)
+    assert oats["effective"]["product"] is None
+    farm = rows[HELD_EGGS]
+    assert (farm["calories"], farm["nutrition_source"]) == (None, None)
+    assert farm["effective"]["calories"] == 143
+    assert farm["effective"]["nutrition_source"] == "openfoodfacts"
+    assert farm["effective"]["nutrition_basis"] == "100g"
+    assert farm["effective"]["grams_per_each"] == 50
+    assert farm["effective"]["product"] is None
+    # A usual product's numbers are the food's effective ones; the row's own stay.
+    eggs = rows[EGGS]
+    assert (eggs["calories"], eggs["effective"]["calories"]) == (143, 150)
+    assert eggs["effective"]["product"]["id"] == KIRKLAND
+
+
+async def test_a_catalog_row_never_names_the_fallback_it_reads(held: RealDb) -> None:
+    rows = await _catalog_rows(held)
+    for food in (HELD_OATS, HELD_EGGS):
+        row = rows[food]
+        assert row["effective"]["calories"] is not None
+        assert not {key for key in row if "fallback" in key}
+        assert row["usual_product_id"] is None
+        assert row["effective"]["product"] is None
+    farm = json.dumps(rows[HELD_EGGS])
+    for named in ("Free Range Eggs", "Happy Hens", "0123456789012"):
+        assert named not in farm
+
+
+async def test_a_catalog_row_says_when_a_food_still_needs_its_macros(
+    held: RealDb,
+) -> None:
+    rows = await _catalog_rows(held)
+    needs = {food: rows[food]["needs_macros"] for food in rows}
+    # One to three macros, or none, and no fallback to fill them.
+    for food in (HELD_HALF, HELD_BARE, LARGE_EGGS, EGGS, MILK):
+        assert needs[food] is True, food
+    # All four, through a fallback or the food's own row; a supply needs none.
+    for food in (HELD_OATS, HELD_EGGS, HELD_QUAKER, HELD_FOIL):
+        assert needs[food] is False, food
+
+
+async def test_a_food_with_no_stored_fallback_reads_the_same_in_the_catalog(
+    held: RealDb,
+) -> None:
+    rows = await _catalog_rows(held)
+    for food in (EGGS, MILK, HELD_HALF, HELD_BARE, HELD_FOIL, LARGE_EGGS):
+        row = rows[food]
+        effective = row["effective"]
+        # Own numbers, unless a usual product speaks for the food.
+        if food != EGGS:
+            for key in ("calories", "protein_g", "carbs_g", "fat_g"):
+                assert effective[key] == row[key], (food, key)
+
+
+async def test_a_catalog_row_scores_the_food_its_numbers_come_from(
+    held: RealDb,
+) -> None:
+    held.execute(
+        "update public.foods set nutriscore_grade = 'a', nova_group = 1, "
+        "additives_tags = '{}', off_quality_fetched_at = now() where id = %s",
+        (HELD_QUAKER,),
+    )
+    rows = await _catalog_rows(held)
+    scored = (rows[HELD_QUAKER]["score"], rows[HELD_QUAKER]["score_label"])
+    assert scored[0] is not None
+    # Oats has no quality of its own: it reads its fallback product's.
+    assert (rows[HELD_OATS]["score"], rows[HELD_OATS]["score_label"]) == scored
+    # A food with no stored fallback and no quality still has none.
+    assert rows[HELD_BARE]["score"] is None
+
+
+async def test_a_product_page_scores_a_plain_food_by_the_fallback_its_numbers_come_from(
+    held: RealDb,
+) -> None:
+    held.execute(
+        "update public.foods set nutriscore_grade = 'a', nova_group = 1, "
+        "additives_tags = '{}', off_quality_fetched_at = now() where id = %s",
+        (HELD_QUAKER,),
+    )
+    rows = await _catalog_rows(held)
+    expected = (rows[HELD_OATS]["score"], rows[HELD_OATS]["score_label"])
+    assert expected[0] is not None
+    res = await call(
+        held, MEMBER_ID, "GET", f"/api/v1/foods/foods/{HELD_OATS}/product-page"
+    )
+    assert res.status_code == 200, res.text
+    shown = res.json()["food"]
+    # The page and the catalog agree, and neither names the fallback product.
+    assert (shown["score"], shown["score_label"]) == expected
+    assert "fallback_product_id" not in shown
+    assert "Quaker" not in res.text
+
+
+async def test_an_unreadable_stored_fallback_reads_as_none_and_the_catalog_still_answers(
+    held: RealDb,
+) -> None:
+    # Farm Eggs keeps a number of five thousand digits (more than Python reads from
+    # JSON), Cream one that rounds to infinity: each reads as no fallback, and every
+    # other food, and every catalog read, goes on as before.
+    held.execute(
+        'update public.foods set fallback_off = (\'{"nutriments": '
+        "{\"energy-kcal_100g\": ' || repeat('1', 5000) || ', \"proteins_100g\": 1, "
+        '"carbohydrates_100g": 2, "fat_100g": 3}}\')::jsonb where id = %s',
+        (HELD_EGGS,),
+    )
+    held.execute(
+        'update public.foods set fallback_off = \'{"nutriments": '
+        '{"energy-kcal_100g": 1.7e308, "proteins_100g": 1, "carbohydrates_100g": 2, '
+        '"fat_100g": 3}}\'::jsonb where id = %s',
+        (HELD_CREAM,),
+    )
+    rows = await _catalog_rows(held)
+    for food in (HELD_EGGS, HELD_CREAM):
+        assert rows[food]["effective"]["calories"] is None, food
+        assert rows[food]["needs_macros"] is True, food
+    assert rows[HELD_OATS]["effective"]["calories"] == 379
+    for food in (HELD_EGGS, HELD_CREAM, HELD_OATS):
+        one = await call(held, MEMBER_ID, "GET", f"/api/v1/foods/foods/{food}")
+        assert one.status_code == 200, one.text
+    listed = await call(held, MEMBER_ID, "GET", "/api/v1/foods/foods")
+    assert listed.status_code == 200, listed.text
+
+
+async def test_a_food_held_by_a_fallback_product_answers_its_numbers_wherever_a_food_record_is_read(
+    cheese: RealDb,
+) -> None:
+    # Oats has no usual and no numbers of its own; Cheese has a usual with no
+    # nutrients and three macros of its own. Both read their fallback product's.
+    oats_numbers = (379, 13, 68, 6.5)
+    cheese_numbers = (410, 25, 1.3, 33)
+
+    def numbers(record: dict[str, Any]) -> tuple[Any, ...]:
+        return tuple(record[k] for k in ("calories", "protein_g", "carbs_g", "fat_g"))
+
+    listed = await call(cheese, MEMBER_ID, "GET", "/api/v1/foods/foods?limit=100")
+    assert listed.status_code == 200, listed.text
+    rows = {row["id"]: row for row in listed.json()["foods"]}
+    assert numbers(rows[HELD_OATS]) == oats_numbers
+    assert numbers(rows[CHEESE]) == cheese_numbers
+    assert rows[CHEESE]["nutrition_source"] == "manual"
+    assert rows[CHEESE]["usual_product_id"] is not None
+
+    for food, expected in ((HELD_OATS, oats_numbers), (CHEESE, cheese_numbers)):
+        patched = await call(
+            cheese, MEMBER_ID, "PATCH", f"/api/v1/foods/foods/{food}", {"brand": "Own"}
+        )
+        assert patched.status_code == 200, patched.text
+        assert numbers(patched.json()) == expected, food
+        upserted = await call_tool(
+            OWNER, "upsert_food", {"food_id": food, "brand": "Two"}
+        )
+        assert upserted.get("isError") is not True, upserted
+        assert numbers(upserted["structuredContent"]) == expected, food
+    assert CHEDDAR not in json.dumps(rows[CHEESE])
+
+
+async def test_the_catalog_s_archived_rows_carry_their_effective_numbers_and_need_flag(
+    held: RealDb,
+) -> None:
+    held.execute(
+        "update public.foods set archived_at = now() where id in (%s, %s)",
+        (HELD_OATS, HELD_BARE),
+    )
+    res = await call(
+        held,
+        MEMBER_ID,
+        "GET",
+        f"/api/v1/foods/food-rows?also={HELD_OATS}&also={HELD_BARE}",
+    )
+    assert res.status_code == 200, res.text
+    extra = {row["id"]: row for row in res.json()["extra"]}
+    assert set(extra) == {HELD_OATS, HELD_BARE}
+    # Oats reads its fallback product's numbers, Bare has none: both say so.
+    assert extra[HELD_OATS]["calories"] is None
+    assert extra[HELD_OATS]["effective"]["calories"] == 379
+    assert extra[HELD_OATS]["needs_macros"] is False
+    assert extra[HELD_BARE]["effective"]["calories"] is None
+    assert extra[HELD_BARE]["needs_macros"] is True

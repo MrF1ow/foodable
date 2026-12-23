@@ -80,7 +80,13 @@ from foodable_api.core.quantity import (
 )
 from foodable_api.domains.foods import repository as repo
 from foodable_api.domains.foods.repository import FoodLock, FoodsStore
-from foodable_api.domains.foods.schemas import FoodCatalog, FoodRow
+from foodable_api.domains.foods.schemas import (
+    EffectiveFoodRow,
+    FoodCatalog,
+    FoodRow,
+    UsualAmountRow,
+)
+from foodable_api.domains.foods.schemas import ProductRef as ProductRefRow
 from foodable_api.domains.goals import service as goals_service
 from foodable_api.domains.household import repository as household_repo
 from foodable_api.domains.nutrition import service as nutrition
@@ -181,6 +187,14 @@ class Food:
     last_restocked_on: str | None = None
     usual_added_at: str | None = None
     off_quality: FoodQuality | None = None
+    # What a plain food with no usual product and no numbers of its own reads
+    # (``resolve_product``): a product filed under it, or an Open Food Facts product
+    # by its code with the kept fields as the copy held them, read as a lookup reads
+    # them (``off_fallback_row``; shared, never changed). At most one of the two, and
+    # a full-row write never touches them (``food_to_row`` leaves them out).
+    fallback_product_id: str | None = None
+    fallback_off_code: str | None = None
+    fallback_off: food_source.FoodResult | None = None
     created_by: str | None = None
     archived_at: str | None = None
     created_at: str = ""
@@ -196,10 +210,15 @@ class ProductRef:
 
 @dataclass(slots=True)
 class EffectiveFood:
-    """The food as recipes, stock, groceries and logs read it."""
+    """The food as recipes, stock, groceries and logs read it. ``product`` names the
+    usual product only, never a fallback. ``source`` is where the numbers come from:
+    ``usual`` (its usual product), ``custom`` (typed on the food), ``fallback`` (a
+    product or an OFF product it falls back to) or ``own`` (its own columns, with no
+    other source)."""
 
     food: Food
     product: ProductRef | None
+    source: Literal["usual", "custom", "fallback", "own"] = "own"
 
 
 NUTRITION_BLOCK_KEYS = (
@@ -253,7 +272,7 @@ def basis_of(food: Food) -> NutritionBasis:
     return food.nutrition_basis or "100g"
 
 
-def has_any_nutrient(food: Food) -> bool:
+def has_any_nutrient(food: _Nutrition) -> bool:
     return any(getattr(food, key) is not None for key in NUTRITION_BLOCK_KEYS)
 
 
@@ -519,6 +538,7 @@ def food_from_row(row: Mapping[str, Any]) -> Food:
     )
     allergens = row.get("allergens")
     basis = row.get("nutrition_basis")
+    off_code = _text_or_none(row.get("fallback_off_code"))
     return Food(
         id=str(row["id"]),
         household_id=str(row["household_id"]),
@@ -555,6 +575,11 @@ def food_from_row(row: Mapping[str, Any]) -> Food:
         **_schedule_from_row(row),
         usual_added_at=_text_or_none(row.get("usual_added_at")),
         off_quality=off_quality_from_row(row),
+        fallback_product_id=_text_or_none(row.get("fallback_product_id")),
+        fallback_off_code=off_code,
+        fallback_off=None
+        if off_code is None
+        else food_source.off_fallback_row(row.get("fallback_off"), off_code),
         created_by=_text_or_none(row.get("created_by")),
         archived_at=_text_or_none(row.get("archived_at")),
         created_at=str(row.get("created_at") or ""),
@@ -563,7 +588,9 @@ def food_from_row(row: Mapping[str, Any]) -> Food:
 
 
 def food_to_row(food: Food) -> dict[str, Any]:
-    """Every column a write sets, the quality columns from ``off_quality``."""
+    """Every column a write sets, the quality columns from ``off_quality``. The
+    fallback columns are not among them: a whole-row write never overwrites a
+    fallback a refresh stored, and a fallback is only ever set by its own update."""
     return {
         "id": food.id,
         "household_id": food.household_id,
@@ -664,6 +691,161 @@ def merge_allergens(plain: Sequence[str], usual: Sequence[str]) -> list[str]:
     return out
 
 
+class _Macros(Protocol):
+    """The four numbers and the source a food's own row holds (a stored food or a
+    catalog row)."""
+
+    @property
+    def calories(self) -> float | None: ...
+    @property
+    def protein_g(self) -> float | None: ...
+    @property
+    def carbs_g(self) -> float | None: ...
+    @property
+    def fat_g(self) -> float | None: ...
+    @property
+    def nutrition_source(self) -> str | None: ...
+
+
+class _Nutrition(_Macros, Protocol):
+    """The macros and the rest of the nutrients a food's own row holds."""
+
+    @property
+    def fiber_g(self) -> float | None: ...
+    @property
+    def sugar_g(self) -> float | None: ...
+    @property
+    def alcohol_g(self) -> float | None: ...
+    @property
+    def caffeine_mg(self) -> float | None: ...
+
+
+class Resolvable(_Nutrition, Protocol):
+    """What ``resolve_product`` reads of a food: a stored food or a row of the
+    catalog."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def household_id(self) -> str: ...
+    @property
+    def kind(self) -> str: ...
+    @property
+    def generic_food_id(self) -> str | None: ...
+    @property
+    def usual_product_id(self) -> str | None: ...
+    @property
+    def fallback_product_id(self) -> str | None: ...
+    @property
+    def fallback_off(self) -> Mapping[str, Any] | None: ...
+    @property
+    def archived_at(self) -> str | None: ...
+
+
+MACRO_KEYS = ("calories", "protein_g", "carbs_g", "fat_g")
+
+
+def has_all_macros(food: _Macros) -> bool:
+    """Whether the row's own calories, protein, carbs and fat are all set."""
+    return all(getattr(food, key) is not None for key in MACRO_KEYS)
+
+
+def has_custom_numbers(food: _Macros) -> bool:
+    """Whether numbers were typed on the food itself: all four macros are set on its
+    own row, and they did not come from Open Food Facts. Any other source counts
+    (``manual``, ``estimate``, ``recipe`` or none), and one to three macros are no
+    custom numbers. Read from columns that exist, on every read, so an edit takes
+    effect at once whichever api version wrote it."""
+    return has_all_macros(food) and food.nutrition_source != "openfoodfacts"
+
+
+def off_fallback_numbers(hit: Mapping[str, Any]) -> dict[str, float | None] | None:
+    """An OFF fallback's per-100 numbers (``catalog_nutrition_from_off``), or ``None``
+    unless its calories, protein, carbs and fat are all there per 100. The row's
+    top-level macros are per serving when OFF gives serving values, so a product
+    with only per-serving numbers has none."""
+    per_100 = hit.get("per_100")
+    if not isinstance(per_100, Mapping):
+        return None
+    numbers = catalog_nutrition_from_off(hit)
+    if any(numbers[key] is None for key in MACRO_KEYS):
+        return None
+    return numbers
+
+
+@dataclass(frozen=True, slots=True)
+class NumbersFrom[F: Resolvable]:
+    """Where a plain food's numbers come from (``resolve_product``): ``usual`` is the
+    live usual product filed under it, whatever its numbers (it stays the food's named
+    product, and gives its store and usual amount and, after a fallback, its
+    conversion factors); ``source`` is ``usual`` (that product's numbers), ``custom``
+    (the food's own, typed on it), ``fallback`` (``fallback``'s numbers, or the OFF
+    numbers in ``fallback_off``) or ``own`` (the food's own columns, such as one to
+    three macros with no fallback, or no numbers at all)."""
+
+    source: Literal["usual", "custom", "fallback", "own"]
+    usual: F | None = None
+    fallback: F | None = None
+    fallback_off: Mapping[str, Any] | None = None
+
+
+def live_usual[F: Resolvable](food: F, catalog: Mapping[str, F]) -> F | None:
+    """The usual product a plain food reads: live and filed under it."""
+    if food.generic_food_id or not food.usual_product_id:
+        return None
+    u = catalog.get(food.usual_product_id)
+    if u is None or u.archived_at or u.generic_food_id != food.id:
+        return None
+    return u
+
+
+def stored_fallback[F: Resolvable](
+    food: F, catalog: Mapping[str, F]
+) -> tuple[F | None, Mapping[str, Any] | None]:
+    """The fallback a plain food has stored, as far as a read can use it: a product
+    that is live, filed under the food, of its household and has all four macros, else
+    the OFF numbers kept on the food when they hold all four per 100. A product that
+    is gone, archived, filed elsewhere, of another household or short of a macro
+    counts as none, so the food reads
+    its own columns until the next refresh changes the pick. The ids of the
+    household's own rows only: ``catalog`` is read inside it."""
+    if food.generic_food_id or food.kind == "supply":
+        return None, None
+    if food.fallback_product_id:
+        product = catalog.get(food.fallback_product_id)
+        if (
+            product is not None
+            and not product.archived_at
+            and product.generic_food_id == food.id
+            and product.household_id == food.household_id
+            and has_all_macros(product)
+        ):
+            return product, None
+        return None, None
+    if food.fallback_off is not None and off_fallback_numbers(food.fallback_off):
+        return None, food.fallback_off
+    return None, None
+
+
+def resolve_product[F: Resolvable](food: F, catalog: Mapping[str, F]) -> NumbersFrom[F]:
+    """Where a food's numbers come from, in this order: its usual product (one with
+    no nutrients counts as no usual for the numbers), the custom numbers typed on
+    it, its stored fallback, then its own columns. A product (a food filed under
+    another) reads its own. The one place the order is decided: the numbers, the
+    factors and the badge all read it."""
+    if food.generic_food_id:
+        return NumbersFrom("own")
+    usual = live_usual(food, catalog)
+    if usual is not None and has_any_nutrient(usual):
+        return NumbersFrom("usual", usual)
+    if has_custom_numbers(food):
+        return NumbersFrom("custom", usual)
+    product, off = stored_fallback(food, catalog)
+    if product is not None or off is not None:
+        return NumbersFrom("fallback", usual, product, off)
+    return NumbersFrom("own", usual)
+
+
 def _nutrition_block(source: Food) -> dict[str, Any]:
     return {
         **{key: getattr(source, key) for key in NUTRITION_BLOCK_KEYS},
@@ -673,35 +855,110 @@ def _nutrition_block(source: Food) -> dict[str, Any]:
     }
 
 
+def _off_block(hit: Mapping[str, Any]) -> dict[str, Any]:
+    """An OFF fallback's numbers as the effective food's nutrition block: per 100 g or
+    per 100 ml as the product says, never the per-serving top-level values."""
+    numbers = catalog_nutrition_from_off(hit)
+    basis = hit.get("nutrition_basis")
+    return {
+        **{key: numbers.get(key) for key in NUTRITION_BLOCK_KEYS},
+        "saturated_fat_g": numbers["saturated_fat_g"],
+        "nutrition_source": "openfoodfacts",
+        "nutrition_basis": basis if basis in ("100g", "100ml") else "100g",
+    }
+
+
 def conversion_row(food: Food) -> ConversionRow:
     return ConversionRow(
         food.id, food.name, food.grams_per_ml, food.grams_per_each, food.serving
     )
 
 
-def _effective_nutrition(food: Food, catalog: Mapping[str, Food]) -> EffectiveFood:
-    if food.generic_food_id or not food.usual_product_id:
-        return EffectiveFood(copy_food(food), None)
-    u = catalog.get(food.usual_product_id)
-    if u is None or u.archived_at or u.generic_food_id != food.id:
-        return EffectiveFood(copy_food(food), None)
-    block = _nutrition_block(u if has_any_nutrient(u) else food)
+def _off_conversion_row(food: Food, hit: Mapping[str, Any]) -> ConversionRow:
+    """What an OFF fallback offers a conversion: the weight of one piece and the
+    serving it states, as a scan of the same product would have stored them. It
+    carries the plain food's id and name, so nothing names the OFF product."""
+    return ConversionRow(
+        food.id,
+        food.name,
+        None,
+        grams_per_each_from_off(hit),
+        serving_from_off(hit),
+    )
+
+
+def _fallback_conversion_row(food: Food, nf: NumbersFrom[Food]) -> ConversionRow | None:
+    """What the fallback the numbers come from offers a conversion, under the plain
+    food's id and name: a conversion that read it never names the product."""
+    if nf.fallback_off is not None:
+        return _off_conversion_row(food, nf.fallback_off)
+    if nf.fallback is not None:
+        product = nf.fallback
+        return ConversionRow(
+            food.id,
+            food.name,
+            product.grams_per_ml,
+            product.grams_per_each,
+            product.serving,
+        )
+    return None
+
+
+def resolved_factors(food: Food, nf: NumbersFrom[Food]) -> ResolvedFactors:
+    """The conversion factors of a plain food, each from the first source that has it:
+    the fallback the numbers come from (only when they do), then the usual product,
+    then the food's own row. A usual product with no nutrients still gives its
+    factors, and a food whose numbers come from the usual, custom numbers or its own
+    columns reads the usual first, as it always did."""
+    own = resolve_factors(
+        conversion_row(food), None if nf.usual is None else conversion_row(nf.usual)
+    )
+    lead = _fallback_conversion_row(food, nf) if nf.source == "fallback" else None
+    if lead is None:
+        return own
+    first = resolve_factors(lead, None)
+    return ResolvedFactors(
+        grams_per_ml=first.grams_per_ml or own.grams_per_ml,
+        grams_per_each=first.grams_per_each or own.grams_per_each,
+    )
+
+
+def _effective_nutrition(food: Food, nf: NumbersFrom[Food]) -> EffectiveFood:
+    """The effective food's numbers, basis, store and usual amount, and the product it
+    is named by (the usual, only ever the usual: a fallback is never a product the
+    food shows or stocks). The numbers come from the one source ``nf`` names."""
+    u = nf.usual
+    if u is None and nf.source != "fallback":
+        return EffectiveFood(copy_food(food), None, nf.source)
+    if nf.source == "usual" and u is not None:
+        block = _nutrition_block(u)
+    elif nf.source == "fallback" and nf.fallback is not None:
+        block = _nutrition_block(nf.fallback)
+    elif nf.source == "fallback" and nf.fallback_off is not None:
+        block = _off_block(nf.fallback_off)
+    else:
+        block = _nutrition_block(food)
     block_basis = block["nutrition_basis"] or "100g"
     saturated = block["saturated_fat_g"]
-    if saturated is None and basis_of(u) == block_basis:
+    # A saturated fat the numbers' source lacks is filled from the food's own row. When
+    # a fallback gives the numbers, a usual product with no nutrients adds nothing.
+    if (
+        saturated is None
+        and u is not None
+        and nf.source != "fallback"
+        and basis_of(u) == block_basis
+    ):
         saturated = u.saturated_fat_g
     if saturated is None and basis_of(food) == block_basis:
         saturated = food.saturated_fat_g
+    if u is None:
+        eff = replace(copy_food(food), **block)
+        eff.saturated_fat_g = saturated
+        return EffectiveFood(eff, None, nf.source)
     usual_amount = u.usual_amount or food.usual_amount
     eff = replace(
         copy_food(food),
         **block,
-        grams_per_each=u.grams_per_each
-        if u.grams_per_each is not None
-        else food.grams_per_each,
-        grams_per_ml=u.grams_per_ml
-        if u.grams_per_ml is not None
-        else food.grams_per_ml,
         allergens=merge_allergens(food.allergens, u.allergens),
         usual_store_id=u.usual_store_id or food.usual_store_id,
         usual_amount=None
@@ -709,17 +966,18 @@ def _effective_nutrition(food: Food, catalog: Mapping[str, Food]) -> EffectiveFo
         else UsualAmount(usual_amount.amount, usual_amount.unit),
     )
     eff.saturated_fat_g = saturated
-    return EffectiveFood(eff, ProductRef(u.id, u.name, u.brand))
+    return EffectiveFood(eff, ProductRef(u.id, u.name, u.brand), nf.source)
 
 
 def effective_food(food: Food, catalog: Mapping[str, Food]) -> EffectiveFood:
-    """The usual product's nutrition where it has any, and the conversion factors
-    ``resolve_factors`` reads (the product's first, then the plain food's)."""
-    eff = _effective_nutrition(food, catalog)
-    usual = catalog.get(eff.product.id) if eff.product else None
-    factors = resolve_factors(
-        conversion_row(food), conversion_row(usual) if usual else None
-    )
+    """The food's numbers from ``resolve_product`` (the usual product's where it has
+    any, else custom numbers, a stored fallback or its own columns) and the
+    conversion factors ``resolved_factors`` reads (the fallback's the numbers come
+    from, then the usual product's, then the plain food's). Only a usual product is
+    named in ``product``: a fallback is never a product the food shows or stocks."""
+    nf = resolve_product(food, catalog)
+    eff = _effective_nutrition(food, nf)
+    factors = resolved_factors(food, nf)
     eff.food.grams_per_ml = factors.grams_per_ml.value if factors.grams_per_ml else None
     eff.food.grams_per_each = (
         factors.grams_per_each.value if factors.grams_per_each else None
@@ -1195,11 +1453,9 @@ async def effective_foods_by_ids(
     store: FoodsStore, household_id: str, ids: Iterable[str | None]
 ) -> dict[str, EffectiveFood]:
     loaded = await foods_by_ids(store, household_id, ids)
-    extra = {
-        f.usual_product_id
-        for f in loaded.values()
-        if f.usual_product_id and f.usual_product_id not in loaded
-    }
+    linked = {f.usual_product_id for f in loaded.values()}
+    linked |= {f.fallback_product_id for f in loaded.values()}
+    extra = {fid for fid in linked if fid and fid not in loaded}
     catalog = {**loaded, **(await foods_by_ids(store, household_id, extra))}
     return {fid: effective_food(food, catalog) for fid, food in loaded.items()}
 
@@ -2568,9 +2824,20 @@ async def merge_foods(
 # Search (``searchFoodCatalog``)
 
 
+def shown_food(food: Food, effective: EffectiveFood) -> Food:
+    """The food a reader that has always shown a food's own columns (search, the
+    ``get_food`` record) shows its numbers from: the stored fallback's numbers when
+    that is where the food's numbers come from, else the food itself, so a food with
+    no stored fallback reads exactly as it did. The usual product's and the custom
+    numbers reach those readers through ``effective``, as before."""
+    return effective.food if effective.source == "fallback" else food
+
+
 def search_hit(
     food: Food, barcode: str | None, names: Mapping[str, str]
 ) -> dict[str, Any]:
+    """A household food as a search answers it. Pass ``shown_food``, so a food held
+    by a stored fallback answers with the fallback's numbers."""
     return {
         "food_id": food.id,
         "name": food.name,
@@ -2611,6 +2878,7 @@ async def search_food_catalog(
     household = match_foods_by_words(query, listed, aliases)
     names = {row.id: row.name for row in listed}
     by_id = {row.id: row for row in listed}
+    resolved = effective_foods_from_listed(listed)
     barcodes_by_food = await store.list_barcodes_for_foods(
         household_id, [food.id for food in household]
     )
@@ -2619,7 +2887,13 @@ async def search_food_catalog(
     for food in household:
         barcodes = barcodes_by_food.get(food.id, [])
         held.update(barcodes)
-        hits.append(search_hit(food, barcodes[0] if barcodes else None, names))
+        hits.append(
+            search_hit(
+                shown_food(food, resolved[food.id]),
+                barcodes[0] if barcodes else None,
+                names,
+            )
+        )
     to_resolve = [hit for hit in off_hits if hit["barcode"] not in held]
     owners = await store.get_barcode_food_ids(
         household_id, [str(h["barcode"]) for h in to_resolve]
@@ -3563,8 +3837,15 @@ def n(value: float | int | None) -> float | int | None:
 
 
 def food_payload(
-    food: Food, aliases: Sequence[str], barcodes: Sequence[str]
+    food: Food,
+    aliases: Sequence[str],
+    barcodes: Sequence[str],
+    numbers: Food | None = None,
 ) -> dict[str, Any]:
+    """A food's record. The nutrition fields (the eight nutrients and their source)
+    are those of ``numbers`` when it is given (``shown_food``), the food's own
+    otherwise. The rest is the food's."""
+    nutrition = numbers or food
     return {
         "id": food.id,
         "kind": food.kind,
@@ -3573,15 +3854,15 @@ def food_payload(
         "default_unit": food.default_unit,
         "grams_per_each": n(food.grams_per_each),
         "grams_per_ml": n(food.grams_per_ml),
-        "calories": n(food.calories),
-        "protein_g": n(food.protein_g),
-        "carbs_g": n(food.carbs_g),
-        "fat_g": n(food.fat_g),
-        "fiber_g": n(food.fiber_g),
-        "sugar_g": n(food.sugar_g),
-        "alcohol_g": n(food.alcohol_g),
-        "caffeine_mg": n(food.caffeine_mg),
-        "nutrition_source": food.nutrition_source,
+        "calories": n(nutrition.calories),
+        "protein_g": n(nutrition.protein_g),
+        "carbs_g": n(nutrition.carbs_g),
+        "fat_g": n(nutrition.fat_g),
+        "fiber_g": n(nutrition.fiber_g),
+        "sugar_g": n(nutrition.sugar_g),
+        "alcohol_g": n(nutrition.alcohol_g),
+        "caffeine_mg": n(nutrition.caffeine_mg),
+        "nutrition_source": nutrition.nutrition_source,
         "allergens": list(food.allergens),
         "aliases": list(aliases),
         "barcodes": list(barcodes),
@@ -3594,12 +3875,28 @@ def food_payload(
     }
 
 
+async def effective_of(
+    store: FoodsStore, household_id: str, food: Food
+) -> EffectiveFood:
+    """One food's effective food as it stands, read with only the rows it links to
+    (its usual product and its fallback product), never the whole catalog."""
+    linked = {
+        i
+        for i in (food.usual_product_id, food.fallback_product_id)
+        if i and i != food.id
+    }
+    catalog = {food.id: food, **(await foods_by_ids(store, household_id, linked))}
+    return effective_food(food, catalog)
+
+
 async def food_payload_of(
     store: FoodsStore, household_id: str, food: Food
 ) -> dict[str, Any]:
+    """A food's record with its resolved numbers (``food_payload``)."""
     aliases = await store.list_aliases(household_id, food.id)
     barcodes = await store.list_barcodes(household_id, food.id)
-    return food_payload(food, aliases, barcodes)
+    resolved = await effective_of(store, household_id, food)
+    return food_payload(food, aliases, barcodes, shown_food(food, resolved))
 
 
 def food_reference_tags(payload: Mapping[str, Any]) -> str:
@@ -3716,7 +4013,7 @@ async def get_food_payload(
     notices = await food_duplicate_notices(store, household_id, food.id, dismissed)
     score, score_label = food_badge(food, catalog, weights)
     return {
-        **food_payload(food, aliases, barcodes),
+        **food_payload(food, aliases, barcodes, shown_food(food, eff)),
         "products": family_products(food, listed),
         "effective": effective_payload(eff),
         "quality": quality_payload(food.off_quality),
@@ -3812,16 +4109,21 @@ UPSERT_SIMILAR_PAYLOAD_KEYS = (
 # convert_quantity
 
 
-async def _conversion_rows(
+async def _conversion_factors(
     store: FoodsStore, household_id: str, food_id: str
-) -> tuple[Food, Food | None]:
+) -> tuple[str, ResolvedFactors]:
+    """The food's name and the factors it converts with: a product with its plain
+    food's, a plain food as ``effective_food`` reads them (the fallback its numbers
+    come from first, so a conversion and a logged meal agree), under the food's own
+    id and name."""
     food = await find_food_by_id(store, household_id, food_id)
     catalog = {row.id: row for row in await list_foods(store, household_id)}
     if food.generic_food_id:
         plain = catalog.get(food.generic_food_id)
-        return (plain, food) if plain else (food, None)
-    product = effective_food(food, catalog).product
-    return food, (catalog.get(product.id) if product else None)
+        if plain is None:
+            return food.name, conversion_factors(food, None)
+        return plain.name, conversion_factors(plain, food)
+    return food.name, resolved_factors(food, resolve_product(food, catalog))
 
 
 async def convert_quantity_payload(
@@ -3839,9 +4141,7 @@ async def convert_quantity_payload(
     factors = ResolvedFactors()
     food_name = "This food"
     if food_id:
-        plain, usual = await _conversion_rows(store, household_id, food_id)
-        factors = conversion_factors(plain, usual)
-        food_name = plain.name
+        food_name, factors = await _conversion_factors(store, household_id, food_id)
     from_unit = resolve_quantity_unit(unit)
     to = resolve_quantity_unit(to_unit)
     if (
@@ -4398,38 +4698,56 @@ def usual_line(row: Mapping[str, Any]) -> str:
 # rate_product (``mcp/tools/product-score.ts``)
 
 
-class BadgeRow(Protocol):
+class BadgeRow(Resolvable, Protocol):
     """What a food keeps of where its badge is read from: a stored food or a row
     of the catalog."""
 
     @property
-    def id(self) -> str: ...
-    @property
-    def kind(self) -> str: ...
-    @property
-    def generic_food_id(self) -> str | None: ...
-    @property
-    def usual_product_id(self) -> str | None: ...
-    @property
-    def archived_at(self) -> str | None: ...
-    @property
     def off_quality(self) -> ps.QualityRead | None: ...
 
 
-def badge_source[F: BadgeRow](food: F, by_id: Mapping[str, F]) -> F | None:
-    """The row whose quality a food's badge reads: a plain food with a usual product
-    reads that product's (the one its nutrition reads through, ``effective_food``'s
-    rule), any other food its own, and a supply none. ``by_id`` holds the rows to
-    look the usual product up in; one that is not there, is archived or is not filed
-    under the food leaves the food its own."""
+def _badge_read[F: BadgeRow](
+    food: F, by_id: Mapping[str, F]
+) -> tuple[F | None, Mapping[str, Any] | None]:
+    """The row a food's badge reads, or the OFF fallback whose kept quality it reads
+    instead (the row is then the food itself). ``resolve_product`` decides, the one
+    rule the numbers follow: when they come from a stored fallback, so does the badge
+    (a live product filed under the food, or the OFF product it keeps), and the usual
+    product is not read, whatever it holds. Otherwise a plain food's live usual
+    product, even one with no nutrients (too little quality data gives no score), else
+    its own row, as any other food. A supply reads none."""
     if food.kind == "supply":
+        return None, None
+    nf = resolve_product(food, by_id)
+    if nf.source == "fallback":
+        if nf.fallback is not None:
+            return nf.fallback, None
+        return food, nf.fallback_off
+    return (food if nf.usual is None else nf.usual), None
+
+
+def badge_source[F: BadgeRow](food: F, by_id: Mapping[str, F]) -> F | None:
+    """The row whose quality a food's badge reads, by the rule the numbers follow
+    (``resolve_product``): the fallback product's when the food's numbers come from a
+    stored fallback (the food itself when they come from an OFF fallback, whose kept
+    quality ``badge_quality`` reads), else a plain food's live usual product, else its
+    own row; a supply has none. ``by_id`` holds the rows to look products up in; one
+    that is not there, is archived or is not filed under the food leaves the food its
+    own."""
+    return _badge_read(food, by_id)[0]
+
+
+def badge_quality[F: BadgeRow](
+    food: F, by_id: Mapping[str, F]
+) -> ps.QualityRead | None:
+    """The quality a food's badge reads (``badge_source``), or the quality an OFF
+    fallback keeps when the food's numbers come from one."""
+    source, off = _badge_read(food, by_id)
+    if source is None:
         return None
-    if food.generic_food_id or not food.usual_product_id:
-        return food
-    usual = by_id.get(food.usual_product_id)
-    if usual is None or usual.archived_at or usual.generic_food_id != food.id:
-        return food
-    return usual
+    if off is not None:
+        return food_quality_from_hit(off)
+    return source.off_quality
 
 
 def food_badge[F: BadgeRow](
@@ -4437,16 +4755,51 @@ def food_badge[F: BadgeRow](
 ) -> tuple[int | None, str]:
     """A food's ``(score, label)`` for the viewer's weights; a supply, a food with no
     quality data and one with too little of it answer ``(None, "not_enough_data")``."""
-    source = badge_source(food, by_id)
-    return ps.badge_of(
-        ps.score_quality_from(source.off_quality) if source is not None else None,
-        weights,
+    return ps.badge_of(ps.score_quality_from(badge_quality(food, by_id)), weights)
+
+
+def effective_row(eff: EffectiveFood) -> EffectiveFoodRow:
+    """What ``FoodRow.effective`` carries of an effective food."""
+    f = eff.food
+    return EffectiveFoodRow(
+        calories=f.calories,
+        protein_g=f.protein_g,
+        carbs_g=f.carbs_g,
+        fat_g=f.fat_g,
+        fiber_g=f.fiber_g,
+        sugar_g=f.sugar_g,
+        saturated_fat_g=f.saturated_fat_g,
+        alcohol_g=f.alcohol_g,
+        caffeine_mg=f.caffeine_mg,
+        nutrition_source=f.nutrition_source,
+        nutrition_basis=f.nutrition_basis,
+        grams_per_each=f.grams_per_each,
+        grams_per_ml=f.grams_per_ml,
+        allergens=list(f.allergens),
+        usual_store_id=f.usual_store_id,
+        usual_amount=None
+        if f.usual_amount is None
+        else UsualAmountRow(amount=f.usual_amount.amount, unit=f.usual_amount.unit),
+        product=None
+        if eff.product is None
+        else ProductRefRow(
+            id=eff.product.id, name=eff.product.name, brand=eff.product.brand
+        ),
     )
 
 
-def food_row(food: Food) -> FoodRow:
-    """A catalog food as ``FoodRow`` carries it."""
-    return FoodRow.model_validate(food, from_attributes=True)
+def food_row(food: Food, effective: EffectiveFood | None = None) -> FoodRow:
+    """A catalog food as ``FoodRow`` carries it, with its effective numbers and
+    ``needs_macros`` when ``effective`` is given."""
+    row = FoodRow.model_validate(food, from_attributes=True)
+    if effective is None:
+        return row
+    return row.model_copy(
+        update={
+            "effective": effective_row(effective),
+            "needs_macros": food.kind == "food" and not has_all_macros(effective.food),
+        }
+    )
 
 
 async def food_row_by_id(tx: Tx, household_id: str, food_id: str) -> FoodRow | None:
@@ -4461,8 +4814,8 @@ def scored_foods(
     weights: Mapping[str, float],
 ) -> list[FoodRow]:
     """The rows with their ``score`` and ``score_label`` for the viewer's ``weights``
-    (``food_badge``): a plain food reads its usual product in ``by_id``, a supply and
-    a food with no quality data have no score."""
+    (``food_badge``): each reads the row ``badge_source`` names in ``by_id``, a supply
+    and a food with no quality data have no score."""
     out: list[FoodRow] = []
     for row in rows:
         score, label = food_badge(row, by_id, weights)
@@ -4478,15 +4831,22 @@ async def scored_product_rows(
     weights: Mapping[str, float],
 ) -> tuple[FoodRow, FoodRow | None]:
     """A product page's food and the plain food it is filed under, scored for the
-    viewer. A plain food reads its usual product: the row the page already read when
-    it is there, else one read here."""
+    viewer. A plain food reads the row ``badge_source`` names, its usual product or
+    its fallback product: the row the page already read when it is there, else one
+    read here."""
     rows = [food_row(food)] if plain is None else [food_row(food), plain]
     by_id = {row.id: row for row in rows}
     asked = {
         row.usual_product_id
         for row in rows
         if row.usual_product_id and not row.generic_food_id
-    } - by_id.keys()
+    }
+    asked |= {
+        row.fallback_product_id
+        for row in rows
+        if row.fallback_product_id and not row.generic_food_id
+    }
+    asked -= by_id.keys()
     for food_id in sorted(asked):
         usual = await food_row_by_id(tx, household_id, food_id)
         if usual is not None:

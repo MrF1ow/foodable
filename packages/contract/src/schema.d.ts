@@ -3349,6 +3349,47 @@ export interface components {
             subject: components["schemas"]["FoodRow"];
         };
         /**
+         * EffectiveFoodRow
+         * @description What a food's numbers and conversion factors are once read through
+         *     (``effective_food``): its usual product's, else the numbers typed on it, else its
+         *     fallback's, else its own columns, and the factors the same way. A food that is
+         *     only a fallback's never names it: ``product`` is the usual product or ``null``.
+         */
+        EffectiveFoodRow: {
+            /** Alcohol G */
+            alcohol_g: number | null;
+            /** Allergens */
+            allergens: string[];
+            /** Caffeine Mg */
+            caffeine_mg: number | null;
+            /** Calories */
+            calories: number | null;
+            /** Carbs G */
+            carbs_g: number | null;
+            /** Fat G */
+            fat_g: number | null;
+            /** Fiber G */
+            fiber_g: number | null;
+            /** Grams Per Each */
+            grams_per_each: number | null;
+            /** Grams Per Ml */
+            grams_per_ml: number | null;
+            /** Nutrition Basis */
+            nutrition_basis: ("100g" | "100ml") | null;
+            /** Nutrition Source */
+            nutrition_source: string | null;
+            product: components["schemas"]["ProductRef"] | null;
+            /** Protein G */
+            protein_g: number | null;
+            /** Saturated Fat G */
+            saturated_fat_g: number | null;
+            /** Sugar G */
+            sugar_g: number | null;
+            usual_amount: components["schemas"]["UsualAmountRow"] | null;
+            /** Usual Store Id */
+            usual_store_id: string | null;
+        };
+        /**
          * EffectiveNutritionOut
          * @description What recipes, grocery lines and new meal logs read: the usual product's
          *     nutrition through the plain food (``product`` names it, else ``null``).
@@ -3792,6 +3833,7 @@ export interface components {
             created_by: string | null;
             /** Default Unit */
             default_unit: string;
+            effective?: components["schemas"]["EffectiveFoodRow"] | null;
             /** Fat G */
             fat_g: number | null;
             /** Fiber G */
@@ -3815,6 +3857,11 @@ export interface components {
             last_restocked_on: string | null;
             /** Name */
             name: string;
+            /**
+             * Needs Macros
+             * @default false
+             */
+            needs_macros: boolean;
             /** Normalized Name */
             normalized_name: string;
             /** Nutrition Basis */

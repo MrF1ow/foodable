@@ -384,6 +384,37 @@ def food_from_off_row(product: Mapping[str, Any], barcode: str) -> FoodResult | 
     )
 
 
+def _is_finite(row: FoodResult) -> bool:
+    """Whether every number a normalized product holds is finite: ``num`` rounds
+    ``1.7e308`` to infinity, which no answer can carry."""
+    numbers = [*row.values(), *cast("dict[str, Any]", row["per_100"]).values()]
+    return all(not isinstance(v, float) or math.isfinite(v) for v in numbers)
+
+
+def off_fallback_row(document: object, code: str) -> FoodResult | None:
+    """A food's stored OFF fallback read as a lookup of its code reads a row: the
+    kept fields of the document (what ``off_products.product`` holds, a JSON text or
+    the parsed object), through the adapter and ``normalize_off_product``. ``None``
+    for anything that is not an object, and for a document that cannot be read as a
+    product, whatever is wrong with it (a number too big for a float, a value nested
+    past the stack, a number that rounds to infinity): the stored copy is OFF's data,
+    and one odd document must not fail every read of the household's catalog. No
+    ``usable_food`` filter: the caller says what numbers it needs, and a row that lost
+    a macro still reads as the numbers it kept. ``fetched_at`` is empty: nothing reads
+    when a stored row was fetched."""
+    try:
+        parsed = _product_dict(document)
+        if parsed is None:
+            return None
+        row = normalize_off_product(_adapt_off_product(parsed), code, "")
+    except Exception:
+        # Whatever raised, the document does not read as a product: no fallback.
+        return None
+    if not _is_finite(row):
+        return None
+    return row
+
+
 def _like_needle(text: str) -> str:
     return text.replace("!", "!!").replace("%", "!%").replace("_", "!_")
 
