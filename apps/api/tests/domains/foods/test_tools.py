@@ -14,8 +14,10 @@ from foodable_api.core import food_source, recipe_follow
 from foodable_api.core import product_score as ps
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.auth.site_sessions import create_session
+from foodable_api.core.db import run
 from foodable_api.core.guard import undo_agent_action
 from foodable_api.domains.foods import service
+from foodable_api.domains.foods.repository import FoodsStore
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
@@ -29,16 +31,33 @@ from tests.core.conftest import (
     served,
 )
 from tests.domains.foods.conftest import (
+    CHEDDAR,
+    CHEESE,
+    CHEESE_STORE,
     COLA,
+    EGG_CODE,
+    EGG_OFF,
     EGGS,
     ELSEWHERE,
+    HELD_BARE,
+    HELD_CREAM,
+    HELD_EGGS,
+    HELD_FOIL,
+    HELD_HALF,
+    HELD_OATS,
+    HELD_QUAKER,
     KIRKLAND,
     LARGE_EGGS,
     MILK,
+    TILLAMOOK,
     call_tool,
+    cheese,
+    held,
     text,
 )
 from tests.support.off_fixtures import copy_locked
+
+__all__ = ["cheese", "held"]
 
 BOT = HouseholdActor(HOUSEHOLD_ID)
 OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
@@ -206,6 +225,70 @@ async def test_a_merge_is_recorded_and_its_undo_puts_every_row_back(
         "select to_jsonb(t) - 'updated_at' from public.foods t order by id"
     )
     assert after == before
+
+
+async def _numbers(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select nutrition_source, calories::float, sugar_g::float, nutrition_basis "
+        "from public.foods where id = %s",
+        (food_id,),
+    )[0]
+
+
+async def test_a_food_made_from_a_lookup_keeps_its_source_and_a_later_scan_fills_it(
+    seeded: RealDb,
+) -> None:
+    sent = {
+        "name": "Cola",
+        "barcode": COLA,
+        "calories": 42,
+        "protein_g": 0,
+        "carbs_g": 10.6,
+        "fat_g": 0,
+        "nutrition_source": "openfoodfacts",
+        "new_food": True,
+    }
+    made = await call_tool(OWNER, "upsert_food", sent)
+    food_id = made["structuredContent"]["id"]
+    assert (await _numbers(seeded, food_id))[:3] == ("openfoodfacts", 42, None)
+    async with run(OWNER) as tx:
+        await service.find_or_create_food_by_barcode(FoodsStore(tx), HOUSEHOLD_ID, COLA)
+    assert await _numbers(seeded, food_id) == ("openfoodfacts", 42, 10.6, "100g")
+    # Typing a number on it later is an edit, whatever source is sent along.
+    await call_tool(
+        OWNER,
+        "upsert_food",
+        {"food_id": food_id, "calories": 50, "nutrition_source": "openfoodfacts"},
+    )
+    assert (await _numbers(seeded, food_id))[:2] == ("manual", 50)
+
+
+@pytest.mark.parametrize("sent", [100 / 3, 3.5999999999999996, 0.1 + 0.2, 1e-7 / 3])
+async def test_a_number_longer_than_the_database_keeps_is_no_edit_when_sent_again(
+    seeded: RealDb, sent: float
+) -> None:
+    numbers = {
+        "calories": sent,
+        "protein_g": 0,
+        "carbs_g": 10.6,
+        "fat_g": 0,
+        "nutrition_source": "openfoodfacts",
+    }
+    made = await call_tool(
+        OWNER, "upsert_food", {"name": "Thirds bar", "new_food": True, **numbers}
+    )
+    food_id = made["structuredContent"]["id"]
+    stored = await _numbers(seeded, food_id)
+    assert stored[:2] == ("openfoodfacts", pytest.approx(sent))
+    await call_tool(OWNER, "upsert_food", {"food_id": food_id, **numbers})
+    assert await _numbers(seeded, food_id) == stored
+    # A number that differs in a digit the database keeps is an edit.
+    await call_tool(
+        OWNER,
+        "upsert_food",
+        {"food_id": food_id, **numbers, "calories": stored[1] * 1.01},
+    )
+    assert (await _numbers(seeded, food_id))[0] == "manual"
 
 
 async def test_remove_usual_is_recorded_and_undone(seeded: RealDb) -> None:
@@ -644,9 +727,21 @@ async def test_what_has_no_quality_data_has_no_score(scored: RealDb, food: str) 
 @dataclass(frozen=True)
 class Row:
     id: str
+    household_id: str = "h"
     kind: str = "food"
     generic_food_id: str | None = None
     usual_product_id: str | None = None
+    fallback_product_id: str | None = None
+    fallback_off: dict[str, Any] | None = None
+    calories: float | None = None
+    protein_g: float | None = None
+    carbs_g: float | None = None
+    fat_g: float | None = None
+    fiber_g: float | None = None
+    sugar_g: float | None = None
+    alcohol_g: float | None = None
+    caffeine_mg: float | None = None
+    nutrition_source: str | None = None
     archived_at: str | None = None
     off_quality: ps.ScoreQuality | None = None
 
@@ -714,6 +809,127 @@ def test_a_food_badge_is_the_score_of_the_row_it_reads() -> None:
     assert got == ps.badge_of(MEH, BALANCED)
 
 
+def _full(id: str, **rest: Any) -> Row:
+    """A row with all four macros set, plus whatever else the test names."""
+    return Row(id, calories=143.0, protein_g=12.6, carbs_g=0.7, fat_g=9.5, **rest)
+
+
+def test_a_food_held_by_a_fallback_product_reads_that_product_s_quality() -> None:
+    product = _full("f", generic_food_id="p", off_quality=MEH)
+    plain = Row("p", fallback_product_id="f", off_quality=GOOD)
+    assert service.badge_source(plain, _by_id(plain, product)) is product
+    assert service.food_badge(plain, _by_id(plain, product), BALANCED) == (
+        ps.badge_of(MEH, BALANCED)
+    )
+    bare = _full("f", generic_food_id="p")
+    assert service.food_badge(plain, _by_id(plain, bare), BALANCED) == NOT_ENOUGH
+
+
+def test_a_usual_product_and_custom_numbers_are_read_before_a_fallback() -> None:
+    fallback = _full("f", generic_food_id="p", off_quality=MEH)
+    usual = Row(
+        "u",
+        generic_food_id="p",
+        calories=10.0,
+        off_quality=ps.ScoreQuality("e", 4, "f", []),
+    )
+    held = Row("p", usual_product_id="u", fallback_product_id="f", off_quality=GOOD)
+    assert service.badge_source(held, _by_id(held, usual, fallback)) is usual
+    typed = _full("p", fallback_product_id="f", nutrition_source="manual")
+    assert service.badge_source(typed, _by_id(typed, fallback)) is typed
+    scanned = _full("p", fallback_product_id="f", nutrition_source="openfoodfacts")
+    assert service.badge_source(scanned, _by_id(scanned, fallback)) is fallback
+
+
+def test_a_usual_with_no_nutrients_beside_a_fallback_gives_way_to_it() -> None:
+    # The numbers come from the fallback, so the score does: the usual product has
+    # nothing to score the numbers by. It stays the food's usual (its store, its
+    # factors); only the badge looks past it.
+    fallback = _full("f", generic_food_id="p", off_quality=MEH)
+    usual = Row("u", generic_food_id="p", off_quality=ps.ScoreQuality("e", 4, "f", []))
+    held = Row("p", usual_product_id="u", fallback_product_id="f", off_quality=GOOD)
+    rows = _by_id(held, usual, fallback)
+    assert service.badge_source(held, rows) is fallback
+    assert service.food_badge(held, rows, BALANCED) == ps.badge_of(MEH, BALANCED)
+    kept = food_source.off_fallback_row(
+        EGG_OFF | {"nutriscore_grade": "c", "nova_group": 3}, EGG_CODE
+    )
+    off_held = Row("p", usual_product_id="u", fallback_off=kept, off_quality=GOOD)
+    quality = service.badge_quality(off_held, _by_id(off_held, usual))
+    assert quality == service.food_quality_from_hit(cast("dict[str, Any]", kept))
+
+
+def test_a_usual_with_no_nutrients_and_no_usable_fallback_is_read_as_it_always_was() -> (
+    None
+):
+    # With no fallback to give the numbers the usual is still the row the badge reads,
+    # with no numbers on the food and over custom numbers: it has no nutrients but it
+    # has quality data, so it gives its score.
+    usual = Row("u", generic_food_id="p", off_quality=MEH)
+    none = Row("p", usual_product_id="u", off_quality=GOOD)
+    assert service.badge_source(none, _by_id(none, usual)) is usual
+    assert service.food_badge(none, _by_id(none, usual), BALANCED) == (
+        ps.badge_of(MEH, BALANCED)
+    )
+    typed = _full("p", usual_product_id="u", nutrition_source="manual")
+    assert service.badge_source(typed, _by_id(typed, usual)) is usual
+    assert service.food_badge(typed, _by_id(typed, usual), BALANCED) == (
+        ps.badge_of(MEH, BALANCED)
+    )
+    unusable = _full("f", generic_food_id="p", archived_at="2026-01-01")
+    held = Row("p", usual_product_id="u", fallback_product_id="f", off_quality=GOOD)
+    assert service.badge_source(held, _by_id(held, usual, unusable)) is usual
+
+
+@pytest.mark.parametrize(
+    "product",
+    [
+        _full("f", generic_food_id="p", archived_at="2026-01-01", off_quality=MEH),
+        _full("f", generic_food_id="other", off_quality=MEH),
+        _full("f", household_id="elsewhere", generic_food_id="p", off_quality=MEH),
+        Row("f", generic_food_id="p", calories=1.0, off_quality=MEH),
+    ],
+    ids=[
+        "archived",
+        "filed under another food",
+        "of another household",
+        "short of a macro",
+    ],
+)
+def test_a_fallback_product_a_food_cannot_use_leaves_it_its_own_quality(
+    product: Row,
+) -> None:
+    plain = Row("p", fallback_product_id="f", off_quality=GOOD)
+    assert service.badge_source(plain, _by_id(plain, product)) is plain
+    assert service.badge_source(plain, _by_id(plain)) is plain
+
+
+def test_a_food_held_by_an_open_food_facts_fallback_reads_the_quality_it_keeps() -> (
+    None
+):
+    kept = food_source.off_fallback_row(
+        EGG_OFF | {"nutriscore_grade": "c", "nova_group": 3}, EGG_CODE
+    )
+    assert kept is not None
+    plain = Row("p", fallback_off=kept, off_quality=GOOD)
+    assert service.badge_source(plain, _by_id(plain)) is plain
+    quality = service.badge_quality(plain, _by_id(plain))
+    assert quality == service.food_quality_from_hit(kept)
+    assert (quality.nutriscore_grade, quality.nova_group) == ("c", 3)  # pyright: ignore[reportOptionalMemberAccess]
+    assert service.food_badge(plain, _by_id(plain), BALANCED) == ps.badge_of(
+        ps.ScoreQuality("c", 3, None, None), BALANCED
+    )
+    typed = _full("p", fallback_off=kept, off_quality=GOOD)
+    assert service.badge_quality(typed, _by_id(typed)) == GOOD
+    per_serving = food_source.off_fallback_row(
+        {"product_name": "Bar", "nutriments": {"energy-kcal_serving": 150}}, EGG_CODE
+    )
+    unusable = Row(
+        "p", fallback_off=cast("dict[str, Any]", per_serving), off_quality=GOOD
+    )
+    assert service.badge_quality(unusable, _by_id(unusable)) == GOOD
+
+
 def test_no_quality_is_no_score_and_too_little_is_no_score() -> None:
     assert ps.badge_of(None, BALANCED) == NOT_ENOUGH
     assert ps.badge_of(ps.ScoreQuality(), BALANCED) == NOT_ENOUGH
@@ -773,12 +989,21 @@ async def test_get_food_keeps_every_field_it_had_and_adds_the_two_of_the_score(
 async def test_the_catalog_row_a_page_loaded_before_the_release_reads_is_unchanged(
     scored: RealDb,
 ) -> None:
-    """A row keeps every field; the score is two more at its end. The model's own
-    defaults are "no score", and ``/food-rows`` answers each row's real badge."""
+    """A row keeps every field; the score is two more after them, then the catalog's
+    effective numbers and ``needs_macros`` and the two fields the score reads that are
+    never sent. The model's own defaults are "no score", and ``/food-rows`` answers
+    each row's real badge."""
     from foodable_api.domains.foods.schemas import FoodRow
 
     fields = list(FoodRow.model_fields)
-    assert fields[-2:] == ["score", "score_label"]
+    assert fields[-6:] == [
+        "score",
+        "score_label",
+        "effective",
+        "needs_macros",
+        "fallback_product_id",
+        "fallback_off",
+    ]
     assert FoodRow.model_fields["score"].get_default() is None
     assert FoodRow.model_fields["score_label"].get_default() == "not_enough_data"
     status, body = await _rest(scored, "/api/v1/foods/food-rows")
@@ -787,6 +1012,11 @@ async def test_the_catalog_row_a_page_loaded_before_the_release_reads_is_unchang
     assert got[YOGURT] == (96, "good")
     assert got[BARE] == NOT_ENOUGH
     assert all(set(r) >= {"score", "score_label"} for r in body["foods"])
+    assert all(
+        {"effective", "needs_macros"} <= set(r)
+        and not {"fallback_product_id", "fallback_off"} & set(r)
+        for r in body["foods"]
+    )
 
 
 # ---- every printed value of each kind, as the input of the surfaces that take it
@@ -969,3 +1199,306 @@ async def test_every_printed_text_as_a_food_name_is_scored_like_any_other(
     rows = {r["name"]: r for r in body["page"]["foods"]["foods"]}
     for name in names:
         assert (rows[name]["score"], rows[name]["score_label"]) == (96, "good"), name
+
+
+# ---- a food held by a stored fallback reads the fallback's numbers
+
+
+def _keys(value: Any) -> set[str]:
+    """Every key at any depth of a JSON answer."""
+    if isinstance(value, dict):
+        found = set(cast("dict[str, Any]", value))
+        for inner in cast("dict[str, Any]", value).values():
+            found |= _keys(inner)
+        return found
+    if isinstance(value, list):
+        found_in_list: set[str] = set()
+        for item in cast("list[Any]", value):
+            found_in_list |= _keys(item)
+        return found_in_list
+    return set()
+
+
+async def test_get_food_answers_a_fallback_only_food_with_the_fallback_s_numbers(
+    held: RealDb,
+) -> None:
+    by_product = (await call_tool(MEMBER, "get_food", {"food_id": HELD_OATS}))[
+        "structuredContent"
+    ]
+    assert (by_product["calories"], by_product["protein_g"]) == (379, 13)
+    assert by_product["nutrition_source"] == "manual"
+    assert by_product["effective"]["calories"] == 379
+    by_off = (await call_tool(MEMBER, "get_food", {"food_id": HELD_EGGS}))[
+        "structuredContent"
+    ]
+    assert (by_off["calories"], by_off["fat_g"]) == (143, 9.5)
+    assert by_off["nutrition_source"] == "openfoodfacts"
+    assert by_off["effective"]["calories"] == 143
+
+
+async def test_get_food_never_names_the_fallback_product_it_reads(
+    held: RealDb,
+) -> None:
+    for food in (HELD_OATS, HELD_EGGS):
+        answer = (await call_tool(MEMBER, "get_food", {"food_id": food}))[
+            "structuredContent"
+        ]
+        assert answer["calories"] is not None
+        assert answer["effective"]["product"] is None
+        assert (answer["usual_product_id"], answer["generic_food_id"]) == (None, None)
+        assert not {k for k in _keys(answer) if "fallback" in k}
+    off = json.dumps(
+        (await call_tool(MEMBER, "get_food", {"food_id": HELD_EGGS}))[
+            "structuredContent"
+        ]
+    )
+    for named in ("Free Range Eggs", "Happy Hens", EGG_CODE):
+        assert named not in off
+
+
+async def test_search_food_answers_a_fallback_only_food_with_the_fallback_s_numbers(
+    held: RealDb,
+) -> None:
+    found = await call_tool(MEMBER, "search_food", {"query": "oats"})
+    hits = {h["food_id"]: h for h in found["structuredContent"]["foods"]}
+    assert (hits[HELD_OATS]["calories"], hits[HELD_OATS]["protein_g"]) == (379, 13)
+    assert hits[HELD_QUAKER]["calories"] == 379
+    eggs = await call_tool(MEMBER, "search_food", {"query": "farm eggs"})
+    farm = {h["food_id"]: h for h in eggs["structuredContent"]["foods"]}[HELD_EGGS]
+    assert (farm["calories"], farm["carbs_g"]) == (143, 0.7)
+    assert "Happy Hens" not in json.dumps(eggs["structuredContent"])
+
+
+async def _food_answer(food_id: str) -> dict[str, Any]:
+    return (await call_tool(MEMBER, "get_food", {"food_id": food_id}))[
+        "structuredContent"
+    ]
+
+
+async def test_a_usual_with_no_nutrients_beside_a_fallback_gives_way_to_it_for_numbers_factors_and_score(
+    cheese: RealDb,
+) -> None:
+    got = await _food_answer(CHEESE)
+    eff = got["effective"]
+    # The numbers, the weight of an item (50 g, not the usual's 20) and the score are
+    # the fallback's, as one food.
+    assert (got["calories"], eff["calories"], eff["protein_g"]) == (410, 410, 25)
+    assert eff["grams_per_each"] == 50
+    cheddar = await _food_answer(CHEDDAR)
+    assert cheddar["score"] is not None
+    assert (got["score"], got["score_label"]) == (
+        cheddar["score"],
+        cheddar["score_label"],
+    )
+    # The usual product is still the food's usual: named, and giving its store and
+    # the amount to buy.
+    assert eff["product"]["id"] == TILLAMOOK
+    assert (eff["usual_store_id"], eff["usual_amount"], eff["usual_unit"]) == (
+        CHEESE_STORE,
+        2,
+        "each",
+    )
+    assert got["usual_product_id"] == TILLAMOOK
+
+
+async def test_the_catalog_and_the_answer_agree_on_a_usual_beside_a_fallback(
+    cheese: RealDb,
+) -> None:
+    got = await _food_answer(CHEESE)
+    status, body = await _rest(cheese, "/api/v1/foods/food-rows")
+    assert status == 200, body
+    row = {r["id"]: r for r in body["foods"]}[CHEESE]
+    for key in ("calories", "grams_per_each", "usual_store_id"):
+        assert row["effective"][key] == got["effective"][key], key
+    assert row["effective"]["product"]["id"] == TILLAMOOK
+    assert (row["score"], row["score_label"]) == (got["score"], got["score_label"])
+    # Both read the fallback, not the usual product that has no nutrients or quality.
+    assert (row["effective"]["calories"], row["effective"]["grams_per_each"]) == (
+        410,
+        50,
+    )
+    assert row["score"] is not None
+
+
+async def test_a_conversion_reads_the_factors_the_numbers_come_from(
+    cheese: RealDb,
+) -> None:
+    converted = (
+        await call_tool(
+            MEMBER,
+            "convert_quantity",
+            {"amount": 1, "unit": "each", "to_unit": "g", "food_id": CHEESE},
+        )
+    )["structuredContent"]
+    assert converted["ok"] is True
+    assert converted["amount"] == 50
+    used = converted["factors_used"]
+    assert [(f["factor"], f["value"]) for f in used] == [("grams_per_each", 50)]
+    # Read as the food's own factor: never the fallback's name or id, and not the
+    # usual product's either.
+    assert (used[0]["source"], used[0]["from_food_id"], used[0]["from_food_name"]) == (
+        "food",
+        CHEESE,
+        "Cheese",
+    )
+    shown = json.dumps(converted)
+    for named in ("Cheddar", CHEDDAR, "Tillamook", TILLAMOOK):
+        assert named not in shown, named
+
+
+async def test_a_conversion_reads_a_fallback_product_s_factor_under_the_food_s_name(
+    held: RealDb,
+) -> None:
+    held.execute(
+        "update public.foods set grams_per_each = 5 where id = %s", (HELD_QUAKER,)
+    )
+    converted = (
+        await call_tool(
+            MEMBER,
+            "convert_quantity",
+            {"amount": 3, "unit": "each", "to_unit": "g", "food_id": HELD_OATS},
+        )
+    )["structuredContent"]
+    assert (converted["ok"], converted["amount"]) == (True, 15)
+    used = converted["factors_used"][0]
+    assert (used["from_food_id"], used["from_food_name"]) == (HELD_OATS, "Oats")
+    assert "Quaker" not in json.dumps(converted)
+    assert HELD_QUAKER not in json.dumps(converted)
+
+
+async def test_a_conversion_reads_an_open_food_facts_fallback_s_serving_under_the_food_s_name(
+    held: RealDb,
+) -> None:
+    converted = (
+        await call_tool(
+            MEMBER,
+            "convert_quantity",
+            {"amount": 2, "unit": "each", "to_unit": "g", "food_id": HELD_EGGS},
+        )
+    )["structuredContent"]
+    assert (converted["ok"], converted["amount"]) == (True, 100)
+    used = converted["factors_used"][0]
+    assert (used["from_food_id"], used["from_food_name"]) == (HELD_EGGS, "Farm Eggs")
+    shown = json.dumps(converted)
+    for named in ("Free Range Eggs", "Happy Hens", EGG_CODE):
+        assert named not in shown, named
+
+
+async def test_a_conversion_is_what_it_was_for_a_food_with_no_stored_fallback(
+    held: RealDb,
+) -> None:
+    # Eggs weighs an item 50 g itself and so does its usual product; the usual's
+    # factor is the one used, named as the product, as before any fallback existed.
+    converted = (
+        await call_tool(
+            MEMBER,
+            "convert_quantity",
+            {"amount": 2, "unit": "each", "to_unit": "g", "food_id": EGGS},
+        )
+    )["structuredContent"]
+    assert (converted["ok"], converted["amount"]) == (True, 100)
+    used = converted["factors_used"][0]
+    assert (used["source"], used["from_food_id"]) == ("product", KIRKLAND)
+    bare = (
+        await call_tool(
+            MEMBER,
+            "convert_quantity",
+            {"amount": 1, "unit": "each", "to_unit": "g", "food_id": HELD_BARE},
+        )
+    )["structuredContent"]
+    assert bare["ok"] is False
+    assert bare["reason"] == "missing_grams_per_each"
+
+
+async def test_an_unreadable_stored_fallback_leaves_both_tools_answering(
+    held: RealDb,
+) -> None:
+    held.execute(
+        'update public.foods set fallback_off = (\'{"nutriments": '
+        "{\"energy-kcal_100g\": ' || repeat('1', 5000) || '}}')::jsonb where id = %s",
+        (HELD_EGGS,),
+    )
+    got = await call_tool(MEMBER, "get_food", {"food_id": HELD_EGGS})
+    assert not got.get("isError")
+    assert got["structuredContent"]["calories"] is None
+    found = await call_tool(MEMBER, "search_food", {"query": "farm eggs"})
+    assert not found.get("isError")
+    hits = {h["food_id"]: h for h in found["structuredContent"]["foods"]}
+    assert hits[HELD_EGGS]["calories"] is None
+    oats = await call_tool(MEMBER, "get_food", {"food_id": HELD_OATS})
+    assert oats["structuredContent"]["calories"] == 379
+
+
+async def test_a_food_with_no_stored_fallback_reads_its_own_numbers_everywhere(
+    held: RealDb,
+) -> None:
+    # Eggs has a usual product (Kirkland, 150) and numbers of its own (143): the two
+    # readers that always answered the food's own columns still do.
+    got = (await call_tool(MEMBER, "get_food", {"food_id": EGGS}))["structuredContent"]
+    assert (got["calories"], got["effective"]["calories"]) == (143, 150)
+    found = await call_tool(MEMBER, "search_food", {"query": "eggs"})
+    hits = {h["food_id"]: h for h in found["structuredContent"]["foods"]}
+    assert hits[EGGS]["calories"] == 143
+    for food in (HELD_HALF, HELD_BARE, HELD_FOIL):
+        bare = (await call_tool(MEMBER, "get_food", {"food_id": food}))[
+            "structuredContent"
+        ]
+        assert bare["effective"]["calories"] == bare["calories"]
+
+
+async def test_a_fallback_in_another_household_is_no_fallback(held: RealDb) -> None:
+    before = (await call_tool(MEMBER, "get_food", {"food_id": HELD_OATS}))[
+        "structuredContent"
+    ]
+    assert (before["calories"], before["effective"]["calories"]) == (379, 379)
+    held.execute(
+        "update public.foods set household_id = %s where id = %s",
+        (OTHER_HOUSEHOLD_ID, HELD_QUAKER),
+    )
+    got = (await call_tool(MEMBER, "get_food", {"food_id": HELD_OATS}))[
+        "structuredContent"
+    ]
+    assert (got["calories"], got["effective"]["calories"]) == (None, None)
+
+
+async def test_a_merge_s_undo_puts_the_new_food_columns_back_too(
+    held: RealDb,
+) -> None:
+    held.execute("update public.household_members set agents_can_delete = true")
+    held.execute(
+        "update public.foods set concept = 'oats', concept_source = 'person', "
+        "ai_made = true, quick_logged = true where id = %s",
+        (HELD_BARE,),
+    )
+    held.execute(
+        "update public.foods set concept = 'cream', concept_source = 'name' "
+        "where id = %s",
+        (HELD_CREAM,),
+    )
+    before = held.rows(
+        "select to_jsonb(t) - 'updated_at' from public.foods t order by id"
+    )
+    merged = await call_tool(
+        OWNER, "merge_foods", {"keep_id": HELD_CREAM, "drop_id": HELD_BARE}
+    )
+    assert merged.get("isError") is not True, text(merged)
+    kept = held.rows(
+        "select concept, concept_source, fallback_off_code from public.foods "
+        "where id = %s",
+        (HELD_CREAM,),
+    )
+    assert kept == [("cream", "name", "0123456789029")]
+    action = held.scalar(
+        "select id::text from public.agent_actions where tool = 'merge_foods'"
+    )
+    undone = await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, str(action))
+    assert undone.status == "undone"
+    after = held.rows(
+        "select to_jsonb(t) - 'updated_at' from public.foods t order by id"
+    )
+    assert after == before
+    assert held.rows(
+        "select concept, concept_source, ai_made, quick_logged "
+        "from public.foods where id = %s",
+        (HELD_BARE,),
+    ) == [("oats", "person", True, True)]

@@ -7918,23 +7918,32 @@ def _plain(value: str) -> str:
     return _CONTROL_CHARACTERS.sub("", value)
 
 
-def _food_block(food: Food) -> dict[str, Any]:
+def _food_block(food: Food, effective: EffectiveFood | None = None) -> dict[str, Any]:
     """Field by field, so a new food column never reaches a document by accident;
-    ``nutrition_basis`` only for a per-100 ml food."""
+    ``nutrition_basis`` only for a per-100 ml food. A food held by a stored fallback
+    (``effective`` says so) is written as ``effective_food`` reads it: the fallback's
+    numbers and basis and the conversion factors in its order (the fallback's, then the
+    usual product's, then the food's own), so a shared recipe and the sender's own
+    totals agree. Any other food is written as its own row, as it always was."""
+    nums = (
+        effective.food
+        if effective is not None and effective.source == "fallback"
+        else food
+    )
     block: dict[str, Any] = {
-        "calories": food.calories,
-        "protein_g": food.protein_g,
-        "carbs_g": food.carbs_g,
-        "fat_g": food.fat_g,
-        "fiber_g": food.fiber_g,
-        "sugar_g": food.sugar_g,
-        "saturated_fat_g": food.saturated_fat_g,
-        "alcohol_g": food.alcohol_g,
-        "caffeine_mg": food.caffeine_mg,
-        "grams_per_ml": food.grams_per_ml,
-        "grams_per_each": food.grams_per_each,
+        "calories": nums.calories,
+        "protein_g": nums.protein_g,
+        "carbs_g": nums.carbs_g,
+        "fat_g": nums.fat_g,
+        "fiber_g": nums.fiber_g,
+        "sugar_g": nums.sugar_g,
+        "saturated_fat_g": nums.saturated_fat_g,
+        "alcohol_g": nums.alcohol_g,
+        "caffeine_mg": nums.caffeine_mg,
+        "grams_per_ml": nums.grams_per_ml,
+        "grams_per_each": nums.grams_per_each,
     }
-    if food.nutrition_basis == "100ml":
+    if nums.nutrition_basis == "100ml":
         block["nutrition_basis"] = "100ml"
     return block
 
@@ -7961,12 +7970,15 @@ def recipe_share_document(
     ingredients: Sequence[Ingredient],
     foods_by_id: Mapping[str, Food],
     *,
+    effective: Mapping[str, EffectiveFood] | None = None,
     max_bytes: int = SHARE_DOCUMENT_MAX_BYTES,
 ) -> dict[str, Any] | None:
     """``recipeShareDocument``: the portable document for a recipe, or None when it
     is outside the document's bounds or would serialise past ``max_bytes``. A known
-    food is shared under its own name with its nutrition; an ingredient with no
-    food, or one ``foods_by_id`` lacks, under its own name with none."""
+    food is shared under its own name with its nutrition: its own row's, or its
+    stored fallback's where ``effective`` says that is where its numbers come from;
+    an ingredient with no food, or one ``foods_by_id`` lacks, under its own name with
+    none."""
     lines: list[dict[str, Any]] = []
     for ingredient in sorted(ingredients, key=lambda i: i.sort_order):
         food = (
@@ -7980,7 +7992,11 @@ def recipe_share_document(
                 ),
                 "amount": None if quantity is None else quantity.amount,
                 "unit": None if quantity is None else _plain(quantity.unit),
-                "food": _food_block(food) if food else dict(_NO_FOOD),
+                "food": _food_block(
+                    food, None if effective is None else effective.get(food.id)
+                )
+                if food
+                else dict(_NO_FOOD),
             }
         )
     candidate = {
@@ -8020,10 +8036,13 @@ async def load_share_document(token: str) -> dict[str, Any] | None:
     ingredients = await db.list_ingredients(link.household_id, recipe.id)
     ids = [i.food_id for i in ingredients if i.food_id]
     found: dict[str, Food] = {}
+    resolved: dict[str, EffectiveFood] = {}
     if ids:
         async with run(actor) as tx:
-            found = await foods.foods_by_ids(FoodsStore(tx), link.household_id, ids)
-    return recipe_share_document(recipe, ingredients, found)
+            store = FoodsStore(tx)
+            found = await foods.foods_by_ids(store, link.household_id, ids)
+            resolved = await foods.effective_foods_by_ids(store, link.household_id, ids)
+    return recipe_share_document(recipe, ingredients, found, effective=resolved)
 
 
 # ---- what a pasted string may be fetched from (``sharing-source.ts``)

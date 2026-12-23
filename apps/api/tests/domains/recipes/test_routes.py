@@ -6,6 +6,7 @@ import asyncio
 import contextvars
 import hashlib
 import itertools
+import json
 import math
 import time
 from collections.abc import Awaitable, Callable, Coroutine, Mapping
@@ -4481,3 +4482,51 @@ async def test_log_again_keeps_the_version_a_recipe_line_was_logged_at(
         ),
         key=str,
     ) == [(float(kcal), stored), (float(kcal), stored)]
+
+
+async def test_a_share_document_carries_the_numbers_of_a_food_held_by_a_fallback(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fixed_secrets(monkeypatch)
+    recipe = await omelette(kitchen)
+    kitchen.execute(
+        "insert into public.feature_flag_values (household_id, name, value) "
+        "values (%s, 'mcp-share-links', 'true')",
+        (HOUSEHOLD_ID,),
+    )
+    CACHE.invalidate()
+    token = await _share(kitchen, {"kind": "recipe", "recipe_id": recipe["id"]})
+    before = (await anonymous(kitchen, "GET", f"/share-views/{token}/document")).json()
+    eggs = before["ingredients"][0]
+    assert eggs["food_name"] == "Eggs"
+    # The eggs lose their own numbers and keep an Open Food Facts product's.
+    kitchen.execute(
+        "update public.foods set calories = null, protein_g = null, carbs_g = null, "
+        "fat_g = null, fiber_g = null, sugar_g = null, saturated_fat_g = null, "
+        "nutrition_source = null, usual_product_id = null, "
+        "fallback_off_code = '0123456789012', fallback_off = %s::jsonb "
+        "where id = %s",
+        (
+            json.dumps(
+                {
+                    "product_name": "Free Range Eggs",
+                    "brands": "Happy Hens",
+                    "nutriments": {
+                        "energy-kcal_100g": 143,
+                        "proteins_100g": 12.6,
+                        "carbohydrates_100g": 0.7,
+                        "fat_100g": 9.5,
+                    },
+                }
+            ),
+            EGGS,
+        ),
+    )
+    after = (await anonymous(kitchen, "GET", f"/share-views/{token}/document")).json()
+    food = after["ingredients"][0]["food"]
+    assert (food["calories"], food["protein_g"], food["fat_g"]) == (143, 12.6, 9.5)
+    assert after["ingredients"][0]["food_name"] == "Eggs"
+    assert "Happy Hens" not in json.dumps(after)
+    assert "0123456789012" not in json.dumps(after)
+    # Every other ingredient is shared as it was.
+    assert after["ingredients"][1:] == before["ingredients"][1:]

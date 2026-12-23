@@ -415,6 +415,7 @@ class Snapshotter:
             cols = self._keys.get(table)
             keyed: dict[str, Row] = {}
             for i, r in enumerate(rows):
+                _hide_added_columns(table, r)
                 key = (
                     "|".join(_js_string(r.get(c)) for c in cols)
                     if cols
@@ -426,6 +427,40 @@ class Snapshotter:
 
     def close(self) -> None:
         self._conn.close()
+
+
+# Columns added after the TS recorder ran: its goldens have no value for them, so a
+# replay's rows leave them out, in a guard snapshot's rows too.
+_ADDED_COLUMNS = (
+    "concept",
+    "concept_source",
+    "fallback_product_id",
+    "fallback_off_code",
+    "fallback_off",
+    "ai_made",
+    "quick_logged",
+    "typed_totals",
+    "show_ai",
+    "concepts_assigned_at",
+)
+
+
+def _hide_added_columns(table: str, row: Row) -> None:
+    for column in _ADDED_COLUMNS:
+        row.pop(column, None)
+    if table != "agent_actions":
+        return
+    snapshot = row.get("snapshot")
+    if not isinstance(snapshot, dict):
+        return
+    for change in cast(
+        "list[Any]", cast("dict[str, Any]", snapshot).get("changes") or []
+    ):
+        for key in ("row", "after"):
+            inner = cast("dict[str, Any]", change).get(key)
+            if isinstance(inner, dict):
+                for column in _ADDED_COLUMNS:
+                    cast("dict[str, Any]", inner).pop(column, None)
 
 
 def _js_string(value: Any) -> str:
