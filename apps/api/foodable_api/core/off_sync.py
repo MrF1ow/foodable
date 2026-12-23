@@ -6,6 +6,15 @@ writes them into ``off_products``: the fields in ``_KEEP`` unchanged, plus a
 also downloads OFF's ingredients taxonomy into ``off_concepts``. Lookups never
 call OFF. A local or test api does not register the job, so it never downloads
 those files.
+
+After each delta file and each full import, a household that has ``off-follow`` on
+has its foods that came from OFF compared with their product in the copy
+(``follow_off_changes``), and the numbers and quality tags that differ are copied
+onto the ones nobody has edited. The follow step runs in the same transaction as the
+file's cursor update (or the import's final state), so a failed step moves neither
+and the next try, which compares the rows as they are, catches up. The copy never
+goes back, so the step may run after any of them: even the rewrite that writes every
+row keeps a row that is newer than the dump's (``_REWRITE``).
 """
 
 from __future__ import annotations
@@ -27,21 +36,24 @@ from collections.abc import (
     Sequence,
 )
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
-from typing import Literal, LiteralString, cast
+from typing import Any, Literal, LiteralString, cast
 from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-from foodable_api.core import clock
+from foodable_api.core import clock, food_source, recipe_follow
 from foodable_api.core.actor import SystemActor
 from foodable_api.core.db import Tx, run
+from foodable_api.core.flags import is_enabled
 from foodable_api.core.food_source import normalize_barcode, off_key
 from foodable_api.core.jobs import Job, JobLockLostError
 from foodable_api.core.js_text import JS_WS_BODY
+from foodable_api.domains.foods import service as foods_service
 from foodable_api.domains.foods.service import plural_free_food_key
+from foodable_api.domains.nutrition.service import MAX_CALORIES, MAX_MACRO_G
 
 log = logging.getLogger("foodable.off_sync")
 
@@ -52,7 +64,8 @@ DUMP_URL = "https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.g
 DELTA_BASE = "https://static.openfoodfacts.org/data/delta/"
 TAXONOMY_URL = "https://static.openfoodfacts.org/data/taxonomies/ingredients.json"
 # What the copy keeps of a product. A change to ``_KEEP`` or to how ``concept`` is
-# worked out raises it, and the next tick rewrites every row.
+# worked out raises it, and the next tick rewrites every row. A field added to
+# ``_KEEP`` also goes into ``_REWRITE``, for the rows it keeps.
 KEPT_VERSION = 1
 # The real taxonomy is about 4 MB with about 6,900 entries.
 MAX_TAXONOMY_BYTES = 16 * 1024 * 1024
@@ -61,6 +74,10 @@ MAX_TAXONOMY_TEXT = 200
 # The longest real chain, a concept and all its ancestors, has 22 tags.
 MAX_CONCEPT_TAGS = 64
 UPSERT_BATCH = 1000
+# The flag that lets a household's products follow the copy, and how many of them
+# one read and one product lookup cover.
+FOLLOW_FLAG = "off-follow"
+FOLLOW_BATCH = 500
 DELETE_BATCH = 5000
 MAX_LINE_BYTES = 4 * 1024 * 1024
 QUEUE_BATCHES = 8
@@ -190,6 +207,10 @@ class ImportSummary:
     # Whether every row was written, and how many products now have a concept.
     rewrote: bool = False
     with_concept: int = 0
+    # What the follow step did: foods changed, values copied, values left alone.
+    followed: int = 0
+    copied: int = 0
+    skipped: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,6 +219,43 @@ class DeltaSummary:
     upserted: int
     deleted: int
     unknown_schema: int
+    followed: int = 0
+    copied: int = 0
+    skipped: int = 0
+
+
+@dataclass(slots=True)
+class Followed:
+    """What one follow step did. ``changed`` lists, by household, the foods whose
+    numbers it wrote: the recipes that use them are told once it has committed."""
+
+    followed: int = 0
+    copied: int = 0
+    skipped: int = 0
+    changed: dict[str, list[str]] = field(default_factory=lambda: {})
+
+    def add(self, other: Followed) -> None:
+        self.followed += other.followed
+        self.copied += other.copied
+        self.skipped += other.skipped
+        for household_id, food_ids in other.changed.items():
+            self.changed.setdefault(household_id, []).extend(food_ids)
+
+
+@dataclass(frozen=True, slots=True)
+class _Plan:
+    """What to write onto one food: the numbers that differ, the quality block when
+    a field of it does, and the values copied and kept."""
+
+    nutrients: dict[str, float]
+    quality: foods_service.FoodQuality | None
+    quality_copied: int
+    copied: int
+    skipped: int
+
+    @property
+    def writes(self) -> bool:
+        return bool(self.nutrients) or self.quality is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -356,6 +414,8 @@ async def _tick(transport: httpx.BaseTransport | None) -> None:
             # OFF named a wait: nothing more is asked of it, delta files included.
             if err.retry_after is not None:
                 raise
+            # Only an owed rewrite on a filled copy in the right region lets the
+            # delta files go on; any other failed import stops the run.
             if not (rewrite_owed and state.ready and state.region == _region):
                 raise
             await _deltas_while_rewrite_waits(now, transport)
@@ -374,8 +434,8 @@ async def _deltas_while_rewrite_waits(
 ) -> None:
     """A copy that is ready and in the right region takes its due delta files while
     the forced rewrite keeps failing. Its failure stays recorded, so it still waits."""
-    # Recording the failure drops a lost lock. This read raises it, before the
-    # deltas ask OFF for anything.
+    # Recording the failure drops a lost job lock without a word. This read raises
+    # it again, so a run that lost its lock asks OFF for nothing.
     state = await _load_state()
     if not _deltas_due(state, now):
         return
@@ -440,7 +500,7 @@ async def _full_import(
     # A copy kept in an older shape is rewritten whole, from the new taxonomy.
     rewrite = state.kept_version < KEPT_VERSION
     parents = await _taxonomy_for_import(rewrite, transport)
-    # Loading the taxonomy leaves the stage at its own write.
+    # ``load_concepts`` leaves the stage at ``write``: the dump is a download again.
     _stage.set("download")
     await _execute("truncate public.off_import_seen")
     stats = _ParseStats()
@@ -474,7 +534,11 @@ async def _full_import(
     row_count = await _count("public.off_products")
     # Only a rewrite writes a version, so a reset made while a weekly import ran stays.
     kept_version = KEPT_VERSION if rewrite else 0
+    # The follow step and the state commit together: a step that fails leaves the
+    # copy as it was and waits like any failed run, so the dump is not asked for
+    # again before the recorded wait is over.
     async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
+        followed = await follow_off_changes(tx)
         await tx.execute(
             "update public.off_sync_state set ready = true, region = %s, "
             "row_count = %s, last_full_at = %s, last_checked_at = null, "
@@ -491,18 +555,22 @@ async def _full_import(
                 kept_version,
             ),
         )
+    await _tell_recipes(followed)
     size = await _table_size()
     with_concept = await _concept_count()
     took = time.monotonic() - started
     log.info(
         "off-sync: full import region=%s kept=%s deleted=%s unknown_schema=%s "
-        "size=%s took=%s rewrite=%s with_concept=%s",
+        "size=%s took=%s followed=%s copied=%s skipped=%s rewrite=%s with_concept=%s",
         region,
         stats.saw,
         deleted,
         stats.unknown_schema,
         size,
         f"{took:.3f}",
+        followed.followed,
+        followed.copied,
+        followed.skipped,
         rewrite,
         with_concept,
     )
@@ -517,6 +585,9 @@ async def _full_import(
         took_s=took,
         rewrote=rewrite,
         with_concept=with_concept,
+        followed=followed.followed,
+        copied=followed.copied,
+        skipped=followed.skipped,
     )
 
 
@@ -535,6 +606,7 @@ async def _apply_files(
     deleted = 0
     unknown = 0
     bad = 0
+    followed = Followed()
     parents = await _stored_parents() if files else {}
     for item in files:
         _stage.set("download")
@@ -555,10 +627,17 @@ async def _apply_files(
         _stage.set("delete")
         deleted += await _delete_codes(out_of_region)
         _stage.set("write")
-        await _execute(
-            "update public.off_sync_state set delta_cursor = %s where id = 1",
-            (item.end,),
-        )
+        # The file's products are committed. The follow step and the cursor commit
+        # together, so a step that fails leaves the cursor, and the next try reads
+        # the file again, its products write nothing, and the step catches up.
+        async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
+            found = await follow_off_changes(tx)
+            await tx.execute(
+                "update public.off_sync_state set delta_cursor = %s where id = 1",
+                (item.end,),
+            )
+        await _tell_recipes(found)
+        followed.add(found)
         upserted += stats.saw
         unknown += stats.unknown_schema
         bad += stats.bad
@@ -576,14 +655,24 @@ async def _apply_files(
             (row_count, now, now, now, now),
         )
     log.info(
-        "off-sync: deltas files=%s upserted=%s deleted=%s unknown_schema=%s",
+        "off-sync: deltas files=%s upserted=%s deleted=%s unknown_schema=%s "
+        "followed=%s copied=%s skipped=%s",
         len(files),
         upserted,
         deleted,
         unknown,
+        followed.followed,
+        followed.copied,
+        followed.skipped,
     )
     return DeltaSummary(
-        files=len(files), upserted=upserted, deleted=deleted, unknown_schema=unknown
+        files=len(files),
+        upserted=upserted,
+        deleted=deleted,
+        unknown_schema=unknown,
+        followed=followed.followed,
+        copied=followed.copied,
+        skipped=followed.skipped,
     )
 
 
@@ -817,6 +906,210 @@ def _dedupe(rows: list[_Row]) -> list[_Row]:
         if previous is None or row.modified >= previous.modified:
             by_code[row.code] = row
     return list(by_code.values())
+
+
+# ---------------------------------------------------------------------------
+# Following the copy: household foods that came from OFF
+
+
+async def follow_off_changes(tx: Tx) -> Followed:
+    """Compare every household food that came from OFF with its product in the copy
+    and copy what differs onto the ones nobody has edited, for each household that
+    has ``off-follow`` on.
+
+    It compares the rows as they are now, not the codes a delta file changed, so a
+    retried file catches up and switching the flag on later takes the next pass.
+    Only a food whose source is still ``openfoodfacts`` follows: a person's edit
+    makes it ``manual`` first.
+
+    The locks it takes, inside ``tx``: plain reads first (the households, their flags,
+    their foods, the products), then ``for no key update`` on each food it writes, in
+    ascending id within a household (the order the foods domain takes foods in), and
+    last the cursor or state row, which the caller updates. It locks no product row
+    and no recipe. A lookup reads ``off_sync_state`` and then ``off_products``, and a
+    person's edit locks foods in that same order, so neither can wait on the follow
+    while the follow waits on it.
+
+    A person's edit of a food's numbers that holds the food first has committed by
+    the time the follow has the lock, and the re-read made then shows the food as
+    ``manual``: it is skipped. An edit that arrives later waits, and changes the
+    followed values."""
+    result = Followed()
+    households = await tx.fetch(
+        "select distinct household_id::text as household_id from public.foods "
+        "where off_source_id is not null and nutrition_source = 'openfoodfacts' "
+        "and archived_at is null order by 1"
+    )
+    store = foods_service.store_of(tx)
+    for row in households:
+        household_id = str(row["household_id"])
+        if not await is_enabled(FOLLOW_FLAG, household_id):
+            continue
+        await _follow_household(tx, store, household_id, result)
+    return result
+
+
+async def _tell_recipes(followed: Followed) -> None:
+    """The recipes that read a food whose numbers the follow step changed re-snapshot
+    their future meals, as they do after any food write: once it has committed,
+    because that takes the recipe's lock, which comes before a food's."""
+    for household_id, food_ids in followed.changed.items():
+        await recipe_follow.after_food_write(SystemActor(), household_id, food_ids)
+
+
+async def _follow_household(
+    tx: Tx, store: foods_service.FoodsStore, household_id: str, result: Followed
+) -> None:
+    linked = await tx.fetch(
+        "select id::text as id, off_source_id from public.foods "
+        "where household_id = %s and off_source_id is not null "
+        "and nutrition_source = 'openfoodfacts' and archived_at is null "
+        "order by id",
+        (household_id,),
+    )
+    pairs: list[tuple[str, str, str]] = []
+    for row in linked:
+        digits = normalize_barcode(str(row["off_source_id"]))
+        if digits is not None:
+            pairs.append((str(row["id"]), digits, off_key(digits)))
+    for start in range(0, len(pairs), FOLLOW_BATCH):
+        batch = pairs[start : start + FOLLOW_BATCH]
+        foods = await foods_service.foods_by_ids(
+            store, household_id, [food_id for food_id, _, _ in batch]
+        )
+        found = await tx.fetch(
+            "select code, product from public.off_products where code = any(%s)",
+            ([code for _, _, code in batch],),
+        )
+        documents = {
+            str(item["code"]): cast("dict[str, Any]", item["product"])
+            for item in found
+            if isinstance(item["product"], dict)
+        }
+        for food_id, digits, code in batch:
+            food = foods.get(food_id)
+            document = documents.get(code)
+            if food is None or document is None:
+                continue
+            await _follow_food(store, household_id, food, digits, document, result)
+
+
+async def _follow_food(
+    store: foods_service.FoodsStore,
+    household_id: str,
+    food: foods_service.Food,
+    digits: str,
+    document: Mapping[str, Any],
+    result: Followed,
+) -> None:
+    plan = _plan(food, digits, document)
+    if not plan.writes:
+        result.skipped += plan.skipped
+        return
+
+    async def hold() -> Mapping[str, Literal["no key update"]]:
+        return {food.id: "no key update"}
+
+    # Held from here to the commit. A person's edit that holds it first has
+    # committed by the time the lock is ours, and the row read next shows it.
+    await foods_service.lock_foods_until_stable(store, household_id, hold)
+    current = await foods_service.get_food(store, household_id, food.id)
+    if (
+        current is None
+        or current.archived_at
+        or current.nutrition_source != "openfoodfacts"
+        or current.off_source_id != food.off_source_id
+    ):
+        return
+    plan = _plan(current, digits, document)
+    copied, skipped = plan.copied, plan.skipped
+    if plan.nutrients:
+        await foods_service.save_food(store, replace(current, **plan.nutrients))
+    if plan.quality is not None:
+        written = await foods_service.set_food_quality(
+            store, household_id, food.id, plan.quality
+        )
+        if written is None:
+            # The row refused it (a stamp that is not newer): nothing was copied.
+            copied -= plan.quality_copied
+            skipped += plan.quality_copied
+    if plan.nutrients:
+        result.followed += 1
+        result.changed.setdefault(household_id, []).append(food.id)
+    elif copied:
+        result.followed += 1
+    result.copied += copied
+    result.skipped += skipped
+
+
+_QUALITY_FIELDS = (
+    "nutriscore_grade",
+    "nova_group",
+    "ecoscore_grade",
+    "additives",
+    "allergens_tags",
+    "traces_tags",
+    "ingredients_analysis_tags",
+    "labels_tags",
+)
+
+
+def _plan(food: foods_service.Food, digits: str, document: Mapping[str, Any]) -> _Plan:
+    """What the product in the copy changes on ``food``. A value OFF has as empty
+    (none, missing, not a number, negative, over the limit, or an empty list) is
+    skipped: the household's stays, and it is counted when there is one to keep."""
+    copied = 0
+    skipped = 0
+    nutrients: dict[str, float] = {}
+    hit = food_source.food_from_off_row(document, digits)
+    offered: Mapping[str, float | None] = {}
+    # Numbers per 100 ml are not numbers per 100 g: a product that changed basis
+    # follows none of its numbers.
+    if hit is not None and foods_service.basis_of(food) == (
+        hit.get("nutrition_basis") or "100g"
+    ):
+        offered = foods_service.catalog_nutrition_from_off(hit)
+    for key in foods_service.OFF_FILL_KEYS:
+        held = cast("float | None", getattr(food, key))
+        number = _usable(key, offered.get(key))
+        if number is None:
+            if held is not None:
+                skipped += 1
+        elif number != held:
+            nutrients[key] = number
+            copied += 1
+    quality = foods_service.food_quality_from_hit(
+        {"quality": food_source.quality_from_off(document, food_source.now_iso())}
+    )
+    merged: dict[str, Any] = {}
+    quality_copied = 0
+    for name in _QUALITY_FIELDS:
+        wanted = getattr(quality, name) if quality is not None else None
+        held_value = getattr(food.off_quality, name) if food.off_quality else None
+        if wanted is None or wanted == []:
+            merged[name] = held_value
+            if held_value is not None and held_value != []:
+                skipped += 1
+        else:
+            merged[name] = wanted
+            if wanted != held_value:
+                quality_copied += 1
+    copied += quality_copied
+    stamped = (
+        foods_service.FoodQuality(**merged, fetched_at=quality.fetched_at)
+        if quality is not None and quality_copied
+        else None
+    )
+    return _Plan(nutrients, stamped, quality_copied, copied, skipped)
+
+
+def _usable(key: str, value: float | None) -> float | None:
+    """A nutrient from OFF that may be copied: a finite number from zero to the
+    most a food may hold. Anything else is as good as none."""
+    if value is None or value != value or value < 0:
+        return None
+    limit = MAX_CALORIES if key == "calories" else MAX_MACRO_G
+    return value if value <= limit else None
 
 
 # ---------------------------------------------------------------------------
@@ -1296,17 +1589,45 @@ def _handoff(
             return False
 
 
-_UPSERT: LiteralString = (
+_INSERT: LiteralString = (
     "insert into public.off_products (code, product, last_modified_t, concept) "
     "select u.code, u.product::jsonb, u.modified, u.concept "
     "from unnest(%s::text[], %s::text[], %s::bigint[], %s::text[]) "
     "as u(code, product, modified, concept) "
-    "on conflict (code) do update set product = excluded.product, "
-    "last_modified_t = excluded.last_modified_t, concept = excluded.concept"
+    "on conflict (code) do update set "
 )
-# An ordinary run writes only what OFF changed since. A rewrite writes every row.
+_UPSERT: LiteralString = (
+    _INSERT + "product = excluded.product, last_modified_t = excluded.last_modified_t, "
+    "concept = excluded.concept"
+)
+# An ordinary run writes only what OFF changed since.
 _ONLY_NEWER: LiteralString = (
     " where public.off_products.last_modified_t < excluded.last_modified_t"
+)
+# A rewrite writes every row, but the copy never goes back. A stored row that is newer
+# than the dump's keeps its own values and its ``last_modified_t``. From the dump it
+# takes only ``categories_tags``, the field this ``KEPT_VERSION`` added, and the
+# concept, each when it has none. Any other field it lacks is one OFF has dropped
+# since: an old ``nutrition`` would be read before the row's newer ``nutriments``.
+# An older or equal row is replaced whole, and so is a stored document that is no
+# object, which ``||`` would turn into a list.
+_KEEPS_STORED: LiteralString = (
+    "(public.off_products.last_modified_t > excluded.last_modified_t "
+    "and jsonb_typeof(public.off_products.product) = 'object')"
+)
+_REWRITE: LiteralString = (
+    f"{_INSERT}"
+    f"product = case when {_KEEPS_STORED} "
+    "then jsonb_strip_nulls(jsonb_build_object("
+    "'categories_tags', excluded.product->'categories_tags')) "
+    "|| public.off_products.product "
+    "else excluded.product end, "
+    f"last_modified_t = case when {_KEEPS_STORED} "
+    "then public.off_products.last_modified_t "
+    "else excluded.last_modified_t end, "
+    f"concept = case when {_KEEPS_STORED} "
+    "then coalesce(public.off_products.concept, excluded.concept) "
+    "else excluded.concept end"
 )
 
 
@@ -1318,7 +1639,7 @@ async def _upsert(rows: list[_Row], *, seen: bool, rewrite: bool = False) -> Non
     products = [json.dumps(row.product, ensure_ascii=True) for row in rows]
     modified = [row.modified for row in rows]
     concepts = [row.concept for row in rows]
-    query = _UPSERT if rewrite else _UPSERT + _ONLY_NEWER
+    query = _REWRITE if rewrite else _UPSERT + _ONLY_NEWER
     async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
         await tx.execute(query, (codes, products, modified, concepts))
         if seen:

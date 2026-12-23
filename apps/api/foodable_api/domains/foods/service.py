@@ -5400,7 +5400,9 @@ async def add_usual_by_hand(
                 if getattr(existing, key) is None:
                     changes[key] = per100[key]
             changes["nutrition_basis"] = basis
-            if existing.nutrition_source is None:
+            # Typed numbers are a person's: a food from Open Food Facts that takes
+            # them stops following it, as an edit of its numbers does.
+            if existing.nutrition_source in (None, "openfoodfacts"):
                 changes["nutrition_source"] = "manual"
         if serving is not None and existing.serving is None:
             changes["serving"] = serving
@@ -5660,6 +5662,47 @@ def _basis_after_picks(
     )
 
 
+def _same_off_numbers(a: Food, b: Food) -> bool:
+    """Whether the seven numbers OFF fills and the amount they are per are the same."""
+    if basis_of(a) != basis_of(b):
+        return False
+    return all(getattr(a, key) == getattr(b, key) for key in OFF_FILL_KEYS)
+
+
+def _source_after_pair_picks(
+    keep: Food, drop: Food, picked: Food, patch: FoodPatch
+) -> str | None:
+    """The source of the kept food once the picks are in (``picked`` is the kept food
+    with them).
+
+    Its numbers left as they were: it keeps its source, whatever it is, as an edit of
+    anything but those numbers does. Its numbers now those of the dropped food, an
+    ``openfoodfacts`` one on the kept food's own product: ``openfoodfacts``, so it
+    follows (a merge keeps the kept food's ``off_source_id`` and never takes the
+    dropped one's). Any other pick changed the numbers, which makes an
+    ``openfoodfacts`` food ``manual``, as an edit of them does. Any other food takes
+    the dropped one's source (``manual`` for ``openfoodfacts``) when every number that
+    differed was picked from it, and keeps its own otherwise.
+
+    Numbers a merge fills in later, for a food with none (``merged_food_fields``),
+    are no pick and change nothing here."""
+    if _same_off_numbers(picked, keep):
+        return keep.nutrition_source
+    if (
+        drop.nutrition_source == "openfoodfacts"
+        and keep.off_source_id is not None
+        and drop.off_source_id == keep.off_source_id
+        and _same_off_numbers(picked, drop)
+    ):
+        return "openfoodfacts"
+    source = (
+        patch.nutrition_source
+        if patch.given("nutrition_source")
+        else keep.nutrition_source
+    )
+    return "manual" if source == "openfoodfacts" else source
+
+
 async def merge_food_pair(
     store: FoodsStore,
     household_id: str,
@@ -5681,11 +5724,7 @@ async def merge_food_pair(
     patch = _merge_pair_patch(keep, drop, picks)
     nxt = await build_food_update(store, household_id, keep.id, patch)
     nxt.nutrition_basis = _basis_after_picks(keep, drop, picks)
-    nxt.nutrition_source = (
-        patch.nutrition_source
-        if patch.given("nutrition_source")
-        else keep.nutrition_source
-    )
+    nxt.nutrition_source = _source_after_pair_picks(keep, drop, nxt, patch)
     if basis_of(nxt) != basis_of(keep):
         nxt.saturated_fat_g = drop.saturated_fat_g
     await write_food(store, nxt)
