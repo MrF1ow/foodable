@@ -26,18 +26,14 @@ import {
     canManageHousehold,
     type HouseholdMember,
 } from "../view/lib/household.js";
-import { foodDisplayScore } from "../view/lib/product-screen.js";
+import { ALLERGEN_LABELS } from "../view/lib/rules.js";
 import {
     DEFAULT_SCORE_PRESET,
     SCORE_PRESET_LABELS,
-    resolveWeights,
-    type ScoreWeights,
-} from "../view/lib/product-score.js";
-import { isUsableChoice } from "../view/lib/score-settings.js";
-import { ALLERGEN_LABELS } from "../view/lib/rules.js";
-import {
+    isUsableChoice,
     renderSettingsScoreHouseholdV2Page,
     renderSettingsScoreV2Page,
+    resolveWeights,
     type ScoreFormDraft,
 } from "./pages/v2/settings-score.js";
 import { formatQuantityDisplayParts } from "./display-quantity.js";
@@ -326,7 +322,6 @@ export async function renderFridgeInventoryPage(
     const snapshot = fridgeOf(page.fridge);
     const today = snapshot.today;
     const allFoods = catalogOf(page.foods).foods;
-    const { weights } = scoreSettingsOf(page.score);
     const groceryLines = groceryOf(page.grocery).lines;
     const foodsById = new Map<string, KitchenFridgeFoodMeta>(
         allFoods.map((row) => [
@@ -342,8 +337,7 @@ export async function renderFridgeInventoryPage(
     const scores = new Map<string, number>();
     for (const row of allFoods) {
         if (!stocked.has(row.id)) continue;
-        const score = foodDisplayScore(row, weights);
-        if (score != null) scores.set(row.id, score);
+        if (row.score != null) scores.set(row.id, row.score);
     }
     const knownIds = new Set(snapshot.items.map((row) => row.id));
     const itemId = openFridgeItemId(openModalId, opts.openItemId, knownIds);
@@ -480,8 +474,6 @@ function kitchenGroceryLineMeta(
         memberAllergens: import("../view/lib/grocery.js").GroceryAllergenMember[];
         storeName: string;
         sectionName: string;
-        /** The viewer's score weights: the badge on the line uses them. */
-        scoreWeights: ScoreWeights;
     },
 ): KitchenGroceriesLineMeta {
     const foodRow = line.foodId
@@ -513,9 +505,7 @@ function kitchenGroceryLineMeta(
         ctx.memberAllergens,
         eff?.allergens ?? null,
     );
-    const productScore = foodRow
-        ? foodDisplayScore(foodRow, ctx.scoreWeights)
-        : null;
+    const productScore = foodRow?.score ?? null;
     return {
         plainFoodName,
         isUsual,
@@ -685,12 +675,10 @@ export async function renderGroceryListPage(
     const storeNameById = new Map(
         stores.map((store) => [store.id, store.name]),
     );
-    const { weights: scoreWeights } = scoreSettingsOf(page.score);
     const metaCtx = {
         allFoods,
         catalog,
         memberAllergens,
-        scoreWeights,
     };
     const lineMeta = new Map<string, KitchenGroceriesLineMeta>();
     const enrich = (line: GroceryLineView): GroceryLineView => {

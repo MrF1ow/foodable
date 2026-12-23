@@ -1,36 +1,140 @@
 import type { ApiSchemas } from "@foodable/contract";
-import type { Food } from "../../../view/lib/foods.js";
+import {
+    parseOffNutrientLevel,
+    type Food,
+    type FoodQuality,
+    type NutrientLevel,
+} from "../../../view/lib/foods.js";
 import type { Notice } from "../../../view/lib/notices.js";
 import { productMemberReasonShort } from "../../../copy/product-member-reason.js";
 import {
-    DEFAULT_SCORE_PRESET,
-    SCORE_PRESET_LABELS,
-    productInfoRows,
-    type ProductScore,
-    type ScoreChoicePreset,
-    type ScoreWeights,
-} from "../../../view/lib/product-score.js";
-import type { ProductCheckMember } from "../../../view/lib/product-checks.js";
-import {
-    breakdownValue,
-    SCORE_PART_LABELS,
-} from "../../../view/lib/product-score-display.js";
-import {
-    memberProductVerdict,
-    scoredFoodProduct,
-    scoreQualityFromFoodQuality,
-    type MemberProductVerdict,
-} from "../../../view/lib/product-screen.js";
+    OFF_ALLERGEN_TAG_TO_CODE,
+    checkProductForMember,
+    type ProductCheckInput,
+    type ProductCheckMember,
+    type ProductCheckToday,
+} from "../../../view/lib/product-checks.js";
+import type { NamedAllergen } from "../../../view/lib/rules.js";
 import type { Html } from "../../components/v2/html.js";
 import { itemRow } from "../../components/v2/item-row.js";
 import { listGroup } from "../../components/v2/list-group.js";
 import { scoreCard } from "../../components/v2/score-card.js";
 import { sectionHeader } from "../../components/v2/section-header.js";
 import { initialsOf } from "../../shell-v2.js";
-import {
-    memberChecksForProduct,
-    productCheckFromFood,
-} from "../../../view/lib/product-screen.js";
+
+type ScorePart = "nutrition" | "processing" | "additives" | "environment";
+
+const SCORE_PART_LABELS: Record<ScorePart, string> = {
+    nutrition: "Nutri-Score",
+    processing: "Processing",
+    additives: "Additives",
+    environment: "Green-Score",
+};
+
+const NOVA_LABEL: Record<1 | 2 | 3 | 4, string> = {
+    1: "NOVA 1 · unprocessed",
+    2: "NOVA 2 · processed culinary",
+    3: "NOVA 3 · processed",
+    4: "NOVA 4 · ultra-processed",
+};
+
+function formatEco(grade: NonNullable<FoodQuality["ecoscoreGrade"]>): string {
+    return grade === "a-plus" ? "A+" : grade.toUpperCase();
+}
+
+function additivesLabel(list: NonNullable<FoodQuality["additives"]>): string {
+    if (list.length === 0) return "None";
+    const high = list.filter((row) => row.risk === "high").length;
+    return high > 0
+        ? `${list.length} additive(s), ${high} high risk`
+        : `${list.length} additive(s)`;
+}
+
+/**
+ * What the breakdown shows for one part: its label and the value as the app
+ * words it. Null when the product has no data for that part.
+ */
+function breakdownValue(
+    part: ScorePart,
+    quality: FoodQuality,
+): { label: string; value: string } | null {
+    const label = SCORE_PART_LABELS[part];
+    if (part === "nutrition" && quality.nutriscoreGrade != null) {
+        return { label, value: quality.nutriscoreGrade.toUpperCase() };
+    }
+    if (part === "processing" && quality.novaGroup != null) {
+        return { label, value: NOVA_LABEL[quality.novaGroup] };
+    }
+    if (part === "additives" && quality.additives != null) {
+        return { label, value: additivesLabel(quality.additives) };
+    }
+    if (part === "environment" && quality.ecoscoreGrade != null) {
+        return { label, value: formatEco(quality.ecoscoreGrade) };
+    }
+    return null;
+}
+
+/**
+ * The level shown beside a nutrient's amount: Open Food Facts' own word when
+ * the product has one, else the UK FSA solid-food bands per 100 g (sugars low
+ * at 5 g or less, high above 22.5 g; saturated fat low at 1.5 g or less, high
+ * above 5 g).
+ */
+function nutrientLevel(
+    kind: "sugars" | "saturated-fat",
+    per100g: number | null,
+    offLevels: Record<string, string> | null,
+): NutrientLevel | null {
+    const raw = offLevels?.[kind];
+    if (raw != null) {
+        const level = parseOffNutrientLevel(raw);
+        if (level) return level;
+    }
+    if (per100g == null) return null;
+    if (kind === "sugars") {
+        if (per100g <= 5) return "low";
+        if (per100g > 22.5) return "high";
+        return "moderate";
+    }
+    if (per100g <= 1.5) return "low";
+    if (per100g > 5) return "high";
+    return "moderate";
+}
+
+type ProductInfoRow = {
+    kind: "sugars" | "saturated-fat";
+    per100g: number | null;
+    level: NutrientLevel | null;
+};
+
+function productInfoRows(food: Food): ProductInfoRow[] {
+    return [
+        {
+            kind: "sugars",
+            per100g: food.sugarG,
+            level: nutrientLevel("sugars", food.sugarG, food.offNutrientLevels),
+        },
+        {
+            kind: "saturated-fat",
+            per100g: food.saturatedFatG,
+            level: nutrientLevel(
+                "saturated-fat",
+                food.saturatedFatG,
+                food.offNutrientLevels,
+            ),
+        },
+    ];
+}
+
+type MemberProductVerdict = "good" | "careful" | "avoid";
+
+function memberProductVerdict(
+    notices: readonly Notice[],
+): MemberProductVerdict {
+    if (notices.some((n) => n.severity === "block")) return "avoid";
+    if (notices.some((n) => n.severity === "warn")) return "careful";
+    return "good";
+}
 
 export type ProductMemberCard = {
     id: string;
@@ -42,8 +146,11 @@ export type ProductMemberCard = {
     avatar?: { userId: string; version: Date | null };
 };
 
+/** What the score section draws: the api's number and how much it rests on. */
 export type ProductScoreSection = {
-    score: ProductScore;
+    score: number | null;
+    partsUsed: number;
+    partsTotal: number;
     presetLabel: string;
     memberCards: ProductMemberCard[];
 };
@@ -57,7 +164,7 @@ function formatInfoAmount(g: number | null): string {
 
 function pushInfoRow(
     rows: Html[],
-    info: ReturnType<typeof productInfoRows>[number] | undefined,
+    info: ProductInfoRow | undefined,
     label: string,
 ) {
     if (info == null || (info.per100g == null && info.level == null)) return;
@@ -75,22 +182,18 @@ const VERDICT_LABEL: Record<MemberProductVerdict, string> = {
     avoid: "Avoid",
 };
 
-export function whyScoreRows(food: Food, scored: ProductScore): Html[] {
+export function whyScoreRows(food: Food): Html[] {
     if (food.offQuality == null) return [];
-    const quality = scoreQualityFromFoodQuality(food.offQuality);
+    const quality = food.offQuality;
     const rows: Html[] = [];
     const missing: string[] = [];
     const part = (name: (typeof SCORE_PARTS)[number] | "environment") => {
-        const row = breakdownValue(name, quality, scored);
+        const row = breakdownValue(name, quality);
         if (row) rows.push(itemRow({ title: row.label, value: row.value }));
         else missing.push(SCORE_PART_LABELS[name]);
     };
     for (const name of SCORE_PARTS) part(name);
-    const infos = productInfoRows({
-        sugarG: food.sugarG,
-        saturatedFatG: food.saturatedFatG,
-        offNutrientLevels: food.offNutrientLevels,
-    });
+    const infos = productInfoRows(food);
     pushInfoRow(
         rows,
         infos.find((row) => row.kind === "sugars"),
@@ -139,22 +242,29 @@ export function buildProductMemberCards(
     });
 }
 
-/** How the viewer weights the score; Balanced when not given. */
+/** What a fixture states for the api's score section; Balanced and complete when not given. */
 export type ProductScoreViewer = {
-    weights?: ScoreWeights;
-    preset?: ScoreChoicePreset;
+    score?: number;
+    partsUsed?: number;
+    partsTotal?: number;
+    presetLabel?: string;
 };
 
+/**
+ * Fixture helper: the section the api would send for `food`, with the score the
+ * fixture states (the api scores in the app). Null when the food has no quality.
+ */
 export function buildProductScoreSection(
     food: Food,
     memberCards: ProductMemberCard[],
     viewer: ProductScoreViewer = {},
 ): ProductScoreSection | null {
-    const score = scoredFoodProduct(food, viewer.weights);
-    if (score == null) return null;
+    if (food.offQuality == null) return null;
     return {
-        score,
-        presetLabel: SCORE_PRESET_LABELS[viewer.preset ?? DEFAULT_SCORE_PRESET],
+        score: viewer.score ?? 96,
+        partsUsed: viewer.partsUsed ?? 4,
+        partsTotal: viewer.partsTotal ?? 4,
+        presetLabel: viewer.presetLabel ?? "Balanced",
         memberCards,
     };
 }
@@ -163,12 +273,12 @@ export function renderProductScoreSection(
     food: Food,
     section: ProductScoreSection,
 ): string {
-    const { score: scored, presetLabel, memberCards } = section;
-    const partial = scored.partsUsed < scored.partsTotal;
+    const { score, partsUsed, partsTotal, presetLabel, memberCards } = section;
+    const partial = partsUsed < partsTotal;
     const note = partial
-        ? `Scored on ${scored.partsUsed} of ${scored.partsTotal}`
+        ? `Scored on ${partsUsed} of ${partsTotal}`
         : `Your weights: ${presetLabel}`;
-    const whyRows = whyScoreRows(food, scored);
+    const whyRows = whyScoreRows(food);
     const memberRows = memberCards.map((card) =>
         itemRow({
             title: card.name,
@@ -189,7 +299,7 @@ export function renderProductScoreSection(
         memberRows.length > 0
             ? `<div class="fd-product-group">${sectionHeader({ label: "For your household", rule: false })}${listGroup({ rows: memberRows, label: "Household members" })}</div>`
             : "";
-    return `<section class="fd-product-score" aria-label="Product score">${scoreCard({ score: scored.score, note })}${why}${household}</section>`;
+    return `<section class="fd-product-score" aria-label="Product score">${scoreCard({ score, note })}${why}${household}</section>`;
 }
 
 /** The api's score section of a product page (`ProductPageScore`) as the page draws it. */
@@ -198,20 +308,6 @@ export function productScoreSectionOf(
     /** Picture versions by user id; given only when pictures are on. */
     avatarVersions?: ReadonlyMap<string, Date>,
 ): ProductScoreSection {
-    const score: ProductScore = {
-        score: out.score ?? null,
-        label: out.label,
-        breakdown: out.breakdown.map((row) => ({
-            part: row.part,
-            value: row.value ?? null,
-            weight: row.weight,
-            known: row.known,
-            source: row.source ?? null,
-        })),
-        partsUsed: out.parts_used,
-        partsTotal: out.parts_total,
-        missing: [...out.missing],
-    };
     const memberCards = out.checks.map((check): ProductMemberCard => ({
         id: check.user_id,
         name: check.name,
@@ -227,7 +323,57 @@ export function productScoreSectionOf(
               }
             : {}),
     }));
-    return { score, presetLabel: out.preset_label, memberCards };
+    return {
+        score: out.score ?? null,
+        partsUsed: out.parts_used,
+        partsTotal: out.parts_total,
+        presetLabel: out.preset_label,
+        memberCards,
+    };
+}
+
+const OFF_TAG_FOR_NAMED: Partial<Record<NamedAllergen, string>> = (() => {
+    const out: Partial<Record<NamedAllergen, string>> = {};
+    for (const [tag, code] of Object.entries(OFF_ALLERGEN_TAG_TO_CODE)) {
+        if (out[code] == null) out[code] = tag;
+    }
+    return out;
+})();
+
+function allergenTagsForFood(food: Food): string[] | null {
+    const offTags = food.offQuality?.allergensTags ?? [];
+    const tags = new Set<string>(offTags);
+    const wheatFromGluten =
+        offTags.includes("en:gluten") && !offTags.includes("en:wheat");
+    for (const code of food.allergens) {
+        if (code === "other") continue;
+        if (code === "wheat" && wheatFromGluten) continue;
+        const tag = OFF_TAG_FOR_NAMED[code as NamedAllergen];
+        if (tag) tags.add(tag);
+    }
+    return tags.size > 0 ? [...tags] : null;
+}
+
+function productCheckFromFood(food: Food): ProductCheckInput {
+    const q = food.offQuality;
+    return {
+        id: food.id,
+        name: food.name,
+        allergensTags: allergenTagsForFood(food),
+        tracesTags: q?.tracesTags ?? null,
+        ingredientsText: null,
+        per100g: {
+            calories: food.calories,
+            proteinG: food.proteinG,
+            carbsG: food.carbsG,
+            fatG: food.fatG,
+            fiberG: food.fiberG,
+            sugarG: food.sugarG,
+            alcoholG: food.alcoholG,
+            caffeineMg: food.caffeineMg,
+        },
+        servingGrams: food.gramsPerEach,
+    };
 }
 
 /** Fixture helper: build member cards without a database. */
@@ -236,8 +382,13 @@ export function previewMemberCards(
     members: ProductCheckMember[],
 ): ProductMemberCard[] {
     const product = productCheckFromFood(food);
-    const noticesByMember = memberChecksForProduct(product, members, () => ({
-        remaining: {},
-    }));
+    const noticesByMember = new Map<string, Notice[]>();
+    for (const member of members) {
+        const today: ProductCheckToday = { remaining: {} };
+        noticesByMember.set(
+            member.id,
+            checkProductForMember(product, member, today),
+        );
+    }
     return buildProductMemberCards(food, members, noticesByMember);
 }

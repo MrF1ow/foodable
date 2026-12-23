@@ -2,8 +2,6 @@ import { now as clockNow } from "./clock.js";
 import { newId } from "./ids.js";
 import { type FoodResult, type NutritionBasis } from "./food-result.js";
 import { additiveRisk, type AdditiveRisk } from "./additive-risk.js";
-import { filterOffNutrientLevels } from "./off-nutrient-levels.js";
-import type { NutrientLevel } from "./product-score.js";
 import { resolveFactors, type ConversionFoodRow } from "./unit-conversion.js";
 import { dismissalKeyString, lookupDismissalKey } from "./notice-dismissals.js";
 export type FoodKind = "food" | "supply";
@@ -23,6 +21,18 @@ export type RestockSchedule = (typeof RESTOCK_SCHEDULES)[number];
 
 /** The largest N a household can enter for "every N weeks" (two years). */
 export const RESTOCK_MAX_EVERY_WEEKS = 104;
+
+/** Open Food Facts' own low, moderate or high for one nutrient. */
+export type NutrientLevel = "low" | "moderate" | "high";
+
+const OFF_NUTRIENT_LEVELS = new Set<NutrientLevel>(["low", "moderate", "high"]);
+
+export function parseOffNutrientLevel(raw: string): NutrientLevel | null {
+    const level = raw.trim().toLowerCase();
+    return OFF_NUTRIENT_LEVELS.has(level as NutrientLevel)
+        ? (level as NutrientLevel)
+        : null;
+}
 
 export type FoodQuality = {
     nutriscoreGrade: "a" | "b" | "c" | "d" | "e" | null;
@@ -99,6 +109,14 @@ export type Food = {
      */
     usualAddedAt: string | null;
     offQuality: FoodQuality | null;
+    /**
+     * The api's badge for the viewer: 0 to 100, or null when there is none to
+     * show. A plain food carries its usual product's. Absent on a row the api
+     * did not score; an absent score draws no badge.
+     */
+    score?: number | null;
+    /** The api's machine label for `score` (`good`, `middling`, `poor`, `not_enough_data`). */
+    scoreLabel?: string | null;
     createdBy: string | null;
     archivedAt: string | null;
     createdAt: string;
@@ -286,34 +304,20 @@ export function perServingFromFood(
         alcoholG: scale(food.alcoholG),
     };
 }
+/** Keep only OFF low/moderate/high values; empty or invalid input → null. */
 function offNutrientLevelsFromRow(
-    value: unknown,
+    raw: unknown,
 ): Record<string, NutrientLevel> | null {
-    return filterOffNutrientLevels(value);
-}
-export function foodQualityFromHit(hit: FoodResult): FoodQuality | null {
-    const q = hit.quality;
-    if (q === undefined) return null;
-    return {
-        nutriscoreGrade: q.nutriscore_grade,
-        novaGroup: q.nova_group,
-        ecoscoreGrade: q.ecoscore_grade,
-        additives:
-            q.additives_tags == null
-                ? null
-                : q.additives_tags.map((tag) => ({
-                      tag,
-                      risk: additiveRisk(tag),
-                  })),
-        allergensTags: q.allergens_tags == null ? null : [...q.allergens_tags],
-        tracesTags: q.traces_tags == null ? null : [...q.traces_tags],
-        ingredientsAnalysisTags:
-            q.ingredients_analysis_tags == null
-                ? null
-                : [...q.ingredients_analysis_tags],
-        labelsTags: q.labels_tags == null ? null : [...q.labels_tags],
-        fetchedAt: q.fetched_at,
-    };
+    if (raw == null || typeof raw !== "object" || Array.isArray(raw)) {
+        return null;
+    }
+    const out: Record<string, NutrientLevel> = {};
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+        if (typeof value !== "string") continue;
+        const level = parseOffNutrientLevel(value);
+        if (level) out[key] = level;
+    }
+    return Object.keys(out).length > 0 ? out : null;
 }
 function copyQuality(q: FoodQuality): FoodQuality {
     return {

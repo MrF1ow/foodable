@@ -11,6 +11,7 @@ import {
 import {
     buildProductScoreSection,
     previewMemberCards,
+    productScoreSectionOf,
     renderProductScoreSection,
 } from "./product-score.js";
 
@@ -66,6 +67,25 @@ const members = [
         dislikes: [],
     },
 ];
+
+/** The breakdown and household rows of a rendered section, as `title: value`. */
+function rowsOf(html: string): string[] {
+    return [
+        ...html.matchAll(
+            /fd-item-row__title" title="([^"]*)"[^>]*>[^<]*<\/span><\/span>(?:<span class="fd-item-row__subtitle">[^<]*<\/span>)?<\/span><span class="fd-item-row__value">([^<]*)</g,
+        ),
+    ].map((m) => `${m[1]}: ${m[2]}`);
+}
+
+/** The rows the page draws for a food with this quality and these macros. */
+function breakdown(
+    over: Partial<FoodQuality> = {},
+    extra: Record<string, unknown> = {},
+): string[] {
+    const food = scoredFood(over, extra);
+    const section = buildProductScoreSection(food, [])!;
+    return rowsOf(renderProductScoreSection(food, section));
+}
 
 describe("renderProductScoreSection", () => {
     test("full data shows score, four parts, and household section", () => {
@@ -134,9 +154,10 @@ describe("renderProductScoreSection", () => {
         const section = buildProductScoreSection(
             food,
             previewMemberCards(food, members),
+            { partsUsed: 2 },
         )!;
         const html = renderProductScoreSection(food, section);
-        expect(html).toMatch(/Scored on \d+ of 4/);
+        expect(html).toContain("Scored on 2 of 4");
         expect(html).not.toContain("Your weights");
         expect(html).not.toContain("Parts with no data");
     });
@@ -173,7 +194,6 @@ describe("renderProductScoreSection", () => {
             ecoscoreGrade: null,
             additives: null,
         });
-        expect(buildProductScoreSection(food, [])).toBeNull();
         const view = buildPreviewProductPageView(chrome, food, { score: null });
         const html = renderProductBody(view);
         expect(html).not.toContain("fd-product-score");
@@ -217,42 +237,218 @@ describe("renderProductV2Page score integration", () => {
     });
 });
 
-describe("the viewer's weights and switches on the product screen", () => {
-    const processingOnly = {
-        nutrition: 0,
-        processing: 100,
-        additives: 0,
-        environment: 0,
-    };
+describe("the score section is the api's", () => {
+    const apiScore = {
+        score: 61,
+        label: "middling",
+        breakdown: [],
+        parts_used: 4,
+        parts_total: 4,
+        missing: [],
+        preset: "planet",
+        preset_label: "Planet",
+        checks: [
+            {
+                user_id: "u2",
+                name: "Sam",
+                verdict: "careful" as const,
+                short_reason: "May contain peanut",
+                reasons: [],
+            },
+        ],
+    } as unknown as Parameters<typeof productScoreSectionOf>[0];
 
-    function sectionFor(view?: Parameters<typeof buildProductScoreSection>[2]) {
-        const food = scoredFood({ nutriscoreGrade: "a", novaGroup: 4 });
-        return buildProductScoreSection(
-            food,
-            previewMemberCards(food, [members[0]!]),
-            view,
-        )!;
-    }
-
-    test("custom weights give a different score than the default, named Custom", () => {
-        const byDefault = sectionFor();
-        const custom = sectionFor({
-            weights: processingOnly,
-            preset: "custom",
+    test("the number, the weights name and the member rows are copied from the api's answer", () => {
+        // A, NOVA 1 would score 96 on Balanced: the page shows the api's 61.
+        const food = scoredFood();
+        const section = productScoreSectionOf(apiScore);
+        expect(section).toMatchObject({
+            score: 61,
+            partsUsed: 4,
+            partsTotal: 4,
+            presetLabel: "Planet",
         });
-        expect(custom.score.score).not.toBe(byDefault.score.score);
-        expect(byDefault.presetLabel).toBe("Balanced");
-        expect(custom.presetLabel).toBe("Custom");
-        const food = scoredFood({ nutriscoreGrade: "a", novaGroup: 4 });
-        expect(renderProductScoreSection(food, custom)).toContain(
-            "Your weights: Custom",
+        const html = renderProductScoreSection(food, section);
+        expect(html).toContain('fd-score-card__num" aria-hidden="true">61<');
+        expect(html).toContain("Your weights: Planet");
+        expect(html).toContain("May contain peanut");
+        expect(html).toContain('fd-item-row__value">Careful<');
+    });
+
+    test("how many parts the api scored on is drawn as it said, whatever the quality holds", () => {
+        // All four parts have data here; the api says it used two.
+        const food = scoredFood();
+        const html = renderProductScoreSection(
+            food,
+            productScoreSectionOf({
+                ...apiScore,
+                parts_used: 2,
+                parts_total: 4,
+            } as never),
+        );
+        expect(html).toContain("Scored on 2 of 4");
+        expect(html).not.toContain("Your weights");
+    });
+});
+
+describe("the breakdown's words", () => {
+    test("each NOVA group is named as the app words it", () => {
+        const words = ([1, 2, 3, 4] as const).map((novaGroup) =>
+            breakdown({ novaGroup }).find((r) => r.startsWith("Processing")),
+        );
+        expect(words).toEqual([
+            "Processing: NOVA 1 · unprocessed",
+            "Processing: NOVA 2 · processed culinary",
+            "Processing: NOVA 3 · processed",
+            "Processing: NOVA 4 · ultra-processed",
+        ]);
+    });
+
+    test("additives read None, a count, or a count with the high-risk ones", () => {
+        const additives = (list: FoodQuality["additives"]) =>
+            breakdown({ additives: list }).find((r) =>
+                r.startsWith("Additives"),
+            );
+        expect(additives([])).toBe("Additives: None");
+        expect(
+            additives([
+                { tag: "en:e330", risk: "none" },
+                { tag: "en:e150d", risk: "moderate" },
+            ]),
+        ).toBe("Additives: 2 additive(s)");
+        expect(
+            additives([
+                { tag: "en:e330", risk: "none" },
+                { tag: "en:e250", risk: "high" },
+                { tag: "en:e621", risk: "high" },
+            ]),
+        ).toBe("Additives: 3 additive(s), 2 high risk");
+    });
+
+    test("the Green-Score reads its grade, and A+ for the best", () => {
+        const green = (ecoscoreGrade: FoodQuality["ecoscoreGrade"]) =>
+            breakdown({ ecoscoreGrade }).find((r) =>
+                r.startsWith("Green-Score"),
+            );
+        expect(green("a-plus")).toBe("Green-Score: A+");
+        expect(green("b")).toBe("Green-Score: B");
+        expect(green("f")).toBe("Green-Score: F");
+    });
+
+    test("the Nutri-Score reads its grade in capitals", () => {
+        const nutri = breakdown({ nutriscoreGrade: "c" }).find((r) =>
+            r.startsWith("Nutri-Score"),
+        );
+        expect(nutri).toBe("Nutri-Score: C");
+    });
+});
+
+describe("the sugar and saturated fat levels", () => {
+    const sugar = (sugarG: number, off?: Record<string, string>) =>
+        breakdown(
+            {},
+            { sugarG, ...(off ? { offNutrientLevels: off } : {}) },
+        ).find((r) => r.startsWith("Sugar"));
+    const satFat = (saturatedFatG: number, off?: Record<string, string>) =>
+        breakdown(
+            {},
+            { saturatedFatG, ...(off ? { offNutrientLevels: off } : {}) },
+        ).find((r) => r.startsWith("Saturated fat"));
+
+    test("sugar is low to 5 g, moderate to 22.5 g and high above, per 100 g", () => {
+        expect(sugar(5)).toBe("Sugar: 5 g · low");
+        expect(sugar(5.1)).toBe("Sugar: 5.1 g · moderate");
+        expect(sugar(22.5)).toBe("Sugar: 22.5 g · moderate");
+        expect(sugar(22.6)).toBe("Sugar: 22.6 g · high");
+    });
+
+    test("saturated fat is low to 1.5 g, moderate to 5 g and high above, per 100 g", () => {
+        expect(satFat(1.5)).toBe("Saturated fat: 1.5 g · low");
+        expect(satFat(1.6)).toBe("Saturated fat: 1.6 g · moderate");
+        expect(satFat(5)).toBe("Saturated fat: 5 g · moderate");
+        expect(satFat(5.1)).toBe("Saturated fat: 5.1 g · high");
+    });
+
+    test("Open Food Facts' own level wins over the bands, and one that is not a level is ignored", () => {
+        // 30 g of sugar is high by the bands; the product says moderate.
+        expect(sugar(30, { sugars: "moderate" })).toBe(
+            "Sugar: 30 g · moderate",
+        );
+        // 0.5 g of saturated fat is low by the bands; the product says high.
+        expect(satFat(0.5, { "saturated-fat": "high" })).toBe(
+            "Saturated fat: 0.5 g · high",
+        );
+        // A level for the other nutrient changes nothing here.
+        expect(sugar(30, { "saturated-fat": "low" })).toBe(
+            "Sugar: 30 g · high",
+        );
+        // A word that is not low, moderate or high falls back to the bands.
+        expect(sugar(3, { sugars: "unknown" })).toBe("Sugar: 3 g · low");
+        expect(satFat(9, { "saturated-fat": "" })).toBe(
+            "Saturated fat: 9 g · high",
         );
     });
 
-    test("a household default preset is named for the viewer", () => {
-        expect(sectionFor({ preset: "planet" }).presetLabel).toBe("Planet");
+    test("no amount and no level draws no row", () => {
+        const rows = breakdown({}, { sugarG: null, saturatedFatG: null });
+        expect(rows.some((r) => r.startsWith("Sugar"))).toBe(false);
+        expect(rows.some((r) => r.startsWith("Saturated fat"))).toBe(false);
+    });
+});
+
+describe("what each member is told", () => {
+    const sam = (over: Record<string, unknown> = {}) => ({
+        id: "u2",
+        name: "Sam",
+        allergens: ["peanut"] as const,
+        dislikes: [],
+        ...over,
     });
 
+    test("a warning reads Careful, a block Avoid and nothing Good", () => {
+        const may = scoredFood({ tracesTags: ["en:peanuts"] });
+        const careful = previewMemberCards(may, [sam()])[0]!;
+        expect(careful.verdict).toBe("careful");
+        expect(
+            renderProductScoreSection(
+                may,
+                buildProductScoreSection(may, [careful])!,
+            ),
+        ).toContain('fd-item-row__value">Careful<');
+        // The same trace with the may-contain warning off says nothing.
+        expect(
+            previewMemberCards(may, [sam({ warnTraces: false })])[0]!.verdict,
+        ).toBe("good");
+        const contains = scoredFood({ allergensTags: ["en:peanuts"] });
+        expect(previewMemberCards(contains, [sam()])[0]!.verdict).toBe("avoid");
+        expect(previewMemberCards(scoredFood(), [sam()])[0]!.verdict).toBe(
+            "good",
+        );
+    });
+
+    test("a wheat allergy on a food that lists only gluten is a warning, not a block", () => {
+        const wheat = sam({ allergens: ["wheat"] as const });
+        const glutenOnly = scoredFood(
+            { allergensTags: ["en:gluten"] },
+            { allergens: ["wheat"] },
+        );
+        const card = previewMemberCards(glutenOnly, [wheat])[0]!;
+        expect(card.verdict).toBe("careful");
+        expect(card.reason).toBe("Possible wheat (contains gluten)");
+        // When the product itself names wheat, or only the household did, it blocks.
+        const named = scoredFood(
+            { allergensTags: ["en:gluten", "en:wheat"] },
+            { allergens: ["wheat"] },
+        );
+        expect(previewMemberCards(named, [wheat])[0]!.verdict).toBe("avoid");
+        const byHousehold = scoredFood({}, { allergens: ["wheat"] });
+        expect(previewMemberCards(byHousehold, [wheat])[0]!.verdict).toBe(
+            "avoid",
+        );
+    });
+});
+
+describe("the viewer's weights and switches on the product screen", () => {
     test("warn on may contain off drops the trace line, on keeps it", () => {
         const food = scoredFood({ tracesTags: ["en:peanuts"] });
         const allergic = {

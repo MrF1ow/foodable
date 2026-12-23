@@ -2,7 +2,14 @@ import { beforeEach, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { describeDb, realApiAvailable } from "../support/db.js";
 import { useRealApi } from "../support/web-db.js";
-import { seedHousehold } from "../support/fixtures.js";
+import {
+    seedFridgeItem,
+    seedFridgeLocation,
+    seedGroceryLine,
+    seedGrocerySection,
+    seedGroceryStore,
+    seedHousehold,
+} from "../support/fixtures.js";
 import { foodsRoutes } from "../../src/web/routes/foods.js";
 
 process.env.SESSION_SECRET ||= "01234567890123456789012345678901";
@@ -10,6 +17,10 @@ process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret-thirty-two-chars-min";
 
 const app = new Hono();
 app.route("/", foodsRoutes);
+
+process.env.OAUTH_CLIENT_ID ||= "test-client-id";
+process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret-thirty-two-chars-min";
+const { app: webApp } = await import("../../src/index.js");
 
 const PROCESSING_ONLY = {
     nutrition: 0,
@@ -153,5 +164,153 @@ describeDb(realApiAvailable, "product screen score", (getCtx) => {
         const html = await screen();
         expect(html).not.toContain("Fits today");
         expect(html).not.toContain("No issues found");
+    });
+});
+
+describeDb(realApiAvailable, "the badges on the Kitchen pages", (getCtx) => {
+    const web = useRealApi(getCtx);
+    let userId: string;
+    let householdId: string;
+    let milk: string;
+    let kirkland: string;
+    let oats: string;
+
+    async function food(
+        name: string,
+        fields: Record<string, unknown> = {},
+    ): Promise<string> {
+        const { sql } = getCtx();
+        const id = crypto.randomUUID();
+        const row = {
+            id,
+            household_id: householdId,
+            kind: "food",
+            name,
+            normalized_name: name.toLowerCase(),
+            default_unit: "g",
+            allergens: sql.array([], "text"),
+            ...fields,
+        };
+        await sql`insert into public.foods ${sql(row)}`;
+        return id;
+    }
+
+    beforeEach(async () => {
+        const { sql, truncateAll } = getCtx();
+        await truncateAll();
+        ({ userId, householdId } = await seedHousehold(sql));
+        // A plain food whose usual product has quality data and a score, and
+        // a plain food with neither.
+        milk = await food("Milk");
+        kirkland = await food("Kirkland 2% Milk", {
+            generic_food_id: milk,
+            nutriscore_grade: "c",
+            nova_group: 3,
+            ecoscore_grade: "d",
+            off_quality_fetched_at: "2026-11-09T12:00:00.000Z",
+        });
+        await sql`update public.foods set usual_product_id = ${kirkland} where id = ${milk}`;
+        oats = await food("Rolled oats");
+        const place = await seedFridgeLocation(sql, householdId, "Fridge");
+        await seedFridgeItem(sql, householdId, place, milk, {
+            displayName: "Milk",
+        });
+        await seedFridgeItem(sql, householdId, place, oats, {
+            displayName: "Rolled oats",
+        });
+        const store = await seedGroceryStore(sql, householdId, "Costco");
+        const section = await seedGrocerySection(sql, householdId, store);
+        for (const [id, name] of [
+            [milk, "Milk"],
+            [oats, "Rolled oats"],
+        ] as const) {
+            await seedGroceryLine(sql, {
+                householdId,
+                storeId: store,
+                sectionId: section,
+                foodId: id,
+                displayName: name,
+                amount: 1,
+                unit: "each",
+            });
+        }
+    });
+
+    async function page(path: string): Promise<string> {
+        const res = await webApp.request(`http://x${path}`, {
+            headers: { cookie: await web.cookieOf(userId) },
+        });
+        expect(res.status).toBe(200);
+        return res.text();
+    }
+
+    /** The score pills on a page, in order. */
+    function pills(html: string): number[] {
+        return [
+            ...html.matchAll(/fd-score-pill__num" aria-hidden="true">(\d+)</g),
+        ].map((m) => Number(m[1]));
+    }
+
+    test("the fridge shows the usual product's badge on the plain food and none on a food with nothing to score", async () => {
+        const html = await page("/kitchen/fridge");
+        const asked = await web.as(userId, "GET", "/api/v1/foods/food-rows");
+        const usual = asked.foods.find(
+            (f: { id: string }) => f.id === kirkland,
+        ).score;
+        expect(typeof usual).toBe("number");
+        expect(pills(html)).toEqual([usual]);
+    });
+
+    test("the grocery list shows it on the plain food's line too", async () => {
+        const asked = await web.as(userId, "GET", "/api/v1/foods/food-rows");
+        const usual = asked.foods.find(
+            (f: { id: string }) => f.id === kirkland,
+        ).score;
+        expect(pills(await page("/kitchen/groceries"))).toEqual([usual]);
+    });
+
+    test("a viewer's own weights change the badge the pages draw, as the api scored it", async () => {
+        const before = pills(await page("/kitchen/fridge"));
+        await web.as(userId, "PATCH", "/api/v1/foods/score-settings/me", {
+            choice: { preset: "custom", weights: PROCESSING_ONLY },
+        });
+        const after = pills(await page("/kitchen/fridge"));
+        expect(after).toHaveLength(1);
+        expect(after).not.toEqual(before);
+    });
+
+    test("a score of 0 is drawn on the fridge and on the grocery list, not hidden as no score", async () => {
+        const { sql } = getCtx();
+        // NOVA 4 is the worst processing grade: weighted on processing alone
+        // the score is the lowest there is.
+        const cola = await food("Cola", {
+            nutriscore_grade: "e",
+            nova_group: 4,
+            ecoscore_grade: "e",
+            off_quality_fetched_at: "2026-11-09T12:00:00.000Z",
+        });
+        const [place] = await sql`select id from public.fridge_locations`;
+        await seedFridgeItem(sql, householdId, place!.id, cola, {
+            displayName: "Cola",
+        });
+        const [store] = await sql`select id from public.grocery_stores`;
+        const [section] = await sql`select id from public.grocery_sections`;
+        await seedGroceryLine(sql, {
+            householdId,
+            storeId: store!.id,
+            sectionId: section!.id,
+            foodId: cola,
+            displayName: "Cola",
+            amount: 1,
+            unit: "each",
+        });
+        await web.as(userId, "PATCH", "/api/v1/foods/score-settings/me", {
+            choice: { preset: "custom", weights: PROCESSING_ONLY },
+        });
+        for (const path of ["/kitchen/fridge", "/kitchen/groceries"]) {
+            const drawn = pills(await page(path));
+            expect(drawn).toHaveLength(2);
+            expect(drawn).toContain(0);
+        }
     });
 });
