@@ -114,6 +114,9 @@ class KitchenFridgePage(BaseModel):
     score: ScoreSettingsOut
     # Every recipe and ingredient, for "use soon" (what the expiring items go in).
     recipes: RecipeRows
+    # ``strict-macros`` is on: the form adds a food with its four macros as required
+    # fields (every food short of them asks again when it is picked, ``needs_macros``).
+    macros_required: bool = False
 
 
 class KitchenFridgeView(BaseModel):
@@ -130,6 +133,9 @@ class KitchenGroceriesPage(BaseModel):
     rules: HouseholdRules
     score: ScoreSettingsOut
     dismissals: DismissalKeys
+    # ``strict-macros`` is on: the form adds a food with its four macros as required
+    # fields (every food short of them asks again when it is picked, ``needs_macros``).
+    macros_required: bool = False
 
 
 class KitchenGroceriesView(BaseModel):
@@ -142,6 +148,9 @@ class KitchenUsualsPage(BaseModel):
     foods: FoodCatalog
     grocery: GroceryRows
     settings: HouseholdSettings
+    # ``strict-macros`` is on: the form adds a food with its four macros as required
+    # fields (every food short of them asks again when it is picked, ``needs_macros``).
+    macros_required: bool = False
 
 
 class KitchenUsualsView(BaseModel):
@@ -246,6 +255,9 @@ class RecipePagePage(BaseModel):
     fridge: FridgeRows
     grocery: GroceryRows
     eaten: RecipeEatenRows
+    # ``strict-macros`` is on: the form adds a food with its four macros as required
+    # fields (every food short of them asks again when it is picked, ``needs_macros``).
+    macros_required: bool = False
 
 
 class RecipePageView(BaseModel):
@@ -370,6 +382,9 @@ class TodayPage(BaseModel):
     goal_days: list[GoalDay]
     logged_dates: list[str]
     latest_weight: WeightEntry | None
+    # ``strict-macros`` is on: the form adds a food with its four macros as required
+    # fields (every food short of them asks again when it is picked, ``needs_macros``).
+    macros_required: bool = False
 
 
 class TodayView(BaseModel):
@@ -495,6 +510,9 @@ class LogSearchPage(BaseModel):
     recipes: RecipeRows
     fridge: FridgeRows
     score: ScoreSettingsOut
+    # ``strict-macros`` is on: the form adds a food with its four macros as required
+    # fields (every food short of them asks again when it is picked, ``needs_macros``).
+    macros_required: bool = False
 
 
 class LogSearchView(BaseModel):

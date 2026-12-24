@@ -488,41 +488,49 @@ async def add_recipe_ingredient(args: s.AddRecipeIngredientArgs) -> object:
         db = Db(ctx.actor)
         try:
             if args.food_id:
-                ingredient = await service.add_ingredient_by_id(
-                    db,
-                    household_id,
-                    args.recipe_id,
-                    args.food_id,
-                    amount=args.amount,
-                    unit=args.unit,
-                )
-            elif args.barcode:
-                filled: list[str] = []
-                try:
-                    ingredient = await service.add_ingredient_by_barcode(
+                async with service.checking_numbers(db, household_id, None) as numbers:
+                    ingredient = await service.add_ingredient_by_id(
                         db,
                         household_id,
                         args.recipe_id,
-                        args.barcode,
+                        args.food_id,
                         amount=args.amount,
                         unit=args.unit,
-                        filled=filled,
+                        numbers=numbers,
                     )
+            elif args.barcode:
+                filled: list[str] = []
+                try:
+                    async with service.checking_numbers(
+                        db, household_id, None
+                    ) as numbers:
+                        ingredient = await service.add_ingredient_by_barcode(
+                            db,
+                            household_id,
+                            args.recipe_id,
+                            args.barcode,
+                            amount=args.amount,
+                            unit=args.unit,
+                            filled=filled,
+                            numbers=numbers,
+                        )
                 finally:
                     # What Open Food Facts filled moves the other recipes' meals.
                     await recipe_follow.after_food_write(
                         ctx.actor, household_id, filled
                     )
             else:
-                ingredient = await service.add_manual_ingredient(
-                    db,
-                    household_id,
-                    args.recipe_id,
-                    args.name or "",
-                    amount=args.amount,
-                    unit=args.unit,
-                    on_similar=_on_similar(args.on_similar, args.new_food),
-                )
+                async with service.checking_numbers(db, household_id, None) as numbers:
+                    ingredient = await service.add_manual_ingredient(
+                        db,
+                        household_id,
+                        args.recipe_id,
+                        args.name or "",
+                        amount=args.amount,
+                        unit=args.unit,
+                        on_similar=_on_similar(args.on_similar, args.new_food),
+                        numbers=numbers,
+                    )
         except foods.SimilarFoodsError as err:
             return text_result(
                 foods.similar_foods_text(err.entries),
@@ -566,15 +574,18 @@ async def update_recipe_ingredient(args: s.UpdateRecipeIngredientArgs) -> object
             patch["amount"] = args.amount
         if _set(args, "note"):
             patch["note"] = args.note
-        ingredient = await service.edit_recipe_ingredient(
-            Db(ctx.actor),
-            household_id,
-            args.recipe_id,
-            args.ingredient_id,
-            unit=args.unit,
-            food_id=args.food_id or None,
-            **patch,
-        )
+        db = Db(ctx.actor)
+        async with service.checking_numbers(db, household_id, None) as numbers:
+            ingredient = await service.edit_recipe_ingredient(
+                db,
+                household_id,
+                args.recipe_id,
+                args.ingredient_id,
+                unit=args.unit,
+                food_id=args.food_id or None,
+                numbers=numbers,
+                **patch,
+            )
         note = (
             f" ({ingredient.note})"
             if ingredient.note and ingredient.quantity is not None
@@ -928,17 +939,20 @@ async def set_recipe_variant(args: s.SetRecipeVariantArgs) -> object:
     async def handle() -> str:
         household_id = await ctx.caller_household_id()
         member_id = await ctx.require_recipe_person_id(args.member_id)
-        row = await service.set_recipe_variant(
-            Db(ctx.actor),
-            household_id=household_id,
-            recipe_id=args.recipe_id,
-            user_id=member_id,
-            action=args.action,
-            ingredient_id=args.ingredient_id,
-            amount=args.amount,
-            unit=args.unit,
-            food_id=args.food_id,
-        )
+        db = Db(ctx.actor)
+        async with service.checking_numbers(db, household_id, None) as numbers:
+            row = await service.set_recipe_variant(
+                db,
+                household_id=household_id,
+                recipe_id=args.recipe_id,
+                user_id=member_id,
+                action=args.action,
+                ingredient_id=args.ingredient_id,
+                amount=args.amount,
+                unit=args.unit,
+                food_id=args.food_id,
+                numbers=numbers,
+            )
         await service.resnapshot_after_write(ctx.actor, household_id, [args.recipe_id])
         what = {
             "remove": "leaves it out",

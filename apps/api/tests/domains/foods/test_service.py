@@ -28,11 +28,20 @@ import pytest
 from psycopg import sql
 
 from foodable_api.cli import merge_duplicate_foods as job
-from foodable_api.core import clock, db, food_source, js_number, off_sync, recipe_follow
+from foodable_api.core import (
+    clock,
+    db,
+    food_source,
+    js_number,
+    off_sync,
+    permissions,
+    recipe_follow,
+)
 from foodable_api.core import product_score as ps
 from foodable_api.core.actor import SystemActor, UserActor
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.db import Pools, run
+from foodable_api.core.errors import ApiError, Code, to_tool_result
 from foodable_api.core.flags import CACHE
 from foodable_api.core.guard import undo_agent_action
 from foodable_api.core.quantity import (
@@ -77,6 +86,9 @@ from tests.domains.foods.conftest import (
     MILK,
     PER_SERVING_OFF,
     call_tool,
+    seed_macro_foods,
+    set_strict_macros,
+    table_state,
     text,
 )
 from tests.domains.kitchen.conftest import FRIDGE, kitchen
@@ -2496,9 +2508,9 @@ async def test_a_pair_merge_that_keeps_a_long_number_changes_neither_source_nor_
 
 async def test_the_largest_float_is_stored_finite(bare: RealDb) -> None:
     food = await _plain_food("Soup", calories=80, nutrition_source="manual")
-    await _edit(food.id, calories=1.7976931348623157e308)
+    await _edit(food.id, fiber_g=1.7976931348623157e308)
     assert bare.scalar(
-        "select calories < 'Infinity' from public.foods where id = %s", (food.id,)
+        "select fiber_g < 'Infinity' from public.foods where id = %s", (food.id,)
     )
 
 
@@ -10121,3 +10133,2139 @@ async def test_an_undo_of_a_merge_gives_both_foods_back_what_they_held(
         assert await _reads(drop.id) == OAT_MILK
     await _sync_files()
     assert await _reads(keep.id) == UNKNOWN_MACROS
+
+
+# ============================================================================
+# The four macros a write that names a food needs, on real Postgres: ``require_numbers``
+# for a new food, an existing one, a short usual product and two adds at once, with the
+# flag on and off, and what a refusal leaves behind (nothing).
+# ============================================================================
+
+FULL = {
+    "basis": "per_100g",
+    "calories": "120",
+    "protein_g": "4",
+    "carbs_g": "20",
+    "fat_g": "2",
+}
+
+
+@pytest.fixture
+def foods(real_db: RealDb) -> dict[str, str]:
+    seed_household(real_db)
+    return seed_macro_foods(real_db)
+
+
+def macros(**over: Any) -> Any:
+    return service.MacroInput(**{**FULL, **over})
+
+
+async def required(
+    food_id: str, sent: Any = None, *, make: str | None = None
+) -> service.Food:
+    """``require_numbers`` for a food (or a new one by name) in one transaction."""
+    async with run(ME) as tx:
+        store = FoodsStore(tx)
+        if make is not None:
+            food = await service.find_or_create_manual_food(store, HH, "food", make)
+        else:
+            food = await service.find_food_by_id(store, HH, food_id)
+        return await service.require_numbers(store, HH, food, sent)
+
+
+def stored(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select calories, protein_g, carbs_g, fat_g, nutrition_source, "
+        "nutrition_basis, quick_logged from public.foods where id = %s",
+        (food_id,),
+    )[0]
+
+
+def count_foods(real: RealDb) -> int:
+    return real.scalar("select count(*) from public.foods")
+
+
+# ---- a food with all four macros
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_food_with_all_four_macros_passes_and_its_numbers_are_kept(
+    real_db: RealDb, foods: dict[str, str], strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    before = stored(real_db, foods["rice"])
+    got = await required(foods["rice"], macros(calories="999"))
+    assert got.id == foods["rice"]
+    assert stored(real_db, foods["rice"]) == before
+
+
+async def test_a_supply_needs_no_numbers(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    got = await required(foods["salt"], macros())
+    assert got.kind == "supply"
+    assert stored(real_db, foods["salt"])[:4] == (None, None, None, None)
+
+
+async def test_the_flag_on_changes_no_row_until_an_act_is_tried(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """Switching it on over foods without numbers writes nothing and reads fine; the
+    first act that would use one is the one that is refused, and it changes nothing."""
+
+    def rows() -> dict[str, tuple[int, str]]:
+        # The switch itself is a row of the flags table.
+        return {
+            k: v for k, v in table_state(real_db).items() if k != "feature_flag_values"
+        }
+
+    before = rows()
+    set_strict_macros(real_db, True)
+    async with run(ME) as tx:
+        read = await service.effective_foods_by_ids(
+            FoodsStore(tx), HH, list(foods.values())
+        )
+    assert read[foods["pasta"]].food.protein_g is None
+    assert rows() == before
+    with pytest.raises(ApiError) as refused:
+        await required(foods["pasta"])
+    assert refused.value.code == Code.needs_macros
+    assert rows() == before
+
+
+# ---- a short food
+
+
+async def test_a_short_food_is_refused_with_the_flag_on_naming_what_is_missing(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    with pytest.raises(ApiError) as refused:
+        await required(foods["pasta"])
+    err = refused.value
+    assert err.code == Code.needs_macros
+    assert err.ext["missing"] == ["protein_g", "carbs_g", "fat_g"]
+    assert err.ext["food_id"] == foods["pasta"]
+    assert err.ext["foods"] == [
+        {
+            "food_id": foods["pasta"],
+            "name": "Dry Pasta",
+            "missing": ["protein_g", "carbs_g", "fat_g"],
+        }
+    ]
+    assert "Dry Pasta" in str(err.detail)
+    assert "protein, carbs and fat" in str(err.detail)
+
+
+async def test_a_short_food_is_left_as_it_is_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, False)
+    before = stored(real_db, foods["pasta"])
+    got = await required(foods["pasta"])
+    assert got.id == foods["pasta"]
+    assert stored(real_db, foods["pasta"]) == before
+
+
+async def test_a_food_with_nothing_names_all_four(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    with pytest.raises(ApiError) as refused:
+        await required(foods["tea"])
+    assert refused.value.ext["missing"] == MACRO_FIELDS
+
+
+MACRO_FIELDS = ["calories", "protein_g", "carbs_g", "fat_g"]
+
+
+async def test_a_refusal_for_an_agent_names_the_food_and_upsert_food(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    with pytest.raises(ApiError) as refused:
+        await required(foods["pasta"])
+    said = str(cast("Any", to_tool_result(refused.value).content[0]).text)
+    assert said.startswith("Error: Dry Pasta needs its protein, carbs and fat")
+    assert "upsert_food" in said
+    assert f"food_id {foods['pasta']}" in said
+    assert "call upsert_food with it" in said
+
+
+# ---- typed macros
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_typed_macros_are_saved_as_the_foods_custom_numbers(
+    real_db: RealDb, foods: dict[str, str], strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    got = await required(foods["pasta"], macros(calories="371"))
+    assert got.id == foods["pasta"]
+    # the four typed values replace the one it had; it is typed, so manual
+    assert stored(real_db, foods["pasta"]) == (371, 4, 20, 2, "manual", "100g", False)
+
+
+async def test_typed_macros_per_serving_are_stored_per_100(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    sent = macros(
+        basis="per_serving", serving_amount="50", serving_unit="g", calories="100"
+    )
+    await required(foods["tea"], sent)
+    assert stored(real_db, foods["tea"])[:4] == (200, 8, 40, 4)
+    assert stored(real_db, foods["tea"])[5] == "100g"
+
+
+async def test_typed_macros_end_a_quick_logs_mark(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    real_db.execute(
+        "update public.foods set quick_logged = true where id = %s", (foods["pasta"],)
+    )
+    await required(foods["pasta"], macros())
+    assert stored(real_db, foods["pasta"])[6] is False
+
+
+async def test_typed_macros_for_a_new_food_make_it_with_them(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    made = await required("", macros(), make="Lentils")
+    assert stored(real_db, made.id)[:5] == (120, 4, 20, 2, "manual")
+
+
+async def test_a_new_food_without_macros_is_refused_and_not_made(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    before = count_foods(real_db)
+    with pytest.raises(ApiError) as refused:
+        await required("", make="Lentils")
+    assert refused.value.code == Code.needs_macros
+    # the food is rolled back with the refusal: an id for it would name nothing
+    assert refused.value.ext["food_id"] is None
+    assert refused.value.ext["missing"] == MACRO_FIELDS
+    assert "Lentils is new to your household" in str(refused.value.detail)
+    assert count_foods(real_db) == before
+    assert (
+        real_db.scalar("select count(*) from public.foods where name = 'Lentils'") == 0
+    )
+
+
+async def test_a_new_food_with_the_flag_off_is_made_without_numbers(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    made = await required("", make="Lentils")
+    assert stored(real_db, made.id)[:4] == (None, None, None, None)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_bad_typed_macros_refuse_and_save_nothing(
+    real_db: RealDb, foods: dict[str, str], strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    before = stored(real_db, foods["pasta"])
+    with pytest.raises(ApiError) as refused:
+        await required(foods["pasta"], macros(protein_g="-1"))
+    assert refused.value.code == Code.invalid_input
+    assert refused.value.ext == {"field": "protein_g"}
+    assert stored(real_db, foods["pasta"]) == before
+
+
+# ---- one table of the equivalent forms of a typed value (numbers)
+
+VALUES = [
+    ("0", 0),
+    ("-0", 0),
+    ("007", 7),
+    (" 7 ", 7),
+    ("0.1", 0.1),
+    ("20000", 20000),
+    ("", "Enter the calories."),
+    ("-1", "The calories must be a number, zero or more."),
+    ("1,5", "The calories must be a number, zero or more."),
+    ("NaN", "The calories must be a number, zero or more."),
+    ("Infinity", "The calories must be a number, zero or more."),
+    ("٣", "The calories must be a number, zero or more."),
+    ("1e9", "The calories must be a number from 0 to 20000."),
+    ("9007199254740993", "The calories must be a number from 0 to 20000."),
+    ("20000.5", "The calories must be a number from 0 to 20000."),
+]
+
+
+@pytest.mark.parametrize(("typed", "result"), VALUES)
+async def test_a_typed_value_is_a_number_from_zero_to_its_limit(
+    real_db: RealDb, foods: dict[str, str], typed: str, result: Any
+) -> None:
+    before = stored(real_db, foods["tea"])
+    sent = macros(calories=typed)
+    if isinstance(result, str):
+        with pytest.raises(ApiError) as refused:
+            await required(foods["tea"], sent)
+        assert refused.value.detail == result
+        assert refused.value.ext == {"field": "calories"}
+        assert stored(real_db, foods["tea"]) == before
+    else:
+        await required(foods["tea"], sent)
+        assert float(stored(real_db, foods["tea"])[0]) == float(result)
+
+
+@pytest.mark.parametrize(
+    ("field", "typed", "message"),
+    [
+        ("protein_g", "5000.1", "The protein must be a number from 0 to 5000."),
+        ("carbs_g", "5001", "The carbs must be a number from 0 to 5000."),
+        ("fat_g", "1e9", "The fat must be a number from 0 to 5000."),
+    ],
+)
+async def test_each_macro_has_its_own_limit(
+    real_db: RealDb, foods: dict[str, str], field: str, typed: str, message: str
+) -> None:
+    with pytest.raises(ApiError) as refused:
+        await required(foods["tea"], macros(**{field: typed}))
+    assert refused.value.detail == message
+    assert refused.value.ext == {"field": field}
+
+
+@pytest.mark.parametrize(
+    ("basis", "serving_amount", "serving_unit", "message"),
+    [
+        (
+            "per_week",
+            None,
+            None,
+            "Pick what the macros are per: 100 g, 100 ml or a serving.",
+        ),
+        ("per_serving", None, None, "Enter the serving size, more than zero."),
+        ("per_serving", "0", "g", "The serving size must be more than zero."),
+        (
+            "per_serving",
+            "30",
+            "cup",
+            "Enter the serving in g or ml. Anything else (each, cup) needs a weight or volume Foodable would have to guess, so use per 100 g or per 100 ml instead.",
+        ),
+        ("per_100ml", "30", "g", "The serving must be in ml to match the macros."),
+    ],
+)
+async def test_a_bad_basis_or_serving_refuses_and_saves_nothing(
+    real_db: RealDb,
+    foods: dict[str, str],
+    basis: str,
+    serving_amount: str | None,
+    serving_unit: str | None,
+    message: str,
+) -> None:
+    before = stored(real_db, foods["tea"])
+    sent = macros(basis=basis, serving_amount=serving_amount, serving_unit=serving_unit)
+    with pytest.raises(ApiError) as refused:
+        await required(foods["tea"], sent)
+    assert refused.value.detail == message
+    assert stored(real_db, foods["tea"]) == before
+
+
+# ---- a short usual product
+
+
+async def test_a_short_usual_product_is_the_row_that_is_refused(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """Oat Milk has three macros of its own, but its usual product, Alpro, has only
+    calories and a usual with any number is the one the food reads: so Alpro is short,
+    and the refusal names it, and the plain food it belongs to."""
+    set_strict_macros(real_db, True)
+    with pytest.raises(ApiError) as refused:
+        await required(foods["oat_milk"])
+    err = refused.value
+    assert err.ext["food_id"] == foods["alpro"]
+    assert err.ext["name"] == "Alpro"
+    assert err.ext["missing"] == ["protein_g", "carbs_g", "fat_g"]
+    assert "Alpro (the usual of Oat Milk)" in str(err.detail)
+
+
+async def test_typed_macros_for_a_short_usual_go_on_the_usual_product(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    oat_milk_before = stored(real_db, foods["oat_milk"])
+    got = await required(foods["oat_milk"], macros(calories="48"))
+    assert got.id == foods["oat_milk"]
+    assert stored(real_db, foods["alpro"])[:5] == (48, 4, 20, 2, "manual")
+    assert stored(real_db, foods["oat_milk"]) == oat_milk_before
+
+
+async def test_a_short_usual_hides_the_foods_own_complete_numbers(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """Bread has all four typed on it, but its usual has only calories and reads over
+    them: the usual is the row that is short."""
+    set_strict_macros(real_db, True)
+    with pytest.raises(ApiError) as refused:
+        await required(foods["bread"])
+    assert refused.value.ext["food_id"] == foods["bread_usual"]
+
+
+async def test_a_usual_with_all_four_macros_passes(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    got = await required(foods["honey"])
+    assert got.id == foods["honey"]
+
+
+async def test_typed_macros_clear_a_stale_fallback_of_the_plain_food(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """A fallback short of a macro counts as none, so the food reads its own two macros
+    and is short. The four typed values are its custom numbers, and the refresh in the
+    same transaction clears the fallback the food no longer needs."""
+    real_db.execute(
+        "update public.foods set calories = 100, protein_g = 1, "
+        "nutrition_source = 'manual', fallback_product_id = %s where id = %s",
+        (foods["local_honey"], foods["tea"]),
+    )
+    real_db.execute(
+        "update public.foods set generic_food_id = %s, carbs_g = null, fat_g = null "
+        "where id = %s",
+        (foods["tea"], foods["local_honey"]),
+    )
+    real_db.execute(
+        "update public.foods set usual_product_id = null where id = %s",
+        (foods["honey"],),
+    )
+    set_strict_macros(real_db, True)
+    with pytest.raises(ApiError):
+        await required(foods["tea"])
+    await required(foods["tea"], macros(calories="55"))
+    assert stored(real_db, foods["tea"])[:5] == (55, 4, 20, 2, "manual")
+    assert (
+        real_db.scalar(
+            "select fallback_product_id from public.foods where id = %s",
+            (foods["tea"],),
+        )
+        is None
+    )
+
+
+async def test_a_food_held_by_a_stored_fallback_passes_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    real_db.execute(
+        "update public.foods set generic_food_id = %s, usual_product_id = null "
+        "where id = %s",
+        (foods["tea"], foods["local_honey"]),
+    )
+    real_db.execute(
+        "update public.foods set usual_product_id = null where id = %s",
+        (foods["honey"],),
+    )
+    real_db.execute(
+        "update public.foods set fallback_product_id = %s where id = %s",
+        (foods["local_honey"], foods["tea"]),
+    )
+    set_strict_macros(real_db, True)
+    got = await required(foods["tea"])
+    assert got.id == foods["tea"]
+    assert stored(real_db, foods["tea"])[:4] == (None, None, None, None)
+
+
+# ---- several foods in one write
+
+
+async def test_a_batch_names_every_food_that_is_short_not_only_the_first(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    async with run(ME) as tx:
+        store = FoodsStore(tx)
+        wanted = [
+            (await service.find_food_by_id(store, HH, foods[k]), None)
+            for k in ("rice", "pasta", "tea", "oat_milk")
+        ]
+        with pytest.raises(ApiError) as refused:
+            await service.require_numbers_all(store, HH, wanted)
+    err = refused.value
+    assert [f["name"] for f in err.ext["foods"]] == ["Dry Pasta", "Tea", "Alpro"]
+    assert err.ext["food_id"] == foods["pasta"]
+
+
+async def test_a_refusal_in_a_batch_saves_none_of_the_macros_sent_before_it(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    before = stored(real_db, foods["pasta"])
+
+    async def both() -> None:
+        async with run(ME) as tx:
+            store = FoodsStore(tx)
+            await service.require_numbers_all(
+                store,
+                HH,
+                [
+                    (
+                        await service.find_food_by_id(store, HH, foods["pasta"]),
+                        macros(),
+                    ),
+                    (await service.find_food_by_id(store, HH, foods["tea"]), None),
+                ],
+            )
+
+    with pytest.raises(ApiError):
+        await both()
+    assert stored(real_db, foods["pasta"]) == before
+
+
+# ---- two adds at once, each carrying macros
+
+
+async def test_two_adds_that_carry_macros_leave_the_first_ones_and_both_add(
+    real_db: RealDb, foods: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each add locks the food first and reads it again: the second finds the numbers
+    the first saved, ignores its own and still adds. The first is held after it has
+    read the food and before it writes, so the second meets it there."""
+    food_id = foods["pasta"]
+    entered, release = asyncio.Event(), asyncio.Event()
+    held: list[bool] = []
+    save = service._save_typed_macros  # pyright: ignore[reportPrivateUsage]
+
+    async def hold_the_first(*args: Any) -> Any:
+        if not held:
+            held.append(True)
+            entered.set()
+            await release.wait()
+        return await save(*args)
+
+    monkeypatch.setattr(service, "_save_typed_macros", hold_the_first)
+
+    async def add(calories: str) -> service.Food:
+        async with run(ME) as tx:
+            store = FoodsStore(tx)
+            food = await service.find_food_by_id(store, HH, food_id)
+            return await service.require_numbers(
+                store, HH, food, macros(calories=calories)
+            )
+
+    async with asyncio.timeout(60):
+        first = asyncio.create_task(add("111"))
+        await entered.wait()
+        second = asyncio.create_task(add("222"))
+        await asyncio.sleep(0.3)
+        release.set()
+        got_first, got_second = await asyncio.gather(first, second)
+    assert got_first.calories == 111
+    assert got_second.calories == 111
+    assert stored(real_db, food_id)[:4] == (111, 4, 20, 2)
+
+
+# ============================================================================
+# Products and numbers while ``strict-macros`` is on: a product can't become a food's
+# usual, be filed under it or be scanned without its four macros (``macros`` sent with the
+# write are saved on it first), a typed product and a new food made by ``upsert_food``
+# need all four, and nothing takes a food's last numbers away (archive, unfile, move,
+# Take off Usuals, filing a plain food, clearing). Every refusal leaves every table as it
+# was, and with the flag off each call does what it did.
+# ============================================================================
+
+type Step = Callable[[FoodsStore], Awaitable[Any]]
+
+FOUR = ["calories", "protein_g", "carbs_g", "fat_g"]
+
+
+async def do(step: Step) -> Any:
+    """``step(store)`` in one transaction as the owner."""
+    async with run(ME) as tx:
+        return await step(FoodsStore(tx))
+
+
+async def refused(step: Step) -> ApiError:
+    with pytest.raises(ApiError) as caught:
+        await do(step)
+    return caught.value
+
+
+def macro_row(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select calories::float8, protein_g::float8, carbs_g::float8, fat_g::float8, "
+        "nutrition_source, generic_food_id::text, usual_product_id::text, "
+        "archived_at is not null from public.foods where id = %s",
+        (food_id,),
+    )[0]
+
+
+def fake_scan(monkeypatch: pytest.MonkeyPatch, **per100: float) -> None:
+    """The local Open Food Facts copy knows ``SCANNED``: a product with these numbers."""
+
+    async def lookup(_code: str) -> dict[str, Any]:
+        return {
+            "name": "Scanned Spread",
+            "brand": "Acme",
+            "per_100": per100 or None,
+            "nutrition_basis": "100g",
+            "serving": "100g",
+        }
+
+    monkeypatch.setattr(food_source, "lookup_barcode", lookup)
+
+
+# ---- setting a usual product
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_product_short_of_macros_becomes_the_usual_only_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str], strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    before = table_state(real_db)
+    pasta, honey = foods["pasta"], foods["honey"]
+
+    async def step(store: FoodsStore) -> Any:
+        return await service.set_usual_product(store, HH, honey, pasta, None, None)
+
+    if not strict:
+        await do(step)
+        assert macro_row(real_db, honey)[6] == pasta
+        return
+    err = await refused(step)
+    assert err.code == Code.needs_macros
+    assert err.ext["food_id"] == pasta
+    assert err.ext["name"] == "Dry Pasta"
+    assert err.ext["missing"] == ["protein_g", "carbs_g", "fat_g"]
+    assert table_state(real_db) == before
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_macros_sent_with_the_usual_are_saved_on_the_product_first(
+    real_db: RealDb, foods: dict[str, str], strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    pasta, honey = foods["pasta"], foods["honey"]
+    await do(
+        lambda s: service.set_usual_product(s, HH, honey, pasta, None, None, macros())
+    )
+    assert macro_row(real_db, pasta)[:5] == (120, 4, 20, 2, "manual")
+    assert macro_row(real_db, honey)[6] == pasta
+
+
+async def test_a_usual_product_that_has_its_four_macros_ignores_the_ones_sent(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    rice = foods["rice"]
+    tea = foods["tea"]
+    before = macro_row(real_db, rice)[:5]
+    await do(
+        lambda s: service.set_usual_product(
+            s, HH, tea, rice, None, None, macros(calories="999")
+        )
+    )
+    assert macro_row(real_db, rice)[:5] == before
+
+
+async def test_clearing_a_usual_is_not_checked(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    await do(
+        lambda s: service.set_usual_product(s, HH, foods["honey"], None, None, None)
+    )
+    assert macro_row(real_db, foods["honey"])[6] is None
+
+
+# ---- filing a product under a food
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_picked_product_short_of_macros_is_filed_only_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str], strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    before = table_state(real_db)
+    pasta, tea = foods["pasta"], foods["tea"]
+
+    async def step(store: FoodsStore) -> Any:
+        return await service.add_product(store, HH, tea, pasta, None)
+
+    if not strict:
+        await do(step)
+        assert macro_row(real_db, pasta)[5] == tea
+        return
+    err = await refused(step)
+    assert err.code == Code.needs_macros
+    assert err.ext["name"] == "Dry Pasta"
+    assert table_state(real_db) == before
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_short_product_filed_under_a_food_that_has_a_usual_is_refused_too(
+    real_db: RealDb, foods: dict[str, str], strict: bool
+) -> None:
+    """It would not be the usual, but a product filed under a food has its four macros
+    all the same."""
+    set_strict_macros(real_db, strict)
+    before = table_state(real_db)
+    honey, tea = foods["honey"], foods["tea"]
+
+    async def step(store: FoodsStore) -> Any:
+        return await service.add_product(store, HH, honey, tea, None)
+
+    if not strict:
+        await do(step)
+        assert macro_row(real_db, tea)[5] == honey
+        assert macro_row(real_db, honey)[6] == foods["local_honey"]
+        return
+    err = await refused(step)
+    assert err.code == Code.needs_macros
+    assert err.ext["name"] == "Tea"
+    assert err.ext["missing"] == FOUR
+    assert table_state(real_db) == before
+
+
+async def test_a_picked_product_with_macros_sent_is_completed_and_filed(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    pasta, tea = foods["pasta"], foods["tea"]
+    _, made_usual = await do(
+        lambda s: service.add_product(s, HH, tea, pasta, None, macros())
+    )
+    assert made_usual is True
+    assert macro_row(real_db, pasta)[:6] == (120, 4, 20, 2, "manual", tea)
+    assert macro_row(real_db, tea)[6] == pasta
+
+
+@pytest.mark.parametrize("make_usual", [True, False])
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_product_typed_with_only_calories_is_made_only_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str], strict: bool, make_usual: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    before = table_state(real_db)
+    typed = {"calories": 10}
+
+    async def step(store: FoodsStore) -> Any:
+        return await service.create_product(
+            store, HH, foods["rice"], "Tiny Rice", typed, None, make_usual=make_usual
+        )
+
+    if not strict:
+        made = await do(step)
+        assert macro_row(real_db, made.id)[:4] == (10, None, None, None)
+        return
+    err = await refused(step)
+    assert err.code == Code.needs_macros
+    assert err.ext["missing"] == ["protein_g", "carbs_g", "fat_g"]
+    assert err.ext["name"] == "Tiny Rice"
+    assert err.ext["food_id"] is None
+    assert table_state(real_db) == before
+
+
+async def test_a_product_typed_with_all_four_is_made_the_usual_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    typed = {"calories": 10, "protein_g": 1, "carbs_g": 2, "fat_g": 3}
+    made = await do(
+        lambda s: service.create_product(
+            s, HH, foods["tea"], "Green Tea", typed, None, make_usual=True
+        )
+    )
+    assert macro_row(real_db, made.id)[:4] == (10, 1, 2, 3)
+    assert macro_row(real_db, foods["tea"])[6] == made.id
+
+
+# ---- a barcode scan and a scanned product
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_scan_short_of_macros_is_refused_naming_the_product(
+    real_db: RealDb,
+    foods: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    strict: bool,
+) -> None:
+    set_strict_macros(real_db, strict)
+    fake_scan(monkeypatch, calories=530.0)
+    before = table_state(real_db)
+
+    async def step(store: FoodsStore) -> Any:
+        return await service.resolve_scan(store, HH, SCANNED)
+
+    if not strict:
+        scan = await do(step)
+        assert scan.kind == "found"
+        return
+    err = await refused(step)
+    assert err.code == Code.needs_macros
+    assert err.ext["name"] == "Scanned Spread"
+    assert err.ext["missing"] == ["protein_g", "carbs_g", "fat_g"]
+    assert table_state(real_db) == before
+
+
+async def test_a_scan_with_macros_sent_saves_them_on_the_product(
+    real_db: RealDb, foods: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_strict_macros(real_db, True)
+    fake_scan(monkeypatch, calories=530.0)
+    scan = await do(lambda s: service.resolve_scan(s, HH, SCANNED, macros()))
+    assert scan.kind == "found"
+    assert scan.product_id is not None
+    assert macro_row(real_db, scan.product_id)[:5] == (120, 4, 20, 2, "manual")
+
+
+async def test_a_scan_of_a_product_with_all_four_passes_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_strict_macros(real_db, True)
+    fake_scan(monkeypatch, calories=530.0, protein_g=6.0, carbs_g=58.0, fat_g=30.0)
+    scan = await do(lambda s: service.resolve_scan(s, HH, SCANNED))
+    assert scan.product_id is not None
+    assert macro_row(real_db, scan.product_id)[:4] == (530, 6, 58, 30)
+
+
+async def test_a_scan_of_a_product_the_household_has_that_lacks_macros_is_refused(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    real_db.execute(
+        "insert into public.food_barcodes (household_id, barcode, food_id) "
+        "values (%s, %s, %s)",
+        (HH, SCANNED, foods["pasta"]),
+    )
+    before = table_state(real_db)
+    err = await refused(lambda s: service.resolve_scan(s, HH, SCANNED))
+    assert err.code == Code.needs_macros
+    assert err.ext["food_id"] == foods["pasta"]
+    assert table_state(real_db) == before
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_scanned_product_short_of_macros_is_filed_under_a_food_only_with_the_flag_off(
+    real_db: RealDb,
+    foods: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    strict: bool,
+) -> None:
+    set_strict_macros(real_db, strict)
+    fake_scan(monkeypatch, calories=530.0)
+    before = table_state(real_db)
+
+    async def step(store: FoodsStore) -> Any:
+        return await service.file_scanned_product(store, HH, foods["tea"], SCANNED)
+
+    if not strict:
+        product, made_usual, _ = await do(step)
+        assert made_usual is True
+        assert macro_row(real_db, product.id)[5] == foods["tea"]
+        return
+    err = await refused(step)
+    assert err.code == Code.needs_macros
+    assert err.ext["name"] == "Scanned Spread"
+    assert table_state(real_db) == before
+
+
+# ---- a usual added from a product
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_plain_product_short_of_macros_is_a_usual_as_it_is_only_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str], strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    before = table_state(real_db)
+
+    async def step(store: FoodsStore) -> Any:
+        return await service.add_usual_from_product(
+            store,
+            HH,
+            product_id=foods["pasta"],
+            food_id=None,
+            new_food_name=None,
+            new_food=False,
+            purchase=None,
+            created_by=OWNER_ID,
+            notify=None,
+        )
+
+    if not strict:
+        await do(step)
+        stamped = real_db.scalar(
+            "select usual_added_at is not null from public.foods where id = %s",
+            (foods["pasta"],),
+        )
+        assert stamped is True
+        return
+    err = await refused(step)
+    assert err.code == Code.needs_macros
+    assert err.ext["food_id"] == foods["pasta"]
+    assert table_state(real_db) == before
+
+
+async def test_a_short_product_under_a_new_food_makes_neither_and_with_macros_makes_both(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    before = table_state(real_db)
+
+    def step(sent: Any) -> Any:
+        async def go(store: FoodsStore) -> Any:
+            return await service.add_usual_from_product(
+                store,
+                HH,
+                product_id=foods["pasta"],
+                food_id=None,
+                new_food_name="Noodles",
+                new_food=True,
+                purchase=None,
+                created_by=OWNER_ID,
+                notify=None,
+                macros=sent,
+            )
+
+        return go
+
+    err = await refused(step(None))
+    assert err.code == Code.needs_macros
+    assert err.ext["food_id"] == foods["pasta"]
+    assert table_state(real_db) == before
+    made = await do(step(macros()))
+    assert made.name == "Noodles"
+    assert macro_row(real_db, foods["pasta"])[:6] == (120, 4, 20, 2, "manual", made.id)
+
+
+# ---- upsert_food
+
+
+UPSERT_RICE = {"name": "Brown Rice", "kind": "food", "new_food": True}
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_upsert_food_makes_a_food_short_of_macros_only_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str], strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    before = table_state(real_db)
+    res = await call_tool(ME, "upsert_food", {**UPSERT_RICE, "calories": 150})
+    if not strict:
+        assert res.get("isError") is not True, text(res)
+        return
+    assert res["isError"] is True
+    message = text(res)
+    assert "Brown Rice" in message
+    assert "protein, carbs and fat" in message
+    assert "upsert_food" in message
+    assert table_state(real_db) == before
+
+
+async def test_the_refusal_for_a_new_food_names_no_id_of_the_row_it_rolls_back(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """``require_new_food_numbers`` is handed a food that has an id (it was just made),
+    and the refusal rolls that food back: an id for it would name nothing."""
+    set_strict_macros(real_db, True)
+    async with run(ME) as tx:
+        made = await service.find_food_by_id(FoodsStore(tx), HH, foods["pasta"])
+    assert made.id
+    with pytest.raises(ApiError) as refused:
+        await service.require_new_food_numbers(HH, made)
+    assert refused.value.code == Code.needs_macros
+    assert refused.value.ext["food_id"] is None
+    assert [f["food_id"] for f in refused.value.ext["foods"]] == [None]
+    assert refused.value.ext["missing"] == ["protein_g", "carbs_g", "fat_g"]
+
+
+async def test_an_agent_refused_for_a_new_food_is_told_its_name_and_no_id(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    res = await call_tool(ME, "upsert_food", {**UPSERT_RICE, "calories": 150})
+    assert res["isError"] is True
+    message = text(res)
+    assert "call upsert_food with it" in message
+    assert "for the name 'Brown Rice'" in message
+    assert re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-", message) is None, message
+    assert (
+        real_db.scalar("select count(*) from public.foods where name = 'Brown Rice'")
+        == 0
+    )
+
+
+async def test_upsert_food_makes_a_food_with_all_four_macros_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    res = await call_tool(
+        ME,
+        "upsert_food",
+        {**UPSERT_RICE, "calories": 150, "protein_g": 3, "carbs_g": 30, "fat_g": 1},
+    )
+    assert res.get("isError") is not True, text(res)
+    assert res["structuredContent"]["calories"] == 150
+
+
+async def test_upsert_food_makes_a_supply_without_macros_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    res = await call_tool(
+        ME, "upsert_food", {"name": "Twine", "kind": "supply", "new_food": True}
+    )
+    assert res.get("isError") is not True, text(res)
+
+
+async def test_upsert_food_sets_the_numbers_of_a_short_food_by_its_id(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    res = await call_tool(
+        ME,
+        "upsert_food",
+        {
+            "food_id": foods["pasta"],
+            "calories": 350,
+            "protein_g": 12,
+            "carbs_g": 70,
+            "fat_g": 2,
+        },
+    )
+    assert res.get("isError") is not True, text(res)
+    assert macro_row(real_db, foods["pasta"])[:4] == (350, 12, 70, 2)
+
+
+# ---- the last product with numbers
+
+
+def archive(food_id: str) -> Step:
+    return lambda s: service.update_food(
+        s, HH, food_id, service.FoodPatch(archived=True)
+    )
+
+
+ACTS: dict[str, Callable[[dict[str, str]], Step]] = {
+    "archive": lambda ids: archive(ids["local_honey"]),
+    "unfile": lambda ids: (
+        lambda s: service.link_product(s, HH, ids["local_honey"], None)
+    ),
+    "move": lambda ids: (
+        lambda s: service.link_product(s, HH, ids["local_honey"], ids["rice"])
+    ),
+    "take off usuals": lambda ids: lambda s: service.remove_usual(s, HH, ids["honey"]),
+    "remove the product": lambda ids: (
+        lambda s: service.remove_product(s, HH, ids["honey"], ids["local_honey"])
+    ),
+}
+
+
+@pytest.mark.parametrize("act", sorted(ACTS))
+async def test_the_last_product_with_numbers_is_refused_and_leaves_every_table(
+    real_db: RealDb, foods: dict[str, str], act: str
+) -> None:
+    set_strict_macros(real_db, True)
+    before = table_state(real_db)
+    err = await refused(ACTS[act](foods))
+    assert err.code == Code.last_product_numbers
+    assert str(err.detail) == "This is the last product with numbers for Honey."
+    assert err.ext["food_id"] == foods["honey"]
+    assert table_state(real_db) == before
+
+
+@pytest.mark.parametrize("act", sorted(ACTS))
+async def test_the_last_product_with_numbers_goes_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str], act: str
+) -> None:
+    set_strict_macros(real_db, False)
+    await do(ACTS[act](foods))
+    assert macro_row(real_db, foods["honey"])[6] is None
+
+
+@pytest.mark.parametrize("act", sorted(ACTS))
+async def test_a_product_goes_when_the_food_keeps_numbers_of_its_own(
+    real_db: RealDb, foods: dict[str, str], act: str
+) -> None:
+    set_strict_macros(real_db, True)
+    real_db.execute(
+        "update public.foods set calories = 300, protein_g = 1, carbs_g = 80, "
+        "fat_g = 0, nutrition_source = 'manual' where id = %s",
+        (foods["honey"],),
+    )
+    await do(ACTS[act](foods))
+    assert macro_row(real_db, foods["honey"])[6] is None
+
+
+async def test_a_product_that_gave_the_food_no_complete_numbers_goes_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """Alpro has calories only: archiving it takes no numbers away."""
+    set_strict_macros(real_db, True)
+    await do(archive(foods["alpro"]))
+    assert macro_row(real_db, foods["alpro"])[7] is True
+
+
+async def test_archiving_a_plain_food_with_its_products_works_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    await do(archive(foods["honey"]))
+    assert macro_row(real_db, foods["honey"])[7] is True
+    assert macro_row(real_db, foods["local_honey"])[5] is None
+
+
+async def test_a_batch_archive_of_a_food_and_its_product_works_whatever_the_order(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    status, count, _ = await do(
+        lambda s: service.archive_saved_foods(
+            s, HH, [foods["local_honey"], foods["honey"]]
+        )
+    )
+    assert (status, count) == ("applied", 2)
+
+
+async def test_a_batch_archive_of_only_the_product_is_refused_whole(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    before = table_state(real_db)
+    err = await refused(
+        lambda s: service.archive_saved_foods(
+            s, HH, [foods["rice"], foods["local_honey"]]
+        )
+    )
+    assert err.code == Code.last_product_numbers
+    assert table_state(real_db) == before
+
+
+# ---- filing a plain food as a product
+
+
+def off_fallback(real: RealDb, food_id: str) -> None:
+    """The food reads all four macros from an Open Food Facts product it falls back to
+    and none of its own."""
+    document = {
+        "product_name": "Cheddar",
+        "nutriments": {
+            "energy-kcal_100g": 410,
+            "proteins_100g": 25,
+            "carbohydrates_100g": 1.3,
+            "fat_100g": 33,
+        },
+    }
+    real.execute(
+        "update public.foods set fallback_off_code = '0123456789012', "
+        "fallback_off = %s::jsonb where id = %s",
+        (json.dumps(document), food_id),
+    )
+
+
+async def test_a_plain_food_whose_numbers_came_from_its_fallback_is_not_filed_as_a_product(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    off_fallback(real_db, foods["tea"])
+    before = table_state(real_db)
+    err = await refused(
+        lambda s: service.link_product(s, HH, foods["tea"], foods["rice"])
+    )
+    assert err.code == Code.last_numbers
+    assert str(err.detail) == "These are the last numbers for Tea."
+    assert table_state(real_db) == before
+
+
+async def test_a_plain_food_whose_numbers_came_from_its_fallback_is_filed_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, False)
+    off_fallback(real_db, foods["tea"])
+    await do(lambda s: service.link_product(s, HH, foods["tea"], foods["rice"]))
+    assert macro_row(real_db, foods["tea"])[5] == foods["rice"]
+
+
+async def test_a_plain_food_with_numbers_of_its_own_is_filed_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    await do(lambda s: service.link_product(s, HH, foods["rice"], foods["tea"]))
+    assert macro_row(real_db, foods["rice"])[5] == foods["tea"]
+
+
+# ---- clearing numbers, and an edit that leaves fewer
+
+
+def clear(food_id: str, *keys: str) -> Step:
+    return lambda s: service.update_food(
+        s, HH, food_id, service.FoodPatch(**dict.fromkeys(keys))
+    )
+
+
+@pytest.mark.parametrize("food", ["rice", "pasta"])
+async def test_clearing_the_last_numbers_of_a_food_is_refused_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str], food: str
+) -> None:
+    set_strict_macros(real_db, True)
+    before = table_state(real_db)
+    err = await refused(clear(foods[food], *FOUR))
+    assert err.code == Code.last_numbers
+    assert err.ext["food_id"] == foods[food]
+    assert table_state(real_db) == before
+
+
+async def test_clearing_numbers_works_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, False)
+    await do(clear(foods["rice"], *FOUR))
+    assert macro_row(real_db, foods["rice"])[:4] == (None, None, None, None)
+
+
+async def test_clearing_a_food_that_falls_back_on_another_source_is_let_through(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """With a stored fallback the food reads it once its own are cleared: the refresh
+    runs first and the check reads what it left."""
+    set_strict_macros(real_db, True)
+    off_fallback(real_db, foods["rice"])
+    await do(clear(foods["rice"], *FOUR))
+    assert macro_row(real_db, foods["rice"])[:4] == (None, None, None, None)
+
+
+async def test_an_edit_that_leaves_fewer_macros_is_refused_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    before = table_state(real_db)
+    err = await refused(clear(foods["rice"], "fat_g"))
+    assert err.code == Code.needs_macros
+    assert err.ext["missing"] == ["fat_g"]
+    assert err.ext["food_id"] == foods["rice"]
+    assert table_state(real_db) == before
+
+
+async def test_an_edit_that_leaves_fewer_macros_works_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, False)
+    await do(clear(foods["rice"], "fat_g"))
+    assert macro_row(real_db, foods["rice"])[3] is None
+
+
+async def test_clearing_all_four_of_a_product_is_an_edit_that_leaves_fewer(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    err = await refused(clear(foods["local_honey"], *FOUR))
+    assert err.code == Code.needs_macros
+
+
+async def test_an_edit_that_changes_a_number_keeps_all_four_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    await do(
+        lambda s: service.update_food(
+            s, HH, foods["rice"], service.FoodPatch(calories=140)
+        )
+    )
+    assert macro_row(real_db, foods["rice"])[0] == 140
+
+
+async def test_a_refusal_over_mcp_says_what_to_do(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    real_db.execute("update public.household_members set agents_can_delete = true")
+    res = await call_tool(ME, "remove_usual", {"food_id": foods["honey"]})
+    assert res["isError"] is True
+    message = text(res)
+    assert "This is the last product with numbers for Honey." in message
+    assert "Nothing was changed" in message
+    assert "Ask the person" in message
+    assert macro_row(real_db, foods["local_honey"])[5] == foods["honey"]
+
+
+# ---- the routes: macros need food.edit, and a refusal is a problem answer
+
+
+async def request(
+    real: RealDb, method: str, path: str, body: dict[str, Any], token: str
+) -> Any:
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.request(method, f"/api/v1/foods{path}", json=body)
+
+
+async def test_the_usual_route_saves_macros_and_answers_a_short_product_as_needs_macros(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    token = await create_session(OWNER_ID, None, None)
+    path = f"/foods/{foods['honey']}/usual-product"
+    before = table_state(real_db)
+    refused_ = await request(
+        real_db, "PUT", path, {"product_id": foods["pasta"]}, token
+    )
+    assert refused_.status_code == 400, refused_.text
+    body = refused_.json()
+    assert body["code"] == "needs_macros"
+    assert body["food_id"] == foods["pasta"]
+    assert body["missing"] == ["protein_g", "carbs_g", "fat_g"]
+    assert table_state(real_db) == before
+    sent = await request(
+        real_db, "PUT", path, {"product_id": foods["pasta"], "macros": FULL}, token
+    )
+    assert sent.status_code == 200, sent.text
+    assert macro_row(real_db, foods["pasta"])[:5] == (120, 4, 20, 2, "manual")
+    assert macro_row(real_db, foods["honey"])[6] == foods["pasta"]
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("PUT", "/foods/{honey}/usual-product", {"product_id": "{pasta}"}),
+        ("POST", "/foods/{tea}/products", {"product_id": "{pasta}"}),
+        ("POST", "/scans", {"barcode": SCANNED}),
+        ("POST", "/usuals", {"from_product": {"product_id": "{pasta}"}}),
+    ],
+)
+async def test_macros_need_the_right_to_edit_foods_and_nothing_is_read_or_written(
+    real_db: RealDb,
+    foods: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    path: str,
+    body: dict[str, Any],
+) -> None:
+    set_strict_macros(real_db, True)
+    held = {
+        role: tuple(a for a in actions if a != "food.edit")
+        for role, actions in permissions.ROLE_ACTIONS.items()
+    }
+    monkeypatch.setattr(permissions, "ROLE_ACTIONS", held)
+    token = await create_session(MEMBER_ID, None, None)
+    before = table_state(real_db)
+    wanted = dict(foods)
+
+    def fill(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: fill(v) for k, v in cast("dict[str, Any]", value).items()}
+        return value.format(**wanted) if isinstance(value, str) else value
+
+    sent = {**fill(body)}
+    target = next(iter(sent.values())) if "from_product" in sent else sent
+    target["macros"] = FULL
+    res = await request(real_db, method, path.format(**wanted), sent, token)
+    assert res.status_code == 403, res.text
+    assert res.json()["code"] == "forbidden"
+    assert table_state(real_db) == before
+
+
+# ============================================================================
+# The macro checks, round two: several adds of one short food in one write, typed macros
+# on another basis, a product under a supply, a refusal that opens no connection of its
+# own, and a plain food filed as a product.
+# ============================================================================
+
+
+async def check_all(real: RealDb, *wanted: tuple[str, Any]) -> list[service.Food]:
+    """``require_numbers_all`` for these foods (by id, with the macros sent) in one
+    transaction."""
+    async with run(ME) as tx:
+        store = FoodsStore(tx)
+        return await service.require_numbers_all(
+            store,
+            HH,
+            [
+                (await service.find_food_by_id(store, HH, food_id), sent)
+                for food_id, sent in wanted
+            ],
+        )
+
+
+async def test_the_same_short_food_twice_with_macros_on_the_second_is_not_refused(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    pasta = foods["pasta"]
+    got = await check_all(real_db, (pasta, None), (pasta, macros()))
+    assert [food.calories for food in got] == [120, 120]
+    assert stored(real_db, pasta)[:4] == (120, 4, 20, 2)
+
+
+async def test_the_first_macros_sent_for_one_food_win(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    pasta = foods["pasta"]
+    await check_all(
+        real_db,
+        (pasta, None),
+        (pasta, macros(calories="111")),
+        (pasta, macros(calories="222")),
+    )
+    assert stored(real_db, pasta)[0] == 111
+
+
+async def test_a_short_food_named_twice_is_named_once_in_the_refusal(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    pasta = foods["pasta"]
+    with pytest.raises(ApiError) as caught:
+        await check_all(real_db, (pasta, None), (pasta, None))
+    assert [f["food_id"] for f in caught.value.ext["foods"]] == [pasta]
+
+
+@pytest.mark.parametrize("plain_first", [True, False])
+async def test_a_short_usual_product_named_beside_its_food_is_named_once_in_the_refusal(
+    real_db: RealDb, foods: dict[str, str], plain_first: bool
+) -> None:
+    """Oat Milk reads through its usual, Alpro, which is short; a write that names both
+    names the one row that is short once."""
+    set_strict_macros(real_db, True)
+    named = [(foods["oat_milk"], None), (foods["alpro"], None)]
+    with pytest.raises(ApiError) as caught:
+        await check_all(real_db, *(named if plain_first else named[::-1]))
+    assert [f["food_id"] for f in caught.value.ext["foods"]] == [foods["alpro"]]
+    assert str(caught.value.detail).count("needs its") == 1
+
+
+async def test_a_second_short_food_without_macros_is_still_refused_and_nothing_is_saved(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    before = table_state(real_db)
+    with pytest.raises(ApiError) as caught:
+        await check_all(
+            real_db,
+            (foods["pasta"], None),
+            (foods["pasta"], macros()),
+            (foods["tea"], None),
+        )
+    assert [f["food_id"] for f in caught.value.ext["foods"]] == [foods["tea"]]
+    assert table_state(real_db) == before
+
+
+async def test_with_the_flag_off_a_short_item_beside_one_with_macros_is_not_refused(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """Every ``macros`` sent is saved with the flag off, and no food is refused for
+    what it lacks: the judging loop of ``require_numbers_all`` waits for the flag."""
+    set_strict_macros(real_db, False)
+    tea_before = stored(real_db, foods["tea"])
+    got = await check_all(real_db, (foods["pasta"], macros()), (foods["tea"], None))
+    assert [food.id for food in got] == [foods["pasta"], foods["tea"]]
+    assert stored(real_db, foods["pasta"])[:4] == (120, 4, 20, 2)
+    assert stored(real_db, foods["tea"]) == tea_before
+
+
+OTHER_NUTRIENTS = {
+    "fiber_g": 3,
+    "sugar_g": 5,
+    "saturated_fat_g": 1,
+    "alcohol_g": 0.2,
+    "caffeine_mg": 4,
+}
+
+
+def other_nutrients(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select nutrition_basis, fiber_g::float8, sugar_g::float8, "
+        "saturated_fat_g::float8, alcohol_g::float8, caffeine_mg::float8 "
+        "from public.foods where id = %s",
+        (food_id,),
+    )[0]
+
+
+@pytest.mark.parametrize(
+    ("was", "typed", "kept"),
+    [
+        ("100ml", "per_100g", False),
+        ("100g", "per_100ml", False),
+        ("100g", "per_100g", True),
+        ("100ml", "per_100ml", True),
+        (None, "per_100g", True),
+        (None, "per_100ml", False),
+    ],
+)
+async def test_typed_macros_keep_the_other_nutrients_only_on_the_same_basis(
+    real_db: RealDb, foods: dict[str, str], was: str | None, typed: str, kept: bool
+) -> None:
+    pasta = foods["pasta"]
+    real_db.execute(
+        "update public.foods set nutrition_basis = %s, fiber_g = 3, sugar_g = 5, "
+        "saturated_fat_g = 1, alcohol_g = 0.2, caffeine_mg = 4 where id = %s",
+        (was, pasta),
+    )
+    await required(pasta, macros(basis=typed))
+    basis, *others = other_nutrients(real_db, pasta)
+    assert basis == ("100ml" if typed == "per_100ml" else "100g")
+    assert others == (list(OTHER_NUTRIENTS.values()) if kept else [None] * 5)
+
+
+async def test_typed_macros_on_a_short_usual_product_clear_that_products_other_nutrients(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """The row the numbers go on is the one whose other nutrients mean the old basis."""
+    alpro = foods["alpro"]
+    real_db.execute(
+        "update public.foods set nutrition_basis = '100ml', fiber_g = 3 where id = %s",
+        (alpro,),
+    )
+    set_strict_macros(real_db, True)
+    await required(foods["oat_milk"], macros(basis="per_100g"))
+    assert other_nutrients(real_db, alpro)[:2] == ("100g", None)
+
+
+# ---- a product typed under a supply needs no numbers
+
+
+async def test_a_product_typed_under_a_supply_is_made_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    made = await do(
+        lambda s: service.create_product(s, HH, foods["salt"], "Brand Salt", {})
+    )
+    assert made.generic_food_id == foods["salt"]
+
+
+async def test_upsert_food_makes_a_product_of_a_supply_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    res = await call_tool(
+        ME,
+        "upsert_food",
+        {"name": "Brand Salt", "kind": "supply", "generic_food_id": foods["salt"]},
+    )
+    assert res.get("isError") is not True, text(res)
+    assert (
+        real_db.scalar(
+            "select generic_food_id::text from public.foods where name = 'Brand Salt'"
+        )
+        == foods["salt"]
+    )
+
+
+async def test_a_product_typed_under_a_food_with_only_calories_is_still_refused(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    err = await refused(
+        lambda s: service.create_product(
+            s, HH, foods["rice"], "Brand Rice", {"calories": 100}
+        )
+    )
+    assert err.code == Code.needs_macros
+
+
+# ---- the locks a write that checks numbers takes first
+
+
+async def test_the_locks_for_checking_a_product_name_its_plain_food_and_its_products(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    second = "00000000-0000-4000-8000-0e00000000f1"
+    real_db.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, nutrition_source, generic_food_id) "
+        "values (%s, %s, 'food', 'Oatly', 'oatly', 40, 'manual', %s)",
+        (second, HH, foods["oat_milk"]),
+    )
+    locks = await do(
+        lambda s: service.numbers_locks(
+            s, HH, [foods["alpro"], foods["salt"], foods["rice"], None]
+        )
+    )
+    assert locks == {
+        foods["alpro"]: "no key update",
+        foods["oat_milk"]: "no key update",
+        foods["rice"]: "no key update",
+        second: "key share",
+    }
+
+
+# ---- a refusal opens no connection of its own
+
+
+async def test_a_refusal_for_numbers_opens_no_connection_of_the_owner_pool(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """The write knows which foods it made: the refusal does not ask the database,
+    through the owner's pool, which of the foods it names exist."""
+    set_strict_macros(real_db, True)
+    await required(foods["rice"])  # reads the flag, so its cache is warm
+    asked = real_db.pools.owner.get_stats()["requests_num"]
+    with pytest.raises(ApiError) as caught:
+        await required("", make="Brand New Lentils")
+    assert caught.value.ext["food_id"] is None
+    with pytest.raises(ApiError) as caught:
+        await required(foods["pasta"])
+    assert caught.value.ext["food_id"] == foods["pasta"]
+    assert real_db.pools.owner.get_stats()["requests_num"] == asked
+
+
+async def test_a_food_made_in_the_refused_write_has_no_id_but_one_made_before_has(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    async with run(ME) as tx:
+        store = FoodsStore(tx)
+        made = await service.find_or_create_manual_food(store, HH, "food", "Barley")
+        pasta = await service.find_food_by_id(store, HH, foods["pasta"])
+        with pytest.raises(ApiError) as caught:
+            await service.require_numbers_all(store, HH, [(made, None), (pasta, None)])
+    shown = {f["name"]: f["food_id"] for f in caught.value.ext["foods"]}
+    assert shown == {"Barley": None, "Dry Pasta": foods["pasta"]}
+
+
+# ---- filing a plain food as a product drops its concept
+
+
+async def test_a_plain_food_filed_as_a_product_loses_its_concept_and_keeps_its_off_pair(
+    events_db: RealDb,
+) -> None:
+    keep = await _a_kept_food_holding_the_last_off_numbers_of_a_row_that_is_gone(
+        events_db, "Cottage cheese"
+    )
+    events_db.execute(
+        "update public.foods set concept = 'en:cottage-cheese', "
+        "concept_source = 'name' where id = %s",
+        (keep.id,),
+    )
+    other = await _make_event_food("Dairy spread")
+    res = await call_tool(
+        ME, "link_product", {"product_food_id": keep.id, "food_id": other.id}
+    )
+    assert res.get("isError") is not True, text(res)
+    assert concept_of(events_db, keep.id) == (None, None)
+    assert _event_stored(events_db, keep)[:2] == (None, SCANNED)
+    res = await call_tool(
+        ME, "link_product", {"product_food_id": keep.id, "food_id": None}
+    )
+    assert res.get("isError") is not True, text(res)
+    assert concept_of(events_db, keep.id) == (None, None)
+    assert _event_stored(events_db, keep)[:2] == (None, SCANNED)
+
+
+def concept_of(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select concept, concept_source from public.foods where id = %s", (food_id,)
+    )[0]
+
+
+# ---- an edit that clears every number is judged on what it does to the food, not on
+# the keys it sends
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"archived": False}, {"archived": None}, {"archived": False, "name": "Rice"}],
+    ids=["archived-false", "archived-null", "archived-false-with-the-name"],
+)
+async def test_clearing_all_four_of_a_live_food_is_refused_whatever_else_the_body_holds(
+    real_db: RealDb, foods: dict[str, str], extra: dict[str, Any]
+) -> None:
+    set_strict_macros(real_db, True)
+    before = table_state(real_db)
+    err = await refused(
+        lambda s: service.update_food(
+            s,
+            HH,
+            foods["rice"],
+            service.FoodPatch(**dict.fromkeys(FOUR), **extra),
+        )
+    )
+    assert err.code == Code.last_numbers
+    assert err.ext["food_id"] == foods["rice"]
+    assert table_state(real_db) == before
+    # The same key beside an edit that leaves the food its numbers takes nothing away.
+    # (An archived food is not editable at all, so no edit brings one back.)
+    await do(
+        lambda s: service.update_food(
+            s, HH, foods["rice"], service.FoodPatch(calories=131, **extra)
+        )
+    )
+    assert float(macro_row(real_db, foods["rice"])[0]) == 131
+
+
+# ---- filing a plain food as a product reads the row it will be, not what it falls back
+# on: the numbers sent with the write go on that row first
+
+FILING_WAYS = [
+    "add_product",
+    "set_usual_product",
+    "add_usual_from_product",
+    "file_scanned_product",
+]
+
+
+def filing(way: str, foods: dict[str, str], sent: Any = None) -> Step:
+    """Files Tea (a plain food) under Rice, one way or another."""
+    rice, tea = foods["rice"], foods["tea"]
+
+    async def step(store: FoodsStore) -> Any:
+        if way == "add_product":
+            return await service.add_product(store, HH, rice, tea, None, sent)
+        if way == "set_usual_product":
+            return await service.set_usual_product(
+                store, HH, rice, tea, None, None, sent
+            )
+        if way == "add_usual_from_product":
+            return await service.add_usual_from_product(
+                store,
+                HH,
+                product_id=tea,
+                food_id=rice,
+                new_food_name=None,
+                new_food=False,
+                purchase=None,
+                created_by=None,
+                notify=None,
+                macros=sent,
+            )
+        return await service.file_scanned_product(
+            store, HH, rice, SCANNED, None, None, sent
+        )
+
+    return step
+
+
+def tea_has_a_barcode(real: RealDb, monkeypatch: pytest.MonkeyPatch, tea: str) -> None:
+    real.execute(
+        "insert into public.food_barcodes (household_id, barcode, food_id) "
+        "values (%s, %s, %s)",
+        (HH, SCANNED, tea),
+    )
+    fake_scan(monkeypatch)
+
+
+@pytest.mark.parametrize("strict", [False, True], ids=["flag-off", "flag-on"])
+@pytest.mark.parametrize("way", FILING_WAYS)
+async def test_a_plain_food_that_falls_back_is_given_the_numbers_sent_before_it_is_filed(
+    real_db: RealDb,
+    foods: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    way: str,
+    strict: bool,
+) -> None:
+    set_strict_macros(real_db, strict)
+    off_fallback(real_db, foods["tea"])
+    tea_has_a_barcode(real_db, monkeypatch, foods["tea"])
+    await do(filing(way, foods, macros()))
+    row = macro_row(real_db, foods["tea"])
+    assert row[:5] == (120.0, 4.0, 20.0, 2.0, "manual")
+    assert row[5] == foods["rice"]
+
+
+@pytest.mark.parametrize("way", FILING_WAYS)
+async def test_a_plain_food_that_falls_back_is_still_refused_when_nothing_was_sent(
+    real_db: RealDb,
+    foods: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    way: str,
+) -> None:
+    set_strict_macros(real_db, True)
+    off_fallback(real_db, foods["tea"])
+    tea_has_a_barcode(real_db, monkeypatch, foods["tea"])
+    before = table_state(real_db)
+    err = await refused(filing(way, foods))
+    assert err.code == Code.last_numbers
+    assert table_state(real_db) == before
+
+
+@pytest.mark.parametrize("way", FILING_WAYS)
+async def test_a_plain_food_that_falls_back_is_filed_as_before_with_the_flag_off(
+    real_db: RealDb,
+    foods: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    way: str,
+) -> None:
+    """Flag off and nothing sent: it is filed and keeps no numbers, as it always
+    did. Passes before: nothing about this path changes."""
+    set_strict_macros(real_db, False)
+    off_fallback(real_db, foods["tea"])
+    tea_has_a_barcode(real_db, monkeypatch, foods["tea"])
+    await do(filing(way, foods))
+    row = macro_row(real_db, foods["tea"])
+    assert row[:4] == (None, None, None, None)
+    assert row[5] == foods["rice"]
+
+
+@pytest.mark.parametrize("way", FILING_WAYS)
+async def test_a_plain_food_short_with_nothing_to_lose_is_asked_for_its_numbers(
+    real_db: RealDb,
+    foods: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    way: str,
+) -> None:
+    """No fallback: nothing is lost by filing it, so what is refused is the missing
+    numbers. Passes before: the refusal for a short product is the one that stays."""
+    set_strict_macros(real_db, True)
+    tea_has_a_barcode(real_db, monkeypatch, foods["tea"])
+    before = table_state(real_db)
+    err = await refused(filing(way, foods))
+    assert err.code == Code.needs_macros
+    assert err.ext["food_id"] == foods["tea"]
+    assert table_state(real_db) == before
+
+
+# ---- the limits of the four macros hold wherever a person or an agent types them
+
+MACRO_LIMITS = [
+    ("calories", "calories", 20000),
+    ("protein_g", "protein", 5000),
+    ("carbs_g", "carbs", 5000),
+    ("fat_g", "fat", 5000),
+]
+
+
+def over_the_limit(label: str, limit: int) -> str:
+    return f"The {label} must be a number from 0 to {limit}."
+
+
+@pytest.mark.parametrize("strict", [False, True], ids=["flag-off", "flag-on"])
+@pytest.mark.parametrize(("key", "label", "limit"), MACRO_LIMITS)
+async def test_a_food_edit_over_a_macro_s_limit_is_refused_and_one_at_it_is_saved(
+    real_db: RealDb,
+    foods: dict[str, str],
+    key: str,
+    label: str,
+    limit: int,
+    strict: bool,
+) -> None:
+    set_strict_macros(real_db, strict)
+    before = table_state(real_db)
+    err = await refused(
+        lambda s: service.update_food(
+            s, HH, foods["rice"], service.FoodPatch(**{key: limit + 1})
+        )
+    )
+    assert err.code == Code.invalid_input
+    assert str(err.detail) == over_the_limit(label, limit)
+    assert table_state(real_db) == before
+    await do(
+        lambda s: service.update_food(
+            s, HH, foods["rice"], service.FoodPatch(**{key: limit})
+        )
+    )
+    assert real_db.scalar(
+        f"select {key}::float8 from public.foods where id = %s",  # noqa: S608  # pyright: ignore[reportArgumentType]
+        (foods["rice"],),
+    ) == float(limit)
+
+
+@pytest.mark.parametrize("strict", [False, True], ids=["flag-off", "flag-on"])
+async def test_an_edit_is_not_refused_for_a_number_it_leaves_as_it_was(
+    real_db: RealDb, foods: dict[str, str], strict: bool
+) -> None:
+    """A food that already holds more than the limit keeps it: an edit that names
+    another field, or sends the same number again, is no edit of it. Only a different
+    number over the limit is refused."""
+    real_db.execute(
+        "update public.foods set calories = 99999 where id = %s", (foods["rice"],)
+    )
+    set_strict_macros(real_db, strict)
+    await do(
+        lambda s: service.update_food(
+            s, HH, foods["rice"], service.FoodPatch(name="Basmati Rice")
+        )
+    )
+    await do(
+        lambda s: service.update_food(
+            s, HH, foods["rice"], service.FoodPatch(calories=99999, protein_g=3)
+        )
+    )
+    assert macro_row(real_db, foods["rice"])[:2] == (99999, 3)
+    err = await refused(
+        lambda s: service.update_food(
+            s, HH, foods["rice"], service.FoodPatch(calories=99998)
+        )
+    )
+    assert err.code == Code.invalid_input
+
+
+async def test_a_pair_merge_carries_a_stored_number_over_the_limit(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """The number picked is the dropped food's own, not one someone typed."""
+    real_db.execute(
+        "update public.foods set calories = 99999 where id = %s", (foods["tea"],)
+    )
+    merged = await do(
+        lambda s: service.merge_food_pair(
+            s, HH, foods["rice"], foods["tea"], {"calories": foods["tea"]}
+        )
+    )
+    assert merged.calories == 99999
+    assert macro_row(real_db, foods["rice"])[0] == 99999
+
+
+@pytest.mark.parametrize("key", ["fiber_g", "sugar_g", "alcohol_g", "caffeine_mg"])
+async def test_the_other_nutrients_have_no_upper_limit(
+    real_db: RealDb, foods: dict[str, str], key: str
+) -> None:
+    """Passes before: only the four macros have a limit."""
+    set_strict_macros(real_db, True)
+    await do(
+        lambda s: service.update_food(
+            s, HH, foods["rice"], service.FoodPatch(**{key: 99999})
+        )
+    )
+
+
+def typed_by_an_agent(**numbers: float) -> dict[str, Any]:
+    return {"calories": 100, "protein_g": 1, "carbs_g": 1, "fat_g": 1, **numbers}
+
+
+@pytest.mark.parametrize("strict", [False, True], ids=["flag-off", "flag-on"])
+@pytest.mark.parametrize(("key", "label", "limit"), MACRO_LIMITS)
+@pytest.mark.parametrize("way", ["new food", "food by id", "new product"])
+async def test_upsert_food_refuses_a_macro_over_its_limit_and_writes_nothing(
+    real_db: RealDb,
+    foods: dict[str, str],
+    way: str,
+    key: str,
+    label: str,
+    limit: int,
+    strict: bool,
+) -> None:
+    set_strict_macros(real_db, strict)
+    arguments: dict[str, Any] = {
+        "new food": {"name": "Lard"},
+        "food by id": {"food_id": foods["rice"]},
+        "new product": {"name": "Brand Rice", "generic_food_id": foods["rice"]},
+    }[way]
+    before = table_state(real_db)
+    res = await call_tool(
+        ME, "upsert_food", {**arguments, **typed_by_an_agent(**{key: limit + 1})}
+    )
+    assert res["isError"] is True
+    assert over_the_limit(label, limit) in text(res)
+    assert table_state(real_db) == before
+    res = await call_tool(
+        ME, "upsert_food", {**arguments, **typed_by_an_agent(**{key: limit})}
+    )
+    assert res.get("isError") is not True, text(res)
+
+
+@pytest.mark.parametrize("key", [m[0] for m in MACRO_LIMITS])
+async def test_a_usual_typed_by_hand_is_refused_over_a_macro_s_limit(
+    real_db: RealDb, foods: dict[str, str], key: str
+) -> None:
+    label, limit = next((m[1], m[2]) for m in MACRO_LIMITS if m[0] == key)
+    typed = {"calories": "100", "protein_g": "1", "carbs_g": "1", "fat_g": "1"}
+    typed[key] = str(limit + 1)
+    before = table_state(real_db)
+    err = await refused(
+        lambda s: service.add_usual_by_hand(
+            s,
+            HH,
+            service.ByHand(
+                name="Lard",
+                basis="per_100g",
+                serving_amount=None,
+                serving_unit=None,
+                barcode=None,
+                purchase=None,
+                created_by=None,
+                **typed,  # type: ignore[arg-type]
+            ),
+            None,
+        )
+    )
+    assert err.code == Code.invalid_input
+    assert str(err.detail) == over_the_limit(label, limit)
+    assert getattr(err, "field", None) == key
+    assert table_state(real_db) == before
+
+
+async def test_a_usual_typed_by_hand_per_serving_is_judged_after_the_conversion(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """500 kcal in a 2 g serving is 25000 per 100 g: refused, though 500 is small."""
+    err = await refused(
+        lambda s: service.add_usual_by_hand(
+            s,
+            HH,
+            service.ByHand(
+                name="Powder",
+                basis="per_serving",
+                serving_amount="2",
+                serving_unit="g",
+                calories="500",
+                protein_g="1",
+                carbs_g="1",
+                fat_g="1",
+                barcode=None,
+                purchase=None,
+                created_by=None,
+            ),
+            None,
+        )
+    )
+    assert str(err.detail) == over_the_limit("calories", 20000)
+
+
+# ---- an edit that only fills what a food lacks keeps the basis its numbers are on
+
+
+def per_100_ml(real: RealDb, food_id: str, **held: float | None) -> None:
+    """The food holds only ``held`` of its eight nutrients, per 100 ml."""
+    values = {
+        key: held.get(key)
+        for key in ("calories", "protein_g", "carbs_g", "fat_g", "fiber_g")
+    }
+    real.execute(
+        "update public.foods set calories = %(calories)s, protein_g = %(protein_g)s, "
+        "carbs_g = %(carbs_g)s, fat_g = %(fat_g)s, fiber_g = %(fiber_g)s, "
+        "sugar_g = null, alcohol_g = null, caffeine_mg = null, "
+        "nutrition_basis = '100ml' where id = %(id)s",
+        {**values, "id": food_id},
+    )
+
+
+def basis_of(real: RealDb, food_id: str) -> str | None:
+    return real.scalar(
+        "select nutrition_basis from public.foods where id = %s", (food_id,)
+    )
+
+
+async def test_filling_what_a_food_lacks_keeps_its_basis_with_the_flag_on(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    per_100_ml(real_db, foods["rice"], calories=64, protein_g=3.4)
+    set_strict_macros(real_db, True)
+    await do(
+        lambda s: service.update_food(
+            s,
+            HH,
+            foods["rice"],
+            service.FoodPatch(calories=64, carbs_g=4.8, fat_g=3.6),
+        )
+    )
+    assert macro_row(real_db, foods["rice"])[:4] == (64, 3.4, 4.8, 3.6)
+    assert basis_of(real_db, foods["rice"]) == "100ml"
+
+
+async def test_filling_what_a_food_lacks_drops_its_basis_with_the_flag_off(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """As it always did. Passes before."""
+    per_100_ml(real_db, foods["rice"], calories=64, protein_g=3.4)
+    set_strict_macros(real_db, False)
+    await do(
+        lambda s: service.update_food(
+            s, HH, foods["rice"], service.FoodPatch(carbs_g=4.8, fat_g=3.6)
+        )
+    )
+    assert basis_of(real_db, foods["rice"]) is None
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"calories": 70, "carbs_g": 4.8, "fat_g": 3.6},
+        {"protein_g": None, "carbs_g": 4.8, "fat_g": 3.6},
+    ],
+    ids=["changes-a-number-it-has", "clears-a-number-it-has"],
+)
+async def test_an_edit_that_changes_a_number_the_food_has_still_drops_the_basis(
+    real_db: RealDb, foods: dict[str, str], patch: dict[str, Any]
+) -> None:
+    """Passes before: every edit of a number dropped the basis."""
+    per_100_ml(real_db, foods["rice"], calories=64, protein_g=3.4)
+    set_strict_macros(real_db, True)
+    await do(
+        lambda s: service.update_food(s, HH, foods["rice"], service.FoodPatch(**patch))
+    )
+    assert basis_of(real_db, foods["rice"]) is None
+
+
+async def test_an_edit_that_fills_fibre_beside_the_macros_keeps_the_basis_too(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    per_100_ml(real_db, foods["rice"], calories=64, protein_g=3.4)
+    set_strict_macros(real_db, True)
+    await do(
+        lambda s: service.update_food(
+            s,
+            HH,
+            foods["rice"],
+            service.FoodPatch(carbs_g=4.8, fat_g=3.6, fiber_g=1),
+        )
+    )
+    assert basis_of(real_db, foods["rice"]) == "100ml"
+
+
+async def test_numbers_typed_on_a_food_that_holds_none_have_no_basis_to_keep(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    per_100_ml(real_db, foods["rice"])
+    set_strict_macros(real_db, True)
+    await do(
+        lambda s: service.update_food(
+            s,
+            HH,
+            foods["rice"],
+            service.FoodPatch(calories=64, protein_g=3.4, carbs_g=4.8, fat_g=3.6),
+        )
+    )
+    assert basis_of(real_db, foods["rice"]) is None
+
+
+# ---- what an agent is told is true of the tool it called
+
+HINT_TAIL = (
+    " Ask the person for what is missing, then call upsert_food with it (per 100 g, or "
+    "per 100 ml for a food whose numbers are per 100 ml) for {target}. Leave the "
+    "numbers a food already has as they are; a new food needs all four, and a new "
+    "product keeps its generic_food_id. Then send any other refused write again, "
+    "naming a new food by its food_id."
+)
+
+
+async def test_an_edit_through_upsert_food_that_leaves_fewer_macros_is_told_what_to_send(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    res = await call_tool(
+        ME, "upsert_food", {"food_id": foods["rice"], "protein_g": None}
+    )
+    assert res["isError"] is True
+    assert text(res).endswith(HINT_TAIL.format(target=f"food_id {foods['rice']}"))
+    assert "save them with upsert_food" not in text(res)
+
+
+async def test_a_new_product_refused_through_upsert_food_is_told_to_keep_its_generic_food_id(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    set_strict_macros(real_db, True)
+    res = await call_tool(
+        ME,
+        "upsert_food",
+        {"name": "Brand Rice", "generic_food_id": foods["rice"], "calories": 100},
+    )
+    assert res["isError"] is True
+    assert text(res).endswith(HINT_TAIL.format(target="the name 'Brand Rice'"))
+
+
+@pytest.mark.parametrize("via", ["upsert_food", "update_food"])
+async def test_clearing_a_food_s_last_numbers_is_not_told_to_give_it_its_own(
+    real_db: RealDb, foods: dict[str, str], via: str
+) -> None:
+    set_strict_macros(real_db, True)
+    if via == "update_food":
+        err = await refused(clear(foods["rice"], *FOUR))
+        said = to_tool_result(err).to_mcp_result().content[0].text  # type: ignore[union-attr]
+    else:
+        res = await call_tool(
+            ME, "upsert_food", {"food_id": foods["rice"], **dict.fromkeys(FOUR)}
+        )
+        assert res["isError"] is True
+        said = text(res)
+    assert said == (
+        "Error: These are the last numbers for Rice. Nothing was changed, because the "
+        "food would be left without numbers. Ask the person whether to leave it as it "
+        "is or to give it other numbers first."
+    )

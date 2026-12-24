@@ -14,6 +14,7 @@ from foodable_api.core.js_text import PostgresText
 from foodable_api.core.mcp import tool_spec
 from foodable_api.core.tool_context import NutritionWriteArgs, PersonArgs, ToolArgs
 from foodable_api.core.zod import Boolean, CoerceNumber, ZodString
+from foodable_api.domains.foods.schemas import MacrosIn
 
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
 MAX_CALORIES = 20_000
@@ -239,6 +240,8 @@ class MealItemIn(BaseModel):
     unit: PostgresText | None = None
     portions: Portions | None = None
     new_food: bool | None = None
+    # The four macros for this item's food when it has none; needs ``food.edit`` too.
+    macros: MacrosIn | None = None
 
 
 class MealCreate(BaseModel):
