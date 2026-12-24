@@ -32,7 +32,7 @@ import re
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
-from functools import cmp_to_key
+from functools import cmp_to_key, partial
 from types import EllipsisType
 from typing import Any, Literal, cast
 
@@ -1680,11 +1680,20 @@ async def prepare_add(
     food_id: str | None,
     barcode: str | None,
     on_similar: Literal["ask", "create"],
+    check_numbers: bool = False,
+    macros: foods.MacroFields | None = None,
+    filled: list[str] | None = None,
 ) -> Prepared:
     """The ``prepareAdd*`` family: check the place and amount, then find (or make)
     the catalog food. Commits on its own, as TS's autocommit store does; a food
-    Open Food Facts filled for a barcode then moves the recipes that read it."""
-    filled: list[str] = []
+    Open Food Facts filled for a barcode then moves the recipes that read it.
+
+    ``check_numbers`` is ``add_to_fridge``'s: the food ends with all four macros
+    (``require_numbers``, with the ``macros`` sent) or the call is refused, inside the
+    transaction the caller holds, which then also follows the recipes after it commits
+    through the ``filled`` list it gave."""
+    follows_itself = filled is None
+    filled = [] if filled is None else filled
     try:
         async with run(actor) as tx:
             await _require_location(tx, household_id, location_id)
@@ -1719,7 +1728,11 @@ async def prepare_add(
                         raise KitchenInputError("That catalog item is a supply.")
                 elif barcode:
                     food = await foods.find_or_create_food_by_barcode(
-                        store, household_id, barcode, filled=filled
+                        store,
+                        household_id,
+                        barcode,
+                        filled=filled,
+                        checking_numbers=check_numbers,
                     )
                 else:
                     food = await foods.find_or_create_manual_food(
@@ -1727,9 +1740,56 @@ async def prepare_add(
                     )
             except foods.FoodsInputError as err:
                 raise _foods_error(err) from err
+            if check_numbers:
+                food = await foods.require_numbers(store, household_id, food, macros)
             return Prepared(
                 location_id, checked, stored_food_unit(unit, food.default_unit), food
             )
+    finally:
+        if follows_itself:
+            await recipe_follow.after_food_write(actor, household_id, filled)
+
+
+async def add_to_fridge(
+    actor: Actor,
+    household_id: str,
+    *,
+    location_id: str,
+    kind: Literal["food", "supply"],
+    amount: float,
+    name: str | None,
+    unit: str | None,
+    food_id: str | None,
+    barcode: str | None,
+    on_similar: Literal["ask", "create"],
+    macros: foods.MacroFields | None = None,
+    actor_user_id: str | None = None,
+) -> Item:
+    """``prepare_add`` then ``add_item``. While ``strict-macros`` is on, or when the
+    request sends ``macros``, the two (and what they make) are one transaction, so a
+    food that is refused for its numbers, or an add that fails after them, leaves
+    nothing behind; the recipes follow once it has committed. Otherwise they commit
+    one after the other, as before."""
+    prepare = partial(
+        prepare_add,
+        actor,
+        household_id,
+        location_id=location_id,
+        kind=kind,
+        amount=amount,
+        name=name,
+        unit=unit,
+        food_id=food_id,
+        barcode=barcode,
+        on_similar=on_similar,
+    )
+    if macros is None and not await foods.strict_macros_on(household_id):
+        return await add_item(actor, household_id, await prepare(), actor_user_id)
+    filled: list[str] = []
+    try:
+        async with run(actor):
+            prepared = await prepare(check_numbers=True, macros=macros, filled=filled)
+            return await add_item(actor, household_id, prepared, actor_user_id)
     finally:
         await recipe_follow.after_food_write(actor, household_id, filled)
 
@@ -2954,9 +3014,12 @@ async def _resolve_food(
     name: str,
     on_similar: Literal["ask", "create"],
     filled: list[str],
+    check_numbers: bool = False,
 ) -> Food:
     """The catalog food an add names; ``filled`` collects a food Open Food Facts
-    filled for a barcode (the caller tells the recipes once it has committed)."""
+    filled for a barcode (the caller tells the recipes once it has committed).
+    ``check_numbers``: the add then checks the food's numbers, so a barcode's food is
+    locked with what the check takes before the fill writes it."""
     store = FoodsStore(tx)
     try:
         if kind == "supply":
@@ -2977,7 +3040,11 @@ async def _resolve_food(
             return food
         if barcode:
             return await foods.find_or_create_food_by_barcode(
-                store, household_id, barcode, filled=filled
+                store,
+                household_id,
+                barcode,
+                filled=filled,
+                checking_numbers=check_numbers,
             )
         return await foods.find_or_create_manual_food(
             store, household_id, "food", name, on_similar=on_similar
@@ -3002,15 +3069,76 @@ async def add_line(
     reuse_listed: bool | None = None,
     source: Source | None = None,
     source_fridge_item_id: str | None = None,
+    check_numbers: bool = False,
+    macros: foods.MacroFields | None = None,
 ) -> Added:
     """``addGroceryFoodById`` / ``ByBarcode`` / ``ManualFood`` / ``Supply``: check
     the store and amount, find (or make) the food, then pick the store, amount and
     section and write the line. With ``reuse_listed`` (the tool's choice; restock
     lines' default) an unticked line of the food's family at that store is
-    returned instead of a second one."""
+    returned instead of a second one.
+
+    ``check_numbers`` is for the person's add (the route and the tool): while
+    ``strict-macros`` is on, or when ``macros`` come with it, the food ends with all
+    four macros or the add is refused, and the whole add is one transaction (a
+    refusal leaves no food, no number and no line), the recipes following once it
+    has committed. Everything else that puts a food on the list (a restock, a notice,
+    a recipe's missing items) leaves it off and adds as before."""
+    prepare = partial(
+        _add_line,
+        actor,
+        household_id,
+        kind=kind,
+        store_id=store_id,
+        section_id=section_id,
+        amount=amount,
+        unit=unit,
+        name=name,
+        barcode=barcode,
+        food_id=food_id,
+        on_similar=on_similar,
+        reuse_listed=reuse_listed,
+        source=source,
+        source_fridge_item_id=source_fridge_item_id,
+    )
+    if not check_numbers or (
+        macros is None and not await foods.strict_macros_on(household_id)
+    ):
+        return await prepare()
+    filled: list[str] = []
+    try:
+        async with run(actor):
+            return await prepare(check_numbers=True, macros=macros, filled=filled)
+    finally:
+        await recipe_follow.after_food_write(actor, household_id, filled)
+
+
+async def _add_line(
+    actor: Actor,
+    household_id: str,
+    *,
+    kind: Kind,
+    store_id: str | None,
+    section_id: str | None,
+    amount: float | None,
+    unit: str | None,
+    name: str | None,
+    barcode: str | None,
+    food_id: str | None,
+    on_similar: Literal["ask", "create"],
+    reuse_listed: bool | None,
+    source: Source | None,
+    source_fridge_item_id: str | None,
+    check_numbers: bool = False,
+    macros: foods.MacroFields | None = None,
+    filled: list[str] | None = None,
+) -> Added:
+    """``add_line``'s write. With ``check_numbers`` the caller holds the transaction and
+    follows the recipes after it commits (through ``filled``)."""
     explicit = None if store_id is None else js_trim(store_id)
     has_amount = amount is not None
-    filled: list[str] = []
+    follows_itself = filled is None
+    filled = [] if filled is None else filled
     async with run(actor) as tx:
         stores = await list_stores(tx, household_id)
         if explicit is not None:
@@ -3048,9 +3176,15 @@ async def add_line(
             name=name or "",
             on_similar=on_similar,
             filled=filled,
+            check_numbers=check_numbers,
         )
+        if check_numbers:
+            food = await foods.require_numbers(
+                FoodsStore(tx), household_id, food, macros
+            )
     # The food is committed: what Open Food Facts filled moves the recipes that read it.
-    await recipe_follow.after_food_write(actor, household_id, filled)
+    if follows_itself:
+        await recipe_follow.after_food_write(actor, household_id, filled)
     async with run(actor) as tx:
         store_reason: StoreReason
         if explicit is not None and has_amount:

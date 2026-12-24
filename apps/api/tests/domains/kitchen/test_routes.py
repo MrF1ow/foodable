@@ -9,7 +9,9 @@ from typing import Any
 import psycopg
 import pytest
 
+from foodable_api.core.actor import UserActor
 from foodable_api.core.auth.site_sessions import create_session
+from foodable_api.core.guard import undo_agent_action
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
@@ -21,6 +23,7 @@ from tests.core.conftest import (
     auth_app,
     served,
 )
+from tests.domains.foods.conftest import set_strict_macros, table_state
 from tests.domains.kitchen.conftest import (
     DAIRY,
     EGGS,
@@ -33,10 +36,15 @@ from tests.domains.kitchen.conftest import (
     PRODUCE,
     SECOND_OTHER,
     SECOND_STORE,
+    SHORT_PAIRS,
     STORE,
     Twins,
+    call_tool,
     kitchen_rows,
     ledger_holds,
+    race_pair,
+    race_pairs,
+    text,
 )
 from tests.support.ts_server import run_ts, user_actor
 
@@ -1282,3 +1290,652 @@ async def test_a_store_gets_sections_renamed_hidden_and_in_order(
     assert (
         await call(kitchen, MEMBER_ID, "POST", base, {"name": "Deli"})
     ).status_code == 403
+
+
+# ============================================================================
+# Putting food in the fridge while ``strict-macros`` is on: a food short of calories,
+# protein, carbs and fat is refused (naming what it lacks), ``macros`` sent with the add
+# are saved on it, and a refusal leaves every table as it was. With the flag off the add
+# is what it was, but for the saved ``macros``.
+# ============================================================================
+
+OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
+FOUR = ["calories", "protein_g", "carbs_g", "fat_g"]
+LENTILS = {
+    "basis": "per_100g",
+    "calories": "116",
+    "protein_g": "9",
+    "carbs_g": "20",
+    "fat_g": "0.4",
+}
+
+
+async def signed_in(person: str = OWNER_ID) -> str:
+    """A session made before a test reads the tables, so it is not a change."""
+    return await create_session(person, None, None)
+
+
+async def post(
+    real: RealDb,
+    body: dict[str, Any],
+    person: str = OWNER_ID,
+    token: str | None = None,
+) -> Any:
+    token = token or await signed_in(person)
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.post(f"{API}/fridge-items", json=body)
+
+
+def lentils(**over: Any) -> dict[str, Any]:
+    return {
+        "location_id": FRIDGE,
+        "kind": "food",
+        "name": "Lentils",
+        "amount": 200,
+        "unit": "g",
+        **over,
+    }
+
+
+def food_numbers(real: RealDb, name: str) -> list[tuple[Any, ...]]:
+    return real.rows(
+        "select calories::float8, protein_g::float8, carbs_g::float8, fat_g::float8, "
+        "nutrition_source from public.foods where name = %s and household_id = %s",
+        (name, HOUSEHOLD_ID),
+    )
+
+
+# ---- a food by name that the household does not have yet
+
+
+async def test_a_new_food_by_name_is_refused_naming_all_four_and_nothing_is_made(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await post(kitchen, lentils(), token=token)
+    assert res.status_code == 400, res.text
+    body = res.json()
+    assert body["code"] == "needs_macros"
+    assert body["missing"] == FOUR
+    assert body["food_id"] is None
+    assert body["name"] == "Lentils"
+    assert body["foods"] == [{"food_id": None, "name": "Lentils", "missing": FOUR}]
+    assert "Lentils is new to your household" in body["detail"]
+    assert table_state(kitchen) == before
+
+
+async def test_a_new_food_by_name_is_added_without_numbers_with_the_flag_off(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, False)
+    res = await post(kitchen, lentils())
+    assert res.status_code == 201, res.text
+    assert food_numbers(kitchen, "Lentils") == [(None, None, None, None, None)]
+    assert kitchen.scalar("select count(*) from public.fridge_items") == 1
+
+
+async def test_a_new_food_with_macros_is_made_with_them_and_added(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, True)
+    res = await post(kitchen, lentils(macros=LENTILS))
+    assert res.status_code == 201, res.text
+    assert food_numbers(kitchen, "Lentils") == [(116, 9, 20, 0.4, "manual")]
+    assert kitchen.scalar("select count(*) from public.fridge_items") == 1
+    assert kitchen.scalar("select count(*) from public.stock_movements") == 1
+
+
+AWKWARD_IDS = [
+    "",
+    "0",
+    "-1",
+    "not-a-uuid",
+    "00000000-0000-0000-0000-000000000000",
+    "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+    "id with space",
+    "../x",
+    "a" * 200,
+]
+# A NUL byte in a name is left out: every add already fails on it in the name lookup,
+# before and after this change, with the flag off as well as on.
+AWKWARD_NAMES = [
+    "",
+    " ",
+    "a\nb",
+    "tab\there",
+    "\U0001f469\u200d\U0001f469\u200d\U0001f467",
+    "\u05d0\u05d1\u05d2",
+    "<script>",
+    "'; --",
+    "x" * 10000,
+]
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(
+    "food_id", AWKWARD_IDS, ids=[v[:12] or "empty" for v in AWKWARD_IDS]
+)
+async def test_an_awkward_food_id_with_macros_is_answered_and_writes_nothing(
+    kitchen: RealDb, strict: bool, food_id: str
+) -> None:
+    set_strict_macros(kitchen, strict)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await post(kitchen, lentils(food_id=food_id, macros=LENTILS), token=token)
+    assert res.status_code in (404, 422), (res.status_code, res.text)
+    assert table_state(kitchen) == before
+
+
+@pytest.mark.parametrize(
+    "name", AWKWARD_NAMES, ids=[repr(v)[:14] for v in AWKWARD_NAMES]
+)
+async def test_an_awkward_name_is_refused_or_asked_for_its_numbers_and_makes_nothing(
+    kitchen: RealDb, name: str
+) -> None:
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await post(kitchen, lentils(name=name), token=token)
+    assert res.status_code in (400, 422), (res.status_code, res.text[:200])
+    if name.strip():
+        assert res.status_code == 400
+        assert res.json()["code"] == "needs_macros"
+    assert table_state(kitchen) == before
+
+
+async def test_macros_are_saved_with_the_flag_off_too(kitchen: RealDb) -> None:
+    set_strict_macros(kitchen, False)
+    res = await post(kitchen, lentils(macros=LENTILS))
+    assert res.status_code == 201, res.text
+    assert food_numbers(kitchen, "Lentils") == [(116, 9, 20, 0.4, "manual")]
+
+
+# ---- a food that exists but is short
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_a_short_food_by_id_is_refused_only_while_the_flag_is_on(
+    kitchen: RealDb, strict: bool
+) -> None:
+    set_strict_macros(kitchen, strict)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await post(
+        kitchen,
+        {"location_id": FRIDGE, "kind": "food", "food_id": EGGS, "amount": 6},
+        token=token,
+    )
+    if strict:
+        assert res.status_code == 400, res.text
+        assert res.json()["food_id"] == EGGS
+        assert res.json()["name"] == "Eggs"
+        assert res.json()["missing"] == FOUR
+        assert table_state(kitchen) == before
+    else:
+        assert res.status_code == 201, res.text
+        assert table_state(kitchen) != before
+
+
+async def test_macros_with_a_short_food_by_id_are_saved_and_the_add_goes_through(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, True)
+    res = await post(
+        kitchen,
+        {
+            "location_id": FRIDGE,
+            "kind": "food",
+            "food_id": EGGS,
+            "amount": 6,
+            "macros": {
+                "basis": "per_serving",
+                "serving_amount": "50",
+                "serving_unit": "g",
+                "calories": "72",
+                "protein_g": "6.3",
+                "carbs_g": "0.4",
+                "fat_g": "4.8",
+            },
+        },
+    )
+    assert res.status_code == 201, res.text
+    assert food_numbers(kitchen, "Eggs") == [(144, 12.6, 0.8, 9.6, "manual")]
+
+
+async def test_macros_for_a_food_that_has_all_four_are_ignored(
+    kitchen: RealDb,
+) -> None:
+    kitchen.execute(
+        "update public.foods set calories = 143, protein_g = 12.6, carbs_g = 0.7, "
+        "fat_g = 9.5, nutrition_source = 'manual' where id = %s",
+        (EGGS,),
+    )
+    set_strict_macros(kitchen, True)
+    res = await post(
+        kitchen,
+        {
+            "location_id": FRIDGE,
+            "kind": "food",
+            "food_id": EGGS,
+            "amount": 6,
+            "macros": {**LENTILS, "calories": "999"},
+        },
+    )
+    assert res.status_code == 201, res.text
+    assert food_numbers(kitchen, "Eggs") == [(143, 12.6, 0.7, 9.5, "manual")]
+
+
+async def test_a_supply_is_added_without_numbers_while_the_flag_is_on(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, True)
+    res = await post(
+        kitchen,
+        {
+            "location_id": FRIDGE,
+            "kind": "supply",
+            "name": "Bin bags",
+            "amount": 1,
+            "unit": "each",
+        },
+    )
+    assert res.status_code == 201, res.text
+
+
+# ---- bad macros, and an add that fails after them
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_bad_macros_are_refused_and_nothing_is_written(
+    kitchen: RealDb, strict: bool
+) -> None:
+    set_strict_macros(kitchen, strict)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await post(kitchen, lentils(macros={**LENTILS, "fat_g": "-1"}), token=token)
+    assert res.status_code == 422, res.text
+    assert res.json()["code"] == "invalid_input"
+    assert res.json()["field"] == "fat_g"
+    assert table_state(kitchen) == before
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_macros_are_not_saved_when_the_add_fails_after_them(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch, strict: bool
+) -> None:
+    """The ledger write that comes last fails: the food the add made and the numbers
+    it saved are rolled back with it, whether or not the flag is on."""
+    from foodable_api.domains.kitchen import service
+
+    async def refuse(*_: Any, **__: Any) -> None:
+        raise service.StockInputError("The fridge is full.")
+
+    monkeypatch.setattr(service, "apply_movement_in", refuse)
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await post(kitchen, lentils(macros=LENTILS), token=token)
+    assert res.status_code == 422, res.text
+    assert res.json()["detail"] == "The fridge is full."
+    assert table_state(kitchen) == before
+    assert food_numbers(kitchen, "Lentils") == []
+    again = await post(
+        kitchen,
+        {
+            "location_id": FRIDGE,
+            "kind": "food",
+            "food_id": EGGS,
+            "amount": 6,
+            "macros": LENTILS,
+        },
+        token=token,
+    )
+    assert again.status_code == 422, again.text
+    assert table_state(kitchen) == before
+
+
+# ---- macros need food.edit
+
+
+async def test_macros_need_the_right_to_edit_foods_and_nothing_is_read(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from foodable_api.core import permissions
+
+    held = {
+        role: tuple(a for a in actions if a != "food.edit")
+        for role, actions in permissions.ROLE_ACTIONS.items()
+    }
+    monkeypatch.setattr(permissions, "ROLE_ACTIONS", held)
+    token = await signed_in(MEMBER_ID)
+    before = table_state(kitchen)
+    res = await post(kitchen, lentils(macros=LENTILS), token=token)
+    assert res.status_code == 403, res.text
+    assert res.json()["code"] == "forbidden"
+    assert table_state(kitchen) == before
+    again = await post(kitchen, lentils(), token=token)
+    assert again.status_code == 201, again.text
+
+
+# ---- an agent adds through the tool
+
+
+async def test_an_agent_is_told_what_to_do_about_a_new_food_short_of_macros(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, True)
+    before = table_state(kitchen)
+    answered = await call_tool(
+        OWNER,
+        "add_fridge_item",
+        {"location_id": FRIDGE, "kind": "food", "name": "Lentils", "amount": 200},
+    )
+    assert answered["isError"] is True
+    said = text(answered)
+    assert said.startswith("Error: Lentils is new to your household, so it needs ")
+    assert "calories, protein, carbs and fat" in said
+    assert "upsert_food" in said
+    assert "Ask the person" in said
+    assert table_state(kitchen) == before
+
+
+async def test_an_agent_is_told_the_food_id_of_a_short_food(kitchen: RealDb) -> None:
+    set_strict_macros(kitchen, True)
+    answered = await call_tool(
+        OWNER,
+        "add_fridge_item",
+        {"location_id": FRIDGE, "kind": "food", "food_id": EGGS, "amount": 6},
+    )
+    assert answered["isError"] is True
+    assert f"food_id {EGGS}" in text(answered)
+    assert text(answered).startswith(
+        "Error: Eggs needs its calories, protein, carbs and fat before it can be used."
+    )
+
+
+async def test_the_tool_adds_a_new_food_by_name_with_the_flag_off(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, False)
+    answered = await call_tool(
+        OWNER,
+        "add_fridge_item",
+        {"location_id": FRIDGE, "kind": "food", "name": "Lentils", "amount": 200},
+    )
+    assert "isError" not in answered or answered["isError"] is False
+    assert text(answered).startswith("Added Lentils 200 ")
+    assert food_numbers(kitchen, "Lentils") == [(None, None, None, None, None)]
+
+
+async def test_the_tool_adds_a_short_food_by_id_after_the_numbers_are_saved(
+    kitchen: RealDb,
+) -> None:
+    """The agent's way through: save the four with ``upsert_food`` (a food row's own
+    edit), then add by the same ``food_id``."""
+    set_strict_macros(kitchen, True)
+    kitchen.execute(
+        "update public.foods set calories = 143, protein_g = 12.6, carbs_g = 0.7, "
+        "fat_g = 9.5, nutrition_source = 'manual' where id = %s",
+        (EGGS,),
+    )
+    answered = await call_tool(
+        OWNER,
+        "add_fridge_item",
+        {"location_id": FRIDGE, "kind": "food", "food_id": EGGS, "amount": 6},
+    )
+    assert text(answered).startswith("Added Eggs 6 each")
+
+
+# ---- the grocery list
+
+
+async def post_line(
+    real: RealDb, body: dict[str, Any], token: str | None = None
+) -> Any:
+    token = token or await signed_in()
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.post(f"{API}/grocery-lines", json=body)
+
+
+def line(**over: Any) -> dict[str, Any]:
+    return {"kind": "food", "name": "Lentils", "amount": 2, "unit": "kg", **over}
+
+
+async def test_a_new_food_by_name_is_refused_on_the_grocery_list_and_nothing_is_made(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await post_line(kitchen, line(), token)
+    assert res.status_code == 400, res.text
+    body = res.json()
+    assert body["code"] == "needs_macros"
+    assert body["missing"] == FOUR
+    assert body["food_id"] is None
+    assert body["name"] == "Lentils"
+    assert table_state(kitchen) == before
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_a_short_food_is_refused_on_the_grocery_list_only_while_the_flag_is_on(
+    kitchen: RealDb, strict: bool
+) -> None:
+    set_strict_macros(kitchen, strict)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await post_line(kitchen, {"kind": "food", "food_id": EGGS}, token)
+    if strict:
+        assert res.status_code == 400, res.text
+        assert res.json()["food_id"] == EGGS
+        assert table_state(kitchen) == before
+    else:
+        assert res.status_code == 201, res.text
+        assert table_state(kitchen) != before
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_macros_are_saved_with_a_grocery_add(
+    kitchen: RealDb, strict: bool
+) -> None:
+    set_strict_macros(kitchen, strict)
+    res = await post_line(kitchen, line(macros=LENTILS))
+    assert res.status_code == 201, res.text
+    assert food_numbers(kitchen, "Lentils") == [(116, 9, 20, 0.4, "manual")]
+    assert kitchen.scalar("select count(*) from public.grocery_lines") == 1
+
+
+async def test_grocery_macros_need_the_right_to_edit_foods_and_nothing_is_read(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from foodable_api.core import permissions
+
+    held = {
+        role: tuple(a for a in actions if a != "food.edit")
+        for role, actions in permissions.ROLE_ACTIONS.items()
+    }
+    monkeypatch.setattr(permissions, "ROLE_ACTIONS", held)
+    token = await signed_in(MEMBER_ID)
+    before = table_state(kitchen)
+    res = await post_line(kitchen, line(macros=LENTILS), token)
+    assert res.status_code == 403, res.text
+    assert res.json()["code"] == "forbidden"
+    assert table_state(kitchen) == before
+    again = await post_line(kitchen, line(), token)
+    assert again.status_code == 201, again.text
+
+
+async def test_a_grocery_add_that_fails_after_the_macros_keeps_none_of_them(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from foodable_api.domains.kitchen import service
+
+    async def refuse(*_: Any, **__: Any) -> None:
+        raise service.KitchenInputError("Unknown store.")
+
+    monkeypatch.setattr(service, "_insert_from_food", refuse)
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await post_line(kitchen, line(macros=LENTILS), token)
+    assert res.status_code == 422, res.text
+    assert table_state(kitchen) == before
+    assert food_numbers(kitchen, "Lentils") == []
+
+
+async def test_a_grocery_add_with_bad_macros_writes_nothing(kitchen: RealDb) -> None:
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await post_line(kitchen, line(macros={**LENTILS, "calories": "1e9"}), token)
+    assert res.status_code == 422, res.text
+    assert res.json()["field"] == "calories"
+    assert table_state(kitchen) == before
+
+
+async def test_a_supply_goes_on_the_list_without_numbers_while_the_flag_is_on(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, True)
+    res = await post_line(
+        kitchen, {"kind": "supply", "name": "Bin bags", "amount": 1, "unit": "each"}
+    )
+    assert res.status_code == 201, res.text
+
+
+async def test_an_agent_is_refused_a_short_food_on_the_list_and_told_what_to_do(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, True)
+    answered = await call_tool(
+        OWNER, "add_grocery_line", {"kind": "food", "food_id": EGGS, "amount": 1}
+    )
+    assert answered["isError"] is True
+    said = text(answered)
+    assert said.startswith("Error: Eggs needs its calories, protein, carbs and fat")
+    assert f"food_id {EGGS}" in said
+    assert "upsert_food" in said
+
+
+async def test_an_agent_adds_the_same_food_to_the_list_with_the_flag_off(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, False)
+    answered = await call_tool(
+        OWNER, "add_grocery_line", {"kind": "food", "food_id": EGGS, "amount": 1}
+    )
+    assert not answered.get("isError")
+
+
+async def test_a_restock_line_for_a_food_without_numbers_is_added_with_the_flag_on(
+    kitchen: RealDb,
+) -> None:
+    """The household's own restock and notices are not a person naming a food."""
+    from foodable_api.domains.kitchen import service
+
+    set_strict_macros(kitchen, True)
+    added = await service.add_line(
+        OWNER, HOUSEHOLD_ID, kind="food", food_id=EGGS, amount=6, source="restock"
+    )
+    assert added.line.food_id == EGGS
+
+
+# ============================================================================
+# What is already set up is not checked while ``strict-macros`` is on: eating from the
+# fridge, putting a bought line away and undoing a guarded change all work on a food
+# without numbers, as they always did.
+# ============================================================================
+
+
+async def ok(tool: str, args: dict[str, object]) -> dict[str, object]:
+    result = await call_tool(OWNER, tool, args)
+    assert result.get("isError") is not True, text(result)
+    return result
+
+
+async def eggs_in_the_fridge() -> str:
+    added = await ok(
+        "add_fridge_item",
+        {"kind": "food", "location_id": FRIDGE, "food_id": EGGS, "amount": 6},
+    )
+    return str(added["structuredContent"]["id"])  # type: ignore[index]
+
+
+async def test_eating_a_food_without_numbers_works_with_the_flag_on(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, False)
+    item = await eggs_in_the_fridge()
+    set_strict_macros(kitchen, True)
+    await ok("eat_fridge_item", {"id": item, "amount": 2})
+    assert kitchen.scalar("select amount::float8 from public.fridge_items") == 4
+
+
+async def test_putting_a_line_for_a_food_without_numbers_away_works_with_the_flag_on(
+    kitchen: RealDb,
+) -> None:
+    set_strict_macros(kitchen, False)
+    line = await ok("add_grocery_line", {"kind": "food", "food_id": EGGS})
+    line_id = str(line["structuredContent"]["id"])  # type: ignore[index]
+    await ok("check_grocery_line", {"id": line_id})
+    set_strict_macros(kitchen, True)
+    await ok("put_away_grocery_lines", {"line_ids": [line_id], "location_id": FRIDGE})
+    assert kitchen.scalar("select count(*) from public.fridge_items") == 1
+    assert kitchen.scalar("select count(*) from public.grocery_lines") == 0
+
+
+async def test_undoing_a_guarded_change_to_a_food_without_numbers_works_with_the_flag_on(
+    kitchen: RealDb,
+) -> None:
+    kitchen.execute("update public.household_members set agents_can_delete = true")
+    set_strict_macros(kitchen, False)
+    item = await eggs_in_the_fridge()
+    await ok("delete_fridge_item", {"id": item})
+    assert kitchen.scalar("select count(*) from public.fridge_items") == 0
+    action = kitchen.scalar(
+        "select id::text from public.agent_actions where tool = 'delete_fridge_item'"
+    )
+    set_strict_macros(kitchen, True)
+    undone = await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, action)
+    assert undone.status == "undone"
+    assert kitchen.scalar("select count(*) from public.fridge_items") == 1
+    assert (
+        kitchen.scalar(
+            "select count(*) from public.foods where id = %s and calories is null",
+            (EGGS,),
+        )
+        == 1
+    )
+
+
+# ============================================================================
+# The lock races: each write that checks a food's numbers against each write that takes
+# the same rows, on real Postgres with ``strict-macros`` on (``race_pairs`` names the
+# pairs, ``race_pair`` says how they meet). This file runs a quarter of them; the foods,
+# nutrition and recipes route tests run the rest.
+# ============================================================================
+
+SHARE = race_pairs(0)
+
+
+@pytest.mark.parametrize(("first", "second"), SHARE, ids=[f"{a}-{b}" for a, b in SHARE])
+async def test_two_checked_writes_never_lose_a_lock_race(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch, first: str, second: str
+) -> None:
+    await race_pair(kitchen, monkeypatch, first, second)
+
+
+@pytest.mark.parametrize(
+    ("first", "second"), SHORT_PAIRS, ids=[f"{a}-{b}" for a, b in SHORT_PAIRS]
+)
+async def test_numbers_saved_on_a_short_product_never_lose_a_lock_race(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch, first: str, second: str
+) -> None:
+    """The typed numbers land on a product (just filed under a plain food, or the usual
+    of the plain food that was named) while an edit of that product takes the plain
+    food and the product in id order, whichever sorts first."""
+    await race_pair(kitchen, monkeypatch, first, second)

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import contextvars
 import dataclasses
 import json
 import random
@@ -32,6 +33,8 @@ import psycopg
 import pytest
 
 from foodable_api.core import food_source, recipe_follow, safe_fetch
+from foodable_api.core.auth.site_sessions import create_session
+from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.js_number import number_to_string
 from foodable_api.domains.foods import service as foods_service
 from foodable_api.domains.foods.repository import FoodsStore
@@ -46,17 +49,29 @@ from tests.core.conftest import (
     OTHER_HOUSEHOLD_ID,
     OWNER_ID,
     RealDb,
+    auth_app,
     seed_household,
+    served,
 )
-from tests.domains.foods.conftest import EGG_OFF
+from tests.domains.foods.conftest import EGG_OFF, set_strict_macros, table_state
 from tests.domains.kitchen.conftest import EGGS, FLOUR, MILK, ROLL, STORE
 from tests.domains.recipes.conftest import (
     OWNER,
     Twins,
     api_step,
+    plan_day,
     recipe_rows,
     ts_steps,
 )
+from tests.domains.recipes.test_routes import (
+    _seed,  # pyright: ignore[reportPrivateUsage]
+    omelette,
+)
+from tests.domains.recipes.test_routes import (
+    _stock as stock_into_kitchen,  # pyright: ignore[reportPrivateUsage]
+)
+from tests.domains.recipes.test_tools import call_tool, failed
+from tests.domains.recipes.test_tools import text as tool_text
 from tests.support.bun_eval import SERVER_DIR, bun_eval
 from tests.support.fake_net import FakeNet, response
 from tests.support.ingredient_corpus import CORPUS
@@ -6071,3 +6086,1378 @@ def test_a_food_with_custom_numbers_is_shared_with_its_own_factors_beside_a_fall
     assert foods_service.effective_food(plain, catalog).source == "custom"
     block = _shared(plain, catalog=catalog)
     assert (block["grams_per_each"], block["grams_per_ml"]) == (10, 0.85)
+
+
+# ============================================================================
+# A recipe line while ``strict-macros`` is on: a measured line (added, changed, swapped
+# or put in a person's version) names a food that must have calories, protein, carbs and
+# fat, or the write is refused naming them; ``macros`` sent with it are saved first, in
+# the same transaction, and the recipes and planned meals that read the food follow.
+# A to-taste line is never checked, and a refusal leaves every table as it was.
+# ============================================================================
+
+FOUR = ["calories", "protein_g", "carbs_g", "fat_g"]
+FLOUR_MACROS = {
+    "basis": "per_100g",
+    "calories": "364",
+    "protein_g": "10",
+    "carbs_g": "76",
+    "fat_g": "1",
+}
+
+
+async def signed_in(person: str = OWNER_ID) -> str:
+    """A session made before a test reads the tables, so it is not a change."""
+    return await create_session(person, None, None)
+
+
+async def call(
+    real: RealDb, method: str, path: str, body: Any = None, token: str | None = None
+) -> Any:
+    token = token or await signed_in()
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.request(method, path, json=body)
+
+
+def api(path: str) -> str:
+    return f"/api/v1/recipes{path}"
+
+
+def numbers(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select calories::float8, protein_g::float8, carbs_g::float8, fat_g::float8, "
+        "nutrition_source from public.foods where id = %s",
+        (food_id,),
+    )[0]
+
+
+def lines(real: RealDb, recipe_id: str) -> list[tuple[Any, ...]]:
+    return real.rows(
+        "select display_name, amount::float8, unit from public.recipe_ingredients "
+        "where recipe_id = %s order by sort_order",
+        (recipe_id,),
+    )
+
+
+# ---- adding a line
+
+
+async def test_a_measured_line_for_a_new_food_is_refused_and_nothing_is_made(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"name": "Lentils", "amount": 200, "unit": "g"},
+        token,
+    )
+    assert res.status_code == 400, res.text
+    body = res.json()
+    assert body["code"] == "needs_macros"
+    assert body["food_id"] is None
+    assert body["name"] == "Lentils"
+    assert body["missing"] == FOUR
+    assert table_state(kitchen) == before
+
+
+async def test_a_to_taste_line_for_a_new_food_is_added_while_the_flag_is_on(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, True)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"name": "Salt flakes"},
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["quantity"] is None
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_a_measured_line_for_a_short_food_is_refused_only_while_the_flag_is_on(
+    kitchen: RealDb, strict: bool
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, strict)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"food_id": FLOUR, "amount": 100, "unit": "g"},
+        token,
+    )
+    if strict:
+        assert res.status_code == 400, res.text
+        assert res.json()["food_id"] == FLOUR
+        assert table_state(kitchen) == before
+    else:
+        assert res.status_code == 201, res.text
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_a_line_added_to_a_draft_is_checked_as_on_a_saved_recipe(
+    kitchen: RealDb, strict: bool
+) -> None:
+    recipe = await omelette(kitchen)
+    kitchen.execute(
+        "update public.recipes set verification = 'unverified' where id = %s",
+        (recipe["id"],),
+    )
+    set_strict_macros(kitchen, strict)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"food_id": FLOUR, "amount": 100, "unit": "g"},
+        token,
+    )
+    if strict:
+        assert res.status_code == 400, res.text
+        assert res.json()["code"] == "needs_macros"
+        assert res.json()["food_id"] == FLOUR
+        assert table_state(kitchen) == before
+    else:
+        assert res.status_code == 201, res.text
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_a_line_naming_an_archived_food_is_unknown_with_the_flag_on_or_off(
+    kitchen: RealDb, strict: bool
+) -> None:
+    recipe = await omelette(kitchen)
+    kitchen.execute(
+        "update public.foods set archived_at = now() where id = %s", (FLOUR,)
+    )
+    set_strict_macros(kitchen, strict)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"food_id": FLOUR, "amount": 100, "unit": "g"},
+        token,
+    )
+    assert res.status_code == 422, res.text
+    assert res.json()["detail"] == "Unknown food."
+    assert table_state(kitchen) == before
+
+
+async def test_a_line_by_name_that_asks_about_similar_foods_writes_nothing(
+    kitchen: RealDb,
+) -> None:
+    """The recipe is locked when the name turns out to be like a food of the
+    catalog: the answer is the question, and nothing is written."""
+    recipe = await omelette(kitchen)
+    kitchen.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, nutrition_source) values "
+        "(%s, %s, 'food', 'Red onion', 'red onion', 40, 1, 9, 0.1, 'manual')",
+        ("00000000-0000-4000-8000-0c0000000001", HOUSEHOLD_ID),
+    )
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"name": "Onion", "amount": 1, "unit": "g"},
+        token,
+    )
+    assert res.status_code == 409, res.text
+    assert res.json()["similar"][0]["name"] == "Onion"
+    assert table_state(kitchen) == before
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_macros_are_saved_with_a_line_and_the_line_is_added(
+    kitchen: RealDb, strict: bool
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, strict)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"food_id": FLOUR, "amount": 100, "unit": "g", "macros": FLOUR_MACROS},
+    )
+    assert res.status_code == 201, res.text
+    assert numbers(kitchen, FLOUR) == (364, 10, 76, 1, "manual")
+    assert ("Flour", 100, "g") in lines(kitchen, recipe["id"])
+
+
+async def test_macros_with_a_new_food_by_name_make_it_with_them(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, True)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"name": "Lentils", "amount": 200, "unit": "g", "macros": FLOUR_MACROS},
+    )
+    assert res.status_code == 201, res.text
+    made = kitchen.rows(
+        "select calories::float8, nutrition_source from public.foods "
+        "where name = 'Lentils'"
+    )
+    assert made == [(364, "manual")]
+
+
+async def test_a_line_that_fails_its_check_after_the_macros_keeps_none_of_them(
+    kitchen: RealDb,
+) -> None:
+    """A saved recipe may not fail its check: an edit that would is refused whole,
+    macros included."""
+    recipe = await omelette(kitchen)
+    kitchen.execute(
+        "update public.recipes set verification = 'verified' where id = %s",
+        (recipe["id"],),
+    )
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {
+            "food_id": FLOUR,
+            "amount": 100,
+            "unit": "g",
+            "macros": {**FLOUR_MACROS, "protein_g": "-3"},
+        },
+        token,
+    )
+    assert res.status_code == 422, res.text
+    assert res.json()["field"] == "protein_g"
+    assert table_state(kitchen) == before
+
+
+async def test_a_line_whose_write_fails_after_the_macros_keeps_none_of_them(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from foodable_api.domains.recipes import service
+
+    recipe = await omelette(kitchen)
+
+    async def refuse(*_: Any, **__: Any) -> None:
+        raise service.RecipeInputError("A saved recipe cannot lose its check.")
+
+    monkeypatch.setattr(service, "guard_base_edit", refuse)
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"food_id": FLOUR, "amount": 100, "unit": "g", "macros": FLOUR_MACROS},
+        token,
+    )
+    assert res.status_code == 422, res.text
+    assert table_state(kitchen) == before
+    assert numbers(kitchen, FLOUR) == (None, None, None, None, None)
+
+
+# ---- changing a line
+
+
+async def _line_of(real: RealDb, recipe_id: str, food_id: str) -> str:
+    return str(
+        real.scalar(
+            "select id::text from public.recipe_ingredients "
+            "where recipe_id = %s and food_id = %s",
+            (recipe_id, food_id),
+        )
+    )
+
+
+async def test_a_new_amount_for_a_line_with_a_short_food_is_refused_while_the_flag_is_on(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], EGGS)
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "PATCH",
+        api(f"/recipes/{recipe['id']}/ingredients/{line}"),
+        {"amount": 6},
+        token,
+    )
+    assert res.status_code == 400, res.text
+    assert res.json()["food_id"] == EGGS
+    assert table_state(kitchen) == before
+    set_strict_macros(kitchen, False)
+    res = await call(
+        kitchen,
+        "PATCH",
+        api(f"/recipes/{recipe['id']}/ingredients/{line}"),
+        {"amount": 6},
+        token,
+    )
+    assert res.status_code == 200, res.text
+
+
+async def test_a_line_made_to_taste_needs_no_numbers(kitchen: RealDb) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], EGGS)
+    set_strict_macros(kitchen, True)
+    res = await call(
+        kitchen,
+        "PATCH",
+        api(f"/recipes/{recipe['id']}/ingredients/{line}"),
+        {"amount": None},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["quantity"] is None
+
+
+async def test_macros_sent_with_an_edit_are_saved_on_the_lines_food(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], EGGS)
+    set_strict_macros(kitchen, True)
+    res = await call(
+        kitchen,
+        "PATCH",
+        api(f"/recipes/{recipe['id']}/ingredients/{line}"),
+        {"amount": 6, "macros": {**FLOUR_MACROS, "calories": "143"}},
+    )
+    assert res.status_code == 200, res.text
+    assert numbers(kitchen, EGGS) == (143, 10, 76, 1, "manual")
+
+
+async def test_swapping_a_line_to_a_short_food_is_refused_and_keeps_the_line(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], MILK)
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "PATCH",
+        api(f"/recipes/{recipe['id']}/ingredients/{line}"),
+        {"food_id": FLOUR},
+        token,
+    )
+    assert res.status_code == 400, res.text
+    assert res.json()["food_id"] == FLOUR
+    assert table_state(kitchen) == before
+
+
+async def test_swapping_a_line_by_name_to_a_new_food_with_macros_makes_it(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], MILK)
+    set_strict_macros(kitchen, True)
+    refused = await call(
+        kitchen,
+        "PATCH",
+        api(f"/recipes/{recipe['id']}/ingredients/{line}"),
+        {"food_name": "Oat drink"},
+    )
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["food_id"] is None
+    res = await call(
+        kitchen,
+        "PATCH",
+        api(f"/recipes/{recipe['id']}/ingredients/{line}"),
+        {"food_name": "Oat drink", "macros": FLOUR_MACROS},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["display_name"] == "Oat drink"
+
+
+# ---- a person's version
+
+
+async def test_a_food_added_to_a_version_is_checked_when_measured_only(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, True)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/variants/me/changes"),
+        {"action": "add", "food_id": FLOUR, "amount": 30, "unit": "g"},
+        token,
+    )
+    assert res.status_code == 400, res.text
+    assert res.json()["food_id"] == FLOUR
+    assert table_state(kitchen) == before
+    to_taste = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/variants/me/changes"),
+        {"action": "add", "food_id": FLOUR},
+    )
+    assert to_taste.status_code == 201, to_taste.text
+    saved = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/variants/me/changes"),
+        {
+            "action": "add",
+            "food_id": FLOUR,
+            "amount": 30,
+            "unit": "g",
+            "macros": FLOUR_MACROS,
+        },
+    )
+    assert saved.status_code == 201, saved.text
+    assert numbers(kitchen, FLOUR) == (364, 10, 76, 1, "manual")
+
+
+async def change_version(
+    real: RealDb, recipe_id: str, body: dict[str, Any], token: str | None = None
+) -> Any:
+    path = api(f"/recipes/{recipe_id}/variants/me/changes")
+    return await call(real, "POST", path, body, token)
+
+
+async def test_an_amount_in_a_version_is_checked_as_the_base_line_s_is(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], EGGS)
+    six = {"action": "amount", "ingredient_id": line, "amount": 6, "unit": "each"}
+    token = await signed_in()
+    set_strict_macros(kitchen, True)
+    before = table_state(kitchen)
+    refused = await change_version(kitchen, recipe["id"], six, token)
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["code"] == "needs_macros"
+    assert refused.json()["food_id"] == EGGS
+    assert table_state(kitchen) == before
+    to_taste = await change_version(
+        kitchen, recipe["id"], {"action": "amount", "ingredient_id": line}, token
+    )
+    assert to_taste.status_code == 201, to_taste.text
+    saved = await change_version(
+        kitchen, recipe["id"], {**six, "macros": FLOUR_MACROS}, token
+    )
+    assert saved.status_code == 201, saved.text
+    assert numbers(kitchen, EGGS) == (364, 10, 76, 1, "manual")
+
+
+async def test_an_amount_that_measures_a_to_taste_line_in_a_version_is_checked(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    added = await call(
+        kitchen, "POST", api(f"/recipes/{recipe['id']}/ingredients"), {"food_id": FLOUR}
+    )
+    assert added.status_code == 201, added.text
+    line = await _line_of(kitchen, recipe["id"], FLOUR)
+    body = {"action": "amount", "ingredient_id": line, "amount": 30, "unit": "g"}
+    token = await signed_in()
+    set_strict_macros(kitchen, True)
+    before = table_state(kitchen)
+    refused = await change_version(kitchen, recipe["id"], body, token)
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["food_id"] == FLOUR
+    assert table_state(kitchen) == before
+    set_strict_macros(kitchen, False)
+    unchecked = await change_version(kitchen, recipe["id"], body, token)
+    assert unchecked.status_code == 201, unchecked.text
+
+
+async def test_an_amount_is_checked_on_the_food_the_person_swapped_in(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], EGGS)
+    token = await signed_in()
+    swapped = await change_version(
+        kitchen,
+        recipe["id"],
+        {
+            "action": "food",
+            "ingredient_id": line,
+            "food_id": FLOUR,
+            "amount": 30,
+            "unit": "g",
+        },
+        token,
+    )
+    assert swapped.status_code == 201, swapped.text
+    body = {"action": "amount", "ingredient_id": line, "amount": 60, "unit": "g"}
+    set_strict_macros(kitchen, True)
+    refused = await change_version(kitchen, recipe["id"], body, token)
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["food_id"] == FLOUR
+    saved = await change_version(
+        kitchen, recipe["id"], {**body, "macros": FLOUR_MACROS}, token
+    )
+    assert saved.status_code == 201, saved.text
+    assert numbers(kitchen, FLOUR) == (364, 10, 76, 1, "manual")
+    assert numbers(kitchen, EGGS)[0] is None  # the base line's food is not read
+
+
+async def to_taste_line(real: RealDb, recipe_id: str, food_id: str) -> str:
+    path = api(f"/recipes/{recipe_id}/ingredients")
+    added = await call(real, "POST", path, {"food_id": food_id})
+    assert added.status_code == 201, added.text
+    return await _line_of(real, recipe_id, food_id)
+
+
+async def test_a_swap_that_keeps_the_base_amount_is_checked(kitchen: RealDb) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], EGGS)
+    set_strict_macros(kitchen, True)
+    swap = {"action": "food", "ingredient_id": line, "food_id": FLOUR}
+    before = table_state(kitchen)
+    refused = await change_version(kitchen, recipe["id"], swap)
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["food_id"] == FLOUR
+    assert table_state(kitchen) == before
+    saved = await change_version(
+        kitchen, recipe["id"], {**swap, "macros": FLOUR_MACROS}
+    )
+    assert saved.status_code == 201, saved.text
+    assert numbers(kitchen, FLOUR) == (364, 10, 76, 1, "manual")
+
+
+async def test_a_swap_that_keeps_the_amount_a_person_set_is_checked(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await to_taste_line(kitchen, recipe["id"], FLOUR)
+    token = await signed_in()
+    amount = {"action": "amount", "ingredient_id": line, "amount": 30, "unit": "g"}
+    set_amount = await change_version(kitchen, recipe["id"], amount, token)
+    assert set_amount.status_code == 201, set_amount.text
+    set_strict_macros(kitchen, True)
+    before = table_state(kitchen)
+    swap = {"action": "food", "ingredient_id": line, "food_id": EGGS}
+    refused = await change_version(kitchen, recipe["id"], swap, token)
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["food_id"] == EGGS
+    assert table_state(kitchen) == before
+
+
+async def test_a_swap_on_a_line_a_person_left_to_taste_is_not_checked(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], EGGS)
+    token = await signed_in()
+    to_taste = {"action": "amount", "ingredient_id": line}
+    first = await change_version(kitchen, recipe["id"], to_taste, token)
+    assert first.status_code == 201, first.text
+    set_strict_macros(kitchen, True)
+    swap = {"action": "food", "ingredient_id": line, "food_id": FLOUR}
+    swapped = await change_version(kitchen, recipe["id"], swap, token)
+    assert swapped.status_code == 201, swapped.text
+    assert swapped.json()["amount"] is None
+
+
+def swap_behind_the_check(
+    real: RealDb, recipe_id: str, line: str, user_id: str, food_id: str
+) -> None:
+    """A person's swap of a line, committed on a connection of its own."""
+    real.execute(
+        "insert into public.recipe_variant_overrides (household_id, recipe_id, "
+        "user_id, ingredient_id, action, food_id, display_name) "
+        "values (%s, %s, %s, %s, 'food', %s, 'Swapped')",
+        (HOUSEHOLD_ID, recipe_id, user_id, line, food_id),
+    )
+
+
+async def test_an_amount_is_not_checked_on_the_food_someone_else_swapped_in(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await to_taste_line(kitchen, recipe["id"], FLOUR)
+    kitchen.execute(
+        "update public.foods set calories = 364, protein_g = 10, carbs_g = 76, "
+        "fat_g = 1, nutrition_source = 'manual' where id = %s",
+        (FLOUR,),
+    )
+    swap_behind_the_check(kitchen, recipe["id"], line, MEMBER_ID, EGGS)
+    set_strict_macros(kitchen, True)
+    body = {"action": "amount", "ingredient_id": line, "amount": 30, "unit": "g"}
+    saved = await change_version(kitchen, recipe["id"], body)
+    assert saved.status_code == 201, saved.text
+
+
+async def test_an_amount_never_lands_unchecked_on_a_food_swapped_in_meanwhile(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await to_taste_line(kitchen, recipe["id"], FLOUR)
+    kitchen.execute(
+        "update public.foods set calories = 364, protein_g = 10, carbs_g = 76, "
+        "fat_g = 1, nutrition_source = 'manual' where id = %s",
+        (FLOUR,),
+    )
+    set_strict_macros(kitchen, True)
+    checked = vars(service)["_require_line_numbers"]
+
+    async def then_swap(*args: Any) -> None:
+        await checked(*args)
+        swap_behind_the_check(kitchen, recipe["id"], line, OWNER_ID, EGGS)
+
+    monkeypatch.setattr(service, "_require_line_numbers", then_swap)
+    body = {"action": "amount", "ingredient_id": line, "amount": 30, "unit": "g"}
+    refused = await change_version(kitchen, recipe["id"], body)
+    assert refused.status_code == 422, refused.text
+    assert "just changed" in refused.json()["detail"]
+    assert kitchen.rows(
+        "select food_id::text, amount from public.recipe_variant_overrides "
+        "where recipe_id = %s",
+        (recipe["id"],),
+    ) == [(EGGS, None)]
+
+
+def give_numbers(real: RealDb, food_id: str) -> None:
+    real.execute(
+        "update public.foods set calories = 364, protein_g = 10, carbs_g = 76, "
+        "fat_g = 1, nutrition_source = 'manual' where id = %s",
+        (food_id,),
+    )
+
+
+async def flour_to_taste(real: RealDb) -> tuple[str, str, str]:
+    """An omelette with flour to taste, flour with its four macros and eggs without,
+    the flag on: the recipe, the flour line and a session."""
+    recipe = await omelette(real)
+    line = await to_taste_line(real, recipe["id"], FLOUR)
+    give_numbers(real, FLOUR)
+    set_strict_macros(real, True)
+    return recipe["id"], line, await signed_in()
+
+
+THIRTY = {"amount": 30, "unit": "g"}
+
+
+async def edit_base(
+    real: RealDb, recipe_id: str, line: str, body: dict[str, Any], token: str
+) -> Any:
+    path = api(f"/recipes/{recipe_id}/ingredients/{line}")
+    return await call(real, "PATCH", path, body, token)
+
+
+def refused_for_eggs(res: Any) -> None:
+    assert res.status_code == 400, res.text
+    assert res.json()["code"] == "needs_macros"
+    assert res.json()["food_id"] == EGGS
+
+
+async def test_a_base_swap_is_checked_for_a_version_with_an_amount(
+    kitchen: RealDb,
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    amount = {"action": "amount", "ingredient_id": line, **THIRTY}
+    assert (await change_version(kitchen, recipe, amount, token)).status_code == 201
+    before = table_state(kitchen)
+    swap = {"food_id": EGGS}
+    refused_for_eggs(await edit_base(kitchen, recipe, line, swap, token))
+    assert table_state(kitchen) == before
+    answered = await call_tool(
+        OWNER,
+        "update_recipe_ingredient",
+        {"recipe_id": recipe, "ingredient_id": line, "food_id": EGGS},
+    )
+    assert answered["isError"] is True
+    assert "Eggs needs its" in tool_text(answered)
+    assert table_state(kitchen) == before
+    saved = await edit_base(
+        kitchen, recipe, line, {**swap, "macros": FLOUR_MACROS}, token
+    )
+    assert saved.status_code == 200, saved.text
+    assert numbers(kitchen, EGGS) == (364, 10, 76, 1, "manual")
+
+
+async def test_a_base_amount_is_checked_for_a_version_that_follows_it(
+    kitchen: RealDb,
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    swap = {"action": "food", "ingredient_id": line, "food_id": EGGS}
+    assert (await change_version(kitchen, recipe, swap, token)).status_code == 201
+    before = table_state(kitchen)
+    refused_for_eggs(await edit_base(kitchen, recipe, line, THIRTY, token))
+    # The numbers typed are the base line's food's, never the version's.
+    typed = {**THIRTY, "macros": FLOUR_MACROS}
+    refused_for_eggs(await edit_base(kitchen, recipe, line, typed, token))
+    assert table_state(kitchen) == before
+    answered = await call_tool(
+        OWNER,
+        "update_recipe_ingredient",
+        {"recipe_id": recipe, "ingredient_id": line, **THIRTY},
+    )
+    assert answered["isError"] is True
+    assert "Eggs needs its" in tool_text(answered)
+    assert table_state(kitchen) == before
+    set_strict_macros(kitchen, False)
+    unchecked = await edit_base(kitchen, recipe, line, typed, token)
+    assert unchecked.status_code == 200, unchecked.text
+
+
+async def test_a_base_edit_goes_through_when_it_leaves_no_version_newly_measured(
+    kitchen: RealDb,
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    held = [
+        # Already 30 g of eggs before the edit, and still that after it.
+        (OWNER_ID, "food", 30, "g", EGGS),
+        # To taste, whatever the base says.
+        (MEMBER_ID, "amount", None, "g", None),
+        # Without the line at all.
+        (ADMIN_ID, "remove", None, None, None),
+    ]
+    for person, action, amount, unit, food_id in held:
+        name = "Eggs" if food_id else None
+        kitchen.execute(
+            "insert into public.recipe_variant_overrides (household_id, recipe_id, "
+            "user_id, ingredient_id, action, amount, unit, food_id, display_name) "
+            "values (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (HOUSEHOLD_ID, recipe, person, line, action, amount, unit, food_id, name),
+        )
+    measured = await edit_base(kitchen, recipe, line, THIRTY, token)
+    assert measured.status_code == 200, measured.text
+    to_taste = await edit_base(kitchen, recipe, line, {"amount": None}, token)
+    assert to_taste.status_code == 200, to_taste.text
+    swapped = await edit_base(kitchen, recipe, line, {"food_id": EGGS}, token)
+    assert swapped.status_code == 200, swapped.text
+
+
+async def both_at_once(
+    real: RealDb,
+    monkeypatch: pytest.MonkeyPatch,
+    hook: str,
+    token: str,
+    first: tuple[str, str, Any],
+    second: tuple[str, str, Any],
+) -> tuple[Any, Any]:
+    """``first``, held right after its ``hook`` until ``second`` waits on its lock (or
+    has answered, when nothing made it wait), then both answers."""
+    real_hook = vars(service)[hook]
+    sent: list[asyncio.Future[Any]] = []
+
+    async def send(client: Any, request: tuple[str, str, Any]) -> Any:
+        method, path, body = request
+        return await client.request(method, path, json=body)
+
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        outside = contextvars.copy_context()  # not inside the first's transaction
+
+        async def then_the_other(*args: Any) -> Any:
+            got = await real_hook(*args)
+            if sent:
+                return got
+            other = outside.run(asyncio.ensure_future, send(client, second))
+            sent.append(other)
+            for _ in range(500):
+                if other.done() or real.scalar(
+                    "select count(*) from pg_stat_activity where "
+                    "datname = current_database() and wait_event_type = 'Lock'"
+                ):
+                    return got
+                await asyncio.sleep(0.02)
+            raise AssertionError("the second request neither waited nor answered")
+
+        monkeypatch.setattr(service, hook, then_the_other)
+        done = await send(client, first)
+        return done, await sent[0]
+
+
+def swap_and_amount(
+    recipe: str, line: str
+) -> tuple[tuple[str, str, Any], tuple[str, str, Any]]:
+    """The base line's swap to eggs, and a person's 30 g of that line."""
+    return (
+        ("PATCH", api(f"/recipes/{recipe}/ingredients/{line}"), {"food_id": EGGS}),
+        (
+            "POST",
+            api(f"/recipes/{recipe}/variants/me/changes"),
+            {"action": "amount", "ingredient_id": line, **THIRTY},
+        ),
+    )
+
+
+async def test_a_version_amount_and_a_base_swap_at_once_leave_no_short_food_measured(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    swap, amount = swap_and_amount(recipe, line)
+    version, base = await both_at_once(
+        kitchen, monkeypatch, "_require_line_numbers", token, amount, swap
+    )
+    assert version.status_code == 201, version.text
+    refused_for_eggs(base)
+
+
+async def test_a_base_swap_and_a_version_amount_at_once_leave_no_short_food_measured(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    swap, amount = swap_and_amount(recipe, line)
+    base, version = await both_at_once(
+        kitchen, monkeypatch, "guard_base_edit", token, swap, amount
+    )
+    assert base.status_code == 200, base.text
+    refused_for_eggs(version)
+
+
+async def test_a_base_amount_names_the_archived_food_a_version_would_measure(
+    kitchen: RealDb,
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    swap = {"action": "food", "ingredient_id": line, "food_id": EGGS}
+    assert (await change_version(kitchen, recipe, swap, token)).status_code == 201
+    kitchen.execute(
+        "update public.foods set archived_at = now() where id = %s", (EGGS,)
+    )
+    before = table_state(kitchen)
+    refused = await edit_base(kitchen, recipe, line, THIRTY, token)
+    assert refused.status_code == 422, refused.text
+    assert "Eggs is archived" in refused.json()["detail"]
+    assert table_state(kitchen) == before
+
+
+async def test_an_amount_in_a_version_is_checked_over_mcp(kitchen: RealDb) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], EGGS)
+    set_strict_macros(kitchen, True)
+    before = table_state(kitchen)
+    answered = await call_tool(
+        OWNER,
+        "set_recipe_variant",
+        {
+            "recipe_id": recipe["id"],
+            "member_id": OWNER_ID,
+            "action": "amount",
+            "ingredient_id": line,
+            "amount": 6,
+            "unit": "each",
+        },
+    )
+    assert answered["isError"] is True
+    assert "Eggs needs its" in tool_text(answered)
+    assert table_state(kitchen) == before
+
+
+# ---- the recipes that read the food follow
+
+
+async def test_macros_saved_by_an_add_move_the_planned_meals_of_every_recipe_that_reads_the_food(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told: list[set[str]] = []
+
+    async def follow(_actor: object, _household: str, ids: Any) -> None:
+        told.append(set(ids))
+
+    monkeypatch.setattr(recipe_follow, "_follow", follow)
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, True)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {
+            "food_id": FLOUR,
+            "amount": 100,
+            "unit": "g",
+            "macros": FLOUR_MACROS,
+        },
+    )
+    assert res.status_code == 201, res.text
+    assert {FLOUR} in told or any(FLOUR in ids for ids in told)
+
+
+async def test_a_meal_of_the_recipe_dated_today_reads_the_numbers_the_add_saved(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    logged = await call(
+        kitchen,
+        "POST",
+        "/api/v1/nutrition/meals",
+        {
+            "meal_type": "lunch",
+            "items": [{"recipe_id": recipe["id"], "portions": 1}],
+        },
+    )
+    assert logged.status_code == 201, logged.text
+    meal_id = logged.json()["meal"]["id"]
+    before = kitchen.scalar(
+        "select calories from public.meals where id = %s", (meal_id,)
+    )
+    set_strict_macros(kitchen, True)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {
+            "food_id": FLOUR,
+            "amount": 200,
+            "unit": "g",
+            "macros": FLOUR_MACROS,
+        },
+    )
+    assert res.status_code == 201, res.text
+    after = kitchen.scalar(
+        "select calories from public.meals where id = %s", (meal_id,)
+    )
+    assert (before or 0) < (after or 0)
+
+
+# ---- an agent adds and edits through the tools
+
+
+async def test_an_agent_adding_a_measured_line_for_a_short_food_is_told_what_to_do(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, True)
+    answered = await call_tool(
+        OWNER,
+        "add_recipe_ingredient",
+        {"recipe_id": recipe["id"], "food_id": FLOUR, "amount": 100, "unit": "g"},
+    )
+    assert answered["isError"] is True
+    said = tool_text(answered)
+    assert said.startswith(
+        "Error: Flour needs its calories, protein, carbs and fat before it can be used."
+    )
+    assert f"food_id {FLOUR}" in said
+    assert "upsert_food" in said
+
+
+async def test_an_agent_adds_the_same_line_with_the_flag_off(kitchen: RealDb) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, False)
+    answered = await call_tool(
+        OWNER,
+        "add_recipe_ingredient",
+        {"recipe_id": recipe["id"], "food_id": FLOUR, "amount": 100, "unit": "g"},
+    )
+    assert not answered.get("isError")
+
+
+async def test_an_agent_adding_a_to_taste_line_is_not_asked_for_numbers(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, True)
+    answered = await call_tool(
+        OWNER,
+        "add_recipe_ingredient",
+        {"recipe_id": recipe["id"], "name": "Salt flakes"},
+    )
+    assert not answered.get("isError"), tool_text(answered)
+
+
+async def test_an_agent_changing_a_line_to_a_short_food_is_refused(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], MILK)
+    set_strict_macros(kitchen, True)
+    answered = await call_tool(
+        OWNER,
+        "update_recipe_ingredient",
+        {"recipe_id": recipe["id"], "ingredient_id": line, "food_id": FLOUR},
+    )
+    assert answered["isError"] is True
+    assert "Flour needs its" in tool_text(answered)
+    assert numbers(kitchen, FLOUR) == (None, None, None, None, None)
+
+
+async def test_macros_need_the_right_to_edit_foods_on_every_route_that_takes_them(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from foodable_api.core import permissions
+
+    recipe = await omelette(kitchen)
+    line = await _line_of(kitchen, recipe["id"], EGGS)
+    base = f"/recipes/{recipe['id']}"
+    sent = {"macros": FLOUR_MACROS}
+    routes = [
+        ("POST", f"{base}/ingredients", {"food_id": FLOUR, "amount": 100, "unit": "g"}),
+        ("PATCH", f"{base}/ingredients/{line}", {"amount": 6}),
+        (
+            "POST",
+            f"{base}/variants/me/changes",
+            {"action": "add", "food_id": FLOUR, "amount": 30, "unit": "g"},
+        ),
+        ("POST", f"{base}/mention-ingredients", {"key": "egg"}),
+    ]
+    token = await signed_in()
+    monkeypatch.setattr(
+        permissions,
+        "ROLE_ACTIONS",
+        {
+            role: tuple(a for a in actions if a != "food.edit")
+            for role, actions in permissions.ROLE_ACTIONS.items()
+        },
+    )
+    before = table_state(kitchen)
+    for method, path, body in routes:
+        res = await call(kitchen, method, api(path), {**body, **sent}, token)
+        assert res.status_code == 403, (method, path, res.text)
+        assert res.json()["code"] == "forbidden"
+    assert table_state(kitchen) == before
+
+
+# ---- the food a step mentions
+
+
+async def imported(steps: str) -> str:
+    made = await service.import_recipe_from_text(
+        OWNER,
+        household_id=HOUSEHOLD_ID,
+        creator_id=OWNER_ID,
+        text=f"Rice\n{steps}",
+        instructions=steps,
+        instructions_given=True,
+        name="Fried rice",
+        yield_portions=2,
+        lines=(service.ImportLine("rice", 200, "g"),),
+    )
+    return made.recipe.id
+
+
+async def add_mention(
+    recipe_id: str, macros: Any = None, check_numbers: bool = True
+) -> Any:
+    return await service.add_mentioned_ingredient(
+        OWNER,
+        HOUSEHOLD_ID,
+        recipe_id,
+        "egg",
+        check_numbers=check_numbers,
+        macros=macros,
+    )
+
+
+@pytest.fixture
+def mentions_for_macros(real_db: RealDb) -> RealDb:
+    seed_household(real_db)
+    return real_db
+
+
+async def test_a_mentioned_food_without_numbers_is_refused_and_not_made(
+    mentions_for_macros: RealDb,
+) -> None:
+    recipe_id = await imported("Fry the rice.\nAdd 2 lightly beaten eggs and stir.")
+    set_strict_macros(mentions_for_macros, True)
+    before = table_state(mentions_for_macros)
+    with pytest.raises(ApiError) as refused:
+        await add_mention(recipe_id)
+    assert refused.value.code == Code.needs_macros
+    assert refused.value.ext["food_id"] is None
+    assert refused.value.ext["missing"] == FOUR
+    assert table_state(mentions_for_macros) == before
+
+
+async def test_a_mentioned_food_is_added_with_macros_and_without_the_flag(
+    mentions_for_macros: RealDb,
+) -> None:
+    recipe_id = await imported("Fry the rice.\nAdd 2 lightly beaten eggs and stir.")
+    set_strict_macros(mentions_for_macros, True)
+    from foodable_api.domains.foods.service import MacroInput
+
+    added = await add_mention(recipe_id, MacroInput(**FLOUR_MACROS))
+    assert added.quantity is not None
+    saved = mentions_for_macros.rows(
+        "select calories::float8, nutrition_source from public.foods where id = %s",
+        (added.food_id,),
+    )
+    assert saved == [(364, "manual")]
+
+
+async def test_a_mentioned_food_is_added_without_numbers_while_the_flag_is_off(
+    mentions_for_macros: RealDb,
+) -> None:
+    recipe_id = await imported("Fry the rice.\nAdd 2 lightly beaten eggs and stir.")
+    added = await add_mention(recipe_id)
+    assert added.quantity is not None
+    assert numbers(mentions_for_macros, added.food_id) == (None, None, None, None, None)
+
+
+# ============================================================================
+# What is already set up is not checked while ``strict-macros`` is on: cooking a recipe
+# and logging it for people read a food without numbers as unknown, as they always did.
+# ============================================================================
+
+
+@pytest.fixture
+async def omelette_without_numbers(kitchen: RealDb) -> tuple[RealDb, str]:
+    """A recipe of two foods that have no numbers, made while the flag is off, with the
+    flag then on."""
+    _seed(kitchen)
+    kitchen.execute(
+        "update public.foods set calories = null, protein_g = null, carbs_g = null, "
+        "fat_g = null where id in (%s, %s)",
+        (EGGS, MILK),
+    )
+    set_strict_macros(kitchen, False)
+    recipe = await omelette(kitchen)
+    await stock_into_kitchen(kitchen, EGGS, 10, "each")
+    await stock_into_kitchen(kitchen, MILK, 1000, "ml")
+    set_strict_macros(kitchen, True)
+    return kitchen, recipe["id"]
+
+
+async def test_cooking_a_recipe_of_foods_without_numbers_works_with_the_flag_on(
+    omelette_without_numbers: tuple[RealDb, str],
+) -> None:
+    real, recipe = omelette_without_numbers
+    result = await call_tool(
+        OWNER,
+        "cook_recipe",
+        {
+            "recipe_id": recipe,
+            "portions_by_member": [{"user_id": OWNER_ID, "portions": 1}],
+        },
+    )
+    assert not failed(result), tool_text(result)
+    assert len(result["structuredContent"]["meal_ids"]) == 1
+    assert real.rows(
+        "select food_id::text, amount::float8 from public.fridge_items order by 1"
+    ) == [(EGGS, 8.0), (MILK, 950.0)]
+    assert (
+        real.scalar("select count(*) from public.foods where calories is not null") == 0
+    )
+
+
+async def test_logging_a_recipe_for_people_works_with_the_flag_on(
+    omelette_without_numbers: tuple[RealDb, str],
+) -> None:
+    real, recipe = omelette_without_numbers
+    before = real.scalar("select count(*) from public.meals")
+    result = await call_tool(
+        OWNER,
+        "log_recipe_for_people",
+        {
+            "recipe_id": recipe,
+            "date": plan_day(1),
+            "meal_type": "dinner",
+            "portions_by_member": [{"user_id": OWNER_ID, "portions": 1}],
+        },
+    )
+    assert not failed(result), tool_text(result)
+    assert real.scalar("select count(*) from public.meals") > before
+    assert (
+        real.scalar("select count(*) from public.meals where calories is not null") == 0
+    )
+
+
+async def test_logging_a_portion_of_a_recipe_works_with_the_flag_on(
+    omelette_without_numbers: tuple[RealDb, str],
+) -> None:
+    real, recipe = omelette_without_numbers
+    result = await call_tool(
+        OWNER, "log_recipe_portion", {"recipe_id": recipe, "portions": 1}
+    )
+    assert not failed(result), tool_text(result)
+    assert real.scalar("select count(*) from public.meals") == 1
+
+
+# ============================================================================
+# Round two: ``macros`` sent with a to-taste line are saved on a short food (the line
+# itself stays unchecked), and the Saved bulk delete archives foods in one order.
+# ============================================================================
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_macros_sent_with_a_to_taste_line_are_saved_on_a_short_food(
+    kitchen: RealDb, strict: bool
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, strict)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"food_id": FLOUR, "macros": FLOUR_MACROS},
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["quantity"] is None
+    assert numbers(kitchen, FLOUR) == (364, 10, 76, 1, "manual")
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_macros_sent_with_a_to_taste_line_for_a_new_name_make_the_food_with_them(
+    kitchen: RealDb, strict: bool
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, strict)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"name": "Salt flakes", "macros": FLOUR_MACROS},
+    )
+    assert res.status_code == 201, res.text
+    assert kitchen.rows(
+        "select calories::float8, protein_g::float8 from public.foods "
+        "where name = 'Salt flakes'"
+    ) == [(364, 10)]
+
+
+async def test_a_to_taste_line_with_macros_leaves_a_food_that_has_numbers_as_it_is(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, True)
+    kitchen.execute(
+        "update public.foods set calories = 100, protein_g = 1, carbs_g = 2, "
+        "fat_g = 3, nutrition_source = 'manual' where id = %s",
+        (FLOUR,),
+    )
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"food_id": FLOUR, "macros": FLOUR_MACROS},
+    )
+    assert res.status_code == 201, res.text
+    assert numbers(kitchen, FLOUR) == (100, 1, 2, 3, "manual")
+
+
+async def test_bad_macros_sent_with_a_to_taste_line_are_refused_and_save_nothing(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, False)
+    token = await signed_in()
+    before = table_state(kitchen)
+    res = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"food_id": FLOUR, "macros": {**FLOUR_MACROS, "protein_g": "-1"}},
+        token,
+    )
+    assert res.status_code == 422, res.text
+    assert table_state(kitchen) == before
+
+
+async def test_a_line_made_to_taste_with_macros_saves_them_on_its_short_food(
+    kitchen: RealDb,
+) -> None:
+    recipe = await omelette(kitchen)
+    set_strict_macros(kitchen, False)
+    added = await call(
+        kitchen,
+        "POST",
+        api(f"/recipes/{recipe['id']}/ingredients"),
+        {"food_id": FLOUR, "amount": 100, "unit": "g"},
+    )
+    assert added.status_code == 201, added.text
+    set_strict_macros(kitchen, True)
+    res = await call(
+        kitchen,
+        "PATCH",
+        api(f"/recipes/{recipe['id']}/ingredients/{added.json()['id']}"),
+        {"amount": None, "macros": FLOUR_MACROS},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["quantity"] is None
+    assert numbers(kitchen, FLOUR) == (364, 10, 76, 1, "manual")
+
+
+# ---- the Saved bulk delete archives foods in the order a batch of foods does
+
+OATS = "00000000-0000-4000-8000-0f0000000001"
+MILL_OATS = "00000000-0000-4000-8000-0f0000000002"
+
+
+@pytest.mark.parametrize("with_a_recipe", [True, False])
+async def test_a_bulk_archive_of_a_product_listed_before_its_food_goes_with_or_without_a_recipe(
+    kitchen: RealDb, with_a_recipe: bool
+) -> None:
+    """A plain food with no numbers of its own and one product, its usual, that has all
+    four: with the flag on a plain food is archived before the products filed under it,
+    whether or not a recipe is in the selection."""
+    kitchen.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit) values (%s, %s, 'food', 'Oats', 'oats', 'g')",
+        (OATS, HOUSEHOLD_ID),
+    )
+    kitchen.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, calories, protein_g, carbs_g, fat_g, generic_food_id) values "
+        "(%s, %s, 'food', 'Mill Oats', 'mill oats', 'g', 380, 13, 60, 7, %s)",
+        (MILL_OATS, HOUSEHOLD_ID, OATS),
+    )
+    kitchen.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (MILL_OATS, OATS),
+    )
+    body: dict[str, Any] = {"food_ids": [MILL_OATS, OATS]}
+    if with_a_recipe:
+        body["recipe_ids"] = [(await omelette(kitchen))["id"]]
+    set_strict_macros(kitchen, True)
+    res = await call(kitchen, "POST", "/api/v1/foods/saved-archives", body)
+    assert res.status_code == 200, res.text
+    assert res.json()["status"] == "applied"
+    assert (
+        kitchen.scalar(
+            "select count(*) from public.foods where id in (%s, %s) "
+            "and archived_at is not null",
+            (OATS, MILL_OATS),
+        )
+        == 2
+    )
+
+
+async def test_a_bulk_archive_with_a_recipe_keeps_the_picked_order_with_the_flag_off(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for food in (EGGS, MILK, FLOUR):
+        kitchen.execute(
+            "update public.foods set calories = 1, protein_g = 1, carbs_g = 1, "
+            "fat_g = 1 where id = %s",
+            (food,),
+        )
+    # Flour is a product of eggs: picked first, it is archived first with the flag off.
+    kitchen.execute(
+        "update public.foods set generic_food_id = %s where id = %s", (EGGS, FLOUR)
+    )
+    set_strict_macros(kitchen, False)
+    archived: list[str] = []
+    update_food = foods_service.update_food
+
+    async def watching(store: Any, household_id: str, food_id: str, patch: Any) -> Any:
+        archived.append(food_id)
+        return await update_food(store, household_id, food_id, patch)
+
+    monkeypatch.setattr(foods_service, "update_food", watching)
+    body = {
+        "food_ids": [FLOUR, EGGS, MILK],
+        "recipe_ids": [(await omelette(kitchen))["id"]],
+    }
+    res = await call(kitchen, "POST", "/api/v1/foods/saved-archives", body)
+    assert res.status_code == 200, res.text
+    assert archived == [FLOUR, EGGS, MILK]

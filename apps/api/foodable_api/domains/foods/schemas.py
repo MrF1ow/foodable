@@ -425,6 +425,21 @@ class UsualAmountIn(BaseModel):
     unit: str | None = None
 
 
+class MacrosIn(BaseModel):
+    """The four macros for a food a write names that has none, as the sheet posts
+    them (text), per 100 g, per 100 ml or per a serving in g or ml. A write that sends
+    them saves them on a food that is short, and ignores them on one that is not; it
+    needs ``food.edit`` as well as the write's own permission."""
+
+    basis: str
+    serving_amount: str | None = None
+    serving_unit: str | None = None
+    calories: str | None = None
+    protein_g: str | None = None
+    carbs_g: str | None = None
+    fat_g: str | None = None
+
+
 class UsualProductSet(BaseModel):
     """The product to make the food's usual; ``null`` clears it. An id that is not
     a uuid is refused here (422), never sent to Postgres. The Usuals edit sheet
@@ -439,6 +454,9 @@ class UsualProductSet(BaseModel):
     # and counts); ``null`` clears one.
     grams_per_ml: float | None = None
     grams_per_each: float | None = None
+    # The product's four macros when it has none, saved on it before it is made the
+    # usual (it needs ``food.edit`` as well).
+    macros: MacrosIn | None = None
 
 
 class RestockScheduleSet(BaseModel):
@@ -511,6 +529,8 @@ class ProductAdd(BaseModel):
     product_id: UUID | None = None
     barcode: str | None = None
     new_product: ProductNew | None = None
+    # The picked or scanned product's four macros when it has none.
+    macros: MacrosIn | None = None
 
 
 class ProductAdded(BaseModel):
@@ -520,6 +540,8 @@ class ProductAdded(BaseModel):
 
 class ScanCreate(BaseModel):
     barcode: str
+    # The scanned product's four macros when it has none.
+    macros: MacrosIn | None = None
 
 
 class UsualScan(BaseModel):
@@ -545,6 +567,8 @@ class UsualFromProduct(BaseModel):
     new_food: bool = False
     usual_store_id: str | None = None
     usual_amount: UsualAmountIn | None = None
+    # The product's four macros when it has none.
+    macros: MacrosIn | None = None
 
 
 class UsualByHand(BaseModel):

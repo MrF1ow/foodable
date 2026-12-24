@@ -59,6 +59,7 @@ from foodable_api.domains.recipes.schemas import (
     LineChange,
     MemberOut,
     MemberVersionOut,
+    MentionAdd,
     MentionKey,
     MissingGroceryCreate,
     MissingLineOut,
@@ -344,7 +345,11 @@ async def save_recipe(recipe_id: UUID, found: Viewer = _EDITOR) -> RecipeSaved:
     summary="Add an ingredient by catalog food or by name",
     status_code=201,
     responses=problem_responses(
-        *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
+        *_ERRORS,
+        Code.forbidden,
+        Code.not_found,
+        Code.invalid_input,
+        Code.needs_macros,
     ),
 )
 async def create_ingredient(
@@ -352,31 +357,36 @@ async def create_ingredient(
 ) -> IngredientOut:
     await _require(found, recipe_id)
     household_id = _household(found)
-    if body.food_id is not None:
-        row = await service.add_ingredient_by_id(
-            _db(found),
-            household_id,
-            str(recipe_id),
-            str(body.food_id),
-            amount=body.amount,
-            unit=body.unit,
-            note=body.note,
-        )
-    elif body.name is not None:
-        try:
-            row = await service.add_manual_ingredient(
-                _db(found),
+    foods.require_food_edit_for_macros(found.user_id, found.role, body.macros)
+    db = _db(found)
+    async with service.checking_numbers(db, household_id, body.macros) as numbers:
+        if body.food_id is not None:
+            row = await service.add_ingredient_by_id(
+                db,
                 household_id,
                 str(recipe_id),
-                body.name,
+                str(body.food_id),
                 amount=body.amount,
                 unit=body.unit,
-                on_similar="create" if body.new_food else "ask",
+                note=body.note,
+                numbers=numbers,
             )
-        except foods.SimilarFoodsError as err:
-            raise _similar(err) from err
-    else:
-        raise ApiError(Code.invalid_input, "Pass food_id or name.")
+        elif body.name is not None:
+            try:
+                row = await service.add_manual_ingredient(
+                    db,
+                    household_id,
+                    str(recipe_id),
+                    body.name,
+                    amount=body.amount,
+                    unit=body.unit,
+                    on_similar="create" if body.new_food else "ask",
+                    numbers=numbers,
+                )
+            except foods.SimilarFoodsError as err:
+                raise _similar(err) from err
+        else:
+            raise ApiError(Code.invalid_input, "Pass food_id or name.")
     await _remember_alias(found, row.food_id, body.remember_alias)
     return _ingredient(row)
 
@@ -402,7 +412,11 @@ async def _remember_alias(
     operation_id="recipes_update_ingredient",
     summary="Change an ingredient's amount, unit, note or food",
     responses=problem_responses(
-        *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
+        *_ERRORS,
+        Code.forbidden,
+        Code.not_found,
+        Code.invalid_input,
+        Code.needs_macros,
     ),
 )
 async def update_ingredient(
@@ -413,20 +427,26 @@ async def update_ingredient(
 ) -> IngredientOut:
     await _require(found, recipe_id)
     await _require_ingredient(found, recipe_id, ingredient_id)
+    foods.require_food_edit_for_macros(found.user_id, found.role, body.macros)
     sent = body.model_dump(exclude_unset=True)
+    db = _db(found)
     try:
-        row = await service.edit_recipe_ingredient(
-            _db(found),
-            _household(found),
-            str(recipe_id),
-            str(ingredient_id),
-            amount=sent.get("amount", _UNSET),
-            unit=body.unit,
-            note=sent.get("note", _UNSET),
-            food_id=None if body.food_id is None else str(body.food_id),
-            food_name=body.food_name,
-            on_similar="create" if body.new_food else "ask",
-        )
+        async with service.checking_numbers(
+            db, _household(found), body.macros
+        ) as numbers:
+            row = await service.edit_recipe_ingredient(
+                db,
+                _household(found),
+                str(recipe_id),
+                str(ingredient_id),
+                amount=sent.get("amount", _UNSET),
+                unit=body.unit,
+                note=sent.get("note", _UNSET),
+                food_id=None if body.food_id is None else str(body.food_id),
+                food_name=body.food_name,
+                on_similar="create" if body.new_food else "ask",
+                numbers=numbers,
+            )
     except foods.SimilarFoodsError as err:
         raise _similar(err) from err
     await _remember_alias(found, row.food_id, body.remember_alias)
@@ -484,24 +504,34 @@ async def set_portion(
     summary="One change to the viewer's version: remove, amount, swap or add",
     status_code=201,
     responses=problem_responses(
-        *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
+        *_ERRORS,
+        Code.forbidden,
+        Code.not_found,
+        Code.invalid_input,
+        Code.needs_macros,
     ),
 )
 async def create_variant_change(
     recipe_id: UUID, body: VariantChangeSet, found: Viewer = _PERSON
 ) -> VariantChangeOut:
     await _require(found, recipe_id)
-    row = await service.set_recipe_variant(
-        _db(found),
-        household_id=_household(found),
-        recipe_id=str(recipe_id),
-        user_id=found.user_id,
-        action=body.action,
-        ingredient_id=None if body.ingredient_id is None else str(body.ingredient_id),
-        amount=body.amount,
-        unit=body.unit,
-        food_id=None if body.food_id is None else str(body.food_id),
-    )
+    foods.require_food_edit_for_macros(found.user_id, found.role, body.macros)
+    db = _db(found)
+    async with service.checking_numbers(db, _household(found), body.macros) as numbers:
+        row = await service.set_recipe_variant(
+            db,
+            household_id=_household(found),
+            recipe_id=str(recipe_id),
+            user_id=found.user_id,
+            action=body.action,
+            ingredient_id=None
+            if body.ingredient_id is None
+            else str(body.ingredient_id),
+            amount=body.amount,
+            unit=body.unit,
+            food_id=None if body.food_id is None else str(body.food_id),
+            numbers=numbers,
+        )
     # The person's future meals of this recipe follow their changed version.
     await service.resnapshot_after_write(
         found.actor, _household(found), [str(recipe_id)]
@@ -1396,18 +1426,30 @@ async def set_favourite(
     operation_id="recipes_create_mention_ingredient",
     summary="Add the food a step mentions, with the amount and note its step gave",
     status_code=201,
-    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
+    responses=problem_responses(
+        *_ERRORS,
+        Code.forbidden,
+        Code.not_found,
+        Code.invalid_input,
+        Code.needs_macros,
+    ),
 )
 async def create_mention_ingredient(
     recipe_id: UUID,
-    body: MentionKey,
+    body: MentionAdd,
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> IngredientOut:
     """Any member, as on the web (a warning is advice, not a recipe edit). A food
     no longer flagged, or a saved recipe it would break, is a 422."""
     await _require(found, recipe_id)
+    foods.require_food_edit_for_macros(found.user_id, found.role, body.macros)
     row = await service.add_mentioned_ingredient(
-        found.actor, _household(found), str(recipe_id), body.key
+        found.actor,
+        _household(found),
+        str(recipe_id),
+        body.key,
+        check_numbers=True,
+        macros=body.macros,
     )
     return _ingredient(row)
 

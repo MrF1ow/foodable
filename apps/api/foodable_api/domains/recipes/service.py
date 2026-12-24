@@ -1360,13 +1360,6 @@ class Db:
             )
         return None if saved is None else ingredient_from_row(saved)
 
-    async def hold_recipe(self, household_id: str, recipe_id: str) -> bool:
-        """A key-share lock on the recipe row: a write that files a row under the
-        recipe (a version row, a meal item) takes it before any food or
-        child row, as the lock order puts recipes first. False when it is gone."""
-        async with self.tx() as tx:
-            return await repo.hold_recipe(tx, household_id, recipe_id)
-
     async def hold_food(self, household_id: str, food_id: str) -> None:
         """Step 0 for a recipe write, after the recipe row: a key-share lock on the
         food a line or version row is filed under, then the food read again. One
@@ -1619,6 +1612,59 @@ async def hold_import_names(tx: Tx, household_id: str, names: Iterable[str]) -> 
         await advisory_xact_lock(tx, f"food-name:{household_id}:{key}")
 
 
+@dataclass(frozen=True, slots=True)
+class FoodNumbers:
+    """A person's recipe write checks the foods it names for all four macros
+    (``foods.require_numbers``), and saves ``macros`` on one that is short. Held only
+    inside ``checking_numbers``' transaction."""
+
+    macros: foods.MacroFields | None = None
+
+
+@asynccontextmanager
+async def checking_numbers(
+    db: Db, household_id: str, macros: foods.MacroFields | None
+) -> AsyncGenerator[FoodNumbers | None]:
+    """The person's add or edit of a line, while ``strict-macros`` is on or when it
+    came with ``macros``: one transaction around the whole write (the food it makes,
+    the numbers it saves and the line), so a refusal leaves nothing behind, and the
+    recipes that read a food whose numbers it saved follow once it has committed.
+    Yields what the write must pass on (``numbers=``), or ``None`` (and opens nothing)
+    when the write is not checked, which is how it ran before."""
+    actor = db.actor
+    if actor is None or (
+        macros is None and not await foods.strict_macros_on(household_id)
+    ):
+        yield None
+        return
+    try:
+        async with run(actor):
+            yield FoodNumbers(macros)
+    finally:
+        await recipe_follow.after_food_write(actor, household_id, [])
+
+
+async def hold_recipe_and_checked_foods(
+    tx: Tx,
+    household_id: str,
+    recipe_ids: Sequence[str],
+    wanted: Callable[[], Awaitable[Iterable[str]]],
+) -> None:
+    """``hold_recipe_foods`` with the foods the write checks (``wanted``, read without
+    a lock) in the same run: the recipe's foods ``key share`` and the checked ones
+    (and their usual products) ``no key update``, every one in id order in one step,
+    so a food is never taken after one that sorts above it."""
+    store = FoodsStore(tx)
+
+    async def plan() -> dict[str, FoodLock]:
+        locks = await foods.numbers_locks(store, household_id, await wanted())
+        for food_id in await repo.foods_named_by_recipes(tx, household_id, recipe_ids):
+            locks.setdefault(food_id, "key share")
+        return locks
+
+    await foods.lock_foods_until_stable(store, household_id, plan)
+
+
 async def with_recipe_lock[T](
     db: Db,
     household_id: str,
@@ -1627,6 +1673,7 @@ async def with_recipe_lock[T](
     *,
     resnapshot: bool = True,
     counted: list[int] | None = None,
+    check_foods: Callable[[], Awaitable[Iterable[str]]] | None = None,
 ) -> T:
     """The recipe's edit lock (``withRecipeLock``): its align lock shared, its row,
     then the foods its lines and versions name (``hold_recipe_foods``), in the
@@ -1634,11 +1681,18 @@ async def with_recipe_lock[T](
     recipe's meals dated today or later are re-snapshotted in the same transaction
     (``resnapshot_recipe_meals``), so an edit that fails there is refused whole; a
     write that cannot change a macro passes ``resnapshot=False``. ``counted``, when
-    given, gets how many meal items that re-snapshot changed."""
+    given, gets how many meal items that re-snapshot changed. ``check_foods`` names
+    the foods the write checks for numbers: they are locked with the recipe's, in
+    the same step (``hold_recipe_and_checked_foods``)."""
     async with db.tx() as tx:
         await repo.lock_recipe_for_edit(tx, household_id, recipe_id)
         if repo.is_uuid(recipe_id):
-            await hold_recipe_foods(tx, household_id, [recipe_id])
+            if check_foods is None:
+                await hold_recipe_foods(tx, household_id, [recipe_id])
+            else:
+                await hold_recipe_and_checked_foods(
+                    tx, household_id, [recipe_id], check_foods
+                )
         result = await fn()
         if resnapshot and repo.is_uuid(recipe_id):
             changed = await resnapshot_recipe_meals(tx, household_id, [recipe_id])
@@ -1739,10 +1793,15 @@ async def recheck_recipe(
 
 
 async def edit_under_lock[T](
-    db: Db, household_id: str, recipe_id: str, edit: Callable[[Recipe], Awaitable[T]]
+    db: Db,
+    household_id: str,
+    recipe_id: str,
+    edit: Callable[[Recipe], Awaitable[T]],
+    *,
+    check_foods: Callable[[], Awaitable[Iterable[str]]] | None = None,
 ) -> T:
     """``editUnderLock``: read the recipe inside its edit lock, edit it, and record a
-    draft's problems before letting go."""
+    draft's problems before letting go. ``check_foods``: see ``with_recipe_lock``."""
 
     async def body() -> T:
         recipe = await require_recipe(db, household_id, recipe_id)
@@ -1751,7 +1810,9 @@ async def edit_under_lock[T](
             await recheck_recipe(db, household_id, recipe_id)
         return result
 
-    return await with_recipe_lock(db, household_id, recipe_id, body)
+    return await with_recipe_lock(
+        db, household_id, recipe_id, body, check_foods=check_foods
+    )
 
 
 async def guard_base_edit(
@@ -1852,8 +1913,11 @@ async def update_recipe_ingredient(
     amount: float | None = _UNSET,
     unit: str | None = None,
     note: str | None = _UNSET,
+    numbers: FoodNumbers | None = None,
 ) -> Ingredient:
-    """``updateRecipeIngredient``: ``amount`` None is "to taste"; left out keeps it."""
+    """``updateRecipeIngredient``: ``amount`` None is "to taste"; left out keeps it.
+    With ``numbers`` (a person's edit, inside ``checking_numbers``) a line that ends
+    measured needs its food's four macros."""
 
     async def edit(recipe: Recipe) -> Ingredient:
         ingredient = await require_ingredient(
@@ -1902,6 +1966,10 @@ async def update_recipe_ingredient(
             quantity=quantity,
             note=note_for_unmeasured(quantity, new_note),
         )
+        checked = _line_check(numbers, quantity is not None)
+        if checked is not None and ingredient.food_id:
+            await _require_line_numbers(db, household_id, ingredient.food_id, checked)
+        await _require_version_numbers(db, ingredient, proposed, numbers)
         await guard_base_edit(
             db, recipe, lambda rows: (None, _replace_line(rows, proposed))
         )
@@ -1910,7 +1978,99 @@ async def update_recipe_ingredient(
             raise RecipeInputError("Unknown ingredient.")
         return saved
 
-    return await edit_under_lock(db, household_id, recipe_id, edit)
+    async def line_foods() -> list[str]:
+        return await _foods_on_line(db, household_id, recipe_id, ingredient_id)
+
+    return await edit_under_lock(
+        db,
+        household_id,
+        recipe_id,
+        edit,
+        check_foods=None if numbers is None else line_foods,
+    )
+
+
+def _line_check(numbers: FoodNumbers | None, measured: bool) -> FoodNumbers | None:
+    """What a line's food is checked with: a measured line is checked, a to-taste one
+    is not. ``macros`` sent with either are saved on a short food (``None`` when the
+    line is to taste with none): they are never refused, and the line stays unchecked."""
+    if numbers is None:
+        return None
+    return numbers if measured or numbers.macros is not None else None
+
+
+async def _foods_on_line(
+    db: Db, household_id: str, recipe_id: str, ingredient_id: str
+) -> list[str]:
+    """What an edit of a base line may check, for the first lock step: the line's own
+    food and the ones people swapped in for it."""
+    rows = await db.list_ingredients(household_id, recipe_id)
+    versions = await db.list_overrides(household_id, recipe_id)
+    return [
+        *(r.food_id for r in rows if r.id == ingredient_id and r.food_id),
+        *(
+            v.food_id
+            for v in versions
+            if v.ingredient_id == ingredient_id and v.food_id
+        ),
+    ]
+
+
+async def _require_version_numbers(
+    db: Db, line: Ingredient, proposed: Ingredient, numbers: FoodNumbers | None
+) -> None:
+    """The versions that follow a base line are checked with it: a food the edit
+    leaves measured in someone's version, where it was not before, needs its four
+    macros. Runs under the recipe's edit lock, which a checked version change takes
+    too, after the line's own food is checked: ``macros`` sent are that food's only."""
+    if numbers is None:
+        return
+    left: list[str] = []
+    for row in await db.list_overrides(line.household_id, line.recipe_id):
+        if row.ingredient_id != line.id:
+            continue
+        food_id, measured = after = _version_line(proposed, row)
+        if food_id and measured and after != _version_line(line, row):
+            left.append(food_id)
+    if not left:
+        return
+
+    async def check(store: FoodsStore) -> None:
+        named = await foods.foods_by_ids(store, line.household_id, left)
+        for food in named.values():
+            if food.archived_at:
+                raise RecipeInputError(
+                    f"{food.name} is archived, and someone's version of this recipe "
+                    "would use it here. Change that version first."
+                )
+        await foods.require_numbers_all(
+            store, line.household_id, [(food, None) for food in named.values()]
+        )
+
+    await with_foods(db, check)
+
+
+async def _require_line_numbers(
+    db: Db, household_id: str, food_id: str, numbers: FoodNumbers
+) -> None:
+    """The food a measured line names ends with all four macros, or the write is
+    refused (inside the transaction and the locks of the edit that calls it)."""
+    try:
+        await with_foods(
+            db,
+            lambda store: _require_numbers_of(store, household_id, food_id, numbers),
+        )
+    except foods.UsualInputError:
+        raise  # a bad macro names its own input (``field``)
+    except foods.FoodsInputError as err:
+        raise _wrap_foods(err) from err
+
+
+async def _require_numbers_of(
+    store: FoodsStore, household_id: str, food_id: str, numbers: FoodNumbers
+) -> Food:
+    food = await foods.find_food_by_id(store, household_id, food_id)
+    return await foods.require_numbers(store, household_id, food, numbers.macros)
 
 
 async def remove_recipe_ingredient(
@@ -1964,6 +2124,31 @@ def _quantity_for_new(
     return Quantity(parse_amount(amount), stored_food_unit(unit, food.default_unit))
 
 
+async def _append_line(
+    db: Db,
+    household_id: str,
+    recipe: Recipe,
+    food: Food,
+    quantity: Quantity | None,
+    note: str | None,
+) -> Ingredient:
+    """The line added to the recipe, inside its edit lock."""
+    await db.hold_food(household_id, food.id)
+    existing = await db.list_ingredients(household_id, recipe.id)
+    proposed = Ingredient(
+        id=new_id(),
+        household_id=household_id,
+        recipe_id=recipe.id,
+        display_name=food.name,
+        quantity=quantity,
+        food_id=food.id,
+        sort_order=len(existing),
+        note=note_for_unmeasured(quantity, note),
+    )
+    await guard_base_edit(db, recipe, lambda rows: (None, [*rows, proposed]))
+    return await db.insert_ingredient(proposed)
+
+
 async def append_ingredient_under_lock(
     db: Db,
     household_id: str,
@@ -1971,24 +2156,62 @@ async def append_ingredient_under_lock(
     food: Food,
     quantity: Quantity | None,
     note: str | None,
+    numbers: FoodNumbers | None = None,
 ) -> Ingredient:
-    async def edit(recipe: Recipe) -> Ingredient:
-        await db.hold_food(household_id, food.id)
-        existing = await db.list_ingredients(household_id, recipe.id)
-        proposed = Ingredient(
-            id=new_id(),
-            household_id=household_id,
-            recipe_id=recipe.id,
-            display_name=food.name,
-            quantity=quantity,
-            food_id=food.id,
-            sort_order=len(existing),
-            note=note_for_unmeasured(quantity, note),
-        )
-        await guard_base_edit(db, recipe, lambda rows: (None, [*rows, proposed]))
-        return await db.insert_ingredient(proposed)
+    checked = _line_check(numbers, quantity is not None)
 
-    return await edit_under_lock(db, household_id, recipe_id, edit)
+    async def edit(recipe: Recipe) -> Ingredient:
+        if checked is not None:
+            await _require_line_numbers(db, household_id, food.id, checked)
+        return await _append_line(db, household_id, recipe, food, quantity, note)
+
+    async def checked_food() -> list[str]:
+        return [food.id]
+
+    return await edit_under_lock(
+        db,
+        household_id,
+        recipe_id,
+        edit,
+        check_foods=None if checked is None else checked_food,
+    )
+
+
+async def append_resolved_ingredient(
+    db: Db,
+    household_id: str,
+    recipe_id: str,
+    *,
+    resolve: Callable[[FoodsStore], Awaitable[Food]],
+    landing: Callable[[FoodsStore], Awaitable[Iterable[str]]],
+    amount: float | None,
+    unit: str | None,
+    numbers: FoodNumbers,
+) -> Ingredient:
+    """A person's checked add of a line whose food is found or made by barcode or by
+    name (inside ``checking_numbers``): the recipe is locked first, then every food the
+    write takes, in one step by id (``landing``: the food the barcode or name lands
+    on, read and never written), and only then is the food filled or made
+    (``resolve``) and checked. The food step of an unchecked add commits before the
+    recipe is locked; here it shares the transaction, so a food it wrote or made
+    before the recipe's lock would deadlock with a write that holds the recipe and
+    waits for that food."""
+
+    async def edit(recipe: Recipe) -> Ingredient:
+        try:
+            food = await with_foods(db, resolve)
+            quantity = _quantity_for_new(amount, unit, food)
+        except foods.FoodsInputError as err:
+            raise _wrap_foods(err) from err
+        checked = _line_check(numbers, quantity is not None)
+        if checked is not None:
+            await _require_line_numbers(db, household_id, food.id, checked)
+        return await _append_line(db, household_id, recipe, food, quantity, None)
+
+    async def landed() -> Iterable[str]:
+        return await with_foods(db, landing)
+
+    return await edit_under_lock(db, household_id, recipe_id, edit, check_foods=landed)
 
 
 async def add_ingredient_by_id(
@@ -2000,6 +2223,7 @@ async def add_ingredient_by_id(
     amount: float | None = None,
     unit: str | None = None,
     note: str | None = None,
+    numbers: FoodNumbers | None = None,
 ) -> Ingredient:
     await require_recipe(db, household_id, recipe_id)
     try:
@@ -2012,7 +2236,7 @@ async def add_ingredient_by_id(
     except foods.FoodsInputError as err:
         raise _wrap_foods(err) from err
     return await append_ingredient_under_lock(
-        db, household_id, recipe_id, food, quantity, note
+        db, household_id, recipe_id, food, quantity, note, numbers
     )
 
 
@@ -2026,11 +2250,39 @@ async def add_ingredient_by_barcode(
     unit: str | None = None,
     lookup: foods.BarcodeLookup | None = None,
     filled: list[str] | None = None,
+    numbers: FoodNumbers | None = None,
 ) -> Ingredient:
     """The line by barcode. ``filled`` collects a food Open Food Facts filled: the
     line's own recipe follows its edit, but the other recipes that read the food
-    are told by the caller once the add has committed."""
+    are told by the caller once the add has committed. With ``numbers`` (inside
+    ``checking_numbers``) the recipe and the foods are locked before the food is
+    filled (``append_resolved_ingredient``)."""
     await require_recipe(db, household_id, recipe_id)
+    if numbers is not None:
+        answer = foods.barcode_answer(barcode, lookup)
+
+        async def landing(store: FoodsStore) -> list[str]:
+            landed = (
+                None if answer is None else await answer.landing(store, household_id)
+            )
+            return [] if landed is None else [landed.id]
+
+        return await append_resolved_ingredient(
+            db,
+            household_id,
+            recipe_id,
+            resolve=lambda store: foods.find_or_create_food_by_barcode(
+                store,
+                household_id,
+                barcode,
+                lookup if answer is None else answer.asked,
+                filled=filled,
+            ),
+            landing=landing,
+            amount=amount,
+            unit=unit,
+            numbers=numbers,
+        )
     try:
         food = await with_foods(
             db,
@@ -2042,7 +2294,7 @@ async def add_ingredient_by_barcode(
     except foods.FoodsInputError as err:
         raise _wrap_foods(err) from err
     return await append_ingredient_under_lock(
-        db, household_id, recipe_id, food, quantity, None
+        db, household_id, recipe_id, food, quantity, None, numbers
     )
 
 
@@ -2055,8 +2307,29 @@ async def add_manual_ingredient(
     amount: float | None = None,
     unit: str | None = None,
     on_similar: OnSimilar = "create",
+    numbers: FoodNumbers | None = None,
 ) -> Ingredient:
+    """The line by name. With ``numbers`` (inside ``checking_numbers``) the recipe is
+    locked before a new food is made (``append_resolved_ingredient``)."""
     await require_recipe(db, household_id, recipe_id)
+    if numbers is not None:
+
+        async def landing(store: FoodsStore) -> list[str]:
+            found = await foods.find_manual_food(store, household_id, "food", name)
+            return [] if found is None else [found.id]
+
+        return await append_resolved_ingredient(
+            db,
+            household_id,
+            recipe_id,
+            resolve=lambda store: foods.find_or_create_manual_food(
+                store, household_id, "food", name, on_similar=on_similar
+            ),
+            landing=landing,
+            amount=amount,
+            unit=unit,
+            numbers=numbers,
+        )
     try:
         food = await with_foods(
             db,
@@ -2068,7 +2341,7 @@ async def add_manual_ingredient(
     except foods.FoodsInputError as err:
         raise _wrap_foods(err) from err
     return await append_ingredient_under_lock(
-        db, household_id, recipe_id, food, quantity, None
+        db, household_id, recipe_id, food, quantity, None, numbers
     )
 
 
@@ -2082,6 +2355,7 @@ async def swap_ingredient_food(
     amount: float | None = None,
     unit: str | None = None,
     note: str | None = _UNSET,
+    numbers: FoodNumbers | None = None,
 ) -> Ingredient:
     await require_ingredient(db, household_id, recipe_id, ingredient_id)
     try:
@@ -2093,11 +2367,14 @@ async def swap_ingredient_food(
         quantity = _quantity_for_new(amount, unit, food)
     except foods.FoodsInputError as err:
         raise _wrap_foods(err) from err
+    checked = _line_check(numbers, quantity is not None)
 
     async def edit(recipe: Recipe) -> Ingredient:
         ingredient = await require_ingredient(
             db, household_id, recipe.id, ingredient_id
         )
+        if checked is not None:
+            await _require_line_numbers(db, household_id, food.id, checked)
         await db.hold_food(household_id, food.id)
         new_note = (
             ingredient.note
@@ -2111,6 +2388,7 @@ async def swap_ingredient_food(
             quantity=quantity,
             note=note_for_unmeasured(quantity, new_note),
         )
+        await _require_version_numbers(db, ingredient, proposed, numbers)
         await guard_base_edit(
             db, recipe, lambda rows: (None, _replace_line(rows, proposed))
         )
@@ -2121,7 +2399,17 @@ async def swap_ingredient_food(
             raise RecipeInputError("Unknown ingredient.")
         return saved
 
-    return await edit_under_lock(db, household_id, recipe_id, edit)
+    async def checked_foods() -> list[str]:
+        on_line = await _foods_on_line(db, household_id, recipe_id, ingredient_id)
+        return [food.id, *on_line]
+
+    return await edit_under_lock(
+        db,
+        household_id,
+        recipe_id,
+        edit,
+        check_foods=None if numbers is None else checked_foods,
+    )
 
 
 async def edit_recipe_ingredient(
@@ -2136,9 +2424,11 @@ async def edit_recipe_ingredient(
     food_id: str | None = None,
     food_name: str | None = None,
     on_similar: OnSimilar = "create",
+    numbers: FoodNumbers | None = None,
 ) -> Ingredient:
     """``editRecipeIngredient``: amount, unit and note, and the food when another is
-    named (by id, or by a name resolved as an agent's)."""
+    named (by id, or by a name resolved as an agent's). With ``numbers`` (inside
+    ``checking_numbers``) a line that ends measured needs its food's four macros."""
 
     async def body() -> Ingredient:
         ingredient = await require_ingredient(
@@ -2194,6 +2484,7 @@ async def edit_recipe_ingredient(
                 if unit is not None and js_trim(unit)
                 else (q.unit if keep and q else None),
                 note=note,
+                numbers=numbers,
             )
         return await update_recipe_ingredient(
             db,
@@ -2203,9 +2494,35 @@ async def edit_recipe_ingredient(
             amount=amount,
             unit=unit,
             note=note,
+            numbers=numbers,
         )
 
-    return await with_recipe_lock(db, household_id, recipe_id, body)
+    async def checked_foods() -> list[str]:
+        """The foods on the line and the one it may be given, all locked in the first
+        step: the food a name finds is read (a new one is made inside, under its own
+        row)."""
+        ids = await _foods_on_line(db, household_id, recipe_id, ingredient_id)
+        if food_id is not None:
+            ids.append(food_id)
+        elif food_name is not None and js_trim(food_name):
+            named = js_trim(food_name)
+            found = await with_foods(
+                db,
+                lambda store: foods.find_manual_food(
+                    store, household_id, "food", named
+                ),
+            )
+            if found is not None:
+                ids.append(found.id)
+        return ids
+
+    return await with_recipe_lock(
+        db,
+        household_id,
+        recipe_id,
+        body,
+        check_foods=None if numbers is None else checked_foods,
+    )
 
 
 async def set_person_portion(
@@ -2524,6 +2841,58 @@ UNKNOWN_BASE_INGREDIENT = (
 )
 
 
+def _version_line(
+    ingredient: Ingredient | None, row: NewOverride | Override
+) -> tuple[str | None, bool]:
+    """The food a version row cooks and whether its line is measured, as
+    ``variant_for`` reads the row over its base line (``None`` for an added one)."""
+    food_id = row.food_id or (ingredient.food_id if ingredient else None)
+    follows_base = (
+        row.action == "food"
+        and row.unit is None
+        and ingredient is not None
+        and ingredient.quantity is not None
+    )
+    return food_id, row.amount is not None or follows_base
+
+
+async def _save_version_change(
+    db: Db,
+    given: NewOverride,
+    ingredient: Ingredient | None,
+    numbers: FoodNumbers | None,
+) -> Override:
+    """``save_override`` of a person's add, swap or amount. With ``numbers`` the food
+    of a line the change leaves measured needs its four macros, judged on the row as it
+    is saved: an amount keeps the food the person swapped in, and a swap the amount
+    they set (``merge_with_earlier``). Their earlier row is read before the food is
+    locked, so one saved meanwhile refuses the change instead of passing unchecked."""
+    if numbers is None:
+        return await db.save_override(given)
+    earlier = None
+    if ingredient is not None:
+        rows = await db.list_overrides(given.household_id, given.recipe_id)
+        earlier = next(
+            (
+                r
+                for r in rows
+                if r.ingredient_id == ingredient.id
+                and same_member(r.user_id, given.user_id)
+            ),
+            None,
+        )
+    line = _version_line(ingredient, merge_with_earlier(earlier, given))
+    food_id, measured = line
+    check = _line_check(numbers, measured)
+    if check is not None and food_id:
+        await _require_line_numbers(db, given.household_id, food_id, check)
+    saved = await db.save_override(given)
+    left = _version_line(ingredient, saved)
+    if left[1] and left != line:
+        raise RecipeInputError("That version just changed. Look at it and try again.")
+    return saved
+
+
 async def set_recipe_variant(
     db: Db,
     *,
@@ -2535,11 +2904,19 @@ async def set_recipe_variant(
     amount: float | None = None,
     unit: str | None = None,
     food_id: str | None = None,
+    numbers: FoodNumbers | None = None,
 ) -> Override:
-    """``setRecipeVariant``: one change to the person's version of a recipe."""
+    """``setRecipeVariant``: one change to the person's version of a recipe. With
+    ``numbers`` (inside ``checking_numbers``) the food of a line the change leaves
+    measured needs its four macros (``_save_version_change``)."""
     recipe = await db.get_recipe(household_id, recipe_id)
     if recipe is None:
         raise RecipeInputError("Unknown recipe.")
+    if numbers is not None:
+        # The recipe's edit lock before the base line is read: an edit of the line
+        # checks the versions on it, so neither may miss what the other saves.
+        async with db.tx() as tx:
+            await repo.lock_recipe_for_edit(tx, household_id, recipe.id)
     base = await db.list_ingredients(household_id, recipe.id)
     ref = (js_trim(ingredient_id) if ingredient_id is not None else "") or None
     ingredient: Ingredient | None = None
@@ -2559,7 +2936,8 @@ async def set_recipe_variant(
         )
     if action == "amount":
         checked = None if amount is None else _positive(amount, "Amount")
-        return await db.save_override(
+        return await _save_version_change(
+            db,
             NewOverride(
                 household_id,
                 recipe.id,
@@ -2571,7 +2949,9 @@ async def set_recipe_variant(
                 default_unit=ingredient.quantity.unit
                 if ingredient and ingredient.quantity
                 else None,
-            )
+            ),
+            ingredient,
+            numbers,
         )
     if not food_id:
         raise RecipeInputError("Say which food: pass food_id.")
@@ -2599,7 +2979,8 @@ async def set_recipe_variant(
     )
     if checked is not None and not chosen:
         raise RecipeInputError("Give a unit with the amount.")
-    return await db.save_override(
+    return await _save_version_change(
+        db,
         NewOverride(
             household_id,
             recipe.id,
@@ -2610,7 +2991,9 @@ async def set_recipe_variant(
             unit=chosen,
             food_id=food.id,
             display_name=food.name,
-        )
+        ),
+        ingredient,
+        numbers,
     )
 
 
@@ -11272,12 +11655,16 @@ async def delete_saved_items(
                     assert_can_delete(recipe_rows[row_id], user_id, is_owner)
                 except RecipeForbiddenError as err:
                     raise RecipeInputError(err.detail or "") from err
+        # The foods in the order a batch of foods alone archives them in.
+        archived = await foods.archive_order(
+            household_id, [r for kind, r in todo if kind == "food"], food_rows
+        )
+        for row_id in archived:
+            await foods.update_food(
+                store, household_id, row_id, foods.FoodPatch(archived=True)
+            )
         for kind, row_id in todo:
-            if kind == "food":
-                await foods.update_food(
-                    store, household_id, row_id, foods.FoodPatch(archived=True)
-                )
-            else:
+            if kind == "recipe":
                 await delete_recipe(
                     db, household_id, row_id, user_id, is_owner, queue.notify
                 )
@@ -11353,11 +11740,42 @@ def _mention_fallback(food: Food) -> Quantity:
 
 
 async def add_mentioned_ingredient(
-    actor: Actor, household_id: str, recipe_id: str, key: str
+    actor: Actor,
+    household_id: str,
+    recipe_id: str,
+    key: str,
+    *,
+    check_numbers: bool = False,
+    macros: foods.MacroFields | None = None,
 ) -> Ingredient:
     """``addMentionedIngredient``: the food a warning names, added with the amount and
     note its step gave. One transaction under the recipe's lock, so two taps on one
-    card add it once and the second is told it is no longer flagged."""
+    card add it once and the second is told it is no longer flagged. With
+    ``check_numbers`` (a person's tap), while ``strict-macros`` is on or when
+    ``macros`` come with it, the food ends with all four macros or the add is
+    refused; the recipes follow the saved numbers once it has committed."""
+    numbers = (
+        FoodNumbers(macros)
+        if check_numbers
+        and (macros is not None or await foods.strict_macros_on(household_id))
+        else None
+    )
+    try:
+        return await _add_mentioned_ingredient(
+            actor, household_id, recipe_id, key, numbers
+        )
+    finally:
+        if numbers is not None:
+            await recipe_follow.after_food_write(actor, household_id, [])
+
+
+async def _add_mentioned_ingredient(
+    actor: Actor,
+    household_id: str,
+    recipe_id: str,
+    key: str,
+    numbers: FoodNumbers | None,
+) -> Ingredient:
     async with run(actor) as tx:
         db = Db(actor, tx)
 
@@ -11393,9 +11811,20 @@ async def add_mentioned_ingredient(
                 amount=quantity.amount,
                 unit=quantity.unit,
                 note=warning.note,
+                numbers=numbers,
             )
 
-        return await with_recipe_lock(db, household_id, recipe_id, body)
+        async def mentioned_food() -> list[str]:
+            warning = await _flagged_mention(db, household_id, recipe_id, key)
+            return [warning.food_id] if warning.food_id else []
+
+        return await with_recipe_lock(
+            db,
+            household_id,
+            recipe_id,
+            body,
+            check_foods=None if numbers is None else mentioned_food,
+        )
 
 
 async def resolve_line_as_ingredient(

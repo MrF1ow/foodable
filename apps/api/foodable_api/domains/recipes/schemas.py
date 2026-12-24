@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from foodable_api.core.mcp import tool_spec
 from foodable_api.core.tool_context import NutritionWriteArgs, ToolArgs
 from foodable_api.core.zod import Boolean, CoerceNumber, ZodNumber, ZodString
+from foodable_api.domains.foods.schemas import MacrosIn
 
 type Str = Annotated[str, ZodString()]
 type Number = Annotated[float, CoerceNumber()]
@@ -4752,6 +4753,8 @@ class IngredientCreate(BaseModel):
     note: str | None = None
     new_food: bool = False
     remember_alias: str | None = None
+    # The four macros for a food that has none; needs ``food.edit`` too.
+    macros: MacrosIn | None = None
 
 
 class IngredientUpdate(BaseModel):
@@ -4765,6 +4768,8 @@ class IngredientUpdate(BaseModel):
     food_name: str | None = None
     new_food: bool = False
     remember_alias: str | None = None
+    # The four macros for the line's food when it has none; needs ``food.edit`` too.
+    macros: MacrosIn | None = None
 
 
 class RecipeSaved(BaseModel):
@@ -4792,6 +4797,9 @@ class VariantChangeSet(BaseModel):
     amount: float | None = None
     unit: str | None = None
     food_id: UUID | None = None
+    # The four macros for the line's food when it has none; needs
+    # ``food.edit`` too.
+    macros: MacrosIn | None = None
 
 
 class VariantChangeOut(BaseModel):
@@ -5371,6 +5379,13 @@ class MentionKey(BaseModel):
     """A mention warning, by the key its card posted."""
 
     key: str
+
+
+class MentionAdd(MentionKey):
+    """Add the food a mention names; ``macros`` are its four numbers when it has none
+    (and need ``food.edit`` too)."""
+
+    macros: MacrosIn | None = None
 
 
 class UnresolvedLineResolve(BaseModel):

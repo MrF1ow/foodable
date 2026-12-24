@@ -102,6 +102,15 @@ FLAGS: Mapping[str, Flag] = MappingProxyType(
             "its numbers or quality tags for a product change, a product nobody has "
             "edited takes them.",
         ),
+        "strict-macros": Flag(
+            frozenset({"api"}),
+            "temporary",
+            "household",
+            False,
+            "Ask for calories, protein, carbs and fat whenever a write names a food "
+            "that lacks them, and refuse the changes that would take a food's last "
+            "numbers away. Wait until the add forms show the four macro fields.",
+        ),
     }
 )
 

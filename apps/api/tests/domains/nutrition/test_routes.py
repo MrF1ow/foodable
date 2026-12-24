@@ -16,8 +16,11 @@ from tests.core.conftest import (
     auth_app,
     served,
 )
+from tests.domains.kitchen.conftest import kitchen, race_pair, race_pairs
 from tests.domains.nutrition.conftest import EGGS, MYSTERY, ts
 from tests.domains.nutrition.test_service import archive_of, seed_history
+
+__all__ = ["kitchen"]
 
 AT = "2026-11-30T12:00:00.000Z"
 
@@ -1014,3 +1017,19 @@ async def test_the_today_view_opens_a_day_ahead_with_its_meals_and_batch_fields(
         1,
     )
     assert [m["description"] for m in page["week_meals"]] == ["Stew", "Stew", "Stew"]
+
+
+# ============================================================================
+# The lock races: each write that checks a food's numbers against each write that takes
+# the same rows, on real Postgres with ``strict-macros`` on (``race_pairs`` names the
+# pairs, ``race_pair`` says how they meet). This file runs a quarter of them; the kitchen, foods and recipes route tests run the rest.
+# ============================================================================
+
+SHARE = race_pairs(2)
+
+
+@pytest.mark.parametrize(("first", "second"), SHARE, ids=[f"{a}-{b}" for a, b in SHARE])
+async def test_two_checked_writes_never_lose_a_lock_race(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch, first: str, second: str
+) -> None:
+    await race_pair(kitchen, monkeypatch, first, second)

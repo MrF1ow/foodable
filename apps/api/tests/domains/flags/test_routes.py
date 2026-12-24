@@ -48,6 +48,7 @@ async def test_the_owner_lists_every_flag_on_its_fallback(
         "restock-runner",
         "mcp-share-links",
         "off-follow",
+        "strict-macros",
     ]
     share = flags["mcp-share-links"]
     assert share == {
@@ -210,6 +211,7 @@ async def test_a_flag_the_environment_decides_shows_that_value_and_says_so(
         "restock-runner": (True, False, False),
         # nothing overlays it and nobody has switched it on
         "off-follow": (False, False, False),
+        "strict-macros": (False, False, False),
     }
     rows = real_db.rows(
         "select name, value from public.feature_flag_values where household_id = %s",

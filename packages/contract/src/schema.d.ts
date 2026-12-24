@@ -3191,7 +3191,10 @@ export interface components {
             | "unknown_flag"
             | "already_in_household"
             | "household_exists"
-            | "lookup_failed";
+            | "lookup_failed"
+            | "needs_macros"
+            | "last_product_numbers"
+            | "last_numbers";
         /**
          * CookCreate
          * @description The web's cook sheet: ``total_portions`` (up to 999), whose version comes off
@@ -3928,6 +3931,7 @@ export interface components {
              * Format: uuid
              */
             location_id: string;
+            macros?: components["schemas"]["MacrosIn"] | null;
             name?: components["schemas"]["Str"] | null;
             /**
              * New Food
@@ -4264,6 +4268,7 @@ export interface components {
             food_id?: string | null;
             /** @default food */
             kind: components["schemas"]["ItemKind"];
+            macros?: components["schemas"]["MacrosIn"] | null;
             name?: components["schemas"]["Str"] | null;
             /**
              * New Food
@@ -4687,6 +4692,7 @@ export interface components {
             amount?: number | null;
             /** Food Id */
             food_id?: string | null;
+            macros?: components["schemas"]["MacrosIn"] | null;
             /** Name */
             name?: string | null;
             /**
@@ -4747,6 +4753,7 @@ export interface components {
             food_id?: string | null;
             /** Food Name */
             food_name?: string | null;
+            macros?: components["schemas"]["MacrosIn"] | null;
             /**
              * New Food
              * @default false
@@ -4814,6 +4821,11 @@ export interface components {
             foods: components["schemas"]["FoodCatalog"];
             fridge: components["schemas"]["FridgeRows"];
             grocery: components["schemas"]["GroceryRows"];
+            /**
+             * Macros Required
+             * @default false
+             */
+            macros_required: boolean;
             profile: components["schemas"]["ProfileOut"];
             recipes: components["schemas"]["RecipeRows"];
             score: components["schemas"]["ScoreSettingsOut"];
@@ -4829,6 +4841,11 @@ export interface components {
             foods: components["schemas"]["FoodCatalog"];
             fridge: components["schemas"]["FridgeRows"];
             grocery: components["schemas"]["GroceryRows"];
+            /**
+             * Macros Required
+             * @default false
+             */
+            macros_required: boolean;
             profile: components["schemas"]["ProfileOut"];
             rules: components["schemas"]["HouseholdRules"];
             score: components["schemas"]["ScoreSettingsOut"];
@@ -4859,6 +4876,11 @@ export interface components {
         KitchenUsualsPage: {
             foods: components["schemas"]["FoodCatalog"];
             grocery: components["schemas"]["GroceryRows"];
+            /**
+             * Macros Required
+             * @default false
+             */
+            macros_required: boolean;
             profile: components["schemas"]["ProfileOut"];
             settings: components["schemas"]["HouseholdSettings"];
         };
@@ -4898,6 +4920,11 @@ export interface components {
             fridge: components["schemas"]["FridgeRows"];
             /** History */
             history: components["schemas"]["MealRow"][];
+            /**
+             * Macros Required
+             * @default false
+             */
+            macros_required: boolean;
             /** Rate Limit */
             rate_limit: number;
             /** Rate Remaining */
@@ -4938,6 +4965,29 @@ export interface components {
             signup_policy: components["schemas"]["SignupPolicy"];
         };
         MacroG: number;
+        /**
+         * MacrosIn
+         * @description The four macros for a food a write names that has none, as the sheet posts
+         *     them (text), per 100 g, per 100 ml or per a serving in g or ml. A write that sends
+         *     them saves them on a food that is short, and ignores them on one that is not; it
+         *     needs ``food.edit`` as well as the write's own permission.
+         */
+        MacrosIn: {
+            /** Basis */
+            basis: string;
+            /** Calories */
+            calories?: string | null;
+            /** Carbs G */
+            carbs_g?: string | null;
+            /** Fat G */
+            fat_g?: string | null;
+            /** Protein G */
+            protein_g?: string | null;
+            /** Serving Amount */
+            serving_amount?: string | null;
+            /** Serving Unit */
+            serving_unit?: string | null;
+        };
         /** @enum {string} */
         ManagedRole: "admin" | "member";
         /**
@@ -5057,6 +5107,7 @@ export interface components {
             /** Amount */
             amount?: number | null;
             food_id?: components["schemas"]["PostgresText"] | null;
+            macros?: components["schemas"]["MacrosIn"] | null;
             name?: components["schemas"]["PostgresText"] | null;
             /** New Food */
             new_food?: boolean | null;
@@ -5411,6 +5462,16 @@ export interface components {
             override_count: number;
             /** User Id */
             user_id: string;
+        };
+        /**
+         * MentionAdd
+         * @description Add the food a mention names; ``macros`` are its four numbers when it has none
+         *     (and need ``food.edit`` too).
+         */
+        MentionAdd: {
+            /** Key */
+            key: string;
+            macros?: components["schemas"]["MacrosIn"] | null;
         };
         /**
          * MentionKey
@@ -6006,6 +6067,7 @@ export interface components {
         ProductAdd: {
             /** Barcode */
             barcode?: string | null;
+            macros?: components["schemas"]["MacrosIn"] | null;
             new_product?: components["schemas"]["ProductNew"] | null;
             /** Product Id */
             product_id?: string | null;
@@ -6504,6 +6566,11 @@ export interface components {
             foods: components["schemas"]["FoodCatalog"];
             fridge: components["schemas"]["FridgeRows"];
             grocery: components["schemas"]["GroceryRows"];
+            /**
+             * Macros Required
+             * @default false
+             */
+            macros_required: boolean;
             members: components["schemas"]["MemberDirectory"];
             profile: components["schemas"]["ProfileOut"];
             recipes: components["schemas"]["RecipeRows"];
@@ -6713,6 +6780,7 @@ export interface components {
         ScanCreate: {
             /** Barcode */
             barcode: string;
+            macros?: components["schemas"]["MacrosIn"] | null;
         };
         /** ScoreBreakdownEntry */
         ScoreBreakdownEntry: {
@@ -7438,6 +7506,11 @@ export interface components {
             latest_weight: components["schemas"]["WeightEntry"] | null;
             /** Logged Dates */
             logged_dates: string[];
+            /**
+             * Macros Required
+             * @default false
+             */
+            macros_required: boolean;
             /** Meals */
             meals: components["schemas"]["MealRow"][];
             /** Subject Id */
@@ -7609,6 +7682,7 @@ export interface components {
         UsualFromProduct: {
             /** Food Id */
             food_id?: string | null;
+            macros?: components["schemas"]["MacrosIn"] | null;
             /**
              * New Food
              * @default false
@@ -7651,6 +7725,7 @@ export interface components {
             grams_per_each?: number | null;
             /** Grams Per Ml */
             grams_per_ml?: number | null;
+            macros?: components["schemas"]["MacrosIn"] | null;
             /** Product Id */
             product_id: string | null;
             /** Restock When Low */
@@ -7709,6 +7784,7 @@ export interface components {
             food_id?: string | null;
             /** Ingredient Id */
             ingredient_id?: string | null;
+            macros?: components["schemas"]["MacrosIn"] | null;
             /** Unit */
             unit?: string | null;
         };
@@ -8509,6 +8585,15 @@ export interface operations {
                     "application/json": components["schemas"]["FoodOut"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -8529,6 +8614,15 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Those are the last numbers for the food */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8629,6 +8723,15 @@ export interface operations {
                     "application/json": components["schemas"]["ProductAdded"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -8638,7 +8741,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You are not in a household yet */
+            /** @description Not allowed */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8649,6 +8752,15 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Those are the last numbers for the food */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8715,6 +8827,15 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description That is the last product with numbers for the food */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8877,6 +8998,15 @@ export interface operations {
                     "application/json": components["schemas"]["FoodOut"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -8886,7 +9016,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You are not in a household yet */
+            /** @description Not allowed */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8897,6 +9027,15 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Those are the last numbers for the food */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9144,6 +9283,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description Those are the last numbers for the food */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description The request is not valid */
             422: {
                 headers: {
@@ -9177,6 +9325,15 @@ export interface operations {
                     "application/json": components["schemas"]["UsualScan"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -9186,7 +9343,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You are not in a household yet */
+            /** @description Not allowed */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -9406,6 +9563,15 @@ export interface operations {
                     "application/json": components["schemas"]["UsualAdded"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -9415,8 +9581,17 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You are not in a household yet */
+            /** @description Not allowed */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Those are the last numbers for the food */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9464,6 +9639,15 @@ export interface operations {
             };
             /** @description You are not in a household yet */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description That is the last product with numbers for the food */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10892,6 +11076,15 @@ export interface operations {
                     "application/json": components["schemas"]["FridgeItemOut"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -10901,7 +11094,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You are not in a household yet */
+            /** @description Not allowed */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -11560,6 +11753,15 @@ export interface operations {
                     "application/json": components["schemas"]["foodable_api__domains__kitchen__schemas__GroceryLineOut"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -11569,7 +11771,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You are not in a household yet */
+            /** @description Not allowed */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13108,6 +13310,15 @@ export interface operations {
                     "application/json": components["schemas"]["MealWritten"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -13117,7 +13328,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You are not in a household yet */
+            /** @description Not allowed */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13286,6 +13497,15 @@ export interface operations {
                     "application/json": components["schemas"]["MealWritten"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -13295,7 +13515,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You are not in a household yet */
+            /** @description Not allowed */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -14677,6 +14897,15 @@ export interface operations {
                     "application/json": components["schemas"]["IngredientOut"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -14795,6 +15024,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngredientOut"];
+                };
+            };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in required */
@@ -14968,7 +15206,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MentionKey"];
+                "application/json": components["schemas"]["MentionAdd"];
             };
         };
         responses: {
@@ -14981,6 +15219,15 @@ export interface operations {
                     "application/json": components["schemas"]["IngredientOut"];
                 };
             };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -14990,7 +15237,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You are not in a household yet */
+            /** @description Not allowed */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15352,6 +15599,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VariantChangeOut"];
+                };
+            };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in required */

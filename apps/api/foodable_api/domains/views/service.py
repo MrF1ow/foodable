@@ -28,6 +28,12 @@ from foodable_api.domains.weight import service as weight
 logger = logging.getLogger("foodable.views")
 
 
+async def macros_required(household_id: str) -> bool:
+    """``strict-macros`` is on for the household, so the forms that add a food ask for
+    its four macros as required fields."""
+    return await foods.strict_macros_on(household_id)
+
+
 # ---- the badge on each food and product row
 
 
