@@ -264,11 +264,12 @@ async def test_a_deeply_nested_body_is_the_transport_s_parse_error_not_a_crash(
             )
         return res.status_code, res.text
 
-    # Python's json limits nesting by the C stack it has left, so the answer
-    # depends on the stack: run on an 8 MiB one, the usual default (an
-    # unlimited stack, as on a CI runner, parses the body).
+    # Python's json limits nesting by the C stack it has left, so the answer depends
+    # on the stack: this body needs about 14 MiB. Linux may give a new thread the
+    # stack of a finished one, up to four times what it asked for, so ask for 1 MiB:
+    # 8 could come back as the 16 MiB of a runner's default thread, which parses it.
     answer: list[tuple[int, str]] = []
-    previous = threading.stack_size(8 * 1024 * 1024)
+    previous = threading.stack_size(1024 * 1024)
     try:
         worker = threading.Thread(target=lambda: answer.append(asyncio.run(ask())))
         worker.start()

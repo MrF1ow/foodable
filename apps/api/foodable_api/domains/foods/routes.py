@@ -452,7 +452,14 @@ _EDIT_PATCH_KEYS = (
     "/foods/{food_id}",
     operation_id="foods_update_food",
     summary="Edit a saved food: its name, nutrition, aliases, links, or archive it",
-    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
+    responses=problem_responses(
+        *_ERRORS,
+        Code.not_found,
+        Code.invalid_input,
+        Code.needs_macros,
+        Code.last_product_numbers,
+        Code.last_numbers,
+    ),
 )
 async def update_food(
     food_id: UUID,
@@ -524,15 +531,26 @@ async def update_food(
                 patch.usual_store_id = purchase.usual_store_id
                 patch.usual_amount = purchase.usual_amount
             await service.build_food_update(store, household_id, fid, patch)
+            # What filing would lose is judged once the numbers typed in the same edit
+            # are written: nothing is lost when they replace what the food read.
+            filing_left: dict[str, service.Standing] = {}
             if "generic_food_id" in given:
                 await service.link_product(
-                    store, household_id, fid, generic, queue.notify
+                    store,
+                    household_id,
+                    fid,
+                    generic,
+                    queue.notify,
+                    filing_left=filing_left,
                 )
             if "usual_product_id" in given:
                 await service.set_usual_product(
                     store, household_id, fid, usual, None, queue.notify
                 )
             saved = await service.update_food(store, household_id, fid, patch)
+            await service.refuse_lost_numbers(
+                store, household_id, filing_left, "filing"
+            )
             payload = await service.food_payload_of(store, household_id, saved)
     except BaseException:
         queue.discard()
@@ -588,13 +606,22 @@ async def create_merge(
     "/foods/{food_id}/usual-product",
     operation_id="foods_set_usual_product",
     summary="Make a product the food's usual one, or clear it",
-    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
+    responses=problem_responses(
+        *_ERRORS,
+        Code.not_found,
+        Code.invalid_input,
+        Code.forbidden,
+        Code.needs_macros,
+        Code.last_product_numbers,
+        Code.last_numbers,
+    ),
 )
 async def set_usual_product(
     food_id: UUID,
     body: UsualProductSet,
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> FoodOut:
+    service.require_food_edit_for_macros(found.user_id, found.role, body.macros)
     await _require_food(found, food_id)
     product_id = None if body.product_id is None else str(body.product_id)
     household_id = _household(found)
@@ -614,7 +641,13 @@ async def set_usual_product(
         async with run(found.actor) as tx:
             store = FoodsStore(tx)
             saved = await service.set_usual_product(
-                store, household_id, str(food_id), product_id, purchase, queue.notify
+                store,
+                household_id,
+                str(food_id),
+                product_id,
+                purchase,
+                queue.notify,
+                body.macros,
             )
             if body.restock_when_low is not None:
                 saved = await service.set_restock_when_low(
@@ -675,7 +708,14 @@ async def set_restock_schedule(
     summary="File a product under a plain food: picked, scanned or typed by hand",
     status_code=201,
     responses=problem_responses(
-        *_ERRORS, Code.not_found, Code.invalid_input, Code.lookup_failed
+        *_ERRORS,
+        Code.not_found,
+        Code.invalid_input,
+        Code.lookup_failed,
+        Code.forbidden,
+        Code.needs_macros,
+        Code.last_product_numbers,
+        Code.last_numbers,
     ),
 )
 async def create_product(
@@ -684,6 +724,7 @@ async def create_product(
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> ProductAdded:
     """The usual's first product becomes its usual (which tells the household)."""
+    service.require_food_edit_for_macros(found.user_id, found.role, body.macros)
     await _require_food(found, food_id)
     household_id = _household(found)
     queue = NotifyQueue(notifier_for(found.actor, household_id, found.user_id))
@@ -716,7 +757,12 @@ async def create_product(
                 # it are found by that food.
                 left = picked.generic_food_id
                 product, made_usual = await service.add_product(
-                    store, household_id, str(food_id), picked.id, queue.notify
+                    store,
+                    household_id,
+                    str(food_id),
+                    picked.id,
+                    queue.notify,
+                    body.macros,
                 )
                 added = ProductAdded(product_id=product.id, made_usual=made_usual)
             elif body.barcode:
@@ -724,7 +770,12 @@ async def create_product(
                 # held first (``file_scanned_product``), the plain food it is under
                 # now, which the filing leaves, among them.
                 product, made_usual, left = await service.file_scanned_product(
-                    store, household_id, str(food_id), body.barcode, queue.notify
+                    store,
+                    household_id,
+                    str(food_id),
+                    body.barcode,
+                    queue.notify,
+                    macros=body.macros,
                 )
                 added = ProductAdded(product_id=product.id, made_usual=made_usual)
             else:
@@ -744,7 +795,9 @@ async def create_product(
     operation_id="foods_delete_product",
     summary="Take a product off a plain food's list; it stays as its own food",
     status_code=204,
-    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
+    responses=problem_responses(
+        *_ERRORS, Code.not_found, Code.invalid_input, Code.last_product_numbers
+    ),
 )
 async def delete_product(
     food_id: UUID,
@@ -779,7 +832,9 @@ def _purchase_of(
     "/scans",
     operation_id="foods_create_scan",
     summary="What a scanned barcode is: the household's product, or Open Food Facts'",
-    responses=problem_responses(*_ERRORS, Code.invalid_input),
+    responses=problem_responses(
+        *_ERRORS, Code.invalid_input, Code.forbidden, Code.needs_macros
+    ),
 )
 async def create_scan(
     body: ScanCreate,
@@ -787,9 +842,10 @@ async def create_scan(
 ) -> UsualScan:
     """A hit from Open Food Facts becomes a product row of its own; a miss and an
     outage both answer ``miss``."""
+    service.require_food_edit_for_macros(found.user_id, found.role, body.macros)
     async with run(found.actor) as tx:
         scan = await service.resolve_scan(
-            FoodsStore(tx), _household(found), body.barcode
+            FoodsStore(tx), _household(found), body.barcode, body.macros
         )
     # A product Open Food Facts filled (its nutrition) moves the recipes that read it.
     await recipe_follow.after_food_write(
@@ -803,7 +859,13 @@ async def create_scan(
     operation_id="foods_create_usual",
     summary="Add a usual: a scanned or found product under its plain food, or typed",
     status_code=201,
-    responses=problem_responses(*_ERRORS, Code.invalid_input),
+    responses=problem_responses(
+        *_ERRORS,
+        Code.invalid_input,
+        Code.forbidden,
+        Code.needs_macros,
+        Code.last_numbers,
+    ),
 )
 async def create_usual(
     body: UsualAdd,
@@ -811,6 +873,10 @@ async def create_usual(
 ) -> UsualAdded:
     """A refusal is a 422 whose ``field`` names the sheet's input it is about."""
     household_id = _household(found)
+    if body.from_product is not None:
+        service.require_food_edit_for_macros(
+            found.user_id, found.role, body.from_product.macros
+        )
     left: str | None = None
     for attempt in (1, 2):
         queue = NotifyQueue(notifier_for(found.actor, household_id, found.user_id))
@@ -839,6 +905,7 @@ async def create_usual(
                         ),
                         created_by=found.user_id,
                         notify=queue.notify,
+                        macros=entry.macros,
                     )
                 elif body.by_hand is not None:
                     typed = body.by_hand
@@ -897,7 +964,9 @@ async def create_usual(
     operation_id="foods_delete_usual",
     summary="Take a food off Usuals: its products, its stamp and its schedule",
     status_code=204,
-    responses=problem_responses(*_ERRORS, Code.invalid_input),
+    responses=problem_responses(
+        *_ERRORS, Code.invalid_input, Code.last_product_numbers
+    ),
 )
 async def delete_usual(
     food_id: UUID,
@@ -1129,7 +1198,9 @@ async def create_pair_merge(
     "/saved-archives",
     operation_id="foods_create_saved_archive",
     summary="Delete several saved foods at once (each is archived), all or nothing",
-    responses=problem_responses(*_ERRORS, Code.invalid_input),
+    responses=problem_responses(
+        *_ERRORS, Code.invalid_input, Code.last_product_numbers, Code.last_numbers
+    ),
 )
 async def create_saved_archive(
     body: SavedBulkArchive,

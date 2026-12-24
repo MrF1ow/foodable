@@ -68,6 +68,8 @@ SERVER_INSTRUCTIONS = "\n".join(
         "3. Never log a backfill by calling log_meal in a loop. It is rate-limited per call, so a single week of meals would exhaust the budget; one bulk_import_meals call carries up to 50 rows for the same cost.",
         "4. Check get_profile before any sizeable import and offer set_timezone if the timezone is unset. Times without an explicit UTC offset are placed using the saved timezone, so correcting it afterwards moves every imported meal — onto an adjacent day for anything logged near midnight.",
         "5. Show the user what was resolved before treating an import as done: the dry run echoes back the date, time and meal type for every row, and a misread date column shows up there rather than in the totals. Re-sending the same rows is safe — the server recognises them and skips them — so a retry after a failure or a timeout never duplicates anything.",
+        "",
+        "When a write answers needs_macros, ask the person for the missing calories, protein, carbs and fat, save them with upsert_food as the error says (by the food_id it names, or by name for a new food), then try the same write again, naming a new food by its food_id.",
     ]
 )
 

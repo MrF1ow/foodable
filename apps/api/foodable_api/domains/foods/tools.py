@@ -246,6 +246,7 @@ async def _upsert(
         if not barcode:
             raise service.FoodsInputError("Enter a valid barcode.")
     patch = _upsert_patch(args)
+    made = False
     purchase = _usual_purchase(
         args.given("usual_store_id"),
         args.usual_store_id,
@@ -321,7 +322,12 @@ async def _upsert(
                 household_id, kind, resolved.name, resolved.brand, patch
             ),
         )
+        made = resolved.food is None
     saved = await service.update_food(store, household_id, food.id, patch)
+    if made:
+        # A new food needs its four macros typed with it (a product made above is
+        # checked as it is made).
+        await service.require_new_food_numbers(household_id, saved)
     if barcode:
         await store.set_barcode(household_id, barcode, saved.id)
     return await service.food_payload_of(store, household_id, saved)

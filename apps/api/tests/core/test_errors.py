@@ -246,6 +246,101 @@ def test_to_tool_result_is_an_mcp_error_with_the_error_prefixed_text_only() -> N
     assert "structuredContent" not in dumped
 
 
+def needs_macros_error() -> ApiError:
+    return ApiError(
+        Code("needs_macros"),
+        "Dry Pasta needs its protein, carbs and fat before it can be used.",
+        missing=["protein_g", "carbs_g", "fat_g"],
+        food_id="f-1",
+        name="Dry Pasta",
+        foods=[
+            {"food_id": "f-1", "name": "Dry Pasta", "missing": ["protein_g"]},
+            {"food_id": None, "name": "Noodles", "missing": ["calories"]},
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("code", "status"),
+    [("needs_macros", 400), ("last_product_numbers", 409), ("last_numbers", 409)],
+)
+async def test_the_macro_refusals_have_their_status(code: str, status: int) -> None:
+    app = FastAPI()
+    install_error_handlers(app)
+
+    @app.get("/refused")
+    async def refused() -> None:
+        raise ApiError(Code(code), "Refused.")
+
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+        res = await c.get("/refused")
+    assert res.status_code == status
+    assert res.json()["code"] == code
+    assert res.json()["title"] == CODES[Code(code)].title
+
+
+def test_needs_macros_tells_an_agent_to_call_upsert_food_with_what_is_missing() -> None:
+    wire = to_tool_result(needs_macros_error()).to_mcp_result()
+    text = json.loads(wire.model_dump_json(by_alias=True, exclude_none=True))[  # type: ignore[union-attr]
+        "content"
+    ][0]["text"]
+    assert text.startswith(
+        "Error: Dry Pasta needs its protein, carbs and fat before it can be used. "
+    )
+    assert text.endswith(
+        " Ask the person for what is missing, then call upsert_food with it (per 100 g, "
+        "or per 100 ml for a food whose numbers are per 100 ml) for food_id f-1, the "
+        "name 'Noodles'. Leave the numbers a food already has as they are; a new food "
+        "needs all four, and a new product keeps its generic_food_id. Then send any "
+        "other refused write again, naming a new food by its food_id."
+    )
+
+
+@pytest.mark.parametrize("code", ["last_product_numbers", "last_numbers"])
+def test_the_refusals_that_keep_a_food_s_last_numbers_tell_an_agent_what_to_do(
+    code: str,
+) -> None:
+    error = ApiError(Code(code), "These are the last numbers for Rice.", food_id="f-2")
+    wire = to_tool_result(error).to_mcp_result()
+    text = json.loads(wire.model_dump_json(by_alias=True, exclude_none=True))[  # type: ignore[union-attr]
+        "content"
+    ][0]["text"]
+    assert text == (
+        "Error: These are the last numbers for Rice. Nothing was changed, because the "
+        "food would be left without numbers. Ask the person whether to leave it as it "
+        "is or to give it other numbers first."
+    )
+
+
+def test_other_errors_carry_no_agent_hint() -> None:
+    wire = to_tool_result(ApiError(Code.not_found, "No meal.")).to_mcp_result()
+    text = json.loads(wire.model_dump_json(by_alias=True, exclude_none=True))[  # type: ignore[union-attr]
+        "content"
+    ][0]["text"]
+    assert text == "Error: No meal."
+
+
+async def test_needs_macros_is_a_400_problem_with_the_foods_that_are_short() -> None:
+    app = FastAPI()
+    install_error_handlers(app)
+
+    @app.get("/short")
+    async def short() -> None:
+        raise needs_macros_error()
+
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+        res = await c.get("/short")
+    assert res.status_code == 400
+    body = res.json()
+    assert body["code"] == "needs_macros"
+    assert body["missing"] == ["protein_g", "carbs_g", "fat_g"]
+    assert body["food_id"] == "f-1"
+    assert body["name"] == "Dry Pasta"
+    assert [f["name"] for f in body["foods"]] == ["Dry Pasta", "Noodles"]
+
+
 def test_an_unwrapped_database_error_reaches_the_agent_without_detail_or_context() -> (
     None
 ):

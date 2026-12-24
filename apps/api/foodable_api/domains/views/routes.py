@@ -293,6 +293,7 @@ async def get_kitchen_fridge(
             grocery=grocery,
             score=score,
             recipes=recipe_rows,
+            macros_required=await service.macros_required(found.household_id),
         ),
     )
 
@@ -339,6 +340,7 @@ async def get_kitchen_groceries(
             rules=household_rules,
             score=score,
             dismissals=dismissals,
+            macros_required=await service.macros_required(found.household_id),
         ),
     )
 
@@ -368,6 +370,7 @@ async def get_kitchen_usuals(
             foods=catalog,
             grocery=grocery,
             settings=settings,
+            macros_required=await service.macros_required(found.household_id),
         ),
     )
 
@@ -596,6 +599,7 @@ async def get_recipe_page(
             fridge=fridge,
             grocery=grocery,
             eaten=eaten,
+            macros_required=await service.macros_required(found.household_id),
         ),
     )
 
@@ -676,7 +680,15 @@ async def get_today(
     who, page = await asyncio.gather(
         me(found), service.today(found, found.household_id, member, date)
     )
-    return TodayView(viewer=who, page=TodayPage.model_validate(page))
+    return TodayView(
+        viewer=who,
+        page=TodayPage.model_validate(
+            {
+                **page,
+                "macros_required": await service.macros_required(found.household_id),
+            }
+        ),
+    )
 
 
 @router.get(
@@ -800,6 +812,7 @@ async def get_log_search(
             recipes=recipe_rows,
             fridge=fridge,
             score=score,
+            macros_required=await service.macros_required(found.household_id),
         ),
     )
 

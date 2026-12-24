@@ -2,8 +2,9 @@
 its tools as a given bearer, and a small seeded catalog."""
 
 import json
-from typing import Any, cast
+from typing import Any, LiteralString, cast
 
+import psycopg
 import pytest
 from fastmcp import FastMCP
 
@@ -261,3 +262,109 @@ def cheese(held: RealDb) -> RealDb:
     stored fallback (``seed_usual_beside_a_fallback``)."""
     seed_usual_beside_a_fallback(held)
     return held
+
+
+def set_strict_macros(real: RealDb, on: bool, household_id: str = HOUSEHOLD_ID) -> None:
+    """``strict-macros`` on or off for a household (the owner's row), and this
+    process's cached flag values forgotten."""
+    from foodable_api.core.flags import CACHE
+
+    real.execute(
+        "insert into public.feature_flag_values (household_id, name, value) "
+        "values (%s, 'strict-macros', %s::jsonb) on conflict (household_id, name) "
+        "do update set value = excluded.value",
+        (household_id, "true" if on else "false"),
+    )
+    CACHE.invalidate()
+
+
+def seed_macro_foods(real: RealDb) -> dict[str, str]:
+    """Foods for the macro checks, by name: Rice (all four macros), Salt-free
+    Salt (a supply), Dry Pasta (calories only), Tea (nothing), Oat Milk (three macros
+    of its own and a usual product, Alpro, that has only calories), Honey (a usual
+    product, Local Honey, with all four) and Bread (all four typed, a usual product
+    with only calories that hides them)."""
+    ids = {
+        "rice": "00000000-0000-4000-8000-0e0000000001",
+        "salt": "00000000-0000-4000-8000-0e0000000002",
+        "pasta": "00000000-0000-4000-8000-0e0000000003",
+        "tea": "00000000-0000-4000-8000-0e0000000004",
+        "oat_milk": "00000000-0000-4000-8000-0e0000000005",
+        "alpro": "00000000-0000-4000-8000-0e0000000006",
+        "honey": "00000000-0000-4000-8000-0e0000000007",
+        "local_honey": "00000000-0000-4000-8000-0e0000000008",
+        "bread": "00000000-0000-4000-8000-0e0000000009",
+        "bread_usual": "00000000-0000-4000-8000-0e000000000a",
+    }
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, nutrition_source, generic_food_id) "
+        "values "
+        "(%(rice)s, %(h)s, 'food', 'Rice', 'rice', 130, 2.7, 28, 0.3, 'manual', null), "
+        "(%(salt)s, %(h)s, 'supply', 'Salt-free Salt', 'salt-free salt', "
+        "null, null, null, null, null, null), "
+        "(%(pasta)s, %(h)s, 'food', 'Dry Pasta', 'dry pasta', 350, null, null, null, "
+        "'manual', null), "
+        "(%(tea)s, %(h)s, 'food', 'Tea', 'tea', null, null, null, null, null, null), "
+        "(%(oat_milk)s, %(h)s, 'food', 'Oat Milk', 'oat milk', 45, 1, 6, null, "
+        "'manual', null), "
+        "(%(alpro)s, %(h)s, 'food', 'Alpro', 'alpro', 50, null, null, null, "
+        "'manual', %(oat_milk)s), "
+        "(%(honey)s, %(h)s, 'food', 'Honey', 'honey', null, null, null, null, "
+        "null, null), "
+        "(%(local_honey)s, %(h)s, 'food', 'Local Honey', 'local honey', 304, 0.3, "
+        "82, 0, 'manual', %(honey)s), "
+        "(%(bread)s, %(h)s, 'food', 'Bread', 'bread', 265, 9, 49, 3.2, 'manual', "
+        "null), "
+        "(%(bread_usual)s, %(h)s, 'food', 'Sourdough', 'sourdough', 260, null, null, "
+        "null, 'manual', %(bread)s)",
+        {**ids, "h": HOUSEHOLD_ID},
+    )
+    real.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (ids["alpro"], ids["oat_milk"]),
+    )
+    real.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (ids["local_honey"], ids["honey"]),
+    )
+    real.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (ids["bread_usual"], ids["bread"]),
+    )
+    return ids
+
+
+# What a request writes about itself, whatever it asked for: the person's last visit
+# and session, and the tool call's analytics row.
+REQUEST_BOOKKEEPING = frozenset({"users", "site_sessions", "tool_analytics"})
+
+
+def table_state(real: RealDb) -> dict[str, tuple[int, str]]:
+    """Every table of the household's schema as a row count and a digest of its rows,
+    but for what a request writes about itself (``REQUEST_BOOKKEEPING``): two reads
+    that are equal mean the write changed nothing, in any table. Every table is read
+    over one connection: a connection each left thousands of sockets waiting to close
+    over a full run, and used up the ports of the machine."""
+    state: dict[str, tuple[int, str]] = {}
+    with psycopg.connect(real.owner_url, autocommit=True) as conn:
+        names = [
+            str(row[0])
+            for row in conn.execute(
+                "select table_name from information_schema.tables "
+                "where table_schema = 'public' and table_type = 'BASE TABLE' "
+                "order by 1"
+            ).fetchall()
+            if str(row[0]) not in REQUEST_BOOKKEEPING
+        ]
+        for name in names:
+            found = conn.execute(
+                cast(
+                    "LiteralString",
+                    f"select count(*)::int, coalesce(md5(string_agg(t::text, '' "  # noqa: S608
+                    f"order by t::text)), '') from public.\"{name}\" t",
+                )
+            ).fetchone()
+            assert found is not None
+            state[name] = (int(found[0]), str(found[1]))
+    return state

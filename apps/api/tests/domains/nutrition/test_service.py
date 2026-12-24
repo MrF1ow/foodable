@@ -20,13 +20,16 @@ import pytest
 from fastmcp import FastMCP
 
 from foodable_api.core.actor import HouseholdActor, UserActor
+from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.core.db import run
 from foodable_api.core.errors import ApiError
 from foodable_api.core.guard import undo_agent_action
 from foodable_api.core.mcp import RecordedTool, SentAsRecorded
 from foodable_api.domains.foods import service as foods
+from foodable_api.domains.foods import tools as foods_tools
 from foodable_api.domains.nutrition import repository, service
+from foodable_api.domains.nutrition import tools as nutrition_tools
 from foodable_api.domains.recipes import tools as recipe_tools
 from foodable_api.domains.water import tools as water_tools
 from foodable_api.registry import DOMAINS
@@ -41,6 +44,7 @@ from tests.core.conftest import (
     auth_app,
     served,
 )
+from tests.domains.foods.conftest import set_strict_macros, table_state
 from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]
 from tests.domains.nutrition.conftest import EGGS, MILK, MYSTERY, ts
 from tests.domains.nutrition.test_tools import call_tool, text
@@ -2102,3 +2106,420 @@ async def test_two_following_deletes_racing_an_edit_that_moves_a_batch_meal_do_n
     # move (ids are random), else it stays, moved before day 1.
     left = seeded.rows("select id::text from public.meals")
     assert left in ([], [(ids[2],)])
+
+
+# ============================================================================
+# Logging and editing a meal of foods while ``strict-macros`` is on: every food the
+# meal names ends with calories, protein, carbs and fat, or the whole write is refused
+# naming every food that lacks them; ``macros`` sent with an item are saved on its food
+# first, and the meal reads them. A refusal leaves every table as it was. Again, an
+# amount edit of the Today sheet and the other writers of a food's meal are not checked.
+# ============================================================================
+
+API = "/api/v1/nutrition"
+AT = "2026-11-30T12:00:00.000Z"
+FOUR = ["calories", "protein_g", "carbs_g", "fat_g"]
+STEW = {
+    "basis": "per_100g",
+    "calories": "80",
+    "protein_g": "6",
+    "carbs_g": "9",
+    "fat_g": "2",
+}
+
+
+async def signed_in(person: str = OWNER_ID) -> str:
+    """A session made before a test reads the tables, so it is not a change."""
+    return await create_session(person, None, None)
+
+
+async def call(
+    real: RealDb, method: str, path: str, body: Any = None, token: str | None = None
+) -> Any:
+    token = token or await signed_in()
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.request(method, f"{API}{path}", json=body)
+
+
+def meal(items: list[dict[str, Any]], **over: Any) -> dict[str, Any]:
+    return {
+        "meal_type": "lunch",
+        "description": "Lunch",
+        "logged_at": AT,
+        "items": items,
+        **over,
+    }
+
+
+def stew(**over: Any) -> dict[str, Any]:
+    return {"food_id": MYSTERY, "amount": 100, "unit": "g", **over}
+
+
+def numbers(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select calories::float8, protein_g::float8, carbs_g::float8, fat_g::float8, "
+        "nutrition_source from public.foods where id = %s",
+        (food_id,),
+    )[0]
+
+
+# ---- a food that is short
+
+
+async def test_a_meal_of_a_short_food_is_refused_naming_it_and_changes_nothing(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    token = await signed_in()
+    before = table_state(seeded)
+    res = await call(seeded, "POST", "/meals", meal([stew()]), token)
+    assert res.status_code == 400, res.text
+    body = res.json()
+    assert body["code"] == "needs_macros"
+    assert body["food_id"] == MYSTERY
+    assert body["name"] == "Mystery stew"
+    assert body["missing"] == FOUR
+    assert table_state(seeded) == before
+
+
+async def test_a_meal_of_a_short_food_is_logged_with_the_flag_off(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    res = await call(seeded, "POST", "/meals", meal([stew()]))
+    assert res.status_code == 201, res.text
+    assert numbers(seeded, MYSTERY) == (None, None, None, None, None)
+
+
+async def test_every_short_food_of_the_meal_is_named_not_only_the_first(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    token = await signed_in()
+    before = table_state(seeded)
+    res = await call(
+        seeded,
+        "POST",
+        "/meals",
+        meal(
+            [
+                {"food_id": EGGS, "amount": 1, "unit": "each"},
+                stew(),
+                {"name": "Lentils", "amount": 50, "unit": "g"},
+            ]
+        ),
+        token,
+    )
+    assert res.status_code == 400, res.text
+    names = [f["name"] for f in res.json()["foods"]]
+    assert sorted(names) == ["Lentils", "Mystery stew"]
+    assert table_state(seeded) == before
+
+
+async def test_a_meal_of_foods_that_have_numbers_is_logged_while_the_flag_is_on(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    res = await call(
+        seeded, "POST", "/meals", meal([{"food_id": EGGS, "amount": 2, "unit": "each"}])
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["meal"]["calories"] == 143
+
+
+async def test_free_text_with_no_foods_is_logged_while_the_flag_is_on(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    res = await call(
+        seeded,
+        "POST",
+        "/meals",
+        {
+            "meal_type": "lunch",
+            "description": "Soup",
+            "calories": 300,
+            "logged_at": AT,
+        },
+    )
+    assert res.status_code == 201, res.text
+
+
+# ---- macros sent with an item
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_macros_sent_with_an_item_are_saved_and_the_meal_reads_them(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    res = await call(seeded, "POST", "/meals", meal([stew(macros=STEW)]))
+    assert res.status_code == 201, res.text
+    assert numbers(seeded, MYSTERY) == (80, 6, 9, 2, "manual")
+    assert res.json()["meal"]["calories"] == 80
+    assert res.json()["meal"]["items"][0]["calories"] == 80
+
+
+async def test_macros_for_a_food_that_has_numbers_are_ignored(seeded: RealDb) -> None:
+    set_strict_macros(seeded, True)
+    res = await call(
+        seeded,
+        "POST",
+        "/meals",
+        meal([{"food_id": EGGS, "amount": 2, "unit": "each", "macros": STEW}]),
+    )
+    assert res.status_code == 201, res.text
+    assert numbers(seeded, EGGS) == (143, 12.6, 0.7, 9.5, "manual")
+
+
+async def test_two_items_of_one_food_both_with_macros_save_the_first_ones(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    other = {**STEW, "calories": "999"}
+    res = await call(
+        seeded, "POST", "/meals", meal([stew(macros=STEW), stew(macros=other)])
+    )
+    assert res.status_code == 201, res.text
+    assert numbers(seeded, MYSTERY) == (80, 6, 9, 2, "manual")
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_bad_macros_refuse_the_meal_and_change_nothing(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    token = await signed_in()
+    before = table_state(seeded)
+    res = await call(
+        seeded, "POST", "/meals", meal([stew(macros={**STEW, "carbs_g": "NaN"})]), token
+    )
+    assert res.status_code == 422, res.text
+    assert res.json()["field"] == "carbs_g"
+    assert table_state(seeded) == before
+
+
+async def test_a_meal_that_fails_after_the_macros_keeps_none_of_them(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from foodable_api.domains.nutrition import service
+
+    async def refuse(*_: Any, **__: Any) -> None:
+        raise service.MealItemsError("Add at least one food or recipe item.")
+
+    monkeypatch.setattr(service, "insert_meal", refuse)
+    set_strict_macros(seeded, True)
+    token = await signed_in()
+    before = table_state(seeded)
+    res = await call(
+        seeded,
+        "POST",
+        "/meals",
+        meal([stew(macros=STEW), {"name": "Lentils", "macros": STEW}]),
+        token,
+    )
+    assert res.status_code == 422, res.text
+    assert table_state(seeded) == before
+    assert numbers(seeded, MYSTERY) == (None, None, None, None, None)
+
+
+# ---- editing a meal's items
+
+
+async def test_an_edit_that_adds_a_short_food_is_refused_and_the_meal_is_kept(
+    seeded: RealDb,
+) -> None:
+    logged = await call(
+        seeded, "POST", "/meals", meal([{"food_id": EGGS, "amount": 2, "unit": "each"}])
+    )
+    meal_id = logged.json()["meal"]["id"]
+    set_strict_macros(seeded, True)
+    token = await signed_in()
+    before = table_state(seeded)
+    res = await call(seeded, "PATCH", f"/meals/{meal_id}", {"items": [stew()]}, token)
+    assert res.status_code == 400, res.text
+    assert res.json()["food_id"] == MYSTERY
+    assert table_state(seeded) == before
+
+
+async def test_an_edit_with_macros_saves_them_and_rebuilds_the_meal(
+    seeded: RealDb,
+) -> None:
+    logged = await call(
+        seeded, "POST", "/meals", meal([{"food_id": EGGS, "amount": 2, "unit": "each"}])
+    )
+    meal_id = logged.json()["meal"]["id"]
+    set_strict_macros(seeded, True)
+    res = await call(
+        seeded, "PATCH", f"/meals/{meal_id}", {"items": [stew(macros=STEW)]}
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["meal"]["calories"] == 80
+    assert numbers(seeded, MYSTERY) == (80, 6, 9, 2, "manual")
+
+
+# ---- the right to edit foods
+
+
+async def test_macros_need_the_right_to_edit_foods(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from foodable_api.core import permissions
+
+    monkeypatch.setattr(
+        permissions,
+        "ROLE_ACTIONS",
+        {
+            role: tuple(a for a in actions if a != "food.edit")
+            for role, actions in permissions.ROLE_ACTIONS.items()
+        },
+    )
+    token = await signed_in()
+    before = table_state(seeded)
+    res = await call(seeded, "POST", "/meals", meal([stew(macros=STEW)]), token)
+    assert res.status_code == 403, res.text
+    assert table_state(seeded) == before
+    plain = await call(seeded, "POST", "/meals", meal([stew()]), token)
+    assert plain.status_code == 201, plain.text
+
+
+# ---- an agent logs through the tool
+
+
+async def test_an_agent_logging_a_short_food_is_told_what_to_do(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    answered = await call_tool(
+        OWNER,
+        "log_meal",
+        {
+            "meal_type": "lunch",
+            "description": "Lunch",
+            "items": [{"food_id": MYSTERY, "amount": 100, "unit": "g"}],
+        },
+    )
+    assert answered["isError"] is True
+    said = text(answered)
+    assert said.startswith(
+        "Error: Mystery stew needs its calories, protein, carbs and fat before it can "
+        "be used."
+    )
+    assert f"food_id {MYSTERY}" in said
+    assert "upsert_food" in said
+
+
+async def test_an_agent_updating_a_meal_with_a_short_food_is_refused(
+    seeded: RealDb,
+) -> None:
+    first = await call_tool(
+        OWNER,
+        "log_meal",
+        {
+            "meal_type": "lunch",
+            "description": "Lunch",
+            "items": [{"food_id": EGGS, "amount": 2, "unit": "each"}],
+        },
+    )
+    assert not first.get("isError")
+    set_strict_macros(seeded, True)
+    meal_id = seeded.scalar("select id::text from public.meals limit 1")
+    answered = await call_tool(
+        OWNER,
+        "update_meal",
+        {"id": meal_id, "items": [{"food_id": MYSTERY, "amount": 100, "unit": "g"}]},
+    )
+    assert answered["isError"] is True
+    assert "Mystery stew needs its" in text(answered)
+
+
+# ---- what is not checked
+
+
+async def test_log_again_and_a_sheet_edit_work_on_a_food_without_numbers(
+    seeded: RealDb,
+) -> None:
+    """A meal logged before the flag was on can be logged again and edited by its
+    amounts: neither names a food afresh."""
+    set_strict_macros(seeded, False)
+    first = await call(seeded, "POST", "/meals", meal([stew()]))
+    assert first.status_code == 201, first.text
+    meal_id = first.json()["meal"]["id"]
+    set_strict_macros(seeded, True)
+    again = await call(
+        seeded,
+        "POST",
+        f"/meals/{meal_id}/again",
+        {"date": "2026-12-01", "submit_key": "again-1"},
+    )
+    assert again.status_code == 201, again.text
+    item_id = seeded.scalar(
+        "select id::text from public.meal_items where meal_id = %s", (meal_id,)
+    )
+    edit = await call(
+        seeded,
+        "POST",
+        f"/meals/{meal_id}/sheet-edit",
+        {
+            "meal_type": "dinner",
+            "logged_time": "12:30",
+            "item_amounts": {item_id: 150},
+        },
+    )
+    assert edit.status_code == 200, edit.text
+
+
+# ---- the hint an agent follows leaves a per-100 ml food loggable
+
+
+async def _tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """A tool of the foods or the nutrition domain, called as the owner."""
+    mcp = FastMCP("both")
+    foods_tools.register(mcp)
+    nutrition_tools.register(mcp)
+    found = await mcp.get_tool(name)
+    assert isinstance(found, RecordedTool)
+    with _as(OWNER):
+        answered = await found.run(arguments)
+    return (
+        cast("SentAsRecorded", answered)
+        .to_mcp_result()
+        .model_dump(mode="json", by_alias=True, exclude_none=True)
+    )
+
+
+async def test_following_the_hint_for_a_per_100_ml_food_logs_it_again_with_totals(
+    seeded: RealDb,
+) -> None:
+    """Milk has calories and protein per 100 ml and no carbs or fat. 200 ml is
+    refused; the agent fills the two with ``upsert_food``, which keeps the basis the
+    numbers are on; the same meal then logs with its totals."""
+    seeded.execute(
+        "update public.foods set carbs_g = null, fat_g = null where id = %s", (MILK,)
+    )
+    set_strict_macros(seeded, True)
+    meal = {
+        "meal_type": "lunch",
+        "description": "Milk",
+        "items": [{"food_id": MILK, "amount": 200, "unit": "ml"}],
+    }
+    refused = await _tool("log_meal", meal)
+    assert refused["isError"] is True
+    said = text(refused)
+    assert "Milk needs its carbs and fat" in said
+    assert "per 100 ml" in said
+    saved = await _tool("upsert_food", {"food_id": MILK, "carbs_g": 4.8, "fat_g": 3.6})
+    assert saved.get("isError") is not True, text(saved)
+    assert (
+        seeded.scalar("select nutrition_basis from public.foods where id = %s", (MILK,))
+        == "100ml"
+    )
+    again = await _tool("log_meal", meal)
+    assert again.get("isError") is not True, text(again)
+    assert "Nutrition unknown" not in text(again)
+    totals = seeded.rows(
+        "select calories::float8, protein_g::float8, carbs_g::float8, fat_g::float8 "
+        "from public.meals"
+    )
+    assert totals == [(128.0, 6.8, 9.6, 7.2)]

@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from foodable_api.core.mcp import tool_spec
 from foodable_api.core.tool_context import ToolArgs
 from foodable_api.core.zod import Boolean, CoerceNumber, ZodString, ZodUuid
+from foodable_api.domains.foods.schemas import MacrosIn
 
 type Str = Annotated[str, ZodString()]
 type OnSimilar = Literal["ask", "create"]
@@ -4565,6 +4566,8 @@ class FridgeItemCreate(BaseModel):
     # The name the person typed before picking ``food_id`` from "did you mean",
     # kept as another name for that food (the web's "Remember … as" box).
     remember_alias: Str | None = None
+    # The four macros for a food that has none; needs ``food.edit`` too.
+    macros: MacrosIn | None = None
 
 
 class FridgeItemUpdate(BaseModel):
@@ -4678,6 +4681,8 @@ class GroceryLineCreate(BaseModel):
     check_allergens: bool = False
     # The name typed before picking ``food_id`` from "did you mean", kept as an alias.
     remember_alias: Str | None = None
+    # The four macros for a food that has none; needs ``food.edit`` too.
+    macros: MacrosIn | None = None
 
 
 class GroceryLineUpdate(BaseModel):

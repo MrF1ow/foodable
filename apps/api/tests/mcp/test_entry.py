@@ -18,6 +18,7 @@ from foodable_api import version as package_version
 from foodable_api.core.actor import HouseholdActor
 from foodable_api.core.mcp import McpViewer
 from foodable_api.main import create_app
+from tests.mcp.conftest import with_the_needs_macros_line
 from tests.support.app import make_settings, serving
 from tests.support.parity_ported import API_ONLY_TOOLS
 from tests.support.ts_mcp import Answer, RawRequest, ts_answers
@@ -417,6 +418,21 @@ def _media(content_type: str | None) -> str:
 _SERVER_INFO_KEYS = ("serverInfo", "io.modelcontextprotocol/serverInfo")
 
 
+def _with_the_needs_macros_line(node: Any) -> Any:
+    """A recorded answer whose instructions carry the line the api added."""
+    if isinstance(node, list):
+        return [_with_the_needs_macros_line(item) for item in cast(list[Any], node)]
+    if not isinstance(node, dict):
+        return node
+    out = {
+        key: _with_the_needs_macros_line(value)
+        for key, value in cast(dict[str, Any], node).items()
+    }
+    if isinstance(out.get("instructions"), str):
+        out["instructions"] = with_the_needs_macros_line(out["instructions"])
+    return out
+
+
 def _running_version(node: Any) -> Any:
     """A recorded answer with each serverInfo's version swapped for the running one:
     ``bun run release`` bumps the root package.json, which both servers read."""
@@ -570,7 +586,7 @@ async def test_mcp_answers_a_request_as_typescript_does(
         # A served answer: the same messages (the two servers order a result's keys
         # differently).
         assert _without_api_only(_messages(got.text)) == _with_get_food_score(
-            _running_version(_messages(want.body))
+            _with_the_needs_macros_line(_running_version(_messages(want.body)))
         )
     else:
         assert got.text == want.body
