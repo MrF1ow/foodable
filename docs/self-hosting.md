@@ -58,7 +58,7 @@ The api and the web each may run several replicas, as long as they share one dat
 - The client-address configuration and the `FOODABLE_FLAGS` overlay, read once at boot
 - The api's connection pools and request-scoped transaction context
 
-**Background jobs** run in the api only (export archives, login and site sessions, rate limits, expired recipe drafts, fetch memory, notifications, the restock runner, the agent-action snapshot purge). Every replica schedules them, and each run takes a Postgres advisory lock per job name, so one replica runs each job at a time; the log says which replica took each job's lock. `FOODABLE_JOBS=off` runs none on that process (the cutover uses it while the old server still runs its own).
+**Background jobs** run in the api only (export archives, login and site sessions, rate limits, expired recipe drafts, fetch memory, the re-snapshot of planned recipe meals after the fallback backfill (`recipe-fallback-resnapshot`: two minutes after boot, then daily), notifications, the restock runner, the agent-action snapshot purge). Every replica schedules them, and each run takes a Postgres advisory lock per job name, so one replica runs each job at a time; the log says which replica took each job's lock. `FOODABLE_JOBS=off` runs none on that process (the cutover uses it while the old server still runs its own).
 
 ## Database
 
@@ -207,7 +207,7 @@ WantedBy=default.target
 `bun run foods:merge-duplicates` merges foods that are certainly the same: same household, same kind, both live, not a product, the same name once case and punctuation are ignored ("All purpose flour" and "all-purpose flour"), and the same brand (or both none). A group of three spellings becomes one food.
 
 - **Which row is kept:** the one with the most references (fridge items, grocery lines, recipe ingredients, meal items, stock movements), then the oldest, then the lower id. Everything moves to it, and the dropped name becomes another name for it.
-- **What is filled:** a field known on one row only (nutrition, grams per each, grams per ml, default unit) is copied to the kept row. Allergens are combined.
+- **What is filled:** a field known on one row only (nutrition, grams per each, grams per ml, default unit) is copied to the kept row. Allergens are combined. A dropped row that reads its numbers from Open Food Facts brings that reading along when the kept row has no numbers of its own, so the kept row reads what the dropped one did.
 - **What is skipped and listed:** pairs that disagree. A unit factor or default unit set differently on both rows (a blank unit counts as grams). Nutrition on both rows that is not identical, field for field, including which fields are unknown. Both rows having products, or both having a usual product. A dropped name that is already another food's name.
 - **Never merged:** plurals ("egg" / "eggs"), synonyms, word-order variants, different brands or kinds, products and archived rows.
 
@@ -219,6 +219,8 @@ bun run foods:merge-duplicates --apply  # merge exactly what the dry run listed
 ```
 
 They run the api's `python -m foodable_api.cli merge-duplicate-foods` through uv, on the `DATABASE_URL` in `.env` or the shell; on Railway run that module in the api service (see [Railway](#railway)). `--json` prints the report as JSON. Each merge is its own transaction; a failed merge is reported and the rest continue, and a second `--apply` finds nothing to do. Reverting the code does not undo merges already applied.
+
+After each merge it commits, `--apply` also chooses the kept food's numbers again and updates the planned recipe meals that use either food. A failure in that step is printed on stderr with its cause, while the merge stays merged: it is counted as merged and the exit code stays 0. A second `--apply` finds nothing left to merge, so it does not run that step again.
 
 ### Finding slow queries
 

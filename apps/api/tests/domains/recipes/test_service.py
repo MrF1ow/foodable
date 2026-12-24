@@ -31,7 +31,7 @@ from typing import Any, cast
 import psycopg
 import pytest
 
-from foodable_api.core import food_source, safe_fetch
+from foodable_api.core import food_source, recipe_follow, safe_fetch
 from foodable_api.core.js_number import number_to_string
 from foodable_api.domains.foods import service as foods_service
 from foodable_api.domains.foods.repository import FoodsStore
@@ -3400,6 +3400,71 @@ async def test_an_import_line_by_barcode_is_refused_while_the_copy_loads(
     assert mentions.scalar("select count(*) from public.recipes") == 0
 
 
+async def test_an_import_line_by_barcode_that_completes_a_product_chooses_its_plain_food_again(
+    mentions: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A product of the household's own that Open Food Facts gives its last macro is
+    now a candidate for the plain food it is filed under: the import that scanned it
+    chooses that food's fallback again once it has committed, and tells the recipes
+    of the product and of the plain food."""
+    told: list[set[str]] = []
+
+    async def follow(_actor: object, _household: str, ids: Any) -> None:
+        told.append(set(ids))
+
+    monkeypatch.setattr(recipe_follow, "_follow", follow)
+    plain, product, code = (
+        "00000000-0000-4000-8000-0a0000000001",
+        "00000000-0000-4000-8000-0a0000000002",
+        "4006381333931",
+    )
+    mentions.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name) "
+        "values (%s, %s, 'food', 'Quail eggs', 'quail eggs')",
+        (plain, HOUSEHOLD_ID),
+    )
+    mentions.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, protein_g, carbs_g, nutrition_source, "
+        "off_source_id, nutrition_basis) "
+        "values (%s, %s, 'food', 'Scanned eggs', 'scanned eggs', %s, 400, 20, 2, "
+        "'openfoodfacts', %s, '100g')",
+        (product, HOUSEHOLD_ID, plain, code),
+    )
+    mentions.execute(
+        "insert into public.food_barcodes (household_id, barcode, food_id) "
+        "values (%s, %s, %s)",
+        (HOUSEHOLD_ID, code, product),
+    )
+    document = {
+        "product_name": "Scanned eggs",
+        "nutriments": {
+            "energy-kcal_100g": 410,
+            "proteins_100g": 25,
+            "carbohydrates_100g": 1.3,
+            "fat_100g": 33,
+        },
+    }
+    mentions.execute(
+        "insert into public.off_products (code, product, last_modified_t) "
+        "values (%s, %s::jsonb, 1)",
+        (code, json.dumps(document)),
+    )
+    mentions.execute(
+        "insert into public.off_sync_state (id, region, ready, row_count) "
+        "values (1, 'us', true, 1) on conflict (id) do update set ready = true"
+    )
+    pick = "select fallback_product_id::text from public.foods where id = %s"
+    assert mentions.scalar(pick, (plain,)) is None
+    await _imported("Pour the cola.", service.ImportLine("eggs", 2, None, barcode=code))
+    assert (
+        mentions.scalar("select fat_g from public.foods where id = %s", (product,))
+        is not None
+    )
+    assert mentions.scalar(pick, (plain,)) == product
+    assert told == [{plain, product}]
+
+
 async def _hand_made() -> str:
     made = await service.create_recipe(
         service.Db(OWNER),
@@ -3638,7 +3703,7 @@ async def test_a_food_not_flagged_or_a_recipe_with_no_step_check_is_an_error(
 
 
 def test_recipe_lines_keep_pints_quarts_and_gallons_as_their_own_unit() -> None:
-    """d3bb0311 unit-conversion.test.ts "unit table"."""
+    """A pint, a quart and a gallon each stay the unit the line was written in."""
     parsed = service.parse_ingredient_lines(
         ["1 pint heavy cream", "2 quarts chicken stock", "1 gallon water"]
     )

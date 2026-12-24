@@ -5077,7 +5077,6 @@
                   "enum": [
                     "openfoodfacts",
                     "manual",
-                    "estimate",
                     "recipe"
                   ]
                 },
@@ -5507,7 +5506,6 @@
                   "enum": [
                     "openfoodfacts",
                     "manual",
-                    "estimate",
                     "recipe"
                   ]
                 },

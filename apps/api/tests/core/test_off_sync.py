@@ -5,17 +5,20 @@ import contextlib
 import gzip
 import json
 import logging
+import re
 import threading
+import time
 from collections.abc import AsyncGenerator, Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, NamedTuple
 
 import httpx
+import psycopg
 import pytest
 from fastapi import FastAPI
 
-from foodable_api.core import clock, food_source, off_sync, recipe_follow
+from foodable_api.core import clock, db, food_source, off_sync, recipe_follow
 from foodable_api.core.actor import SystemActor, UserActor
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.db import run
@@ -2038,10 +2041,14 @@ def _values(real: RealDb, food_id: str) -> dict[str, Any]:
 
 
 def _row(real: RealDb, food_id: str) -> str:
-    """Every column of the food, as one text, to see that nothing was written."""
+    """Every column of the food but its fallback, as one text, to see that the follow
+    step wrote nothing. The fallback is ``refresh_off_fallbacks``'s, which runs after
+    it with the switch on or off and has its own tests (``_fallback_row``)."""
     return str(
         real.scalar(
-            "select to_jsonb(f)::text from public.foods f where id = %s", (food_id,)
+            "select (to_jsonb(f) - 'fallback_product_id' - 'fallback_off_code' "
+            "- 'fallback_off')::text from public.foods f where id = %s",
+            (food_id,),
         )
     )
 
@@ -2099,6 +2106,12 @@ async def _delta(
     return await off_sync.apply_deltas("us", transport=_delta_files(products, name))
 
 
+def _counted(line: str) -> str:
+    """The line without its count of fallbacks chosen again, which has its own tests
+    (``fallbacks=``): what the follow step counted ends the rest."""
+    return re.sub(r" fallbacks=\d+", "", line)
+
+
 def _deltas_line(caplog: pytest.LogCaptureFixture) -> str:
     (line,) = [m for m in caplog.messages if m.startswith("off-sync: deltas")]
     return line
@@ -2144,7 +2157,7 @@ async def test_a_delta_changes_the_household_product_that_followed_off_and_not_t
     # four numbers and three quality fields copied; the additives and allergens that
     # OFF no longer sends were kept
     assert (summary.followed, summary.copied, summary.skipped) == (1, 7, 2)
-    assert _deltas_line(caplog).endswith(" followed=1 copied=7 skipped=2")
+    assert _counted(_deltas_line(caplog)).endswith(" followed=1 copied=7 skipped=2")
 
 
 async def test_every_linked_product_is_compared_so_switching_the_flag_on_catches_up(
@@ -2178,7 +2191,7 @@ async def test_with_off_follow_off_no_household_row_changes(
         )
     assert _row(real_db, food) == held
     assert (summary.followed, summary.copied, summary.skipped) == (0, 0, 0)
-    assert _deltas_line(caplog).endswith(" followed=0 copied=0 skipped=0")
+    assert _counted(_deltas_line(caplog)).endswith(" followed=0 copied=0 skipped=0")
     # the copy itself still took the new product
     assert _stored(real_db, CODE_ONE)[1] == 25
 
@@ -2243,7 +2256,7 @@ async def test_an_unusable_off_value_leaves_the_household_value_and_is_counted(
         k: v for k, v in expected.items() if k != key
     }
     assert (summary.followed, summary.copied, summary.skipped) == (1, 2, 1)
-    assert _deltas_line(caplog).endswith(" followed=1 copied=2 skipped=1")
+    assert _counted(_deltas_line(caplog)).endswith(" followed=1 copied=2 skipped=1")
 
 
 NUMERIC_TEXT: dict[str, tuple[str, float]] = {
@@ -2298,7 +2311,7 @@ async def test_numbers_per_100_g_do_not_overwrite_numbers_per_100_ml(
     assert _values(real_db, per_weight)["calories"] == 42.0
     assert _values(real_db, per_volume)["calories"] == 50.0
     assert (summary.followed, summary.copied, summary.skipped) == (1, 4, 4)
-    assert _deltas_line(caplog).endswith(" followed=1 copied=4 skipped=4")
+    assert _counted(_deltas_line(caplog)).endswith(" followed=1 copied=4 skipped=4")
 
 
 async def test_a_quality_list_that_off_now_sends_empty_leaves_the_household_tags(
@@ -2330,7 +2343,7 @@ async def test_a_quality_list_that_off_now_sends_empty_leaves_the_household_tags
     assert stored["nova_group"] == 4
     # the group came across; the empty additives, labels, allergens and grade stayed
     assert (summary.copied, summary.skipped) == (1, 4)
-    assert _deltas_line(caplog).endswith(" followed=1 copied=1 skipped=4")
+    assert _counted(_deltas_line(caplog)).endswith(" followed=1 copied=1 skipped=4")
 
 
 async def test_a_product_that_is_gone_from_the_copy_leaves_its_household_food_alone(
@@ -2373,9 +2386,11 @@ async def test_the_recipes_are_told_of_each_changed_food_once_its_change_has_com
         )
 
     monkeypatch.setattr(recipe_follow, "after_food_write", noted)
-    # only the first product changes
+    # only the first product changes; the second food's own row is stored as its
+    # fallback for the first time (the numbers it reads are the same), and the
+    # recipes are told of it once
     await _delta([_offered(CODE_ONE, 25, CHANGED_NUTRIMENTS), _offered(CODE_TWO, 25)])
-    assert told == [(HOUSEHOLD_ID, [FOOD_ONE], 50.0)]
+    assert told == [(HOUSEHOLD_ID, [FOOD_ONE, FOOD_TWO], 50.0)]
 
 
 async def test_a_followed_food_moves_the_recipe_meals_planned_from_today(
@@ -2489,14 +2504,16 @@ async def test_a_pass_over_a_product_that_did_not_change_writes_nothing_to_the_f
     again = await _delta([_realistic_product(35)], SECOND_DELTA_FILE)
     assert (again.followed, again.copied, again.skipped) == (0, 0, 0)
     assert _row(real_db, food.id) == made
-    assert told == []
+    # the food's own row is stored as its fallback the first time a file is seen with
+    # it: the numbers it reads are the same, and the recipes are told once
+    assert told == [[food.id]]
     # the pass does look at this food: a change of the product is copied
     changed = await _delta(
         [_realistic_product(45, {"energy-kcal_100g": 600}, nutriscore_grade="d")],
         "openfoodfacts_products_40_50.json.gz",
     )
     assert changed.followed == 1
-    assert told == [[food.id]]
+    assert told == [[food.id], [food.id]]
     assert _values(real_db, food.id)["calories"] == 600.0
 
 
@@ -2514,7 +2531,7 @@ async def test_a_full_import_follows_the_products_it_wrote(
     assert _values(real_db, food)["calories"] == 50.0
     assert (summary.followed, summary.copied, summary.skipped) == (1, 4, 0)
     (line,) = [m for m in caplog.messages if m.startswith("off-sync: full import")]
-    assert " followed=1 copied=4 skipped=0 rewrite=" in line
+    assert " followed=1 copied=4 skipped=0 rewrite=" in _counted(line)
 
 
 class _FollowFails:
@@ -4067,3 +4084,700 @@ async def test_a_macro_typed_in_add_a_usual_stops_a_food_from_following(
     await _delta([_offered(CODE_ONE, 25, {**four, "fat_100g": 3})])
     after = _values(real_db, food)
     assert (after["fat_g"], after["nutrition_source"]) == (fat_after, source)
+
+
+# ---- the fallbacks of plain foods, chosen again after each file -----------------
+
+OAT_ROW = "3333333333333"
+OTHER_OAT_ROW = "4444444444444"
+PLAIN_OATS = "00000000-0000-4000-8000-0000000000c1"
+OAT_NUTRIMENTS: dict[str, Any] = {
+    "energy-kcal_100g": 42,
+    "proteins_100g": 1,
+    "carbohydrates_100g": 2,
+    "fat_100g": 3,
+}
+
+
+def _plain_food(
+    real: RealDb,
+    name: str = "Oats",
+    *,
+    id: str = PLAIN_OATS,
+    concept: str | None = "en:oat-flakes",
+    **columns: Any,
+) -> str:
+    """A plain food of the household: no numbers of its own unless given."""
+    row: dict[str, Any] = {
+        "id": id,
+        "household_id": HOUSEHOLD_ID,
+        "kind": "food",
+        "name": name,
+        "normalized_name": name.lower(),
+        "concept": concept,
+        **columns,
+    }
+    names = ", ".join(row)
+    marks = ", ".join(["%s"] * len(row))
+    real.execute(
+        f"insert into public.foods ({names}) values ({marks})",  # noqa: S608 - fixed names
+        tuple(row.values()),
+    )
+    return id
+
+
+async def _concept_copy(real: RealDb, products: list[dict[str, Any]]) -> None:
+    """A ready copy of these products whose cursor is at 20, with the taxonomy loaded."""
+    await off_sync.load_concepts(
+        transport=_files(**{"ingredients.json": _taxonomy(OATS)})
+    )
+    _ready_copy(real, products)
+    real.execute(
+        "update public.off_sync_state set kept_version = %s", (off_sync.KEPT_VERSION,)
+    )
+
+
+def _oat_row(
+    modified: int,
+    nutriments: dict[str, Any] | None = None,
+    code: str = OAT_ROW,
+    **fields: Any,
+) -> dict[str, Any]:
+    """An OFF product that is oat flakes (so its concept is ``en:oat-flakes``)."""
+    return _offered(
+        code,
+        modified,
+        OAT_NUTRIMENTS if nutriments is None else nutriments,
+        ingredients_tags=OAT_FLAKES,
+        **fields,
+    )
+
+
+def _file_name(after: int) -> str:
+    return f"openfoodfacts_products_{after}_{after + 10}.json.gz"
+
+
+async def _next_delta(
+    products: list[dict[str, Any]], after: int
+) -> off_sync.DeltaSummary:
+    """The delta file that follows the cursor at ``after``."""
+    return await _delta(products, _file_name(after))
+
+
+def _stored_fallback(real: RealDb, food: str) -> tuple[str | None, str | None]:
+    """The product and the OFF code a plain food holds as its fallback."""
+    row = real.rows(
+        "select fallback_product_id::text, fallback_off_code from public.foods "
+        "where id = %s",
+        (food,),
+    )[0]
+    return row[0], row[1]
+
+
+async def _reads(food: str) -> tuple[str, float | None]:
+    """Where a plain food's numbers come from, and its calories, as every reader sees."""
+    async with run(SystemActor()) as tx:
+        found = await foods_service.effective_foods_by_ids(
+            foods_service.store_of(tx), HOUSEHOLD_ID, [food]
+        )
+    return found[food].source, found[food].food.calories
+
+
+async def test_a_delta_that_brings_a_row_for_a_plain_food_gives_it_that_row(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    assert await _reads(food) == ("own", None)
+    summary = await _next_delta([_oat_row(25)], 20)
+    assert summary.fallbacks == 1
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+    assert await _reads(food) == ("fallback", 42.0)
+
+
+async def test_a_plain_food_with_no_concept_and_no_code_of_its_own_gets_nothing(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is not even looked at: the refresh takes a lock on each food it reads."""
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db, concept=None)
+    with_concept = _plain_food(real_db, "Rolled oats", id=FOOD_ONE)
+    looked: list[str] = []
+    choose = foods_service.refresh_fallback
+
+    async def spy(store: Any, household: str, ids: Any, **kw: Any) -> list[str]:
+        looked.extend(ids)
+        return await choose(store, household, ids, **kw)
+
+    monkeypatch.setattr(foods_service, "refresh_fallback", spy)
+    summary = await _next_delta([_oat_row(25)], 20)
+    assert summary.fallbacks == 1
+    assert looked == [with_concept]
+    assert _stored_fallback(real_db, food) == (None, None)
+
+
+async def test_a_plain_food_with_custom_numbers_or_a_usual_is_left_alone(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    typed = _plain_food(
+        real_db,
+        "Typed oats",
+        id=FOOD_ONE,
+        nutrition_source="manual",
+        **HELD_NUMBERS,
+    )
+    held = _plain_food(real_db)
+    product = _linked(real_db, "Quaker", CODE_TWO, id=FOOD_TWO, quality=False)
+    real_db.execute(
+        "update public.foods set generic_food_id = %s, nutrition_source = 'manual' "
+        "where id = %s",
+        (held, product),
+    )
+    real_db.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (product, held)
+    )
+    before = (_row(real_db, typed), _row(real_db, held))
+    summary = await _next_delta([_oat_row(25)], 20)
+    assert summary.fallbacks == 0
+    assert (_row(real_db, typed), _row(real_db, held)) == before
+
+
+async def test_a_usual_with_no_nutrients_leaves_the_food_to_the_sync(
+    real_db: RealDb,
+) -> None:
+    """The food reads through such a usual as if it had none, so it is looked at as a
+    food with none is: once OFF gains a product for it, it reads those numbers."""
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    product = _plain_food(real_db, "Bought oats", id=FOOD_TWO, concept=None)
+    real_db.execute(
+        "update public.foods set generic_food_id = %s where id = %s", (food, product)
+    )
+    real_db.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (product, food)
+    )
+    assert await _reads(food) == ("own", None)
+    summary = await _next_delta([_oat_row(25)], 20)
+    assert summary.fallbacks == 1
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+    assert await _reads(food) == ("fallback", 42.0)
+
+
+HOW_A_ROW_STOPS_QUALIFYING: dict[str, tuple[Callable[[], dict[str, Any]], str]] = {
+    "it leaves the region": (lambda: _product(OAT_ROW, FR, modified=35), "gone"),
+    "OFF marks it obsolete": (lambda: _oat_row(35, obsolete=1), "obsolete"),
+    "OFF drops its fat": (
+        lambda: _oat_row(
+            35, {k: v for k, v in OAT_NUTRIMENTS.items() if k != "fat_100g"}
+        ),
+        "short",
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "stops",
+    list(HOW_A_ROW_STOPS_QUALIFYING.values()),
+    ids=list(HOW_A_ROW_STOPS_QUALIFYING),
+)
+async def test_a_fallback_keeps_its_last_numbers_when_its_row_stops_qualifying_and_follows_when_it_returns(
+    real_db: RealDb, stops: tuple[Callable[[], dict[str, Any]], str]
+) -> None:
+    """The sync, a recipe's meal and ``get_food`` through one flow: the food keeps
+    reading the numbers it had, then the new ones once OFF has the row again."""
+    from tests.domains.foods.conftest import call_tool
+    from tests.domains.recipes.conftest import plan_day
+
+    make_row, how = stops
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    await _next_delta([_oat_row(25)], 20)
+    assert await _reads(food) == ("fallback", 42.0)
+    # a recipe that uses the food, put on tomorrow's plan for its owner
+    token = await create_session(OWNER_ID, None, None)
+    async with served(auth_app(real_db), real_db) as client:
+        client.cookies.set("nm_session", token)
+        made = await client.post(
+            "/api/v1/recipes/recipes", json={"name": "Porridge", "yield_portions": 1}
+        )
+        assert made.status_code == 201, made.text
+        recipe = made.json()["id"]
+        added = await client.post(
+            f"/api/v1/recipes/recipes/{recipe}/ingredients",
+            json={"food_id": food, "amount": 100, "unit": "g"},
+        )
+        assert added.status_code == 201, added.text
+        logged = await client.post(
+            f"/api/v1/recipes/recipes/{recipe}/log",
+            json={
+                "date": plan_day(1),
+                "meal_type": "dinner",
+                "people": [{"member_id": OWNER_ID, "portions": 1}],
+            },
+        )
+        assert logged.status_code == 201, logged.text
+    off_sync.configure("us", AGENT)  # building the app set the sync up again
+
+    def meal() -> float:
+        return float(
+            real_db.scalar(
+                "select calories from public.meals where user_id = %s", (OWNER_ID,)
+            )
+        )
+
+    async def shown() -> float:
+        found = await call_tool(
+            UserActor(OWNER_ID, HOUSEHOLD_ID), "get_food", {"food_id": food}
+        )
+        return float(found["structuredContent"]["calories"])
+
+    assert (meal(), await shown()) == (42.0, 42.0)
+    # the row stops qualifying: the food, the meal and get_food keep the last numbers
+    await _next_delta([make_row()], 30)
+    if how == "gone":
+        assert OAT_ROW not in _codes(real_db)
+    if how == "obsolete":
+        assert _stored(real_db, OAT_ROW)[0]["obsolete"] == 1
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+    assert await _reads(food) == ("fallback", 42.0)
+    assert (meal(), await shown()) == (42.0, 42.0)
+    # the row returns with new values: they follow, in the meal too
+    changed = {**OAT_NUTRIMENTS, "energy-kcal_100g": 60}
+    await _next_delta([_oat_row(45, changed)], 40)
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+    assert await _reads(food) == ("fallback", 60.0)
+    assert (meal(), await shown()) == (60.0, 60.0)
+
+
+async def test_a_row_that_stops_qualifying_is_replaced_by_another_of_its_concept(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    spare = {**OAT_NUTRIMENTS, "energy-kcal_100g": 77}
+    # the better-named row is chosen first, the other is there when it goes
+    await _next_delta([_oat_row(25), _oat_row(25, spare, code=OTHER_OAT_ROW)], 20)
+    first = _stored_fallback(real_db, food)[1]
+    assert first in (OAT_ROW, OTHER_OAT_ROW)
+    left = OTHER_OAT_ROW if first == OAT_ROW else OAT_ROW
+    await _next_delta([_product(str(first), FR, modified=35)], 30)
+    assert _stored_fallback(real_db, food) == (None, left)
+
+
+async def test_a_fallback_row_that_still_qualifies_is_kept_when_a_better_one_appears(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    await _next_delta([_oat_row(25)], 20)
+    better = {**OAT_NUTRIMENTS, "energy-kcal_100g": 40, "fiber_100g": 9}
+    await _next_delta(
+        [_oat_row(35, better, code=OTHER_OAT_ROW, nutriscore_grade="a")], 30
+    )
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+
+
+async def test_a_row_that_changes_is_copied_into_the_fallback_with_off_follow_off(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    await _next_delta([_oat_row(25)], 20)
+    await _next_delta([_oat_row(35, {**OAT_NUTRIMENTS, "energy-kcal_100g": 55})], 30)
+    assert await _reads(food) == ("fallback", 55.0)
+
+
+async def test_the_summary_counts_the_fallbacks_a_file_changed(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    _plain_food(real_db)
+    _plain_food(real_db, "Rolled oats", id=FOOD_ONE)
+    with caplog.at_level(logging.INFO, logger="foodable.off_sync"):
+        summary = await _next_delta([_oat_row(25)], 20)
+    assert summary.fallbacks == 2
+    assert "fallbacks=2" in _deltas_line(caplog)
+
+
+async def test_a_full_import_chooses_the_fallbacks_too(real_db: RealDb) -> None:
+    seed_household(real_db)
+    food = _plain_food(real_db)
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=_gzip([_oat_row(10)]))
+    summary = await off_sync.full_import("us", transport=seen)
+    assert summary.fallbacks == 1
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+
+
+async def test_a_state_update_that_fails_takes_the_fallbacks_back_with_it(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    held = _row(real_db, food)
+    _refuse_state_moves(real_db)
+    chose: list[int] = []
+    choose = off_sync.refresh_off_fallbacks
+
+    async def spy(tx: Any, *rest: Any) -> Any:
+        followed = await choose(tx, *rest)
+        chose.append(followed.fallbacks)
+        return followed
+
+    monkeypatch.setattr(off_sync, "refresh_off_fallbacks", spy)
+    with pytest.raises(SyncError, match="the state update fails"):
+        await _next_delta([_oat_row(25)], 20)
+    # The step chose the food's numbers; the state update that failed took them back.
+    assert chose == [1]
+    assert _row(real_db, food) == held
+    monkeypatch.setattr(off_sync, "refresh_off_fallbacks", choose)
+    _allow_state_moves(real_db)
+    await _next_delta([_oat_row(25)], 20)
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+
+
+async def _wait_until(done: Callable[[], bool], what: str) -> None:
+    async with asyncio.timeout(30):
+        while not done():  # noqa: ASYNC110 - polls a database row
+            await asyncio.sleep(0.05)
+
+
+async def test_a_food_held_by_a_person_s_write_is_not_waited_for(
+    real_db: RealDb,
+) -> None:
+    """The refresh never waits for a lock inside the step: a food a person's write
+    holds is left out, the file commits with the rest, and the food is chosen again
+    as soon as that write lets go."""
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    held = _plain_food(real_db)
+    free = _plain_food(real_db, "Rolled oats", id=FOOD_ONE)
+    holding = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def person() -> None:
+        async with run(SystemActor()) as tx:
+            await foods_service.store_of(tx).lock_foods(
+                HOUSEHOLD_ID, {held: "no key update"}
+            )
+            holding.set()
+            await finish.wait()
+
+    writer = asyncio.create_task(person())
+    async with asyncio.timeout(15):
+        await holding.wait()
+    delta = asyncio.create_task(_next_delta([_oat_row(25)], 20))
+    try:
+        # the file has committed: the free food chose, and the held one did not
+        await _wait_until(
+            lambda: _stored_fallback(real_db, free) == (None, OAT_ROW), "the file"
+        )
+        assert _stored_fallback(real_db, held) == (None, None)
+        assert not delta.done()
+    finally:
+        finish.set()
+        await writer
+    summary = await asyncio.wait_for(delta, 30)
+    assert summary.fallbacks == 1
+    # once the person's write let go, the food chose again
+    assert _stored_fallback(real_db, held) == (None, OAT_ROW)
+
+
+async def test_a_product_a_person_holds_is_not_waited_for(real_db: RealDb) -> None:
+    """Storing a pick takes a key lock on the product it names: a plain food one of
+    whose products is held in a conflicting mode (an archive) is left out, not waited
+    for, and is chosen again once the file has committed and the holder let go."""
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    plain = _plain_food(real_db)
+    product = _plain_food(
+        real_db,
+        "Bought oats",
+        id=FOOD_ONE,
+        concept=None,
+        generic_food_id=plain,
+        calories=380,
+        protein_g=13,
+        carbs_g=67,
+        fat_g=7,
+        nutrition_source="manual",
+    )
+    holding = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def person() -> None:
+        async with run(SystemActor()) as tx:
+            await foods_service.store_of(tx).lock_foods(
+                HOUSEHOLD_ID, {product: "update"}
+            )
+            holding.set()
+            await finish.wait()
+
+    writer = asyncio.create_task(person())
+    async with asyncio.timeout(15):
+        await holding.wait()
+    delta = asyncio.create_task(_next_delta([_oat_row(25)], 20))
+    try:
+        await _wait_until(
+            lambda: (
+                real_db.scalar(
+                    "select delta_cursor from public.off_sync_state where id = 1"
+                )
+                > 20
+            ),
+            "the file",
+        )
+        assert _stored_fallback(real_db, plain) == (None, None)
+        assert not delta.done()
+    finally:
+        finish.set()
+        await writer
+    await asyncio.wait_for(delta, 30)
+    assert _stored_fallback(real_db, plain) == (product, None)
+
+
+async def test_the_recipes_are_told_of_a_food_whose_fallback_changed_once_the_file_has_committed(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    told: list[tuple[str, list[str], str | None]] = []
+
+    async def follow(_actor: object, household: str, ids: Any) -> None:
+        told.append(
+            (household, list(ids), _stored_fallback(real_db, food)[1])
+        )  # what the database holds when the recipes are told
+
+    monkeypatch.setattr(recipe_follow, "_follow", follow)
+    await _next_delta([_oat_row(25)], 20)
+    assert told == [(HOUSEHOLD_ID, [food], OAT_ROW)]
+
+
+# ---- a barcode scanned without its leading zero ----------------------------------
+
+SCANNED = "012345678905"
+STORED_AS = "0012345678905"
+
+
+async def test_a_food_scanned_as_twelve_digits_reads_the_row_stored_with_thirteen(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    _ready_copy(real_db, [_offered(STORED_AS, 10), _offered(CODE_ONE, 10)])
+    # one macro of its own, from OFF: the row of its own code is its fallback
+    food = _plain_food(
+        real_db,
+        "Scanned",
+        concept=None,
+        nutrition_source="openfoodfacts",
+        off_source_id=SCANNED,
+        calories=1,
+        nutrition_basis="100g",
+    )
+    async with run(SystemActor()) as tx:
+        store = foods_service.store_of(tx)
+        assert await foods_service.refresh_fallback(store, HOUSEHOLD_ID, [food]) == [
+            food
+        ]
+    assert _stored_fallback(real_db, food) == (None, STORED_AS)
+    # the sync reads the same row: choosing it again changes nothing, and a change of
+    # the row reaches the food through both steps
+    real_db.execute(
+        "update public.foods set fallback_off_code = null, fallback_off = null "
+        "where id = %s",
+        (food,),
+    )
+    summary = await _delta(
+        [_offered(STORED_AS, 25, {**OAT_NUTRIMENTS, "energy-kcal_100g": 90})]
+    )
+    assert summary.fallbacks == 1
+    assert _stored_fallback(real_db, food) == (None, STORED_AS)
+    assert await _reads(food) == ("fallback", 90.0)
+
+
+async def test_choosing_every_plain_foods_fallback_after_a_file_takes_a_moment(
+    real_db: RealDb,
+) -> None:
+    """A concept of 20,000 rows and 100 plain foods that each search it: the sync
+    chooses all of them in one transaction, in batches of ``FOLLOW_BATCH``."""
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    template = json.dumps(_oat_row(25))
+    real_db.execute(
+        "insert into public.off_products (code, product, last_modified_t, concept) "
+        "select lpad(g::text, 13, '0'), %s::jsonb || jsonb_build_object("
+        "'code', lpad(g::text, 13, '0'), 'product_name', 'Oat flakes ' || g), 25, "
+        "'en:oat-flakes' from generate_series(1, 20000) g",
+        (template,),
+    )
+    foods = 100
+    for n in range(foods):
+        _plain_food(
+            real_db,
+            f"Oat flakes {n * 7}",
+            id=f"00000000-0000-4000-8000-{n + 1:012d}",
+        )
+    started = time.perf_counter()
+    async with run(SystemActor()) as tx:
+        followed = await off_sync.refresh_off_fallbacks(tx)
+    took = time.perf_counter() - started
+    print(f"refresh_off_fallbacks: {foods} foods, 20,000 rows: {took:.2f}s")
+    assert followed.fallbacks == foods
+    assert (
+        real_db.scalar(
+            "select count(*) from public.foods where fallback_off_code is not null"
+        )
+        == foods
+    )
+    # nothing is searched again once every food holds a row that still qualifies
+    started = time.perf_counter()
+    async with run(SystemActor()) as tx:
+        again = await off_sync.refresh_off_fallbacks(tx)
+    quiet = time.perf_counter() - started
+    print(f"refresh_off_fallbacks again, nothing to search: {quiet:.2f}s")
+    assert again.fallbacks == 0
+    assert quiet < took
+    assert took < 120
+
+
+# ---- the foods a file leaves out are chosen again, each at its own cost -----------
+
+
+async def _a_concept_with_one_usable_row(real: RealDb) -> None:
+    await _concept_copy(real, [_oat_row(10)])
+    real.execute("update public.off_products set concept = 'en:oat-flakes'")
+
+
+async def test_a_full_import_hands_the_products_it_completed_to_their_plain_food(
+    real_db: RealDb,
+) -> None:
+    """The plain food has no concept and no code, so only the product the file gave
+    its fourth macro leads to it."""
+    seed_household(real_db)
+    _follow_on(real_db)
+    plain = _plain_food(real_db, "Cola", concept=None)
+    product = _linked(
+        real_db,
+        "Bought cola",
+        CODE_ONE,
+        id=FOOD_ONE,
+        quality=False,
+        generic_food_id=plain,
+        fat_g=None,
+    )
+    dump = _gzip([_offered(CODE_ONE, 10)])
+    await off_sync.full_import(
+        "us", transport=_Seen(taxonomy=_taxonomy(OATS), dump=dump)
+    )
+    assert _values(real_db, product)["fat_g"] == 3.0
+    assert _stored_fallback(real_db, plain) == (product, None)
+
+
+async def test_every_food_a_file_leaves_out_is_chosen_again_once_it_has_committed(
+    real_db: RealDb,
+) -> None:
+    """A food only its concept leads to is held by a person's write when the file's
+    step runs: the next file would search it again, and it is chosen again anyway
+    once this one has committed."""
+    seed_household(real_db)
+    await _a_concept_with_one_usable_row(real_db)
+    held = _plain_food(real_db)
+    free = _plain_food(real_db, "Rolled oats", id=FOOD_ONE)
+    with psycopg.connect(real_db.owner_url) as outside:
+        outside.execute("select 1 from public.foods where id = %s for update", (held,))
+        async with run(SystemActor()) as tx:
+            step = await off_sync.refresh_off_fallbacks(tx)
+        assert step.deferred == {HOUSEHOLD_ID: [held]}
+        assert step.changed == {HOUSEHOLD_ID: [free]}
+        outside.rollback()
+    assert _stored_fallback(real_db, held) == (None, None)
+    await off_sync._tell_recipes(step)  # pyright: ignore[reportPrivateUsage]
+    assert _stored_fallback(real_db, held) == (None, OAT_ROW)
+    assert step.changed == {HOUSEHOLD_ID: [free, held]}
+
+
+async def test_a_food_still_held_when_the_step_chooses_again_costs_only_itself(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Three foods were left out: one is free again, one is held until the step comes
+    back to it and waits for its holder, one is held for longer than a statement may
+    wait. The held one is given up (logged), the other two are chosen: a transaction
+    for the whole household would have lost all three."""
+    seed_household(real_db)
+    await _a_concept_with_one_usable_row(real_db)
+    held = _plain_food(real_db)
+    free = _plain_food(real_db, "Rolled oats", id=FOOD_ONE)
+    late = _plain_food(real_db, "Oat bran", id=FOOD_TWO)
+    monkeypatch.setattr(db, "DEFAULT_TIMEOUT_MS", 1500)
+    choose = foods_service.refresh_after_commit
+    timers: list[threading.Timer] = []
+    with (
+        psycopg.connect(real_db.owner_url) as holder,
+        psycopg.connect(real_db.owner_url) as passer,
+        psycopg.connect(real_db.owner_url) as waiter,
+    ):
+
+        async def spy(actor: Any, household: str, ids: Any, **kwargs: Any) -> list[str]:
+            # the first food chosen again alone waits for its holder, who lets go soon
+            if kwargs.get("wait", True) and not timers:
+                timers.append(threading.Timer(0.3, waiter.rollback))
+                timers[0].start()
+            return await choose(actor, household, ids, **kwargs)
+
+        monkeypatch.setattr(foods_service, "refresh_after_commit", spy)
+        for food, connection in ((held, holder), (free, passer), (late, waiter)):
+            connection.execute(
+                "select 1 from public.foods where id = %s for update", (food,)
+            )
+        async with run(SystemActor()) as tx:
+            step = await off_sync.refresh_off_fallbacks(tx)
+        assert sorted(step.deferred[HOUSEHOLD_ID]) == sorted([held, free, late])
+        passer.rollback()
+        started = time.perf_counter()
+        async with asyncio.timeout(30):
+            await off_sync._tell_recipes(step)  # pyright: ignore[reportPrivateUsage]
+        took = time.perf_counter() - started
+        holder.rollback()
+        for timer in timers:
+            timer.cancel()
+    assert took < 15
+    assert _stored_fallback(real_db, free) == (None, OAT_ROW)
+    assert _stored_fallback(real_db, late) == (None, OAT_ROW)
+    assert _stored_fallback(real_db, held) == (None, None)
+
+
+async def test_foods_left_out_and_free_again_are_chosen_in_batches_that_never_wait(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hundreds of foods left out cost a handful of transactions, none of which waits
+    for a lock: only a food still held is chosen again alone, and waits."""
+    seed_household(real_db)
+    calls: list[tuple[int, bool]] = []
+    choose = foods_service.refresh_after_commit
+
+    async def spy(actor: Any, household: str, ids: Any, **kwargs: Any) -> list[str]:
+        calls.append((len(ids), kwargs.get("wait", True)))
+        return await choose(actor, household, ids, **kwargs)
+
+    monkeypatch.setattr(foods_service, "refresh_after_commit", spy)
+    ids = [
+        f"00000000-0000-4000-8000-{n + 1:012d}"
+        for n in range(off_sync.FOLLOW_BATCH + 7)
+    ]
+    for n, food in enumerate(ids):
+        _plain_food(real_db, f"Oats {n}", id=food, concept=None)
+    await off_sync._tell_recipes(  # pyright: ignore[reportPrivateUsage]
+        off_sync.Followed(deferred={HOUSEHOLD_ID: ids})
+    )
+    assert calls == [(off_sync.FOLLOW_BATCH, False), (7, False)]

@@ -38,7 +38,8 @@ class ConvertQuantityArgs(ToolArgs):
     food_id: Annotated[str, ZodString()] | None = None
 
 
-NutritionSource = Literal["openfoodfacts", "manual", "estimate", "recipe"]
+# What ``upsert_food`` takes: an estimate is a typed number, and so ``manual``.
+NutritionSource = Literal["openfoodfacts", "manual", "recipe"]
 
 
 class UpsertFoodArgs(ToolArgs):
@@ -2025,7 +2026,7 @@ UPSERT_FOOD_SPEC = tool_spec(
                     "anyOf": [
                         {
                             "type": "string",
-                            "enum": ["openfoodfacts", "manual", "estimate", "recipe"],
+                            "enum": ["openfoodfacts", "manual", "recipe"],
                         },
                         {"type": "null"},
                     ]
@@ -2207,7 +2208,7 @@ UPSERT_FOOD_SPEC = tool_spec(
                     "anyOf": [
                         {
                             "type": "string",
-                            "enum": ["openfoodfacts", "manual", "estimate", "recipe"],
+                            "enum": ["openfoodfacts", "manual", "recipe"],
                         },
                         {"type": "null"},
                     ]

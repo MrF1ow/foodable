@@ -32,6 +32,12 @@ API_ONLY_ARGUMENTS: dict[str, frozenset[str]] = {
     "log_recipe_portion": frozenset({"through"}),
 }
 
+# Values the api stopped taking since the TS server was recorded: an estimate is a
+# typed number, so ``manual``. Each is held out of the TS side and checked to be there.
+REFUSED_VALUES: dict[str, dict[str, frozenset[str]]] = {
+    "upsert_food": {"nutrition_source": frozenset({"estimate"})},
+}
+
 # Fields the api caps tighter than the TS server was recorded: a meal's recipe items
 # take at most 999 portions, as a recipe log does. Only that one added cap is
 # allowed; any other difference on the field still fails.
@@ -68,6 +74,16 @@ async def test_every_ported_tool_takes_its_arguments_as_the_typescript_tool_does
     for tool in sorted(PORTED):
         fields = ts[tool]
         assert fields is not None, f"{tool} is not registered by the TS app"
+        for field, gone in REFUSED_VALUES.get(tool, {}).items():
+            values = list(fields[field]["values"])
+            assert gone <= set(values), f"{tool}.{field} no longer lists {gone}"
+            fields = {
+                **fields,
+                field: {
+                    **fields[field],
+                    "values": [v for v in values if v not in gone],
+                },
+            }
         added = API_ONLY_ARGUMENTS.get(tool, frozenset())
         assert added <= api[tool].keys(), (
             f"{tool} lost {sorted(added - api[tool].keys())}"

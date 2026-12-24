@@ -544,9 +544,10 @@ async def meal_holds_recipe(
 async def lock_future_recipe_meals(
     tx: Tx, recipe_ids: Sequence[str], since: Sequence[tuple[str, str]]
 ) -> list[str]:
-    """The ids of meals that hold an item of one of these recipes and were logged
-    at or after their owner's ``since`` (``(user_id, instant)``: the start of that
-    member's today, in their own zone), locked ``for update`` in id order."""
+    """The ids of meals that hold an item of one of these recipes (one whose totals
+    nobody typed) and were logged at or after their owner's ``since``
+    (``(user_id, instant)``: the start of that member's today, in their own zone),
+    locked ``for update`` in id order."""
     if not recipe_ids or not since:
         return []
     with failing_as("lock recipe meals"):
@@ -556,8 +557,9 @@ async def lock_future_recipe_meals(
             "join public.meals m on m.user_id = w.user_id and m.logged_at >= w.since "
             "where exists (select 1 from public.meal_items mi "
             "where mi.meal_id = m.id and mi.user_id = m.user_id "
-            "and mi.recipe_id = any(%s::uuid[]) and mi.portions is not null) "
-            "order by m.id asc for update of m",
+            "and mi.recipe_id = any(%s::uuid[]) and mi.portions is not null "
+            "and not mi.typed_totals "
+            ") order by m.id asc for update of m",
             ([w[0] for w in since], [w[1] for w in since], list(recipe_ids)),
         )
     return [str(r["id"]) for r in found]
@@ -566,7 +568,9 @@ async def lock_future_recipe_meals(
 async def recipe_items_of_meals(
     tx: Tx, meal_ids: Sequence[str], recipe_ids: Sequence[str]
 ) -> list[dict[str, Any]]:
-    """The items of these recipes in these meals, in meal id then line order."""
+    """The items of these recipes in these meals, in meal id then line order, leaving
+    out an item whose totals a person typed (``typed_totals``): a recipe's change
+    never rewrites those."""
     if not meal_ids or not recipe_ids:
         return []
     with failing_as("list recipe items"):
@@ -574,6 +578,7 @@ async def recipe_items_of_meals(
             sql.SQL(
                 "select {cols} from public.meal_items where meal_id = any(%s::uuid[]) "
                 "and recipe_id = any(%s::uuid[]) and portions is not null "
+                "and not typed_totals "
                 "order by meal_id asc, sort_order asc, id asc"
             ).format(cols=_ITEM_SELECT),
             (list(meal_ids), list(recipe_ids)),

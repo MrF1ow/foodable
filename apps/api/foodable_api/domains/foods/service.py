@@ -14,19 +14,21 @@ The flows take a ``FoodsStore`` (``repository.py``) bound to one transaction.
 
 import copy
 import json
+import logging
 import math
 import re
 from calendar import monthrange
 from collections.abc import (
     Awaitable,
     Callable,
+    Collection,
     Generator,
     Iterable,
     Iterator,
     Mapping,
     Sequence,
 )
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
@@ -96,6 +98,8 @@ from foodable_api.domains.nutrition import service as nutrition
 from foodable_api.domains.profile import service as profile
 from foodable_api.domains.rules import repository as rules_repo
 from foodable_api.domains.rules.service import ALLERGEN_OTHER, NAMED_ALLERGENS
+
+logger = logging.getLogger(__name__)
 
 type FoodKind = Literal["food", "supply"]
 type NutritionBasis = Literal["100g", "100ml"]
@@ -1605,8 +1609,10 @@ async def effective_foods_by_ids(
 # A plain food's fallback: what it reads when it has no numbers of its own
 #
 # ``refresh_fallback`` stores the choice ``pick_fallback`` makes in the food's three
-# fallback columns. Nothing calls either yet: they are for the writes that change
-# what the choice is made from.
+# fallback columns. Every write that changes what the choice is made from calls it in
+# its own transaction (``refresh_for_event``), a merge and an undo once they have
+# committed (``refresh_after_commit``), and the Open Food Facts sync after each file
+# (``refresh_off_fallbacks``).
 
 # What scores an Open Food Facts row: the household's default choice of weights.
 ScoreSettings = ps.ScoreChoice
@@ -1708,6 +1714,41 @@ def _kept_off(food: Food) -> Fallback:
     return Fallback()
 
 
+def pair_that_goes_with_the_numbers(
+    keep: Food, drop: Food, merged: Food
+) -> Fallback | None:
+    """The dropped food's stored Open Food Facts pair when it goes to the kept food
+    with the numbers, as one unit; else ``None`` (pure). ``merged`` is the kept food
+    as the merge writes it.
+
+    The dropped food read that pair for the numbers it has none of its own (or only
+    some of), so a kept food that takes its numbers, or meets a dropped food with
+    none either, must take it too, or it reads less than the dropped one did. A kept
+    food with no numbers of its own takes the dropped food's under
+    ``numbers_come_from_drop``, or there are none to take, so that is the one test of
+    whether the pair goes with them. It goes only to a kept food with no fallback of
+    its own (a pair or a product pick), and only to one that stays a plain food that
+    reads a fallback: not to a product (a kept food that is one, or becomes one by the
+    merge, reads its own columns), nor to one that ends with all four macros, which
+    covers custom numbers, and which a refresh clears a pair from. A quick log gives
+    none. The kept food never takes the dropped food's code (``off_source_id``): the
+    pair is the whole of it, and the sync follows the pair by its code."""
+    held = _kept_off(drop)
+    if held.off_code is None:
+        return None
+    if drop.quick_logged:
+        return None
+    if keep.fallback_product_id is not None or keep.fallback_off_code is not None:
+        return None
+    if has_any_nutrient(keep):
+        return None
+    if merged.generic_food_id is not None:
+        return None
+    if has_all_macros(merged):
+        return None
+    return held
+
+
 def _decided_without_a_search(
     food: Food, rows: Mapping[str, OffRow]
 ) -> Fallback | None:
@@ -1719,7 +1760,7 @@ def _decided_without_a_search(
     from its own code. Then, with a code or without, nothing when its own columns have
     all four macros (a pick made from its concept never outranks them); else the
     concept. There a pick it holds is kept when there is no concept to search by, or its
-    row still qualifies in the same concept."""
+    row still qualifies in the same concept, with the row's document as it is now."""
     own = _own_off_code(food)
     held = _kept_off(food)
     if own is not None:
@@ -1730,15 +1771,17 @@ def _decided_without_a_search(
             return held
     if has_all_macros(food):
         return Fallback()
-    if food.concept is None:
-        return held
     stored = None if held.off_code is None else rows.get(held.off_code)
+    if food.concept is None:
+        if stored is not None and off_row_qualifies(stored):
+            return Fallback(off_code=stored.code, off=dict(stored.document))
+        return held
     if (
         stored is not None
         and stored.concept == food.concept
         and off_row_qualifies(stored)
     ):
-        return held
+        return Fallback(off_code=stored.code, off=dict(stored.document))
     return None
 
 
@@ -1829,6 +1872,12 @@ class OffRows:
     found: dict[str, list[OffRow]]
 
 
+# The foods one search statement serves. A search reads the trigram similarity of every
+# row of the concept (20,000 rows take about 55 ms a food here), so 50 foods keep a
+# statement near 3 s, far inside the sync's 60 s statement limit on a host twice as slow.
+OFF_SEARCH_BATCH = 50
+
+
 async def load_off_rows(
     store: FoodsStore,
     codes: Sequence[str],
@@ -1837,7 +1886,8 @@ async def load_off_rows(
     """The one read of the Open Food Facts copy a fallback is chosen from: the rows
     with these codes (OFF's own form), and for each ``(food id, concept, name)`` the
     200 rows of that concept with all four macros and not obsolete whose product name
-    is closest to the name. Two statements, whatever the number of foods; a row that
+    is closest to the name. The codes are one statement and the searches one for each
+    ``OFF_SEARCH_BATCH`` foods, so none runs long; a row that
     cannot be read as a lookup reads it is left out. It reads whatever state the copy
     is in: the role a person's request runs as cannot read the sync state, so a caller
     that must wait for a ready copy has to know it before it asks."""
@@ -1855,46 +1905,75 @@ async def load_off_rows(
 
 
 async def refresh_fallback(
-    store: FoodsStore, household_id: str, food_ids: Iterable[str]
-) -> None:
+    store: FoodsStore,
+    household_id: str,
+    food_ids: Iterable[str],
+    *,
+    search_off: bool = True,
+    wait: bool = True,
+    left: list[str] | None = None,
+) -> list[str]:
     """Sets the fallback of each plain food the ids stand for (a product stands for
     the plain food it is filed under; supplies and archived foods are skipped), in
     the caller's transaction, so it commits or rolls back with the write that
-    caused it.
+    caused it. Returns the ids of the foods whose stored pick changed, in id order.
 
-    The foods are locked ``no key update``, by id, as step 0 of the lock order, and
+    ``search_off=False`` leaves out the one step that cannot be trusted in a person's
+    request: the search of a food's concept in the Open Food Facts copy. That copy may
+    be half filled (a first import or a rewrite is running) and the role a request
+    runs as cannot read the sync state to know, so a search there could store a worse
+    row than the full copy holds, and a pick stored is kept, never swapped for a
+    better one. Without it a food reads the products filed under it, the row of its
+    own code (the one row that is its own, whatever else the copy holds) and the
+    document it already holds; a pick it holds is kept, never dropped or swapped.
+    ``refresh_off_fallbacks`` searches, after an import or a delta has finished.
+
+    ``wait=False`` is for the one caller that holds food locks before it comes here
+    and cannot wait for another (the sync, after its follow step): it takes the plain
+    foods and their products nobody else holds, never waits for one, and leaves a
+    plain food out when it or any of its products is held. The ids of the plain foods
+    it left out are added to ``left``: that caller chooses them again once it has
+    committed (``refresh_after_commit``), so a change it made to one of their products
+    is not lost.
+
+    The plain foods are locked ``no key update`` and each of their live products
+    ``key share`` (storing a pick takes that lock on the product it names, and any
+    product can be the pick), by id and in one run, as step 0 of the lock order, and
     never raised later. That is step 0 only for a caller that has locked nothing yet:
     a caller that locks any food first (a product it archives or files, a usual it
-    sets) must put ``plain_food_ids`` of the foods it writes into its own step 0, in
-    id order with its other food locks, before it calls this, which then finds them
-    held. Taking a plain food after a product (a lower id after a higher) deadlocks
-    with any write that takes both in order. Then it reads, once whatever the number
-    of foods: the foods and their products, when each was bought
-    (``kitchen.newest_purchases``), the Open Food Facts rows (``load_off_rows``) and
-    the household's score default; and writes the three fallback columns of the foods
+    sets) must put ``refresh_locks`` of the foods it writes into its own step 0
+    (``with_plain_foods``), in id order with its other food locks, before it calls
+    this, which then finds them held. Taking a plain food or a product after a food
+    with a higher id deadlocks with any write that takes them in order. Then it reads,
+    once whatever the number of foods: the foods and their products, when each was
+    bought (``kitchen.newest_purchases``), the Open Food Facts rows (``load_off_rows``,
+    a search for at most ``OFF_SEARCH_BATCH`` foods in each statement) and the
+    household's score default; and writes the three fallback columns of the foods
     whose choice differs (``pick_fallback``), and nothing else, not ``updated_at``. A
     failure here fails the caller's transaction."""
     from foodable_api.domains.kitchen import service as kitchen
 
     ids = [i for i in dict.fromkeys(food_ids) if is_pg_uuid(i)]
     if not ids:
-        return
+        return []
 
     async def plan() -> dict[str, FoodLock]:
-        found = await store.plain_food_ids(household_id, ids)
-        return dict.fromkeys(found, "no key update")
+        return await refresh_locks(store, household_id, ids)
 
-    held = await lock_foods_until_stable(store, household_id, plan)
-    foods = [
-        food_from_row(r)
-        for r in await store.plain_foods_with_products(household_id, sorted(held))
-    ]
+    if wait:
+        held = list(await lock_foods_until_stable(store, household_id, plan))
+        foods = [
+            food_from_row(r)
+            for r in await store.plain_foods_with_products(household_id, sorted(held))
+        ]
+    else:
+        foods = await _free_plain_foods(store, household_id, await plan(), left)
     plains = sorted(
         (f for f in foods if f.generic_food_id is None and f.kind == "food"),
         key=lambda f: f.id,
     )
     if not plains:
-        return
+        return []
     products: dict[str, list[Food]] = {}
     for food in foods:
         if food.generic_food_id is not None:
@@ -1920,7 +1999,8 @@ async def refresh_fallback(
     searching = [
         f
         for f in wanting
-        if f.concept is not None
+        if search_off
+        and f.concept is not None
         and _decided_without_a_search(f, loaded.by_code) is None
     ]
     score = (
@@ -1930,9 +2010,22 @@ async def refresh_fallback(
         if searching
         else None
     ) or ScoreSettings(ps.DEFAULT_SCORE_PRESET, None)
-    searched = await load_off_rows(
-        store, [], [(f.id, cast("str", f.concept), f.name) for f in searching]
-    )
+    searched = OffRows({}, {})
+    # One statement searches at most ``OFF_SEARCH_BATCH`` foods: it takes about 55 ms
+    # of the statement a food, so none runs long however many foods wait.
+    batches = [searching] if searching else []
+    if len(searching) > OFF_SEARCH_BATCH:
+        batches = [
+            searching[start : start + OFF_SEARCH_BATCH]
+            for start in range(0, len(searching), OFF_SEARCH_BATCH)
+        ]
+    for batch in batches:
+        found = await load_off_rows(
+            store,
+            [],
+            [(f.id, cast("str", f.concept), f.name) for f in batch],
+        )
+        searched.found.update(found.found)
     writes: list[tuple[str, str | None, str | None, dict[str, Any] | None]] = []
     for food in plains:
         its_own = [
@@ -1955,6 +2048,156 @@ async def refresh_fallback(
             continue
         writes.append((food.id, pick.product_id, pick.off_code, pick.off))
     await store.write_fallbacks(household_id, writes)
+    return [w[0] for w in writes]
+
+
+async def refresh_for_event(
+    store: FoodsStore, household_id: str, food_ids: Iterable[str | None]
+) -> list[str]:
+    """The refresh every write that can change a plain food's fallback makes, in its
+    own transaction (a put-away, a usual set or cleared, a product made, filed,
+    unfiled or archived, a nutrient edit): ``refresh_fallback`` without the concept
+    search (see there), and the plain foods it changed are noted for the recipes to
+    follow once the write commits (``recipe_follow.note_fallbacks_changed``).
+
+    The caller has put ``refresh_locks`` of the foods it names (the plain foods, and
+    each live product of them) in its own first lock step (``with_plain_foods``), with
+    its other food locks, by id; this only finds them held and asks for them again.
+
+    Returns the ids of the plain foods whose stored pick changed: a write that answers
+    with one of them reads it again (``fresh``), so its answer shows the numbers its
+    own refresh gave."""
+    changed = await refresh_fallback(
+        store,
+        household_id,
+        [f for f in food_ids if f],
+        search_off=False,
+    )
+    recipe_follow.note_fallbacks_changed(household_id, changed)
+    return changed
+
+
+async def fresh(
+    store: FoodsStore, household_id: str, food: Food, changed: Collection[str]
+) -> Food:
+    """``food`` as it stands now when a refresh changed it (``changed``, the ids
+    ``refresh_for_event`` answered), else ``food``: the row a write saved was read
+    before the refresh that followed it, so its fallback columns are the old pick's."""
+    if food.id not in changed:
+        return food
+    return await get_food(store, household_id, food.id) or food
+
+
+async def refresh_after_commit(
+    actor: Actor,
+    household_id: str,
+    food_ids: Sequence[str],
+    *,
+    search_off: bool = False,
+    wait: bool = True,
+    left: list[str] | None = None,
+) -> list[str]:
+    """The follow-up of a write that can leave a stored fallback stale on a plain food
+    it did not lock: a merge (the plain food a merged-away product was filed under
+    keeps it as its fallback; the survivor holds new products and numbers) and an undo
+    that brings foods back. Once the write has committed, in a transaction of its own
+    where the plain foods are the first locks taken, it chooses again the fallback of
+    each plain food the ids stand for and of every food that names one of them as its
+    fallback product. Returns the plain foods it changed.
+
+    ``resolve_product`` reads no fallback whose product is archived or no longer
+    filed under the food, so between the commit and this call a food reads its own
+    columns, never a merged-away product's numbers.
+
+    ``search_off`` is for the sync alone (see ``refresh_fallback``): once its file has
+    committed the copy is whole, so the foods it left out search their concept.
+    ``wait=False`` and ``left`` are its too: the foods it left out go in batches that
+    never wait, a food held by another transaction is added to ``left``, and the sync
+    chooses each of those again alone, waiting for its holder."""
+    async with run(actor) as tx:
+        store = FoodsStore(tx)
+        naming = await store.foods_with_fallback_product(household_id, food_ids)
+        return await refresh_fallback(
+            store,
+            household_id,
+            [*food_ids, *naming],
+            search_off=search_off,
+            wait=wait,
+            left=left,
+        )
+
+
+async def refresh_locks(
+    store: FoodsStore, household_id: str, food_ids: Iterable[str | None]
+) -> dict[str, FoodLock]:
+    """The locks a refresh of the plain foods these ids stand for takes: the plain foods
+    ``no key update`` and each live product filed under them ``key share``, the lock
+    the foreign key takes on the product a pick names, whichever of them it names. A
+    write puts these in its first lock step. Read without a lock, as every plan is
+    (``lock_foods_until_stable`` reads it again under the locks)."""
+    plain = await store.plain_food_ids(
+        household_id, list(dict.fromkeys(f for f in food_ids if f))
+    )
+    locks: dict[str, FoodLock] = dict.fromkeys(plain, "no key update")
+    products = await store.live_products_of(household_id, plain)
+    locks.update(dict.fromkeys(products, "key share"))
+    return locks
+
+
+def merged_locks(*parts: Iterable[tuple[str, FoodLock]]) -> dict[str, FoodLock]:
+    """The lock of each food in these ``(food id, mode)`` lists, the strongest of the
+    modes it is named with."""
+    out: dict[str, FoodLock] = {}
+    for part in parts:
+        for food_id, mode in part:
+            out[food_id] = repo.stronger_lock(out.get(food_id), mode)
+    return out
+
+
+async def with_plain_foods(
+    store: FoodsStore,
+    household_id: str,
+    locks: Mapping[str, FoodLock],
+    touching: Iterable[str | None] = (),
+) -> dict[str, FoodLock]:
+    """``locks`` plus ``refresh_locks`` of the foods it names, and of ``touching``:
+    the plain foods a refresh will write, ``no key update``, and their products,
+    ``key share``, each covered by any stronger lock the caller takes already. A write
+    puts the result in its first lock step, so they are taken by id together with its
+    products and never after one: taking a plain food or a product after a food that
+    sorts above it deadlocks with any write that takes them in order."""
+    named = [*locks, *(t for t in touching if t)]
+    return repo.widen_locks(locks, await refresh_locks(store, household_id, named))
+
+
+async def _free_plain_foods(
+    store: FoodsStore,
+    household_id: str,
+    wanted: Mapping[str, FoodLock],
+    left: list[str] | None = None,
+) -> list[Food]:
+    """The plain foods of ``wanted`` that this transaction now holds, with their live
+    products, never waiting: a plain food that is held by another transaction, or has
+    a product that is held or that nobody locked (filed since the plan was read), is
+    left out, and its id added to ``left``."""
+    held = await store.lock_foods_free(household_id, wanted)
+    plain = [i for i in held if wanted.get(i) == "no key update"]
+    foods = [
+        food_from_row(r)
+        for r in await store.plain_foods_with_products(household_id, plain)
+    ]
+    short = {
+        f.generic_food_id
+        for f in foods
+        if f.generic_food_id is not None and f.id not in held
+    }
+    if left is not None:
+        left.extend(
+            i
+            for i, mode in wanted.items()
+            if mode == "no key update" and (i not in held or i in short)
+        )
+    return [f for f in foods if f.id not in short and f.generic_food_id not in short]
 
 
 async def save_food(store: FoodsStore, food: Food) -> Food:
@@ -2169,6 +2412,28 @@ _RECIPE_FIGURE_FIELDS = (
     "grams_per_ml",
     "archived",
 )
+
+
+_FALLBACK_FIELDS = (*_PATCH_NUTRIENTS, "nutrition_source", "archived")
+
+
+def patch_moves_fallback(patch: FoodPatch) -> bool:
+    """Whether an edit can change which numbers a plain food reads from a stored
+    fallback: typing a nutrient (on the food, which then has custom numbers, or on a
+    product, which can complete or lose its four macros), the source of its numbers,
+    archiving or restoring it. A rename or an alias cannot."""
+    return any(patch.given(key) for key in _FALLBACK_FIELDS)
+
+
+def patch_tells_recipes(patch: FoodPatch) -> bool:
+    """Whether the recipes are told after an edit: it can change what a recipe makes
+    (``patch_moves_recipes``) or which numbers a plain food reads from its stored
+    fallback (``patch_moves_fallback``, the test ``update_food`` chooses the fallback
+    again by), so the future meals of the recipes reading the food follow it. Every
+    adapter of an edit asks this one question."""
+    tells = patch_moves_recipes(patch)
+    tells |= patch_moves_fallback(patch)
+    return tells
 
 
 def patch_moves_recipes(patch: FoodPatch) -> bool:
@@ -2709,8 +2974,9 @@ async def filing_locks(
     it out with ``food_id=None``): the product, rewritten; the plain food it leaves,
     whose usual link is cleared; and the food it goes under, ``food_lock`` (key
     share to file under it, ``no key update`` when the write then makes it the
-    usual, so the lock is never raised later). The product's plain food is read
-    without a lock, to know what to lock."""
+    usual, so the lock is never raised later), and the plain foods whose fallback
+    the write refreshes (``with_plain_foods``), so none is taken after a product.
+    The product's plain food is read without a lock, to know what to lock."""
     locks: dict[str, FoodLock] = {product_id: "no key update"}
     before = (
         await get_food(store, household_id, product_id)
@@ -2721,6 +2987,9 @@ async def filing_locks(
         locks[before.generic_food_id] = "no key update"
     if food_id is not None:
         locks.setdefault(food_id, food_lock)
+    # The plain foods whose fallback the filing changes: the one the product leaves
+    # and the one it goes under, ``no key update`` since they are refreshed.
+    locks = await with_plain_foods(store, household_id, locks, [product_id, food_id])
     return locks
 
 
@@ -2735,12 +3004,48 @@ async def link_product(
     The product is locked to be rewritten and the food it goes under key-share
     (step 0 of the lock order), so a merge of either waits or is waited for, and a
     food merged away meanwhile is refused as unknown. The plain food the product
-    leaves is locked with them, as its usual link is cleared (only that column)."""
+    leaves is locked with them, as its usual link is cleared (only that column). The
+    plain foods whose fallback the write refreshes are locked with them
+    (``filing_locks``), and refreshed once it is made: the one the product leaves, the
+    one it goes under, and the product itself when it was a plain food and is now a
+    product (it has no fallback, so its stored one goes) or a product taken out (it is
+    a plain food again)."""
     await lock_foods_until_stable(
         store,
         household_id,
         lambda: filing_locks(store, household_id, product_id, food_id),
     )
+    before = (
+        await get_food(store, household_id, product_id)
+        if is_pg_uuid(product_id)
+        else None
+    )
+    saved = await _file_product(store, household_id, product_id, food_id, notify)
+    if before is not None:
+        cleared: list[str] = []
+        if before.generic_food_id is None and saved.generic_food_id is not None:
+            # A product reads no fallback, so a product pick goes; the Open Food Facts
+            # pair stays, for the day it is taken out again (nothing reads or
+            # refreshes a fallback on a product).
+            await store.clear_product_fallbacks(household_id, [product_id])
+            cleared.append(product_id)
+        changed = await refresh_for_event(
+            store,
+            household_id,
+            [product_id, before.generic_food_id, saved.generic_food_id, food_id],
+        )
+        return await fresh(store, household_id, saved, [*cleared, *changed])
+    return saved
+
+
+async def _file_product(
+    store: FoodsStore,
+    household_id: str,
+    product_id: str,
+    food_id: str | None,
+    notify: Notify | None,
+) -> Food:
+    """``link_product`` once its locks are held."""
     product = await require_live_food(store, household_id, product_id)
     if food_id is None:
         if not product.generic_food_id:
@@ -2897,13 +3202,36 @@ async def set_usual_product(
 ) -> Food:
     """Makes a product the food's usual, or clears it with ``None``; ``purchase``
     goes on the product (on the food when clearing). Both are locked first, to be
-    rewritten (step 0 of the lock order)."""
-    await store.lock_foods(
-        household_id,
-        dict.fromkeys(
+    rewritten (step 0 of the lock order), with the plain foods whose fallback is
+    refreshed once the usual is set or cleared."""
+
+    async def plan() -> dict[str, FoodLock]:
+        locks: dict[str, FoodLock] = dict.fromkeys(
             [food_id, *([product_id] if product_id else [])], "no key update"
-        ),
+        )
+        locks = await with_plain_foods(store, household_id, locks)
+        return locks
+
+    await lock_foods_until_stable(store, household_id, plan)
+    saved = await _set_usual_product(
+        store, household_id, food_id, product_id, purchase, notify
     )
+    # Not read again (``fresh``): a plain food with a usual product reads that
+    # product's numbers, and one whose usual was cleared has no product filed, so
+    # no pick the refresh moves shows in the answer.
+    await refresh_for_event(store, household_id, [food_id, product_id])
+    return saved
+
+
+async def _set_usual_product(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    product_id: str | None,
+    purchase: UsualPurchase | None,
+    notify: Notify | None,
+) -> Food:
+    """``set_usual_product`` once its locks are held."""
     if purchase is not None:
         await parse_usual_purchase(store, household_id, purchase)
         await hold_usual_store(store, household_id, purchase.usual_store_id)
@@ -2965,7 +3293,14 @@ async def create_product(
     ``make_usual`` it becomes the food's usual (which tells the household). The
     plain food is locked first (step 0 of the lock order): a merge of it waits or is
     waited for, and two products typed under it at once are made one at a time."""
-    await store.lock_foods(household_id, {food_id: "no key update"})
+
+    async def plan() -> dict[str, FoodLock]:
+        # With its other products (``key share``): any of them can be the pick.
+        locks: dict[str, FoodLock] = {food_id: "no key update"}
+        locks = await with_plain_foods(store, household_id, locks)
+        return locks
+
+    await lock_foods_until_stable(store, household_id, plan)
     plain = await require_live_food(store, household_id, food_id)
     if plain.generic_food_id:
         raise FoodsInputError("That food is a product of another food.")
@@ -3010,6 +3345,8 @@ async def create_product(
         await set_usual_product(store, household_id, food_id, created.id, None, notify)
     elif not was_usual:
         await announce_new_usual(notify, plain, created.name)
+    # A product with its four macros is a candidate for the food's fallback.
+    await refresh_for_event(store, household_id, [food_id])
     return created
 
 
@@ -3199,19 +3536,25 @@ async def update_food(
     store: FoodsStore, household_id: str, food_id: str, patch: FoodPatch
 ) -> Food:
     archiving = patch.given("archived") and patch.archived is True
+    moves = patch_moves_fallback(patch)
 
     # Held already when the caller took them at step 0 (the PATCH route, a bulk
     # delete); otherwise taken here before the read the edit is built from, and a
     # food linked since is taken with them again in order (an archived food is held
-    # ``for update``, so none can be linked to it after that).
+    # ``for update``, so none can be linked to it after that). An edit that can move
+    # a fallback takes the plain foods it refreshes with them, never after.
     async def plan() -> dict[str, FoodLock]:
+        locks: dict[str, FoodLock] = {food_id: "no key update"}
         if archiving:
-            return await archive_locks(store, household_id, [food_id])
-        return {food_id: "no key update"}
+            locks = await archive_locks(store, household_id, [food_id])
+        if moves:
+            locks = await with_plain_foods(store, household_id, locks)
+        return locks
 
     await lock_foods_until_stable(store, household_id, plan)
     current = await find_food_by_id(store, household_id, food_id)
     archiving = archiving and current.archived_at is None
+    linked = await store.linked_food_ids(household_id, food_id) if moves else []
     nxt = await build_food_update(store, household_id, food_id, patch)
     if patch.given("usual_store_id"):
         await hold_usual_store(store, household_id, nxt.usual_store_id)
@@ -3242,6 +3585,19 @@ async def update_food(
             if taken and taken != food_id:
                 raise FoodsInputError("That alias is already used.")
             await store.set_alias(household_id, alias, food_id)
+    if moves:
+        # The food, the plain food it is a product of, and (on archiving) every food
+        # it was linked to, read before its links were cleared.
+        refreshed = [food_id, current.generic_food_id]
+        refreshed.extend(linked)
+        changed = await refresh_for_event(store, household_id, refreshed)
+        if archiving and current.generic_food_id is None:
+            # The products it unfiled are plain foods again and read the fallback
+            # they kept while filed (a product keeps its Open Food Facts pair, and
+            # reads none): what the recipes using them make moves though nothing
+            # stored changed.
+            recipe_follow.note_fallbacks_changed(household_id, linked)
+        return await fresh(store, household_id, saved, changed)
     return saved
 
 
@@ -3310,7 +3666,11 @@ async def merge_foods(
 
     Which numbers the kept food ends with is ``numbers_come_from_drop``'s rule; the
     pair merge passes ``picked`` because the person has chosen them, and
-    ``weight_picked`` when they chose the weight for one piece too."""
+    ``weight_picked`` when they chose the weight for one piece too. The dropped food's
+    stored Open Food Facts pair goes with its numbers when the kept food has none to
+    stand on (``pair_that_goes_with_the_numbers``); a fallback chosen from the
+    products and numbers the kept food ends with is the follow-up's, once this has
+    committed."""
     await lock_merge(store, household_id, keep_id, drop_id)
     keep = await find_food_by_id(store, household_id, keep_id)
     drop = await get_food(store, household_id, drop_id)
@@ -3341,6 +3701,12 @@ async def merge_foods(
             await store.set_alias(household_id, alias, keep_id)
     await store.repoint_food_refs(household_id, drop_id, keep_id)
     await write_food(store, keep_next)
+    pair = pair_that_goes_with_the_numbers(keep, drop, keep_next)
+    if pair is not None:
+        # With the row ``lock_merge`` holds ``for update``: no other lock is taken.
+        await store.write_fallbacks(
+            household_id, [(keep_id, None, pair.off_code, pair.off)]
+        )
     # Only the link of each food naming the dropped one, so an edit of it made
     # meanwhile is kept.
     stamp = iso_now()
@@ -3364,6 +3730,29 @@ async def merge_foods(
 
 # ---------------------------------------------------------------------------
 # Search (``searchFoodCatalog``)
+
+
+async def payload_after_follow_up(
+    actor: Actor, household_id: str, built: dict[str, Any]
+) -> dict[str, Any]:
+    """The record of the food a merge kept, as it stands once the follow-up that chose
+    the fallbacks again has run (``refresh_after_commit``): the answer a merge builds
+    inside its own transaction is read before that follow-up, so it can show the
+    numbers the food had before it. Read again in a transaction of its own, so it is
+    what ``get_food`` answers next. A follow-up that failed (it is logged and never
+    reaches the caller) leaves the food as the merge committed it, and a read that
+    fails answers with ``built``, the record the merge made: the merge is done either
+    way."""
+    try:
+        async with run(actor) as tx:
+            store = FoodsStore(tx)
+            food = await get_food(store, household_id, str(built["id"]))
+            if food is None or food.archived_at:
+                return built
+            return await food_payload_of(store, household_id, food)
+    except Exception:
+        logger.exception("the merged food %s was not read again", built.get("id"))
+        return built
 
 
 def shown_food(food: Food, effective: EffectiveFood) -> Food:
@@ -3605,9 +3994,10 @@ async def apply_hit_quality(
     filled: list[str] | None = None,
 ) -> Food:
     """Fill what Open Food Facts adds to a food and stamp its quality. ``filled``,
-    when given, collects the id of a food whose nutrition this wrote: the caller
-    tells the recipes (``recipe_follow.after_food_write``) once its write has
-    committed."""
+    when given, collects the id of a food whose nutrition this wrote. Either way the
+    write is noted (``recipe_follow.note_numbers_changed``): every caller tells the
+    recipes (``recipe_follow.after_food_write``) once its write has committed, and
+    that chooses the fallback of the plain food again too."""
     current = food
     patch = off_nutrition_patch_from_hit(current, hit)
     if patch:
@@ -3618,6 +4008,10 @@ async def apply_hit_quality(
             current = food_from_row(row)
             if filled is not None:
                 filled.append(current.id)
+            # A product that gained its numbers may now be its plain food's pick, or
+            # the pick's figures moved: the caller may hold other foods, so the plain
+            # food is chosen again once the write has committed (``after_food_write``).
+            recipe_follow.note_numbers_changed(current.household_id, [current.id])
     if not _hit_quality_newer(current, hit):
         return current
     quality = food_quality_from_hit(hit)
@@ -3764,6 +4158,44 @@ def grams_per_each_from_off(hit: Mapping[str, Any]) -> float | None:
 type BarcodeLookup = Callable[[str], Awaitable[Mapping[str, Any] | None]]
 
 
+async def barcode_landing(
+    store: FoodsStore,
+    household_id: str,
+    normalized: str,
+    hit: Mapping[str, Any] | None,
+    *,
+    name_match: bool = True,
+) -> tuple[Food, bool] | None:
+    """The household food a barcode lands on, read and never written: the food the
+    barcode names, else the food whose Open Food Facts id it is, else (with ``hit``,
+    which is what a name comes from) the food of that name and brand. ``None`` when
+    there is none, so the barcode makes a food. The flag says whether the barcode
+    still has to be filed under the food found. ``find_or_create_food_by_barcode_from_hit``
+    fills what this finds, and a caller that must hold the food first
+    (``file_scanned_product``) reads it here."""
+    existing_id = await store.get_barcode_food_id(household_id, normalized)
+    if existing_id:
+        existing = await get_food(store, household_id, existing_id)
+        if existing is not None and not existing.archived_at:
+            return existing, False
+    by_off_row = await store.get_by_off_source_id(household_id, normalized)
+    if by_off_row is not None:
+        return food_from_row(by_off_row), True
+    if hit is None:
+        return None
+    name = str(hit.get("name") or "")
+    brand = hit.get("brand")
+    branded_own_row = name_match is False and normalize_brand(brand) is not None
+    by_name = (
+        await find_food_by_name_and_brand(store, household_id, "food", name, brand)
+        if branded_own_row
+        else await _existing_by_name_or_alias(
+            store, household_id, "food", normalize_food_name(name)
+        )
+    )
+    return None if by_name is None else (by_name, True)
+
+
 async def find_or_create_food_by_barcode_from_hit(
     store: FoodsStore,
     household_id: str,
@@ -3777,29 +4209,16 @@ async def find_or_create_food_by_barcode_from_hit(
     its OFF id, or its name (and brand, for a branded product of its own), else a
     new food from the hit. Returns the food and whether it was created. ``filled``
     collects the id of a food it filled from the hit (``apply_hit_quality``)."""
-    existing_id = await store.get_barcode_food_id(household_id, normalized)
-    if existing_id:
-        existing = await get_food(store, household_id, existing_id)
-        if existing is not None and not existing.archived_at:
-            return await apply_hit_quality(store, existing, hit, filled), False
-    by_off_row = await store.get_by_off_source_id(household_id, normalized)
-    if by_off_row is not None:
-        by_off = food_from_row(by_off_row)
-        await file_barcode(store, household_id, normalized, by_off.id)
-        return await apply_hit_quality(store, by_off, hit, filled), False
+    landed = await barcode_landing(
+        store, household_id, normalized, hit, name_match=name_match
+    )
+    if landed is not None:
+        found, to_file = landed
+        if to_file:
+            await file_barcode(store, household_id, normalized, found.id)
+        return await apply_hit_quality(store, found, hit, filled), False
     name = str(hit.get("name") or "")
     brand = hit.get("brand")
-    branded_own_row = name_match is False and normalize_brand(brand) is not None
-    by_name = (
-        await find_food_by_name_and_brand(store, household_id, "food", name, brand)
-        if branded_own_row
-        else await _existing_by_name_or_alias(
-            store, household_id, "food", normalize_food_name(name)
-        )
-    )
-    if by_name is not None:
-        await file_barcode(store, household_id, normalized, by_name.id)
-        return await apply_hit_quality(store, by_name, hit, filled), False
     allergens = hit.get("allergens")
     created = await insert_food(
         store,
@@ -3864,6 +4283,77 @@ async def find_or_create_food_by_barcode(
         store, household_id, normalized, hit, filled=filled
     )
     return food
+
+
+async def file_scanned_product(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    barcode: str,
+    notify: Notify | None = None,
+    lookup: BarcodeLookup | None = None,
+) -> tuple[Food, bool, str | None]:
+    """Files the product a barcode names under a plain food, filling it from Open Food
+    Facts first (``find_or_create_food_by_barcode``, ``add_product``): returns the
+    product, whether it became the food's usual, and the plain food it was filed under
+    before.
+
+    Every food the fill and the filing write is locked first, in one step by id and
+    read again once held (``lock_foods_until_stable``), before the fill writes a row:
+    the product the barcode lands on (``barcode_landing``), the plain food it is filed
+    under, the food it goes under, and the plain foods whose fallback the filing
+    refreshes with their products (``filing_locks``). A fill that wrote the product
+    first and the filing then took its plain food would take a food with a lower id
+    after one with a higher, and deadlock with an edit of that product, which takes
+    them in order. A barcode that lands on no food makes a row nobody else can hold,
+    so only the foods that exist are taken. Nothing is downloaded: the lookup reads the
+    local copy of Open Food Facts. For a barcode no household food has yet it is made
+    while the locks are planned, before any is held, and the fill reuses that answer.
+    For a barcode the household already has, the plan needs no lookup, so the fill
+    makes it with the locks held; so does the fill after a lookup that failed while
+    planning, and it refuses that one in its own words. That is harmless: a read of
+    the local copy waits for no lock."""
+    normalized = food_source.normalize_barcode(barcode)
+    if not normalized:
+        raise FoodsInputError("Enter a valid barcode.")
+
+    async def default_lookup(code: str) -> Mapping[str, Any] | None:
+        return await food_source.lookup_barcode(code)
+
+    look = lookup or default_lookup
+    looked: list[Mapping[str, Any] | None] = []
+
+    async def asked(code: str) -> Mapping[str, Any] | None:
+        return looked[0] if looked else await look(code)
+
+    async def landing() -> Food | None:
+        landed = await barcode_landing(store, household_id, normalized, None)
+        if landed is None:
+            if not looked:
+                # A lookup that fails is the fill's to refuse, in its own words.
+                with suppress(Exception):
+                    looked.append(await look(normalized))
+            if looked and looked[0] is not None:
+                landed = await barcode_landing(
+                    store, household_id, normalized, looked[0]
+                )
+        return None if landed is None else landed[0]
+
+    async def plan() -> dict[str, FoodLock]:
+        landed = await landing()
+        if landed is None:
+            locks: dict[str, FoodLock] = {food_id: "no key update"}
+            return await with_plain_foods(store, household_id, locks)
+        return await filing_locks(
+            store, household_id, landed.id, food_id, "no key update"
+        )
+
+    await lock_foods_until_stable(store, household_id, plan)
+    picked = await find_or_create_food_by_barcode(store, household_id, barcode, asked)
+    product, made_usual = await add_product(
+        store, household_id, food_id, picked.id, notify
+    )
+    return product, made_usual, picked.generic_food_id
 
 
 async def _refresh_known_barcode(
@@ -6252,7 +6742,15 @@ async def add_usual_by_hand(
     if existing is not None:
         # The food this rewrites, at step 0 before the store below, then read again:
         # a store delete clearing its usual store meanwhile is not written back.
-        await store.lock_foods(household_id, {existing.id: "no key update"})
+        locked = existing.id
+
+        async def plan() -> dict[str, FoodLock]:
+            # With its products (``key share``): any of them can be the pick.
+            locks: dict[str, FoodLock] = {locked: "no key update"}
+            locks = await with_plain_foods(store, household_id, locks)
+            return locks
+
+        await lock_foods_until_stable(store, household_id, plan)
         existing = await get_food(store, household_id, existing.id)
         if existing is None or existing.archived_at:
             raise FoodsInputError("Unknown food.")
@@ -6332,6 +6830,10 @@ async def add_usual_by_hand(
         if saved is None:
             raise FoodsInputError("Unknown food.")
         food = saved
+        if len(stored) < len(_MACROS):
+            # Typed numbers end the food's use of a stored fallback; held already,
+            # at step 0 above.
+            await refresh_for_event(store, household_id, [food.id])
     if barcode:
         await file_barcode(store, household_id, barcode, food.id)
     if is_new:
@@ -6747,11 +7249,17 @@ async def archive_saved_foods(
     under (``archived_family``), for the caller to tell the recipes once it commits."""
     food_ids = parse_bulk_ids(raw_ids)
     await advisory_xact_lock(store.tx, bulk_lock_key(household_id, "saved-delete"))
+
     # The batch and the foods linked to it, all at step 0 before the read the plan
     # comes from: a food merged away meanwhile then reads as archived (done).
-    await lock_foods_until_stable(
-        store, household_id, lambda: archive_locks(store, household_id, food_ids)
-    )
+    # The plain foods each archive refreshes the fallback of are in it too (an
+    # archived product's plain food), so no ``update_food`` below takes one late.
+    async def plan() -> dict[str, FoodLock]:
+        locks = await archive_locks(store, household_id, food_ids)
+        locks = await with_plain_foods(store, household_id, locks)
+        return locks
+
+    await lock_foods_until_stable(store, household_id, plan)
     rows = await foods_by_ids(store, household_id, list(food_ids))
     todo: list[str] = []
     unknown = 0
@@ -6790,3 +7298,8 @@ async def barcode_food_ids(
 ) -> dict[str, str]:
     """Which live food each of these barcodes is filed under."""
     return await FoodsStore(tx).get_barcode_food_ids(household_id, barcodes)
+
+
+# The foods the follow-up of a merge or an undo chooses a fallback for (the recipes
+# domain installs its own, the same way).
+recipe_follow.register_fallbacks(refresh_after_commit)

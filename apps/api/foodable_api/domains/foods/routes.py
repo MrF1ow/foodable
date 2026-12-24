@@ -136,7 +136,7 @@ async def read_catalog(
     wanted = [i for i in asked if i not in live]
     found = await service.foods_by_ids(store, household_id, wanted) if wanted else {}
     extra: list[service.Food] = list(found.values())
-    # ``effectiveFoodsByIds`` reads each asked food's usual product too, live or not.
+    # ``effective_foods_by_ids`` reads each asked food's usual product too, live or not.
     # A fallback product is only ever read live, so it is already in the listing.
     named = [live[i] for i in asked if i in live] + extra
     usual = list(
@@ -474,6 +474,11 @@ async def update_food(
     usual = _linked_id(given, "usual_product_id", body.usual_product_id)
     queue = NotifyQueue(notifier_for(found.actor, household_id, found.user_id))
     left: str | None = None
+    moves = (
+        service.patch_moves_fallback(patch)
+        or "generic_food_id" in given
+        or "usual_product_id" in given
+    )
     try:
         async with run(found.actor) as tx:
             store = FoodsStore(tx)
@@ -497,6 +502,11 @@ async def update_food(
                     locks.setdefault(usual, "no key update")
                 if generic:
                     locks.setdefault(generic, "key share")
+                if moves:
+                    # The plain foods a fallback refresh of any of them writes, and
+                    # each live product of those (``key share``, taken when a pick
+                    # names it), in this step with the rest and never after a product.
+                    locks = await service.with_plain_foods(store, household_id, locks)
                 return locks
 
             await service.lock_foods_until_stable(store, household_id, plan)
@@ -528,11 +538,7 @@ async def update_food(
         queue.discard()
         raise
     await queue.flush()
-    if (
-        service.patch_moves_recipes(patch)
-        or "generic_food_id" in given
-        or "usual_product_id" in given
-    ):
+    if service.patch_tells_recipes(patch) or moves:
         await recipe_follow.after_food_write(
             found.actor, household_id, [fid, left, generic, usual]
         )
@@ -569,8 +575,12 @@ async def create_merge(
         )
         payload = await service.food_payload_of(store, household_id, saved)
     await recipe_follow.after_food_write(
-        found.actor, household_id, [body.keep_id, body.drop_id]
+        found.actor,
+        household_id,
+        [body.keep_id, body.drop_id],
+        refresh_fallbacks=True,
     )
+    payload = await service.payload_after_follow_up(found.actor, household_id, payload)
     return FoodOut.model_validate(payload)
 
 
@@ -697,17 +707,10 @@ async def create_product(
                 added = ProductAdded(
                     product_id=made.id, made_usual=not plain.usual_product_id
                 )
-            else:
-                if body.product_id is not None:
-                    picked = await service.find_food_by_id(
-                        store, household_id, str(body.product_id)
-                    )
-                elif body.barcode:
-                    picked = await service.find_or_create_food_by_barcode(
-                        store, household_id, body.barcode
-                    )
-                else:
-                    raise service.FoodsInputError("Pick a food or scan a barcode.")
+            elif body.product_id is not None:
+                picked = await service.find_food_by_id(
+                    store, household_id, str(body.product_id)
+                )
                 # The plain food the product is filed under now: filing it here
                 # clears that food's usual link, and the recipes reading through
                 # it are found by that food.
@@ -716,6 +719,16 @@ async def create_product(
                     store, household_id, str(food_id), picked.id, queue.notify
                 )
                 added = ProductAdded(product_id=product.id, made_usual=made_usual)
+            elif body.barcode:
+                # The scanned product is filled and filed under every food it needs
+                # held first (``file_scanned_product``), the plain food it is under
+                # now, which the filing leaves, among them.
+                product, made_usual, left = await service.file_scanned_product(
+                    store, household_id, str(food_id), body.barcode, queue.notify
+                )
+                added = ProductAdded(product_id=product.id, made_usual=made_usual)
+            else:
+                raise service.FoodsInputError("Pick a food or scan a barcode.")
     except BaseException:
         queue.discard()
         raise
@@ -1103,8 +1116,12 @@ async def create_pair_merge(
         )
         payload = await service.food_payload_of(store, household_id, saved)
     await recipe_follow.after_food_write(
-        found.actor, household_id, [str(body.keep_id), str(body.drop_id)]
+        found.actor,
+        household_id,
+        [str(body.keep_id), str(body.drop_id)],
+        refresh_fallbacks=True,
     )
+    payload = await service.payload_after_follow_up(found.actor, household_id, payload)
     return FoodOut.model_validate(payload)
 
 

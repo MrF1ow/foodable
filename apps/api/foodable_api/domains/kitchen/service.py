@@ -75,7 +75,7 @@ from foodable_api.core.quantity import (
     to_grams,
 )
 from foodable_api.domains.foods import service as foods
-from foodable_api.domains.foods.repository import FoodsStore
+from foodable_api.domains.foods.repository import FoodLock, FoodsStore
 from foodable_api.domains.foods.service import EffectiveFood, Food, id_tag
 from foodable_api.domains.household import service as household
 from foodable_api.domains.kitchen import repository as repo
@@ -900,6 +900,17 @@ async def lock_food_refs_of(
 
 
 type FoodsAndItems = tuple[frozenset[str], frozenset[str]]
+
+# What a put-away locks: the foods its lines may file (``key share``), the locks of
+# the refresh its fallbacks make (plain foods and their products, with their modes),
+# and the items of the first. Every part is compared when the plan is read again.
+type PutAwayPlan = tuple[
+    frozenset[str], frozenset[tuple[str, FoodLock]], frozenset[str]
+]
+
+
+def _widen_put_away(held: PutAwayPlan, now: PutAwayPlan) -> PutAwayPlan:
+    return (held[0] | now[0], held[1] | now[1], held[2] | now[2])
 
 
 def _widen_foods_and_items(held: FoodsAndItems, now: FoodsAndItems) -> FoodsAndItems:
@@ -4361,10 +4372,22 @@ async def put_away_lines(
         # Deleting an item locks the lines that name it after the item, so locking
         # the lines first could deadlock with an eat. The place a new item goes
         # into takes its key-share lock at the insert, as TS's does.
-        async def plan() -> FoodsAndItems:
+        # The foods the put-away refreshes the fallback of (a product bought stands for
+        # the plain food it is filed under) are part of the plan: the plain foods
+        # ``no key update`` and every live product of them ``key share`` (the pick
+        # takes that lock on whichever product it names), in the same run as the
+        # foods, by id. A product refiled meanwhile brings its new plain food in, and
+        # every lock is taken again in order; none is ever taken after a product,
+        # which would deadlock with any write that takes both in order.
+        async def plan() -> PutAwayPlan:
             wanted = await _put_away_foods(tx, household_id, unique, picks)
+            refreshed: dict[str, FoodLock] = {}
+            refreshed.update(
+                await foods.refresh_locks(FoodsStore(tx), household_id, wanted)
+            )
             return (
                 frozenset(wanted),
+                frozenset(refreshed.items()),
                 frozenset(
                     i.id
                     for i in await list_items(tx, household_id)
@@ -4372,14 +4395,15 @@ async def put_away_lines(
                 ),
             )
 
-        async def lock(held: FoodsAndItems) -> None:
-            await lock_food_refs_of(tx, household_id, sorted(held[0]))
-            await repo.lock_items(tx, household_id, sorted(held[1]))
+        async def lock(held: PutAwayPlan) -> None:
+            await FoodsStore(tx).lock_foods(
+                household_id,
+                foods.merged_locks(((f, "key share") for f in held[0]), held[1]),
+            )
+            await repo.lock_items(tx, household_id, sorted(held[2]))
             await repo.lock_lines(tx, household_id, unique)
 
-        locked = set(
-            (await lock_until_stable(tx, plan, lock, _widen_foods_and_items))[0]
-        )
+        locked = set((await lock_until_stable(tx, plan, lock, _widen_put_away))[0])
         held = {x.id: x for x in await list_lines(tx, household_id)}
         selected: list[Line] = []
         for line_id in unique:
@@ -4505,6 +4529,12 @@ async def put_away_lines(
             done.append(
                 PutAway(row.line, applied.item.id if applied.item else None, row.chosen)
             )
+        # A product bought can become its plain food's fallback: once for all the
+        # lines, in this transaction, so it rolls back with the stock.
+        await foods.refresh_for_event(FoodsStore(tx), household_id, chosen_ids)
+    # The put-away is committed: the recipes read the plain foods whose fallback
+    # changed (noted by the refresh) once, as they follow any food write.
+    await recipe_follow.after_food_write(actor, household_id, [])
     if restocked_on:
         # The put-away is saved; a failed stamp only delays the next schedule.
         for chosen in chosen_ids:

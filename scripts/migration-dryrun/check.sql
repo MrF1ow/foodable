@@ -1116,3 +1116,207 @@ begin
 
 end;
 $$;
+
+-- The backfill of the product model, on foods made here (the seed has none that
+-- shape): it is applied again to rows that look like what a deploy finds, and checked
+-- for what it must not do (change a number or a source other than `estimate`, store a
+-- fallback on a food with custom numbers) and what it must do (store the newest
+-- bought product with four macros on every other plain food), then applied a second
+-- time to prove it changes nothing more.
+create temp table backfill_ids (label text primary key, id uuid not null);
+
+do $$
+declare
+    household uuid := (select household_id from public.foods limit 1);
+    plain uuid;
+    older uuid;
+    newer uuid;
+begin
+    -- A plain food with no numbers of its own and two products with four macros, the
+    -- one bought last made earlier: it wins. A third product with three macros was
+    -- bought after both and cannot be a fallback.
+    plain := gen_random_uuid();
+    insert into public.foods (id, household_id, kind, name, normalized_name)
+    values (plain, household, 'food', 'Backfill eggs', 'backfill eggs');
+    insert into backfill_ids values ('eggs', plain);
+    older := gen_random_uuid();
+    newer := gen_random_uuid();
+    insert into public.foods (
+        id, household_id, kind, name, normalized_name, generic_food_id,
+        calories, protein_g, carbs_g, fat_g, nutrition_source, created_at
+    ) values
+        (older, household, 'food', 'Backfill eggs, older', 'backfill eggs older',
+         plain, 140, 12, 1, 10, 'manual', now()),
+        (newer, household, 'food', 'Backfill eggs, newer', 'backfill eggs newer',
+         plain, 150, 13, 1, 11, 'manual', now() - interval '9 days');
+    insert into backfill_ids values ('eggs_older', older), ('eggs_newer', newer);
+    insert into public.stock_movements (household_id, food_id, delta, unit, reason, created_at)
+    values
+        (household, older, 1, 'each', 'purchase', now() - interval '3 days'),
+        (household, newer, 1, 'each', 'purchase', now() - interval '1 day');
+    insert into public.foods (
+        id, household_id, kind, name, normalized_name, generic_food_id,
+        calories, protein_g, carbs_g, nutrition_source
+    ) values (gen_random_uuid(), household, 'food', 'Backfill eggs, partial',
+              'backfill eggs partial', plain, 10, 1, 1, 'manual')
+    returning id into older;
+    insert into public.stock_movements (household_id, food_id, delta, unit, reason, created_at)
+    values (household, older, 1, 'each', 'purchase', now());
+
+    -- Custom numbers stay ahead of a bought product, so it gets no fallback; a guess
+    -- an agent saved (`estimate`) is custom numbers too, and becomes `manual`.
+    plain := gen_random_uuid();
+    insert into public.foods (
+        id, household_id, kind, name, normalized_name,
+        calories, protein_g, carbs_g, fat_g, nutrition_source
+    ) values (plain, household, 'food', 'Backfill typed', 'backfill typed',
+              200, 10, 20, 8, 'manual');
+    insert into backfill_ids values ('typed', plain);
+    insert into public.foods (
+        id, household_id, kind, name, normalized_name, generic_food_id,
+        calories, protein_g, carbs_g, fat_g, nutrition_source
+    ) values (gen_random_uuid(), household, 'food', 'Backfill typed, product',
+              'backfill typed product', plain, 100, 5, 10, 2, 'manual');
+    plain := gen_random_uuid();
+    insert into public.foods (
+        id, household_id, kind, name, normalized_name,
+        calories, protein_g, carbs_g, fat_g, nutrition_source
+    ) values (plain, household, 'food', 'Backfill guessed', 'backfill guessed',
+              90, 3, 12, 4, 'estimate');
+    insert into backfill_ids values ('guessed', plain);
+
+    -- A food with one to three macros from Open Food Facts has none of its own, so
+    -- it reads its bought product like any other, and the file never reads the copy.
+    plain := gen_random_uuid();
+    insert into public.foods (
+        id, household_id, kind, name, normalized_name, calories, off_source_id,
+        nutrition_source
+    ) values (plain, household, 'food', 'Backfill off', 'backfill off', 120,
+              '0012345678905', 'openfoodfacts');
+    insert into backfill_ids values ('off', plain);
+    insert into public.foods (
+        id, household_id, kind, name, normalized_name, generic_food_id,
+        calories, protein_g, carbs_g, fat_g, nutrition_source
+    ) values (gen_random_uuid(), household, 'food', 'Backfill off, product',
+              'backfill off product', plain, 110, 6, 9, 3, 'manual');
+
+    -- No product at all, and a supply: nothing to store.
+    insert into public.foods (id, household_id, kind, name, normalized_name)
+    values (gen_random_uuid(), household, 'food', 'Backfill bare', 'backfill bare'),
+           (gen_random_uuid(), household, 'supply', 'Backfill foil', 'backfill foil');
+end;
+$$;
+
+create temp table backfill_before as select * from public.foods;
+
+\ir ../../db/migrations/20261223090000_backfill_product_model.sql
+
+do $$
+declare
+    expected uuid;
+begin
+    -- No food's own nutrition changed: every column but the source and the fallback
+    -- is the same, and the source changed only from `estimate` to `manual`.
+    if exists (
+        select 1
+        from backfill_before b
+        join public.foods f using (id)
+        where to_jsonb(f) - 'nutrition_source' - 'fallback_product_id'
+                - 'fallback_off_code' - 'fallback_off'
+            is distinct from to_jsonb(b) - 'nutrition_source' - 'fallback_product_id'
+                - 'fallback_off_code' - 'fallback_off'
+    ) then
+        raise exception 'the backfill changed a food column other than the source and the fallback';
+    end if;
+    if exists (
+        select 1
+        from backfill_before b
+        join public.foods f using (id)
+        where f.nutrition_source is distinct from
+            case when b.nutrition_source = 'estimate' then 'manual' else b.nutrition_source end
+    ) then
+        raise exception 'the backfill changed a source other than estimate';
+    end if;
+    if (select count(*) from public.foods) <> (select count(*) from backfill_before) then
+        raise exception 'the backfill made or removed a food';
+    end if;
+
+    -- A food with custom numbers has no fallback.
+    if exists (
+        select 1 from public.foods
+        where calories is not null and protein_g is not null
+          and carbs_g is not null and fat_g is not null
+          and nutrition_source is distinct from 'openfoodfacts'
+          and (fallback_product_id is not null or fallback_off_code is not null)
+    ) then
+        raise exception 'a food with custom numbers has a stored fallback';
+    end if;
+
+    -- Every other live plain food with a live product of four macros has one, and it
+    -- is a product filed under it.
+    if exists (
+        select 1
+        from public.foods f
+        where f.kind = 'food' and f.generic_food_id is null and f.archived_at is null
+          and not (
+              f.calories is not null and f.protein_g is not null
+              and f.carbs_g is not null and f.fat_g is not null
+              and f.nutrition_source is distinct from 'openfoodfacts'
+          )
+          and exists (
+              select 1 from public.foods p
+              where p.generic_food_id = f.id and p.archived_at is null
+                and p.calories is not null and p.protein_g is not null
+                and p.carbs_g is not null and p.fat_g is not null
+          )
+          and f.fallback_product_id is null
+    ) then
+        raise exception 'a plain food with a complete product has no stored fallback';
+    end if;
+    if exists (
+        select 1
+        from public.foods f
+        left join public.foods p on p.id = f.fallback_product_id
+        where f.fallback_product_id is not null
+          and (p.generic_food_id is distinct from f.id or p.archived_at is not null)
+    ) then
+        raise exception 'a stored fallback is not a live product filed under its food';
+    end if;
+
+    -- The product bought last wins, over one made later and a partial one bought after.
+    select id into expected from backfill_ids where label = 'eggs_newer';
+    if (select fallback_product_id from public.foods
+        where id = (select id from backfill_ids where label = 'eggs')) is distinct from expected then
+        raise exception 'the eggs did not take the product bought last';
+    end if;
+    -- The guess is `manual` now, with its numbers.
+    if not exists (
+        select 1 from public.foods
+        where id = (select id from backfill_ids where label = 'guessed')
+          and nutrition_source = 'manual' and calories = 90
+    ) then
+        raise exception 'the estimate did not become manual with its numbers';
+    end if;
+    -- The Open Food Facts food with one macro reads its bought product too.
+    if (select fallback_product_id from public.foods
+        where id = (select id from backfill_ids where label = 'off')) is null then
+        raise exception 'the Open Food Facts food with one macro has no stored fallback';
+    end if;
+end;
+$$;
+
+create temp table backfill_once as select * from public.foods;
+
+\ir ../../db/migrations/20261223090000_backfill_product_model.sql
+
+do $$
+begin
+    if exists (
+        select 1 from backfill_once o
+        full join public.foods f using (id)
+        where to_jsonb(o) is distinct from to_jsonb(f)
+    ) then
+        raise exception 'a second run of the backfill changed a food';
+    end if;
+end;
+$$;

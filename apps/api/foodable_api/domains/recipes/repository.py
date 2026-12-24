@@ -233,6 +233,21 @@ async def recipes_using_foods(
     return [str(r["id"]) for r in got]
 
 
+async def plain_foods_with_stored_fallback(tx: Tx, household_id: str) -> list[str]:
+    """The live plain foods that hold a stored fallback (a product filed under them or
+    an Open Food Facts row), in id order: the foods whose numbers a recipe reads from
+    a pick the backfill, not a write, may have stored."""
+    with failing_as("list foods with a stored fallback"):
+        got = await tx.rows(
+            "select id::text as id from public.foods where household_id = %s "
+            "and kind = 'food' and generic_food_id is null and archived_at is null "
+            "and (fallback_product_id is not null or fallback_off_code is not null) "
+            "order by id",
+            (household_id,),
+        )
+    return [str(r["id"]) for r in got]
+
+
 async def share_recipe(tx: Tx, household_id: str, recipe_id: str) -> bool:
     """A ``for share`` lock on the recipe row, held to the end of the transaction:
     every writer of a recipe item takes it before it reads the recipe's numbers, so
