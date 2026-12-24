@@ -6926,20 +6926,46 @@ async def test_a_base_swap_and_a_version_amount_at_once_leave_no_short_food_meas
     refused_for_eggs(version)
 
 
+async def eggs_archived_under_a_version(real: RealDb) -> tuple[str, str, str]:
+    """``flour_to_taste`` with a person's swap to eggs, which are then archived: the
+    app lets a food go while a version uses it."""
+    recipe, line, token = await flour_to_taste(real)
+    swap = {"action": "food", "ingredient_id": line, "food_id": EGGS}
+    assert (await change_version(real, recipe, swap, token)).status_code == 201
+    path = f"/api/v1/foods/foods/{EGGS}"
+    archived = await call(real, "PATCH", path, {"archived": True}, token)
+    assert archived.status_code == 200, archived.text
+    return recipe, line, token
+
+
 async def test_a_base_amount_names_the_archived_food_a_version_would_measure(
     kitchen: RealDb,
 ) -> None:
-    recipe, line, token = await flour_to_taste(kitchen)
-    swap = {"action": "food", "ingredient_id": line, "food_id": EGGS}
-    assert (await change_version(kitchen, recipe, swap, token)).status_code == 201
-    kitchen.execute(
-        "update public.foods set archived_at = now() where id = %s", (EGGS,)
-    )
+    recipe, line, token = await eggs_archived_under_a_version(kitchen)
     before = table_state(kitchen)
     refused = await edit_base(kitchen, recipe, line, THIRTY, token)
     assert refused.status_code == 422, refused.text
     assert "Eggs is archived" in refused.json()["detail"]
     assert table_state(kitchen) == before
+
+
+async def test_a_version_s_archived_food_that_lacks_nothing_stops_no_base_edit(
+    kitchen: RealDb,
+) -> None:
+    recipe, line, token = await eggs_archived_under_a_version(kitchen)
+    give_numbers(kitchen, EGGS)
+    saved = await edit_base(kitchen, recipe, line, THIRTY, token)
+    assert saved.status_code == 200, saved.text
+
+
+async def test_a_version_s_archived_food_stops_no_base_edit_with_the_flag_off(
+    kitchen: RealDb,
+) -> None:
+    recipe, line, token = await eggs_archived_under_a_version(kitchen)
+    set_strict_macros(kitchen, False)
+    typed = {**THIRTY, "macros": FLOUR_MACROS}
+    saved = await edit_base(kitchen, recipe, line, typed, token)
+    assert saved.status_code == 200, saved.text
 
 
 async def test_an_amount_in_a_version_is_checked_over_mcp(kitchen: RealDb) -> None:

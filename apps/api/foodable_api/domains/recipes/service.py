@@ -2023,7 +2023,7 @@ async def _require_version_numbers(
     leaves measured in someone's version, where it was not before, needs its four
     macros. Runs under the recipe's edit lock, which a checked version change takes
     too, after the line's own food is checked: ``macros`` sent are that food's only."""
-    if numbers is None:
+    if numbers is None or not await foods.strict_macros_on(line.household_id):
         return
     left: list[str] = []
     for row in await db.list_overrides(line.household_id, line.recipe_id):
@@ -2036,15 +2036,19 @@ async def _require_version_numbers(
         return
 
     async def check(store: FoodsStore) -> None:
-        named = await foods.foods_by_ids(store, line.household_id, left)
-        for food in named.values():
-            if food.archived_at:
+        named = await foods.effective_foods_by_ids(store, line.household_id, left)
+        live: list[Food] = []
+        for eff in named.values():
+            if not eff.food.archived_at:
+                live.append(eff.food)
+            elif not foods.has_all_macros(eff.food):
+                # It can be given no numbers while archived.
                 raise RecipeInputError(
-                    f"{food.name} is archived, and someone's version of this recipe "
-                    "would use it here. Change that version first."
+                    f"{eff.food.name} is archived, and someone's version of this "
+                    "recipe would use it here. Change that version first."
                 )
         await foods.require_numbers_all(
-            store, line.household_id, [(food, None) for food in named.values()]
+            store, line.household_id, [(food, None) for food in live]
         )
 
     await with_foods(db, check)
