@@ -4,6 +4,7 @@ signed-in person (limit and cursor on lists, writes return the resource)."""
 import asyncio
 import contextvars
 import json
+import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -2109,7 +2110,9 @@ def _told(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """The foods each write named to the recipes, one entry per call, in id order."""
     told: list[list[str]] = []
 
-    async def noted(_actor: object, _household: str, ids: Any) -> None:
+    async def noted(
+        _actor: object, _household: str, ids: Any, *, refresh_fallbacks: bool = False
+    ) -> None:
         told.append(sorted(i for i in ids if i))
 
     monkeypatch.setattr(recipe_follow, "after_food_write", noted)
@@ -2370,3 +2373,45 @@ async def test_the_catalog_s_archived_rows_carry_their_effective_numbers_and_nee
     assert extra[HELD_OATS]["needs_macros"] is False
     assert extra[HELD_BARE]["effective"]["calories"] is None
     assert extra[HELD_BARE]["needs_macros"] is True
+
+
+# ---- the lock plan of an edit that can move a fallback
+
+
+async def test_an_edit_that_can_move_a_fallback_holds_the_plain_food_and_every_product_first(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The edit of a product's numbers can change the pick of its plain food, and
+    storing a pick takes a key lock on the product it names: the plain food and each
+    live product of it are taken with the edited one in the first lock step, in id
+    order, never when the pick is written."""
+    plain, edited, sibling = (str(uuid.uuid4()) for _ in range(3))
+    for food, name, parent in (
+        (plain, "Test rice", None),
+        (edited, "Test rice brand A", plain),
+        (sibling, "Test rice brand B", plain),
+    ):
+        seeded.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+            "values (%s, %s, 'food', %s, lower(%s), %s, 130, 3, 28, 1, 'manual')",
+            (food, HOUSEHOLD_ID, name, name, parent),
+        )
+    steps: list[dict[str, str]] = []
+    original = FoodsStore.lock_foods
+
+    async def traced(
+        store: FoodsStore, household_id: str, modes: Any
+    ) -> dict[str, bool]:
+        steps.append(dict(modes))
+        return await original(store, household_id, modes)
+
+    monkeypatch.setattr(FoodsStore, "lock_foods", traced)
+    res = await call(
+        seeded, MEMBER_ID, "PATCH", f"/api/v1/foods/foods/{edited}", {"calories": 140}
+    )
+    assert res.status_code == 200, res.text
+    first = steps[0]
+    assert first[plain] == "no key update"
+    assert first[edited] == "no key update"
+    assert first[sibling] == "key share"

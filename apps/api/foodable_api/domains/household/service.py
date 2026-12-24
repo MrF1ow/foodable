@@ -474,6 +474,16 @@ async def _owner_timezone(actor: Actor, household_id: str) -> str | None:
     return profile.timezone_of(await profile.get_profile(actor, str(owner["user_id"])))
 
 
+async def clock_zone(tx: Tx, household_id: str) -> str:
+    """The zone the household's days are counted in, read in the caller's own
+    transaction (no actor, no second connection): its stored zone, else its owner's,
+    else UTC (``household_timezone``). A re-snapshot cuts the days of a member who
+    set no zone of their own by it."""
+    config = await _stored_config(tx, household_id)
+    stored = cast("str | None", config["preferences"]["timezone"])
+    return household_timezone(stored, await repository.owner_timezone(tx, household_id))
+
+
 async def timezone_defaulted(
     actor: Actor, household_id: str, stored: str | None
 ) -> bool:

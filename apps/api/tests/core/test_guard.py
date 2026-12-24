@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from foodable_api.core import clock, db, guard
+from foodable_api.core import clock, db, guard, recipe_follow
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.clock import PARITY_IDS_ENV, PARITY_NOW_ENV
 from foodable_api.core.guard import (
@@ -1285,6 +1285,285 @@ async def test_a_food_merged_away_since_refuses_the_undo(kitchen: RealDb) -> Non
     assert lines(kitchen) == []
 
 
+@pytest.fixture
+def no_refresh(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The guard on its own: the refresh that follows an undo (the foods domain's, with
+    its own tests) chooses the pick again, so it is left out where a test reads what
+    the undo itself wrote."""
+    monkeypatch.setattr(recipe_follow, "_refresh", None)
+
+
+def _two_products_under_the_food(real: RealDb) -> tuple[str, str]:
+    """Two products with all four macros filed under ``FOOD_ID``, which holds the
+    first (the one made last, as a refresh would pick it) as its stored fallback.
+    Returns their ids."""
+    first, second = str(uuid.uuid4()), str(uuid.uuid4())
+    for product, name, hours in (
+        (first, "Milk, first", 1),
+        (second, "Milk, second", 0),
+    ):
+        real.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source, "
+            "created_at) values (%s, %s, 'food', %s, lower(%s), %s, 60, 3, 5, 3, "
+            "'manual', now() + make_interval(hours => %s))",
+            (product, HOUSEHOLD_ID, name, name, FOOD_ID, hours),
+        )
+    real.execute(
+        "update public.foods set fallback_product_id = %s where id = %s",
+        (first, FOOD_ID),
+    )
+    return first, second
+
+
+def _stored_fallback(real: RealDb) -> str | None:
+    found = real.scalar(
+        "select fallback_product_id::text from public.foods where id = %s", (FOOD_ID,)
+    )
+    return None if found is None else str(found)
+
+
+async def _fallback_moved_to(second: str, rec: SnapshotRecorder) -> None:
+    await rec.capture_by_ids("foods", [FOOD_ID], "updated")
+    await rec.tx.execute(
+        "update public.foods set fallback_product_id = %s where id = %s",
+        (second, FOOD_ID),
+    )
+
+
+async def test_a_stored_fallback_put_back_is_the_product_the_food_had(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch, no_refresh: None
+) -> None:
+    first, second = _two_products_under_the_food(kitchen)
+    _, entry = await with_agent_action(
+        OWNER, "merge_foods", "x", lambda rec: _fallback_moved_to(second, rec)
+    )
+    assert _stored_fallback(kitchen) == second
+    followed: list[list[str]] = []
+
+    async def follow(_actor: object, _household: str, ids: Any) -> None:
+        followed.append(sorted(ids))
+
+    monkeypatch.setattr(recipe_follow, "_follow", follow)
+    assert (await undo_now(entry.id)).status == "undone"
+    assert _stored_fallback(kitchen) == first
+    # The recipes that read the food follow the undo.
+    assert followed == [[FOOD_ID]]
+
+
+async def test_a_stored_fallback_whose_product_was_merged_away_since_is_left_alone(
+    kitchen: RealDb, no_refresh: None
+) -> None:
+    """The product the food held before is gone by the time of the undo: the food
+    keeps the pick it has (the refresh that follows chooses again what no longer
+    fits), and the undo goes through."""
+    first, second = _two_products_under_the_food(kitchen)
+    _, entry = await with_agent_action(
+        OWNER, "merge_foods", "x", lambda rec: _fallback_moved_to(second, rec)
+    )
+    kitchen.execute(
+        "update public.foods set archived_at = now() where id = %s", (first,)
+    )
+    assert (await undo_now(entry.id)).status == "undone"
+    assert _stored_fallback(kitchen) == second
+
+
+def _store_off_pick(real: RealDb, code: str) -> None:
+    """What a sync does: the food reads a row of the Open Food Facts copy."""
+    real.execute(
+        "update public.foods set fallback_product_id = null, fallback_off_code = %s, "
+        "fallback_off = jsonb_build_object('code', %s::text) where id = %s",
+        (code, code, FOOD_ID),
+    )
+
+
+def _fallback_columns(real: RealDb, food: str = FOOD_ID) -> tuple[str | None, ...]:
+    row = real.rows(
+        "select fallback_product_id::text, fallback_off_code, fallback_off::text "
+        "from public.foods where id = %s",
+        (food,),
+    )[0]
+    return tuple(None if v is None else str(v) for v in row)
+
+
+async def _renamed_and_moved_to(second: str, rec: SnapshotRecorder) -> None:
+    await rec.capture_by_ids("foods", [FOOD_ID], "updated")
+    await rec.tx.execute(
+        "update public.foods set name = 'Renamed milk', fallback_product_id = %s "
+        "where id = %s",
+        (second, FOOD_ID),
+    )
+
+
+async def test_the_fallback_columns_are_left_whole_when_one_moved_since(
+    kitchen: RealDb, no_refresh: None
+) -> None:
+    """A write after the action stored another pick: the food's own columns still go
+    back, and the three fallback columns stay what that write made them, a whole
+    pick and never a mix of the two."""
+    _first, second = _two_products_under_the_food(kitchen)
+    _, entry = await with_agent_action(
+        OWNER, "merge_foods", "x", lambda rec: _renamed_and_moved_to(second, rec)
+    )
+    _store_off_pick(kitchen, "0000000000001")
+    assert (await undo_now(entry.id)).status == "undone"
+    assert kitchen.scalar(
+        "select name from public.foods where id = %s", (FOOD_ID,)
+    ) != ("Renamed milk")
+    assert _fallback_columns(kitchen) == (
+        None,
+        "0000000000001",
+        '{"code": "0000000000001"}',
+    )
+
+
+@pytest.mark.parametrize(
+    ("since", "after"),
+    [
+        pytest.param(
+            "update public.foods set fallback_off = jsonb_build_object('code', "
+            "'0000000000001'::text, 'calories', 48) where id = %s",
+            (None, None, None),
+            id="a sync rewrote its numbers",
+        ),
+        pytest.param(
+            "update public.foods set fallback_off_code = '0000000000002', "
+            "fallback_off = jsonb_build_object('code', '0000000000002'::text) "
+            "where id = %s",
+            (None, "0000000000002", '{"code": "0000000000002"}'),
+            id="another row was stored",
+        ),
+    ],
+)
+async def test_a_pair_the_action_stored_goes_back_only_while_it_is_still_the_foods_pick(
+    kitchen: RealDb,
+    no_refresh: None,
+    since: str,
+    after: tuple[str | None, ...],
+) -> None:
+    """The action (a merge) left the food an Open Food Facts pair it had none of.
+    While the food still holds that code, even with numbers a sync rewrote beside
+    it, the three columns go back to the none they were; once another row's code
+    was stored since, it is the food's now and the undo leaves it."""
+    assert _fallback_columns(kitchen) == (None, None, None)
+
+    async def write(rec: SnapshotRecorder) -> None:
+        await rec.capture_by_ids("foods", [FOOD_ID], "updated")
+        await rec.tx.execute(
+            "update public.foods set fallback_off_code = '0000000000001', "
+            "fallback_off = jsonb_build_object('code', '0000000000001'::text, "
+            "'calories', 46) where id = %s",
+            (FOOD_ID,),
+        )
+
+    _, entry = await with_agent_action(OWNER, "merge_foods", "x", write)
+    kitchen.execute(since, (FOOD_ID,))
+    assert (await undo_now(entry.id)).status == "undone"
+    assert _fallback_columns(kitchen) == after
+
+
+async def test_the_fallback_columns_go_back_whole_with_the_off_row_they_held(
+    kitchen: RealDb, no_refresh: None
+) -> None:
+    _first, second = _two_products_under_the_food(kitchen)
+    _store_off_pick(kitchen, "0000000000001")
+    before = _fallback_columns(kitchen)
+
+    async def write(rec: SnapshotRecorder) -> None:
+        await rec.capture_by_ids("foods", [FOOD_ID], "updated")
+        await rec.tx.execute(
+            "update public.foods set fallback_product_id = %s, "
+            "fallback_off_code = null, fallback_off = null where id = %s",
+            (second, FOOD_ID),
+        )
+
+    _, entry = await with_agent_action(OWNER, "merge_foods", "x", write)
+    assert _fallback_columns(kitchen) == (second, None, None)
+    assert (await undo_now(entry.id)).status == "undone"
+    assert _fallback_columns(kitchen) == before
+
+
+async def _a_product_with_a_pick(
+    real: RealDb, rec: SnapshotRecorder
+) -> tuple[str, str]:
+    """A plain food and its product, both inserted by the action, the food reading
+    the product (what the refresh in the same write stored)."""
+    plain, product = str(uuid.uuid4()), str(uuid.uuid4())
+    for food, name, parent in (
+        (plain, "Oat milk", None),
+        (product, "Oat brand", plain),
+    ):
+        await rec.tx.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+            "values (%s, %s, 'food', %s, lower(%s), %s, 60, 3, 5, 3, 'manual')",
+            (food, HOUSEHOLD_ID, name, name, parent),
+        )
+    rec.inserted("foods", [plain, product])
+    await rec.tx.execute(
+        "update public.foods set fallback_product_id = %s where id = %s",
+        (product, plain),
+    )
+    return plain, product
+
+
+async def test_a_food_the_action_made_is_removed_though_its_fallback_moved_since(
+    kitchen: RealDb, no_refresh: None
+) -> None:
+    plain: list[str] = []
+
+    async def write(rec: SnapshotRecorder) -> None:
+        plain.extend(await _a_product_with_a_pick(kitchen, rec))
+
+    _, entry = await with_agent_action(OWNER, "merge_foods", "x", write)
+    made = plain[0]
+    # a sync stored another pick on the food since: it reads a row of its own
+    kitchen.execute(
+        "update public.foods set fallback_product_id = null, "
+        "fallback_off_code = '0000000000001', "
+        'fallback_off = \'{"code": "0000000000001"}\' where id = %s',
+        (made,),
+    )
+    assert (await undo_now(entry.id)).status == "undone"
+    assert (
+        kitchen.scalar("select count(*) from public.foods where id = %s", (made,)) == 0
+    )
+
+
+async def test_a_food_whose_fallback_names_a_product_the_action_made_is_not_in_the_way(
+    kitchen: RealDb, no_refresh: None
+) -> None:
+    """The plain food existed before: it reads the new product as its fallback, which
+    clears itself when the product goes."""
+    _two_products_under_the_food(kitchen)
+    new: list[str] = []
+
+    async def write(rec: SnapshotRecorder) -> None:
+        product = str(uuid.uuid4())
+        await rec.tx.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+            "values (%s, %s, 'food', 'Third milk', 'third milk', %s, 60, 3, 5, 3, "
+            "'manual')",
+            (product, HOUSEHOLD_ID, FOOD_ID),
+        )
+        rec.inserted("foods", [product])
+        await rec.tx.execute(
+            "update public.foods set fallback_product_id = %s where id = %s",
+            (product, FOOD_ID),
+        )
+        new.append(product)
+
+    _, entry = await with_agent_action(OWNER, "merge_foods", "x", write)
+    assert _stored_fallback(kitchen) == new[0]
+    assert (await undo_now(entry.id)).status == "undone"
+    assert (
+        kitchen.scalar("select count(*) from public.foods where id = %s", (new[0],))
+        == 0
+    )
+    assert _stored_fallback(kitchen) is None
+
+
 # ---------------------------------------------------------------------------
 # Capturing what a delete takes with it
 
@@ -1699,6 +1978,25 @@ def test_an_undo_locks_the_foods_it_writes_and_the_ones_its_rows_name_in_ascendi
         food(0x50),
         food(0x90),
     ]
+
+
+def test_the_product_a_foods_fallback_named_before_is_locked_with_the_foods() -> None:
+    """Putting the three fallback columns back stores the product the food named
+    before: a lock on it is taken with the foods, by id, never when it is written."""
+
+    def food(n: int) -> str:
+        return f"00000000-0000-4000-8000-0000000000{n:02x}"
+
+    plan = [
+        Change(
+            "foods",
+            "updated",
+            {"id": food(0x90), "fallback_product_id": food(0x22)},
+            {"id": food(0x90), "fallback_product_id": food(0x33)},
+        )
+    ]
+    locked = guard._foods_to_lock(guard.Snapshot(plan, []))  # pyright: ignore[reportPrivateUsage]
+    assert locked == [food(0x22), food(0x90)]
 
 
 async def _wait_for_a_blocked_session(real: RealDb) -> None:

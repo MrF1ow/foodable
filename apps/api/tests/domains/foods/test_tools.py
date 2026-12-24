@@ -460,7 +460,9 @@ async def test_the_foods_tools_tell_the_recipes_which_foods_changed(
 ) -> None:
     told: list[list[str]] = []
 
-    async def noted(_actor: object, _household: str, ids: Any) -> None:
+    async def noted(
+        _actor: object, _household: str, ids: Any, *, refresh_fallbacks: bool = False
+    ) -> None:
         told.append(sorted(i for i in ids if i))
 
     monkeypatch.setattr(recipe_follow, "after_food_write", noted)
@@ -503,7 +505,9 @@ async def test_a_refused_guarded_tool_tells_the_recipes_nothing(
 ) -> None:
     told: list[Any] = []
 
-    async def noted(_actor: object, _household: str, ids: Any) -> None:
+    async def noted(
+        _actor: object, _household: str, ids: Any, *, refresh_fallbacks: bool = False
+    ) -> None:
         told.append(ids)
 
     monkeypatch.setattr(recipe_follow, "after_food_write", noted)

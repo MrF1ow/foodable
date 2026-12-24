@@ -45,7 +45,11 @@ from foodable_api.domains.profile import tools as profile_tools
 from foodable_api.domains.profile.routes import router as profile_router
 from foodable_api.domains.recipes import repository as recipes_repository
 from foodable_api.domains.recipes import tools as recipes_tools
-from foodable_api.domains.recipes.jobs import DRAFT_SWEEP_JOB, FETCH_MEMORY_SWEEP_JOB
+from foodable_api.domains.recipes.jobs import (
+    DRAFT_SWEEP_JOB,
+    FALLBACK_RESNAPSHOT_JOB,
+    FETCH_MEMORY_SWEEP_JOB,
+)
 from foodable_api.domains.recipes.routes import router as recipes_router
 from foodable_api.domains.rules import tools as rules_tools
 from foodable_api.domains.rules.routes import router as rules_router
@@ -117,7 +121,7 @@ DOMAINS: list[Domain] = [
         name="recipes",
         router=recipes_router,
         register_tools=recipes_tools.register,
-        jobs=(DRAFT_SWEEP_JOB, FETCH_MEMORY_SWEEP_JOB),
+        jobs=(DRAFT_SWEEP_JOB, FETCH_MEMORY_SWEEP_JOB, FALLBACK_RESNAPSHOT_JOB),
         person_removal=PersonRemoval(
             deletes=(person_rows("recipe_portions", "delete recipe portions"),),
             # Just before the users row goes (TS's deleteAuthUser): an align of a

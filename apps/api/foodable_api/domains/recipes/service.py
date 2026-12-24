@@ -1626,20 +1626,24 @@ async def with_recipe_lock[T](
     fn: Callable[[], Awaitable[T]],
     *,
     resnapshot: bool = True,
+    counted: list[int] | None = None,
 ) -> T:
     """The recipe's edit lock (``withRecipeLock``): its align lock shared, its row,
     then the foods its lines and versions name (``hold_recipe_foods``), in the
     api's lock order, before ``fn`` reads or writes anything. After ``fn`` the
     recipe's meals dated today or later are re-snapshotted in the same transaction
     (``resnapshot_recipe_meals``), so an edit that fails there is refused whole; a
-    write that cannot change a macro passes ``resnapshot=False``."""
+    write that cannot change a macro passes ``resnapshot=False``. ``counted``, when
+    given, gets how many meal items that re-snapshot changed."""
     async with db.tx() as tx:
         await repo.lock_recipe_for_edit(tx, household_id, recipe_id)
         if repo.is_uuid(recipe_id):
             await hold_recipe_foods(tx, household_id, [recipe_id])
         result = await fn()
         if resnapshot and repo.is_uuid(recipe_id):
-            await resnapshot_recipe_meals(tx, household_id, [recipe_id])
+            changed = await resnapshot_recipe_meals(tx, household_id, [recipe_id])
+            if counted is not None:
+                counted.append(changed)
         return result
 
 
@@ -6047,6 +6051,7 @@ async def import_recipe_from_text(
             if hit is None:
                 raise RecipeInputError("Unknown barcode.")
             hits[normalized] = hit
+    filled: list[str] = []
     async with run(actor) as tx:
         db = Db(actor, tx)
         store = FoodsStore(tx)
@@ -6078,7 +6083,7 @@ async def import_recipe_from_text(
                         food,
                         _created,
                     ) = await foods.find_or_create_food_by_barcode_from_hit(
-                        store, household_id, normalized, hit
+                        store, household_id, normalized, hit, filled=filled
                     )
                 else:
                     food = await foods.find_or_create_manual_food_for_recipe_import(
@@ -6164,6 +6169,9 @@ async def import_recipe_from_text(
         }
         problems, verification = await recheck_recipe(db, household_id, recipe.id)
         saved = await db.get_recipe(household_id, recipe.id) or recipe
+    # What Open Food Facts filled (the numbers of a food the household already had)
+    # moves the other recipes' meals, and the plain food it is filed under.
+    await recipe_follow.after_food_write(actor, household_id, filled)
     return TextImport(saved, imported, gaps, verification, problems)
 
 
@@ -11222,6 +11230,10 @@ async def delete_saved_items(
                 if food_ids
                 else {}
             )
+            if archived:
+                # With the plain foods each archive refreshes the fallback of, so no
+                # ``update_food`` below takes one after a product.
+                archived = await foods.with_plain_foods(store, household_id, archived)
             return widen_locks(archived, dict.fromkeys(named, "key share"))
 
         await foods.lock_foods_until_stable(store, household_id, food_locks)
@@ -12104,25 +12116,37 @@ async def recipes_using_foods(
 
 
 async def resnapshot_after_write(
-    actor: Actor, household_id: str, recipe_ids: Sequence[str]
+    actor: Actor,
+    household_id: str,
+    recipe_ids: Sequence[str],
+    counts: dict[str, int] | None = None,
 ) -> None:
     """After a write that changes what recipes make (a food's nutrition, its usual
     product, a merge): re-snapshot each recipe's future meals, one transaction per
     recipe under its lock. The write has committed; a failure here is logged and the
-    next write touching the recipe runs it again."""
+    next write touching the recipe runs it again. ``counts``, when given, gets how
+    many meal items each recipe's re-snapshot changed."""
     for recipe_id in dict.fromkeys(r for r in recipe_ids if repo.is_uuid(r)):
         try:
 
             async def nothing() -> None:
                 return None
 
-            await with_recipe_lock(Db(actor), household_id, recipe_id, nothing)
+            changed: list[int] = []
+            await with_recipe_lock(
+                Db(actor), household_id, recipe_id, nothing, counted=changed
+            )
+            if counts is not None:
+                counts[recipe_id] = changed[0] if changed else 0
         except Exception:
             logger.exception("re-snapshot of recipe %s meals failed", recipe_id)
 
 
 async def resnapshot_for_foods(
-    actor: Actor, household_id: str, food_ids: Sequence[str]
+    actor: Actor,
+    household_id: str,
+    food_ids: Sequence[str],
+    counts: dict[str, int] | None = None,
 ) -> None:
     """``resnapshot_after_write`` for the recipes that use these foods."""
     if not food_ids:
@@ -12132,7 +12156,7 @@ async def resnapshot_for_foods(
     except Exception:
         logger.exception("could not find the recipes using foods %s", list(food_ids))
         return
-    await resnapshot_after_write(actor, household_id, recipe_ids)
+    await resnapshot_after_write(actor, household_id, recipe_ids, counts)
 
 
 # Installed once everything it hands out is defined.

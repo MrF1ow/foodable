@@ -64,6 +64,7 @@ from foodable_api.core.quantity import (
 from foodable_api.core.tz import today_date_param, validate_tz, wall_fields
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.goals import service as goals
+from foodable_api.domains.household import service as household_service
 from foodable_api.domains.nutrition import repository
 from foodable_api.domains.profile import service as profile
 from foodable_api.domains.profile.service import WeightUnit
@@ -1177,13 +1178,16 @@ class RecipeMeal:
     owner_today: str
 
 
-async def member_zones(tx: Tx, household_id: str) -> dict[str, str]:
+async def member_zones(
+    tx: Tx, household_id: str, fallback: str = "UTC"
+) -> dict[str, str]:
     """Each current member's zone as the api reads it everywhere
-    (``viewer_timezone``): theirs when it is one ``Intl`` takes, else UTC. A member's
+    (``viewer_timezone``): theirs when it is one ``Intl`` takes, else ``fallback``
+    (UTC unless a caller counts such a member's days by another clock). A member's
     days are cut in Python from this, never by Postgres, which reads an offset zone
     with the opposite sign and does not know an ICU alias."""
     return {
-        user_id: tz if tz and validate_tz(tz) else "UTC"
+        user_id: tz if tz and validate_tz(tz) else fallback
         for user_id, tz in await repository.member_timezones(tx, household_id)
     }
 
@@ -1279,9 +1283,12 @@ async def future_recipe_items(
     tx: Tx, household_id: str, recipe_ids: Sequence[str], now: datetime
 ) -> list[FutureRecipeItem]:
     """The items of these recipes on current members' meals dated today or later in
-    each member's own zone (``now`` read in it). Their meals are locked ``for
+    each member's own zone (``now`` read in it). A member who set no zone of their
+    own has their days counted by the household's clock (its stored zone, else its
+    owner's, else UTC), read in this transaction. Their meals are locked ``for
     update`` in id order first, so a hand edit of one is waited for and then read."""
-    zones = await member_zones(tx, household_id)
+    clock_zone = await household_service.clock_zone(tx, household_id)
+    zones = await member_zones(tx, household_id, clock_zone)
     meal_ids = await repository.lock_future_recipe_meals(
         tx,
         recipe_ids,
