@@ -74,6 +74,13 @@ class Code(StrEnum):
     needs_macros = "needs_macros"
     last_product_numbers = "last_product_numbers"
     last_numbers = "last_numbers"
+    # Switching ``strict-macros`` on while foods are missing calories, protein, carbs
+    # or fat; both carry ``count`` and the first ``names``. Before the ingredient
+    # match has run it is ``numbers_not_ready`` instead, because the match may fill
+    # in plain foods (never products); the owner can wait for it or give each food
+    # its numbers.
+    foods_without_numbers = "foods_without_numbers"
+    numbers_not_ready = "numbers_not_ready"
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +124,14 @@ CODES: dict[Code, ErrorSpec] = {
         409, "That is the last product with numbers for the food"
     ),
     Code.last_numbers: ErrorSpec(409, "Those are the last numbers for the food"),
+    Code.foods_without_numbers: ErrorSpec(
+        409, "Some foods are missing calories, protein, carbs or fat"
+    ),
+    Code.numbers_not_ready: ErrorSpec(
+        409,
+        "Some foods are missing calories, protein, carbs or fat, and foods are not "
+        "matched to ingredients yet",
+    ),
 }
 
 

@@ -1,6 +1,7 @@
 """SQL for ``feature_flag_values``, run as the owner's own household (RLS applies)."""
 
 import json
+from datetime import datetime
 from typing import Any
 
 from foodable_api.core.db import Tx
@@ -26,3 +27,13 @@ async def upsert_value(
         "updated_by = excluded.updated_by, updated_at = now()",
         (household_id, name, json.dumps(value), user_id),
     )
+
+
+async def concepts_assigned_at(tx: Tx) -> datetime | None:
+    """When the sync last matched products to concepts: null before it has, and also
+    where the sync's state row does not exist. The sync's own table, which the
+    people's role cannot read, so this runs as the system, in a run of its own."""
+    rows = await tx.fetch(
+        "select concepts_assigned_at from public.off_sync_state where id = 1"
+    )
+    return rows[0]["concepts_assigned_at"] if rows else None
