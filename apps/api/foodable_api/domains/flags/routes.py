@@ -26,7 +26,13 @@ async def list_flags(found: Viewer = Depends(viewer)) -> FlagList:  # noqa: B008
     "/{name}",
     operation_id="flags_set_flag",
     summary="Switch one flag for the household",
-    responses=problem_responses(*_ERRORS, Code.unknown_flag, Code.invalid_input),
+    responses=problem_responses(
+        *_ERRORS,
+        Code.unknown_flag,
+        Code.invalid_input,
+        Code.foods_without_numbers,
+        Code.numbers_not_ready,
+    ),
 )
 async def set_flag(
     name: str,

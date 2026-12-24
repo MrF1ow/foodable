@@ -109,7 +109,9 @@ FLAGS: Mapping[str, Flag] = MappingProxyType(
             False,
             "Ask for calories, protein, carbs and fat whenever a write names a food "
             "that lacks them, and refuse the changes that would take a food's last "
-            "numbers away. Wait until the add forms show the four macro fields.",
+            "numbers away. Wait until the add forms show the four macro fields. It "
+            "can't be switched on while a food is missing calories, protein, carbs or "
+            "fat: give each its numbers in Saved foods, or archive it.",
         ),
     }
 )

@@ -3194,7 +3194,9 @@ export interface components {
             | "lookup_failed"
             | "needs_macros"
             | "last_product_numbers"
-            | "last_numbers";
+            | "last_numbers"
+            | "foods_without_numbers"
+            | "numbers_not_ready";
         /**
          * CookCreate
          * @description The web's cook sheet: ``total_portions`` (up to 999), whose version comes off
@@ -8175,6 +8177,15 @@ export interface operations {
             };
             /** @description No flag has that name */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Some foods are missing calories, protein, carbs or fat, and foods are not matched to ingredients yet */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -2,6 +2,8 @@
 its tools as a given bearer, and a small seeded catalog."""
 
 import json
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Any, LiteralString, cast
 
 import psycopg
@@ -262,6 +264,23 @@ def cheese(held: RealDb) -> RealDb:
     stored fallback (``seed_usual_beside_a_fallback``)."""
     seed_usual_beside_a_fallback(held)
     return held
+
+
+@contextmanager
+def recorded_statements() -> Generator[list[str]]:
+    """The text of each statement the driver is asked to run inside the block."""
+    seen: list[str] = []
+    original = getattr(psycopg.AsyncConnection, "execute")  # noqa: B009
+
+    def record(self: Any, query: Any, *args: Any, **kwargs: Any) -> Any:
+        seen.append(query if isinstance(query, str) else query.as_string())
+        return original(self, query, *args, **kwargs)
+
+    setattr(psycopg.AsyncConnection, "execute", record)  # noqa: B010
+    try:
+        yield seen
+    finally:
+        setattr(psycopg.AsyncConnection, "execute", original)  # noqa: B010
 
 
 def set_strict_macros(real: RealDb, on: bool, household_id: str = HOUSEHOLD_ID) -> None:

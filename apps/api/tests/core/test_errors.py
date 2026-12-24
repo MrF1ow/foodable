@@ -262,7 +262,13 @@ def needs_macros_error() -> ApiError:
 
 @pytest.mark.parametrize(
     ("code", "status"),
-    [("needs_macros", 400), ("last_product_numbers", 409), ("last_numbers", 409)],
+    [
+        ("needs_macros", 400),
+        ("last_product_numbers", 409),
+        ("last_numbers", 409),
+        ("foods_without_numbers", 409),
+        ("numbers_not_ready", 409),
+    ],
 )
 async def test_the_macro_refusals_have_their_status(code: str, status: int) -> None:
     app = FastAPI()
@@ -278,6 +284,17 @@ async def test_the_macro_refusals_have_their_status(code: str, status: int) -> N
     assert res.status_code == status
     assert res.json()["code"] == code
     assert res.json()["title"] == CODES[Code(code)].title
+
+
+@pytest.mark.parametrize("code", ["foods_without_numbers", "numbers_not_ready"])
+def test_the_switch_refusals_say_foods_lack_calories_protein_carbs_or_fat(
+    code: str,
+) -> None:
+    """A food with one to three macros is listed too, so the title is not "no
+    numbers"."""
+    title = CODES[Code(code)].title
+    assert title.startswith("Some foods are missing calories, protein, carbs or fat")
+    assert "no numbers" not in title
 
 
 def test_needs_macros_tells_an_agent_to_call_upsert_food_with_what_is_missing() -> None:
