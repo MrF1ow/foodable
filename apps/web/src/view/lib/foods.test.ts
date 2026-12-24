@@ -301,3 +301,19 @@ test("foodFromRow keeps only Open Food Facts' low, moderate and high levels", ()
     expect(row(["low"]).offNutrientLevels).toBeNull();
     expect(row(null).offNutrientLevels).toBeNull();
 });
+
+test("foodFromRow reads the nutrition sources a food can have and no longer reads estimate", () => {
+    const sourceOf = (source: unknown) =>
+        foodFromRow({
+            id: "f1",
+            household_id: HH,
+            kind: "food",
+            name: "Oats",
+            normalized_name: "oats",
+            nutrition_source: source,
+        } as never).nutritionSource;
+    expect(sourceOf("openfoodfacts")).toBe("openfoodfacts");
+    expect(sourceOf("manual")).toBe("manual");
+    expect(sourceOf("recipe")).toBe("recipe");
+    expect(sourceOf("estimate")).toBeNull();
+});
