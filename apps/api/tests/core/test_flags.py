@@ -42,6 +42,7 @@ FALLBACKS = {
     "restock-runner": True,
     "mcp-share-links": False,
     "off-follow": False,
+    "strict-macros": False,
 }
 
 
@@ -337,4 +338,24 @@ async def test_off_follow_reads_off_until_the_owner_switches_it_on(
     CACHE.invalidate()
     assert (await flag_values(HOUSEHOLD_ID))["off-follow"] is True
     assert (await flag_values(OTHER_HOUSEHOLD_ID))["off-follow"] is False
+    assert await flag_values(None) == FALLBACKS
+
+
+async def test_strict_macros_reads_off_until_the_owner_switches_it_on(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    assert FLAGS["strict-macros"] == Flag(
+        frozenset({"api"}),
+        "temporary",
+        "household",
+        False,
+        FLAGS["strict-macros"].why,
+    )
+    assert "four macro fields" in FLAGS["strict-macros"].why
+    assert (await flag_values(HOUSEHOLD_ID))["strict-macros"] is False
+    set_value(real_db, HOUSEHOLD_ID, "strict-macros", "true")
+    CACHE.invalidate()
+    assert (await flag_values(HOUSEHOLD_ID))["strict-macros"] is True
+    assert (await flag_values(OTHER_HOUSEHOLD_ID))["strict-macros"] is False
     assert await flag_values(None) == FALLBACKS

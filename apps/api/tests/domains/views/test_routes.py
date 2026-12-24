@@ -2,6 +2,7 @@
 
 import json
 import os
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,8 @@ from tests.core.conftest import (
     auth_app,
     served,
 )
+from tests.domains.foods.conftest import set_strict_macros
+from tests.domains.kitchen.conftest import EGGS, ROLL
 
 # Each view and the routes that serve its page one resource at a time.
 PARTS: dict[str, dict[str, str]] = {
@@ -1119,3 +1122,50 @@ async def test_the_score_of_every_preview_product_is_the_golden_s(
         f"the api scores differently from {GOLDEN.name}: if that is meant, write it "
         f"again with {WRITE}=1 and read the diff"
     )
+
+
+# ============================================================================
+# The views behind the forms that add a food say whether ``strict-macros`` is on, so
+# the page shows the four macro fields as required, and every food row says whether its
+# numbers are short.
+# ============================================================================
+
+FORMS = {
+    "the log": "/api/v1/views/log-pages/today",
+    "the log search": "/api/v1/views/log-pages/search",
+    "a recipe's ingredient add": f"/api/v1/views/recipe-pages/recipes/{uuid.uuid4()}",
+    "the fridge add": "/api/v1/views/kitchen-pages/fridge",
+    "the grocery add": "/api/v1/views/kitchen-pages/groceries",
+    "the usual add": "/api/v1/views/kitchen-pages/usuals",
+}
+
+
+async def read(real: RealDb, path: str) -> Any:
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", await create_session(OWNER_ID, None, None))
+        answered = await client.get(path)
+    assert answered.status_code == 200, answered.text
+    return answered.json()["page"]
+
+
+@pytest.mark.parametrize("form", sorted(FORMS))
+async def test_a_form_s_view_says_the_macros_are_not_required_with_the_flag_off(
+    kitchen: RealDb, form: str
+) -> None:
+    set_strict_macros(kitchen, False)
+    assert (await read(kitchen, FORMS[form]))["macros_required"] is False
+
+
+@pytest.mark.parametrize("form", sorted(FORMS))
+async def test_a_form_s_view_says_the_macros_are_required_with_the_flag_on(
+    kitchen: RealDb, form: str
+) -> None:
+    set_strict_macros(kitchen, True)
+    assert (await read(kitchen, FORMS[form]))["macros_required"] is True
+
+
+async def test_a_food_row_says_whether_its_numbers_are_short(kitchen: RealDb) -> None:
+    page = await read(kitchen, FORMS["the fridge add"])
+    rows = {row["id"]: row for row in page["foods"]["foods"]}
+    assert rows[EGGS]["needs_macros"] is True
+    assert rows[ROLL]["needs_macros"] is False

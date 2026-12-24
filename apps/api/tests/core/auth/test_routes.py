@@ -1421,6 +1421,7 @@ async def test_me_names_the_viewer_household_role_actions_and_ui_flags(
             "restock-runner": True,
             "mcp-share-links": False,
             "off-follow": False,
+            "strict-macros": False,
         },
     }
 

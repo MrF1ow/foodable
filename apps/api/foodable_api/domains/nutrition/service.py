@@ -28,7 +28,7 @@ from typing import Any, Literal
 from fastmcp.tools.base import ToolResult
 from psycopg import errors as pg_errors
 
-from foodable_api.core import clock, js_date
+from foodable_api.core import clock, js_date, recipe_follow
 from foodable_api.core import insights as ins
 from foodable_api.core.actor import Actor, HouseholdActor, SystemActor
 from foodable_api.core.collation import locale_compare, sort_key
@@ -487,6 +487,9 @@ class MealItemSpec:
     logged: Mapping[str, Any] | None = field(default=None, compare=False, hash=False)
     """The stored line this spec re-creates (Again, an amount edit):
     the fallback figures for a unit the food cannot scale, rescaled by amount."""
+    macros: foods.MacroFields | None = field(default=None, compare=False, hash=False)
+    """The four macros a person's write sends for this item's food when it has none
+    (``require_item_numbers``); never part of the item's identity."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -920,6 +923,68 @@ async def snapshot_meal_items(
         if unknown
         else "",
         description=description_from_items(snapshots),
+    )
+
+
+async def require_item_numbers(
+    tx: Tx, household_id: str, resolved: ResolvedItems
+) -> None:
+    """Every food a person's write names ends with all four macros (``foods.
+    require_numbers_all``), in one run over all of them: the ones with ``macros`` sent
+    take them, and while ``strict-macros`` is on one that is short is refused naming
+    every short food. The caller holds the transaction the meal is written in and has
+    taken its recipes' shares first (lock order: recipes, then foods)."""
+    store = foods.store_of(tx)
+    named = {
+        spec.food_id: spec
+        for spec in resolved.specs
+        if spec.food_id and not spec.recipe_id
+    }
+    catalog = await foods.foods_by_ids(store, household_id, list(named))
+    await foods.require_numbers_all(
+        store,
+        household_id,
+        [
+            (catalog[spec.food_id], spec.macros)
+            for spec in resolved.specs
+            if spec.food_id and not spec.recipe_id and spec.food_id in catalog
+        ],
+    )
+
+
+async def _write_items_checked[T](
+    actor: Actor,
+    household_id: str,
+    items: Sequence[MealItemSpec],
+    on_similar: Literal["ask", "create"] | None,
+    write: Callable[[ResolvedItems], Awaitable[T]],
+) -> T:
+    """A person's meal of items while ``strict-macros`` is on, or with macros sent:
+    everything in one transaction, in the lock order (the recipes' shares, then the
+    foods, each in id order), so a refusal leaves no food, number or meal and the
+    recipes follow the saved numbers once it has committed. ``write`` gets the items
+    after the check, and writes the meal."""
+    try:
+        async with run(actor) as tx:
+            await take_recipe_shares(
+                tx, household_id, [js_trim(i.recipe_id or "") for i in items]
+            )
+            resolved = await resolve_meal_items(actor, household_id, items, on_similar)
+            await require_item_numbers(tx, household_id, resolved)
+            return await write(resolved)
+    finally:
+        await recipe_follow.after_food_write(actor, household_id, [])
+
+
+async def _checks_numbers(
+    household_id: str, items: Sequence[MealItemSpec] | None
+) -> bool:
+    """Whether a person's write of these items checks their foods' numbers: a food
+    is named and ``strict-macros`` is on or some item came with ``macros``."""
+    if not items or all(not (i.food_id or i.name) for i in items):
+        return False
+    return any(i.macros is not None for i in items) or await foods.strict_macros_on(
+        household_id
     )
 
 
@@ -1630,6 +1695,7 @@ async def log_meal(
     base_recipe: bool = False,
     *,
     through: str | None = None,
+    check_numbers: bool = False,
 ) -> Logged:
     """Log a meal: free text as given, or built from ``items`` (foods and recipe
     portions), whose snapshot totals replace any figures in ``write``. The one
@@ -1639,24 +1705,24 @@ async def log_meal(
     household's base recipe rather than ``user_id``'s own version. ``through`` (a
     ``YYYY-MM-DD`` day) writes one copy per day from the meal's day through it, in
     one transaction under one ``log_batch_id``; a ``through`` equal to the day is
-    the plain one-day write."""
+    the plain one-day write.
+
+    ``check_numbers`` is for a person naming foods (the route and the tool): while
+    ``strict-macros`` is on, or when an item came with ``macros``, every food ends
+    with all four macros or the meal is refused, all in one transaction
+    (``_write_items_checked``)."""
     days = await _range_of(actor, user_id, write, through)
-    notes: list[str] = []
     household_id = await household_id_of() if items else ""
-    # The catalog commits before the recipe's share is taken; only the snapshot and
-    # the insert share one transaction.
-    resolved = (
-        await resolve_meal_items(actor, household_id, items, on_similar)
-        if items
-        else None
-    )
-    async with one_transaction_if_recipe(actor, specs_have_recipe(items)):
+
+    async def snapshot_and_write(resolved: ResolvedItems | None) -> Logged:
+        notes: list[str] = []
+        to_write = write
         if resolved is not None:
             computed = await snapshot_meal_items(
                 actor, household_id, resolved, None if base_recipe else user_id
             )
             notes = _item_notes({k: getattr(write, k) for k in NUTRIENTS}, computed)
-            write = MealWrite(
+            to_write = MealWrite(
                 description=write.description or computed.description,
                 meal_type=write.meal_type,
                 notes=write.notes,
@@ -1666,7 +1732,21 @@ async def log_meal(
                 items=computed.items,
                 item_digest=computed.item_digest,
             )
-        return await _write_logged(actor, user_id, write, days, through, notes)
+        return await _write_logged(actor, user_id, to_write, days, through, notes)
+
+    if check_numbers and items and await _checks_numbers(household_id, items):
+        return await _write_items_checked(
+            actor, household_id, items, on_similar, snapshot_and_write
+        )
+    # The catalog commits before the recipe's share is taken; only the snapshot and
+    # the insert share one transaction.
+    resolved = (
+        await resolve_meal_items(actor, household_id, items, on_similar)
+        if items
+        else None
+    )
+    async with one_transaction_if_recipe(actor, specs_have_recipe(items)):
+        return await snapshot_and_write(resolved)
 
 
 async def log_computed(
@@ -1755,14 +1835,17 @@ async def edit_meal(
     given: Mapping[str, Any],
     items: Sequence[MealItemSpec] | None,
     household_id_of: Callable[[], Awaitable[str]],
+    *,
+    check_numbers: bool = False,
 ) -> Logged:
     """Change the fields in ``given``; with ``items``, the meal's items and totals
-    are rebuilt from them (``update_meal``'s path)."""
-    patch = dict(given)
-    notes: list[str] = []
+    are rebuilt from them (``update_meal``'s path). ``check_numbers`` is as for
+    ``log_meal``."""
     household_id = await household_id_of() if items else ""
-    resolved = await resolve_meal_items(actor, household_id, items) if items else None
-    async with one_transaction_if_recipe(actor, specs_have_recipe(items)):
+
+    async def snapshot_and_write(resolved: ResolvedItems | None) -> Logged:
+        patch = dict(given)
+        notes: list[str] = []
         if resolved is not None:
             computed = await snapshot_meal_items(actor, household_id, resolved, user_id)
             notes = _item_notes(given, computed)
@@ -1776,7 +1859,15 @@ async def edit_meal(
                 "item_digest": computed.item_digest,
             }
         meal = await update_meal(actor, user_id, meal_id, MealPatch(**patch))
-    return Logged(meal, False, notes, (str(meal["id"]),), None)
+        return Logged(meal, False, notes, (str(meal["id"]),), None)
+
+    if check_numbers and items and await _checks_numbers(household_id, items):
+        return await _write_items_checked(
+            actor, household_id, items, None, snapshot_and_write
+        )
+    resolved = await resolve_meal_items(actor, household_id, items) if items else None
+    async with one_transaction_if_recipe(actor, specs_have_recipe(items)):
+        return await snapshot_and_write(resolved)
 
 
 async def get_meal(actor: Actor, user_id: str, meal_id: str) -> Row | None:

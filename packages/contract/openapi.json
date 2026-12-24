@@ -579,7 +579,10 @@
                     "unknown_flag",
                     "already_in_household",
                     "household_exists",
-                    "lookup_failed"
+                    "lookup_failed",
+                    "needs_macros",
+                    "last_product_numbers",
+                    "last_numbers"
                 ],
                 "title": "Code",
                 "type": "string"
@@ -3166,6 +3169,16 @@
                         "title": "Location Id",
                         "type": "string"
                     },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "name": {
                         "anyOf": [
                             {
@@ -4316,6 +4329,16 @@
                     "kind": {
                         "$ref": "#/components/schemas/ItemKind",
                         "default": "food"
+                    },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "name": {
                         "anyOf": [
@@ -5646,6 +5669,16 @@
                         ],
                         "title": "Food Id"
                     },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "name": {
                         "anyOf": [
                             {
@@ -5867,6 +5900,16 @@
                         ],
                         "title": "Food Name"
                     },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "new_food": {
                         "default": false,
                         "title": "New Food",
@@ -6039,6 +6082,11 @@
                     "grocery": {
                         "$ref": "#/components/schemas/GroceryRows"
                     },
+                    "macros_required": {
+                        "default": false,
+                        "title": "Macros Required",
+                        "type": "boolean"
+                    },
                     "profile": {
                         "$ref": "#/components/schemas/ProfileOut"
                     },
@@ -6093,6 +6141,11 @@
                     },
                     "grocery": {
                         "$ref": "#/components/schemas/GroceryRows"
+                    },
+                    "macros_required": {
+                        "default": false,
+                        "title": "Macros Required",
+                        "type": "boolean"
                     },
                     "profile": {
                         "$ref": "#/components/schemas/ProfileOut"
@@ -6191,6 +6244,11 @@
                     "grocery": {
                         "$ref": "#/components/schemas/GroceryRows"
                     },
+                    "macros_required": {
+                        "default": false,
+                        "title": "Macros Required",
+                        "type": "boolean"
+                    },
                     "profile": {
                         "$ref": "#/components/schemas/ProfileOut"
                     },
@@ -6264,6 +6322,11 @@
                         },
                         "title": "History",
                         "type": "array"
+                    },
+                    "macros_required": {
+                        "default": false,
+                        "title": "Macros Required",
+                        "type": "boolean"
                     },
                     "rate_limit": {
                         "title": "Rate Limit",
@@ -6396,6 +6459,84 @@
                 "maximum": 5000.0,
                 "minimum": 0.0,
                 "type": "number"
+            },
+            "MacrosIn": {
+                "description": "The four macros for a food a write names that has none, as the sheet posts\nthem (text), per 100 g, per 100 ml or per a serving in g or ml. A write that sends\nthem saves them on a food that is short, and ignores them on one that is not; it\nneeds ``food.edit`` as well as the write's own permission.",
+                "properties": {
+                    "basis": {
+                        "title": "Basis",
+                        "type": "string"
+                    },
+                    "calories": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Calories"
+                    },
+                    "carbs_g": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Carbs G"
+                    },
+                    "fat_g": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Fat G"
+                    },
+                    "protein_g": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Protein G"
+                    },
+                    "serving_amount": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Serving Amount"
+                    },
+                    "serving_unit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Serving Unit"
+                    }
+                },
+                "required": ["basis"],
+                "title": "MacrosIn",
+                "type": "object"
             },
             "ManagedRole": {
                 "enum": ["admin", "member"],
@@ -6809,6 +6950,16 @@
                         "anyOf": [
                             {
                                 "$ref": "#/components/schemas/PostgresText"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
                             },
                             {
                                 "type": "null"
@@ -8119,6 +8270,28 @@
                     "differences"
                 ],
                 "title": "MemberVersionOut",
+                "type": "object"
+            },
+            "MentionAdd": {
+                "description": "Add the food a mention names; ``macros`` are its four numbers when it has none\n(and need ``food.edit`` too).",
+                "properties": {
+                    "key": {
+                        "title": "Key",
+                        "type": "string"
+                    },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["key"],
+                "title": "MentionAdd",
                 "type": "object"
             },
             "MentionKey": {
@@ -9767,6 +9940,16 @@
                         ],
                         "title": "Barcode"
                     },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "new_product": {
                         "anyOf": [
                             {
@@ -11315,6 +11498,11 @@
                     "grocery": {
                         "$ref": "#/components/schemas/GroceryRows"
                     },
+                    "macros_required": {
+                        "default": false,
+                        "title": "Macros Required",
+                        "type": "boolean"
+                    },
                     "members": {
                         "$ref": "#/components/schemas/MemberDirectory"
                     },
@@ -11958,6 +12146,16 @@
                     "barcode": {
                         "title": "Barcode",
                         "type": "string"
+                    },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": ["barcode"],
@@ -13945,6 +14143,11 @@
                         "title": "Logged Dates",
                         "type": "array"
                     },
+                    "macros_required": {
+                        "default": false,
+                        "title": "Macros Required",
+                        "type": "boolean"
+                    },
                     "meals": {
                         "items": {
                             "$ref": "#/components/schemas/MealRow"
@@ -14470,6 +14673,16 @@
                         ],
                         "title": "Food Id"
                     },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "new_food": {
                         "default": false,
                         "title": "New Food",
@@ -14565,6 +14778,16 @@
                             }
                         ],
                         "title": "Grams Per Ml"
+                    },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "product_id": {
                         "anyOf": [
@@ -14777,6 +15000,16 @@
                             }
                         ],
                         "title": "Ingredient Id"
+                    },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "unit": {
                         "anyOf": [
@@ -16166,6 +16399,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -16195,6 +16438,16 @@
                             }
                         },
                         "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Those are the last numbers for the food"
                     },
                     "422": {
                         "content": {
@@ -16319,6 +16572,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -16337,7 +16600,7 @@
                                 }
                             }
                         },
-                        "description": "You are not in a household yet"
+                        "description": "Not allowed"
                     },
                     "404": {
                         "content": {
@@ -16348,6 +16611,16 @@
                             }
                         },
                         "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Those are the last numbers for the food"
                     },
                     "422": {
                         "content": {
@@ -16432,6 +16705,16 @@
                             }
                         },
                         "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "That is the last product with numbers for the food"
                     },
                     "422": {
                         "content": {
@@ -16636,6 +16919,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -16654,7 +16947,7 @@
                                 }
                             }
                         },
-                        "description": "You are not in a household yet"
+                        "description": "Not allowed"
                     },
                     "404": {
                         "content": {
@@ -16665,6 +16958,16 @@
                             }
                         },
                         "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Those are the last numbers for the food"
                     },
                     "422": {
                         "content": {
@@ -16944,6 +17247,16 @@
                         },
                         "description": "You are not in a household yet"
                     },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Those are the last numbers for the food"
+                    },
                     "422": {
                         "content": {
                             "application/problem+json": {
@@ -16984,6 +17297,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -17002,7 +17325,7 @@
                                 }
                             }
                         },
-                        "description": "You are not in a household yet"
+                        "description": "Not allowed"
                     },
                     "422": {
                         "content": {
@@ -17238,6 +17561,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -17256,7 +17589,17 @@
                                 }
                             }
                         },
-                        "description": "You are not in a household yet"
+                        "description": "Not allowed"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Those are the last numbers for the food"
                     },
                     "422": {
                         "content": {
@@ -17311,6 +17654,16 @@
                             }
                         },
                         "description": "You are not in a household yet"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "That is the last product with numbers for the food"
                     },
                     "422": {
                         "content": {
@@ -18962,6 +19315,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -18980,7 +19343,7 @@
                                 }
                             }
                         },
-                        "description": "You are not in a household yet"
+                        "description": "Not allowed"
                     },
                     "409": {
                         "content": {
@@ -19812,6 +20175,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -19830,7 +20203,7 @@
                                 }
                             }
                         },
-                        "description": "You are not in a household yet"
+                        "description": "Not allowed"
                     },
                     "409": {
                         "content": {
@@ -21798,6 +22171,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -21816,7 +22199,7 @@
                                 }
                             }
                         },
-                        "description": "You are not in a household yet"
+                        "description": "Not allowed"
                     },
                     "422": {
                         "content": {
@@ -22022,6 +22405,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -22040,7 +22433,7 @@
                                 }
                             }
                         },
-                        "description": "You are not in a household yet"
+                        "description": "Not allowed"
                     },
                     "404": {
                         "content": {
@@ -23774,6 +24167,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -23936,6 +24339,16 @@
                             }
                         },
                         "description": "Successful Response"
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
                     },
                     "401": {
                         "content": {
@@ -24157,7 +24570,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/MentionKey"
+                                "$ref": "#/components/schemas/MentionAdd"
                             }
                         }
                     },
@@ -24173,6 +24586,16 @@
                             }
                         },
                         "description": "Successful Response"
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
                     },
                     "401": {
                         "content": {
@@ -24192,7 +24615,7 @@
                                 }
                             }
                         },
-                        "description": "You are not in a household yet"
+                        "description": "Not allowed"
                     },
                     "404": {
                         "content": {
@@ -24659,6 +25082,16 @@
                             }
                         },
                         "description": "Successful Response"
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
                     },
                     "401": {
                         "content": {

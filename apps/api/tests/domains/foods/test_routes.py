@@ -4,6 +4,7 @@ signed-in person (limit and cursor on lists, writes return the resource)."""
 import asyncio
 import contextvars
 import json
+import re
 import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -29,6 +30,7 @@ from tests.core.conftest import (
     OWNER_ID,
     RealDb,
     auth_app,
+    seed_household,
     served,
 )
 from tests.domains.foods.conftest import (
@@ -50,6 +52,9 @@ from tests.domains.foods.conftest import (
     call_tool,
     cheese,
     held,
+    seed_macro_foods,
+    set_strict_macros,
+    table_state,
 )
 from tests.domains.kitchen.conftest import EGGS as K_EGGS
 from tests.domains.kitchen.conftest import (
@@ -59,6 +64,8 @@ from tests.domains.kitchen.conftest import (
     SECOND_STORE,
     STORE,
     kitchen,
+    race_pair,
+    race_pairs,
 )
 from tests.domains.kitchen.conftest import MILK as K_MILK
 
@@ -2415,3 +2422,296 @@ async def test_an_edit_that_can_move_a_fallback_holds_the_plain_food_and_every_p
     assert first[plain] == "no key update"
     assert first[edited] == "no key update"
     assert first[sibling] == "key share"
+
+
+# ============================================================================
+# The barcode routes that only open or file a barcode (``/barcode-opens``,
+# ``/barcode-resolutions``, ``/barcode-foods``) are not checked while ``strict-macros``
+# is on: a product Open Food Facts knows without numbers still opens, and a barcode still
+# files under a food made by hand. The food is checked where it is used (a log, an add, a
+# usual), not where it is named.
+# ============================================================================
+
+BARCODE = "4006381333931"
+BY_HAND = "00000012"
+
+
+@pytest.fixture
+def a_product_without_numbers(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> RealDb:
+    """Open Food Facts knows ``BARCODE``, with no nutrition at all."""
+    seed_household(real_db)
+    seed_macro_foods(real_db)
+
+    async def lookup(_code: str) -> dict[str, Any]:
+        return {
+            "name": "Mystery Spread",
+            "brand": "Acme",
+            "per_100": None,
+            "nutrition_basis": "100g",
+            "serving": "100g",
+        }
+
+    monkeypatch.setattr(food_source, "lookup_barcode", lookup)
+    return real_db
+
+
+async def post(real: RealDb, path: str, body: dict[str, Any]) -> Any:
+    token = await create_session(OWNER_ID, None, None)
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.post(f"/api/v1/foods{path}", json=body)
+
+
+def numbers_of(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select calories, protein_g, carbs_g, fat_g from public.foods where id = %s",
+        (food_id,),
+    )[0]
+
+
+@pytest.mark.usefixtures("a_product_without_numbers")
+@pytest.mark.parametrize("strict", [False, True])
+async def test_opening_a_barcode_open_food_facts_knows_without_numbers_still_opens(
+    real_db: RealDb, strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    res = await post(real_db, "/barcode-opens", {"barcode": BARCODE})
+    assert res.status_code == 200, res.text
+    opened = res.json()
+    assert opened["outcome"] == "food"
+    assert numbers_of(real_db, opened["food_id"]) == (None, None, None, None)
+
+
+@pytest.mark.usefixtures("a_product_without_numbers")
+@pytest.mark.parametrize("strict", [False, True])
+async def test_resolving_a_barcode_answers_the_food_without_numbers(
+    real_db: RealDb, strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    res = await post(real_db, "/barcode-resolutions", {"barcode": BARCODE})
+    assert res.status_code == 200, res.text
+    assert numbers_of(real_db, res.json()["food_id"]) == (None, None, None, None)
+
+
+@pytest.mark.usefixtures("a_product_without_numbers")
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_barcode_files_under_a_food_made_by_hand_without_numbers(
+    real_db: RealDb, strict: bool
+) -> None:
+    set_strict_macros(real_db, strict)
+    res = await post(real_db, "/barcode-foods", {"barcode": BY_HAND, "name": "Jam"})
+    assert res.status_code == 200, res.text
+    assert res.json()["barcode"] == BY_HAND
+    assert numbers_of(real_db, res.json()["food_id"]) == (None, None, None, None)
+
+
+# ---- the Saved edit that files a food and types its numbers is one edit
+
+RICE_ID = "00000000-0000-4000-8000-0e0000000001"
+TEA_ID = "00000000-0000-4000-8000-0e0000000004"
+CLEARED = {"calories": None, "protein_g": None, "carbs_g": None, "fat_g": None}
+TYPED = {"calories": 1, "protein_g": 0, "carbs_g": 0.2, "fat_g": 0}
+
+
+@pytest.fixture
+def tea_that_falls_back(real_db: RealDb) -> RealDb:
+    """Tea reads all four macros from an Open Food Facts product it falls back to, and
+    holds none of its own; Rice has all four."""
+    seed_household(real_db)
+    seed_macro_foods(real_db)
+    document = {
+        "product_name": "Cheddar",
+        "nutriments": {
+            "energy-kcal_100g": 410,
+            "proteins_100g": 25,
+            "carbohydrates_100g": 1.3,
+            "fat_100g": 33,
+        },
+    }
+    real_db.execute(
+        "update public.foods set fallback_off_code = '0123456789012', "
+        "fallback_off = %s::jsonb where id = %s",
+        (json.dumps(document), TEA_ID),
+    )
+    return real_db
+
+
+async def patch_tea(real: RealDb, body: dict[str, Any]) -> Any:
+    return await call(real, OWNER_ID, "PATCH", f"/api/v1/foods/foods/{TEA_ID}", body)
+
+
+@pytest.mark.parametrize("strict", [False, True], ids=["flag-off", "flag-on"])
+async def test_one_edit_that_files_a_food_and_types_its_four_numbers_goes_through(
+    tea_that_falls_back: RealDb, strict: bool
+) -> None:
+    real = tea_that_falls_back
+    set_strict_macros(real, strict)
+    res = await patch_tea(real, {"generic_food_id": RICE_ID, **TYPED})
+    assert res.status_code == 200, res.text
+    assert [float(n) for n in numbers_of(real, TEA_ID)] == [1, 0, 0.2, 0]
+    assert (
+        real.scalar(
+            "select generic_food_id::text from public.foods where id = %s", (TEA_ID,)
+        )
+        == RICE_ID
+    )
+
+
+async def test_an_edit_that_files_a_food_without_giving_all_four_is_refused_whole(
+    tea_that_falls_back: RealDb,
+) -> None:
+    real = tea_that_falls_back
+    set_strict_macros(real, True)
+    before = table_state(real)
+    res = await patch_tea(real, {"generic_food_id": RICE_ID, "calories": 1})
+    assert res.status_code == 409, res.text
+    assert res.json()["code"] == "last_numbers"
+    assert table_state(real) == before
+
+
+async def test_an_edit_that_files_a_food_over_its_fallback_is_refused_with_the_flag_on(
+    tea_that_falls_back: RealDb,
+) -> None:
+    """Nothing typed: the filing alone would lose the numbers the food reads. Passes
+    before: the refusal that stays."""
+    real = tea_that_falls_back
+    set_strict_macros(real, True)
+    before = table_state(real)
+    res = await patch_tea(real, {"generic_food_id": RICE_ID})
+    assert res.status_code == 409, res.text
+    assert table_state(real) == before
+
+
+async def test_an_edit_that_files_a_food_and_types_only_some_numbers_works_with_the_flag_off(
+    tea_that_falls_back: RealDb,
+) -> None:
+    """Passes before: nothing is checked with the flag off, and the writes keep their
+    order."""
+    real = tea_that_falls_back
+    set_strict_macros(real, False)
+    res = await patch_tea(real, {"generic_food_id": RICE_ID, "calories": 1})
+    assert res.status_code == 200, res.text
+    assert numbers_of(real, TEA_ID)[1:] == (None, None, None)
+    assert numbers_of(real, TEA_ID)[0] == 1
+
+
+@pytest.mark.parametrize(
+    "extra", [{}, {"archived": False}], ids=["plain", "archived-false"]
+)
+async def test_clearing_the_last_numbers_over_rest_is_a_409_whatever_else_the_body_holds(
+    real_db: RealDb, extra: dict[str, Any]
+) -> None:
+    seed_household(real_db)
+    seed_macro_foods(real_db)
+    set_strict_macros(real_db, True)
+    before = table_state(real_db)
+    res = await call(
+        real_db,
+        OWNER_ID,
+        "PATCH",
+        f"/api/v1/foods/foods/{RICE_ID}",
+        {**CLEARED, **extra},
+    )
+    assert res.status_code == 409, res.text
+    assert res.json()["code"] == "last_numbers"
+    assert table_state(real_db) == before
+
+
+@pytest.mark.parametrize("strict", [False, True], ids=["flag-off", "flag-on"])
+async def test_a_saved_edit_over_a_macro_s_limit_is_a_422_that_writes_nothing(
+    real_db: RealDb, strict: bool
+) -> None:
+    seed_household(real_db)
+    seed_macro_foods(real_db)
+    set_strict_macros(real_db, strict)
+    before = table_state(real_db)
+    path = f"/api/v1/foods/foods/{RICE_ID}"
+    res = await call(real_db, OWNER_ID, "PATCH", path, {"calories": 99999})
+    assert res.status_code == 422, res.text
+    assert res.json()["code"] == "invalid_input"
+    assert "calories" in res.json()["detail"]
+    assert "20000" in res.json()["detail"]
+    assert table_state(real_db) == before
+    res = await call(real_db, OWNER_ID, "PATCH", path, {"calories": 20000})
+    assert res.status_code == 200, res.text
+    assert numbers_of(real_db, RICE_ID)[0] == 20000
+
+
+# ---- every refusal a route answers is one the contract declares
+
+PASTA_ID = "00000000-0000-4000-8000-0e0000000003"
+HONEY_ID = "00000000-0000-4000-8000-0e0000000007"
+LOCAL_HONEY_ID = "00000000-0000-4000-8000-0e0000000008"
+FOODS = "/api/v1/foods"
+# (method, path, body, status, code): each is a write the strict-macros check refuses.
+# Rice has all four numbers, Honey only through Local Honey, Tea only through the Open
+# Food Facts product it falls back to, and Pasta only its calories.
+DECLARED_REFUSALS = [
+    ("PATCH", f"{FOODS}/foods/{RICE_ID}", CLEARED, 409, "last_numbers"),
+    ("PATCH", f"{FOODS}/foods/{RICE_ID}", {"protein_g": None}, 400, "needs_macros"),
+    ("PATCH", f"{FOODS}/foods/{TEA_ID}", {"generic_food_id": RICE_ID}, 409, "last_numbers"),
+    ("PATCH", f"{FOODS}/foods/{LOCAL_HONEY_ID}", {"archived": True}, 409, "last_product_numbers"),
+    ("POST", f"{FOODS}/saved-archives", {"food_ids": [LOCAL_HONEY_ID]}, 409, "last_product_numbers"),
+    ("PUT", f"{FOODS}/foods/{RICE_ID}/usual-product", {"product_id": TEA_ID}, 409, "last_numbers"),
+    ("PUT", f"{FOODS}/foods/{RICE_ID}/usual-product", {"product_id": PASTA_ID}, 400, "needs_macros"),
+    ("POST", f"{FOODS}/foods/{RICE_ID}/products", {"product_id": TEA_ID}, 409, "last_numbers"),
+    ("POST", f"{FOODS}/foods/{RICE_ID}/products", {"product_id": PASTA_ID}, 400, "needs_macros"),
+    ("DELETE", f"{FOODS}/foods/{HONEY_ID}/products/{LOCAL_HONEY_ID}", None, 409, "last_product_numbers"),
+    ("DELETE", f"{FOODS}/usuals/{HONEY_ID}", None, 409, "last_product_numbers"),
+    ("POST", f"{FOODS}/usuals", {"from_product": {"product_id": TEA_ID, "food_id": RICE_ID}}, 409, "last_numbers"),
+    ("POST", f"{FOODS}/usuals", {"from_product": {"product_id": PASTA_ID, "food_id": RICE_ID}}, 400, "needs_macros"),
+]  # fmt: skip
+
+
+def declared_statuses(real: RealDb, method: str, path: str) -> set[str]:
+    """What the contract says ``method`` ``path`` can answer, as the status codes."""
+    spec = auth_app(real).openapi()
+    for template, item in spec["paths"].items():
+        pattern = "^" + re.sub(r"\{[^}]+\}", "[^/]+", template) + "$"
+        if re.match(pattern, path):
+            return set(item[method.lower()]["responses"])
+    raise AssertionError(f"{method} {path} is not in the contract")
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body", "status", "code"),
+    DECLARED_REFUSALS,
+    ids=[
+        f"{m}-{p.removeprefix(FOODS)[:48]}-{c}" for m, p, _, _, c in DECLARED_REFUSALS
+    ],
+)
+async def test_every_refusal_of_the_numbers_check_is_a_status_the_route_declares(
+    tea_that_falls_back: RealDb,
+    method: str,
+    path: str,
+    body: Any,
+    status: int,
+    code: str,
+) -> None:
+    real = tea_that_falls_back
+    set_strict_macros(real, True)
+    before = table_state(real)
+    res = await call(real, OWNER_ID, method, path, body)
+    assert (res.status_code, res.json()["code"]) == (status, code), res.text
+    assert str(status) in declared_statuses(real, method, path), (
+        f"{method} {path} answers {status} {code}, which its contract does not declare"
+    )
+    assert table_state(real) == before
+
+
+# ============================================================================
+# The lock races: each write that checks a food's numbers against each write that takes
+# the same rows, on real Postgres with ``strict-macros`` on (``race_pairs`` names the
+# pairs, ``race_pair`` says how they meet). This file runs a quarter of them; the kitchen, nutrition and recipes route tests run the rest.
+# ============================================================================
+
+SHARE = race_pairs(1)
+
+
+@pytest.mark.parametrize(("first", "second"), SHARE, ids=[f"{a}-{b}" for a, b in SHARE])
+async def test_two_checked_writes_never_lose_a_lock_race(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch, first: str, second: str
+) -> None:
+    await race_pair(kitchen, monkeypatch, first, second)
