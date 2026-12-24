@@ -62,6 +62,12 @@ _FOOD_LOCKS: dict[FoodLock, LiteralString] = {
     "join public.foods f on f.id = i.raw::uuid and f.household_id = %s "
     "order by f.id for key share of f",
 }
+# The same statements that never wait: a row another transaction holds in a mode that
+# conflicts is left out (``lock_foods_free``).
+_FOOD_LOCKS_FREE: dict[FoodLock, LiteralString] = dict(_FOOD_LOCKS)
+_FOOD_LOCKS_FREE["update"] += " skip locked"
+_FOOD_LOCKS_FREE["no key update"] += " skip locked"
+_FOOD_LOCKS_FREE["key share"] += " skip locked"
 _LOCK_STRENGTH: dict[FoodLock, int] = {"key share": 0, "no key update": 1, "update": 2}
 
 
@@ -367,11 +373,35 @@ class FoodsStore:
                     found[str(row["id"])] = row["archived_at"] is None
         return found
 
+    async def lock_foods_free(
+        self, household_id: str, modes: Mapping[str, FoodLock]
+    ) -> dict[str, bool]:
+        """``lock_foods``, but never a wait: in id order, in one statement per run of one
+        mode, each food another transaction holds in a conflicting mode is left out.
+        For a writer that already holds foods and must not wait on any other (the
+        sync's step after its follow). Returns each food it holds, live or not."""
+        ordered = sorted(
+            (i for i in modes if is_pg_uuid(i)), key=lambda i: uuid.UUID(i).int
+        )
+        found: dict[str, bool] = {}
+        with failing_as("lock foods"):
+            for _, run in itertools.groupby(ordered, key=lambda i: modes[i]):
+                ids = list(run)
+                for row in await self.tx.rows(
+                    _FOOD_LOCKS_FREE[modes[ids[0]]], (ids, household_id)
+                ):
+                    found[str(row["id"])] = row["archived_at"] is None
+        return found
+
     # ---- stored fallbacks
 
     async def plain_food_ids(self, household_id: str, ids: Sequence[str]) -> list[str]:
         """The live plain foods (no supplies) the ids stand for, in id order: a plain
-        food stands for itself, a product for the plain food it is filed under."""
+        food stands for itself, a product for the plain food it is filed under. A text
+        that is not a uuid names no food."""
+        wanted = [i for i in ids if is_pg_uuid(i)]
+        if not wanted:
+            return []
         with failing_as("read plain foods"):
             rows = await self.tx.rows(
                 "select distinct p.id::text as id from public.foods f "
@@ -380,7 +410,43 @@ class FoodsStore:
                 "where f.household_id = %s and f.id = any(%s::uuid[]) "
                 "and p.kind = 'food' and p.generic_food_id is null "
                 "and p.archived_at is null order by id",
-                (household_id, list(ids)),
+                (household_id, wanted),
+            )
+        return [str(r["id"]) for r in rows]
+
+    async def live_products_of(
+        self, household_id: str, plain_ids: Sequence[str]
+    ) -> list[str]:
+        """The live products filed under these plain foods, in id order. Read without a
+        lock, to know what to lock: any of them can be the pick of its plain food, and
+        storing the pick takes ``key share`` on the product it names."""
+        ids = [i for i in plain_ids if is_pg_uuid(i)]
+        if not ids:
+            return []
+        with failing_as("read products"):
+            rows = await self.tx.rows(
+                "select id::text as id from public.foods "
+                "where household_id = %s and generic_food_id = any(%s::uuid[]) "
+                "and archived_at is null order by id",
+                (household_id, ids),
+            )
+        return [str(r["id"]) for r in rows]
+
+    async def foods_with_fallback_product(
+        self, household_id: str, product_ids: Sequence[str]
+    ) -> list[str]:
+        """The foods (live or not) whose stored fallback is one of these products, in
+        id order. Read without a lock, to know what to refresh; the refresh takes its
+        locks and reads again."""
+        ids = [i for i in product_ids if is_pg_uuid(i)]
+        if not ids:
+            return []
+        with failing_as("read fallbacks"):
+            rows = await self.tx.rows(
+                "select id::text as id from public.foods "
+                "where household_id = %s and fallback_product_id = any(%s::uuid[]) "
+                "order by id",
+                (household_id, ids),
             )
         return [str(r["id"]) for r in rows]
 
@@ -458,6 +524,24 @@ class FoodsStore:
                     [None if p[3] is None else json.dumps(p[3]) for p in picks],
                     household_id,
                 ),
+            )
+
+    async def clear_product_fallbacks(
+        self, household_id: str, food_ids: Sequence[str]
+    ) -> None:
+        """Takes the product pick (``fallback_product_id``) off these foods and leaves
+        their Open Food Facts pair as it is: a plain food filed under another reads no
+        fallback, so its pick is cleared, but the last numbers Open Food Facts gave it
+        stay for the day it is taken out again. Not ``updated_at``."""
+        ids = [i for i in food_ids if is_pg_uuid(i)]
+        if not ids:
+            return
+        with failing_as("clear fallbacks"):
+            await self.tx.execute(
+                "update public.foods set fallback_product_id = null "
+                "where household_id = %s and id = any(%s::uuid[]) "
+                "and fallback_product_id is not null",
+                (household_id, ids),
             )
 
     async def insert_food(self, row: Mapping[str, Any]) -> dict[str, Any]:

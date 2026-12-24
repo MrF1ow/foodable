@@ -176,6 +176,21 @@ async def config_row(tx: Tx, household_id: str) -> dict[str, Any] | None:
         )
 
 
+async def owner_timezone(tx: Tx, household_id: str) -> str | None:
+    """The stored zone of the household's owner (``None`` when they set none)."""
+    with failing_as("load owner timezone"):
+        found = await tx.maybe_one(
+            "select p.timezone from public.household_members hm "
+            "join public.profiles p on p.user_id = hm.user_id "
+            "where hm.household_id = %s and hm.role = 'owner' "
+            "order by hm.user_id limit 1",
+            (household_id,),
+            "load owner timezone",
+        )
+    value = found.get("timezone") if found else None
+    return None if value is None else str(value)
+
+
 async def lock_household(tx: Tx, household_id: str) -> None:
     """``for no key update``: saves of the config wait for each other without
     blocking inserts into the tables that reference the household."""

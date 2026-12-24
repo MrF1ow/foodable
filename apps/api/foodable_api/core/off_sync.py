@@ -15,6 +15,17 @@ file's cursor update (or the import's final state), so a failed step moves neith
 and the next try, which compares the rows as they are, catches up. The copy never
 goes back, so the step may run after any of them: even the rewrite that writes every
 row keeps a row that is newer than the dump's (``_REWRITE``).
+
+Right after it, with ``off-follow`` on or off, the plain foods that read an Open Food
+Facts row as their stored fallback are chosen again (``refresh_off_fallbacks``): the
+row they hold is copied again where it changed, a food whose row is gone, obsolete or
+short of a macro looks for another and keeps its last numbers when there is none, and
+a food with a code of its own or a concept and no pick tries again, so it gets numbers
+when OFF gains a product for it. So is the plain food of each product the follow step
+gave numbers. It runs in the same transaction too, and never waits for a food or a
+product a person's write holds: it leaves that plain food out, and once the file has
+committed the foods left out that the next file would not look at again are chosen
+again (``_tell_recipes``).
 """
 
 from __future__ import annotations
@@ -207,10 +218,12 @@ class ImportSummary:
     # Whether every row was written, and how many products now have a concept.
     rewrote: bool = False
     with_concept: int = 0
-    # What the follow step did: foods changed, values copied, values left alone.
+    # What the follow step did: foods changed, values copied, values left alone, and
+    # the stored fallbacks the refresh after it changed.
     followed: int = 0
     copied: int = 0
     skipped: int = 0
+    fallbacks: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +235,7 @@ class DeltaSummary:
     followed: int = 0
     copied: int = 0
     skipped: int = 0
+    fallbacks: int = 0
 
 
 @dataclass(slots=True)
@@ -232,14 +246,26 @@ class Followed:
     followed: int = 0
     copied: int = 0
     skipped: int = 0
+    # Plain foods whose stored fallback ``refresh_off_fallbacks`` changed; their ids
+    # are in ``changed`` too.
+    fallbacks: int = 0
     changed: dict[str, list[str]] = field(default_factory=lambda: {})
+    # Every plain food ``refresh_off_fallbacks`` left out because a person's write held
+    # it or one of its products, a food the next file would look at again or not: each
+    # is chosen again once the step has committed (``_tell_recipes``).
+    deferred: dict[str, list[str]] = field(default_factory=lambda: {})
 
     def add(self, other: Followed) -> None:
         self.followed += other.followed
         self.copied += other.copied
         self.skipped += other.skipped
+        self.fallbacks += other.fallbacks
         for household_id, food_ids in other.changed.items():
-            self.changed.setdefault(household_id, []).extend(food_ids)
+            held = self.changed.setdefault(household_id, [])
+            held.extend(i for i in food_ids if i not in held)
+        for household_id, food_ids in other.deferred.items():
+            kept = self.deferred.setdefault(household_id, [])
+            kept.extend(i for i in food_ids if i not in kept)
 
 
 @dataclass(frozen=True, slots=True)
@@ -539,6 +565,7 @@ async def _full_import(
     # again before the recorded wait is over.
     async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
         followed = await follow_off_changes(tx)
+        followed.add(await refresh_off_fallbacks(tx, followed))
         await tx.execute(
             "update public.off_sync_state set ready = true, region = %s, "
             "row_count = %s, last_full_at = %s, last_checked_at = null, "
@@ -561,7 +588,8 @@ async def _full_import(
     took = time.monotonic() - started
     log.info(
         "off-sync: full import region=%s kept=%s deleted=%s unknown_schema=%s "
-        "size=%s took=%s followed=%s copied=%s skipped=%s rewrite=%s with_concept=%s",
+        "size=%s took=%s followed=%s copied=%s skipped=%s fallbacks=%s rewrite=%s "
+        "with_concept=%s",
         region,
         stats.saw,
         deleted,
@@ -571,6 +599,7 @@ async def _full_import(
         followed.followed,
         followed.copied,
         followed.skipped,
+        followed.fallbacks,
         rewrite,
         with_concept,
     )
@@ -588,6 +617,7 @@ async def _full_import(
         followed=followed.followed,
         copied=followed.copied,
         skipped=followed.skipped,
+        fallbacks=followed.fallbacks,
     )
 
 
@@ -632,6 +662,7 @@ async def _apply_files(
         # the file again, its products write nothing, and the step catches up.
         async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
             found = await follow_off_changes(tx)
+            found.add(await refresh_off_fallbacks(tx, found))
             await tx.execute(
                 "update public.off_sync_state set delta_cursor = %s where id = 1",
                 (item.end,),
@@ -656,7 +687,7 @@ async def _apply_files(
         )
     log.info(
         "off-sync: deltas files=%s upserted=%s deleted=%s unknown_schema=%s "
-        "followed=%s copied=%s skipped=%s",
+        "followed=%s copied=%s skipped=%s fallbacks=%s",
         len(files),
         upserted,
         deleted,
@@ -664,6 +695,7 @@ async def _apply_files(
         followed.followed,
         followed.copied,
         followed.skipped,
+        followed.fallbacks,
     )
     return DeltaSummary(
         files=len(files),
@@ -673,6 +705,7 @@ async def _apply_files(
         followed=followed.followed,
         copied=followed.copied,
         skipped=followed.skipped,
+        fallbacks=followed.fallbacks,
     )
 
 
@@ -949,10 +982,143 @@ async def follow_off_changes(tx: Tx) -> Followed:
     return result
 
 
+_FALLBACK_CANDIDATES: LiteralString = (
+    "select household_id::text as household_id, id::text as id from public.foods "
+    "where kind = 'food' and generic_food_id is null and archived_at is null "
+    # No custom numbers: all four macros typed on it, not from OFF.
+    "and not (calories is not null and protein_g is not null "
+    "and carbs_g is not null and fat_g is not null "
+    "and nutrition_source is distinct from 'openfoodfacts') "
+    # Something to read: a pick it holds, a concept, or a code of its own.
+    "and (fallback_off_code is not null "
+    "or concept is not null "
+    "or (off_source_id is not null and nutrition_source = 'openfoodfacts')) "
+    # Holds an OFF pick (to copy again, or to replace), or could still get one: no
+    # product pick, and no usual product whose numbers it reads (one with no nutrients
+    # counts as none, as in ``resolve_product``).
+    "and (fallback_off_code is not null "
+    "or (fallback_product_id is null "
+    "and not exists (select 1 from public.foods usual "
+    "where usual.id = foods.usual_product_id "
+    "and num_nonnulls(usual.calories, usual.protein_g, usual.carbs_g, usual.fat_g, "
+    "usual.fiber_g, usual.sugar_g, usual.alcohol_g, usual.caffeine_mg) > 0)"
+    ")) "
+    "order by household_id, id"
+)
+
+
+async def refresh_off_fallbacks(tx: Tx, followed: Followed | None = None) -> Followed:
+    """Chooses again the stored fallback of every plain food that reads, or could
+    read, a row of the Open Food Facts copy, from the rows as they are now (so a
+    retried file catches up), with ``off-follow`` on or off:
+
+    - a food holding a pick whose row still qualifies has the row's kept fields
+      copied again where they differ;
+    - a food whose row is gone, obsolete or short of a macro looks for another in
+      its concept and takes the best one; with none it keeps its pick and the last
+      numbers it had (the foods rule: a held pick is never swapped for nothing), and
+      tries again after the next file;
+    - a food with a code of its own or a concept, no usual that has any nutrient, no
+      custom numbers and no stored pick searches its concept and its own row, so it gets numbers once OFF
+      gains a product for it;
+    - the plain food of each product the follow step gave numbers to (``followed``):
+      a product that was short of a macro may now be the food's pick, and a pick
+      whose numbers moved is a different set of figures.
+
+    It runs after ``follow_off_changes`` in the same transaction, and is the one
+    writer that searches a concept: it knows the copy is not half filled (the state
+    row is committed with it). It never waits (``refresh_fallback(wait=False)``): the
+    follow step holds foods already, a lock taken below one it holds could wait on a
+    person's write that holds the lower food and waits for the higher. It takes the
+    plain foods ``no key update`` and each of their live products ``key share``, by
+    id, nobody else holding them, and leaves a plain food out when it or one of its
+    products is held. Every food it leaves out is in ``deferred``, whether or not the
+    next file would look at it again, and ``_tell_recipes`` chooses it again once the
+    transaction has committed. A food whose concept search finds nothing is searched
+    again after every file: it is a candidate while it has a concept and no pick, so
+    each file costs the search (measured: 100 such foods on a concept of 20,000 rows,
+    none with a usable row, took 1.5 s a file, about 15 ms a food), and a food that
+    gets a pick costs nothing after.
+    Returns what it changed, for the recipes to be told once the transaction has
+    committed (``_tell_recipes``)."""
+    result = Followed()
+    store = foods_service.store_of(tx)
+    by_household: dict[str, list[str]] = {}
+    for row in await tx.fetch(_FALLBACK_CANDIDATES):
+        by_household.setdefault(str(row["household_id"]), []).append(str(row["id"]))
+    if followed is not None:
+        for household_id, changed_ids in followed.changed.items():
+            held = by_household.setdefault(household_id, [])
+            known = set(held)
+            held.extend(i for i in changed_ids if i not in known)
+    for household_id, food_ids in by_household.items():
+        for start in range(0, len(food_ids), FOLLOW_BATCH):
+            left: list[str] = []
+            changed = await foods_service.refresh_fallback(
+                store,
+                household_id,
+                food_ids[start : start + FOLLOW_BATCH],
+                wait=False,
+                left=left,
+            )
+            result.fallbacks += len(changed)
+            result.changed.setdefault(household_id, []).extend(changed)
+            if left:
+                result.deferred.setdefault(household_id, []).extend(left)
+    return result
+
+
+async def _choose_again(household_id: str, food_ids: Sequence[str]) -> list[str]:
+    """Chooses again, once the file has committed, the plain foods it left out, in
+    units so small that a food held for as long as a statement may wait costs only
+    itself: the foods nobody holds now go in batches of ``FOLLOW_BATCH``, never
+    waiting (most are free by now, and it is a handful of transactions for hundreds),
+    and each food still held comes back and is chosen again alone, in a transaction
+    of its own that waits for its holder as any write does. A transaction that fails
+    is logged and loses only its own foods: the next write that touches a food, or
+    the next file, chooses again. Returns the foods whose pick changed."""
+    changed: list[str] = []
+    held: list[str] = []
+    for start in range(0, len(food_ids), FOLLOW_BATCH):
+        batch = food_ids[start : start + FOLLOW_BATCH]
+        left: list[str] = []
+        try:
+            changed.extend(
+                await foods_service.refresh_after_commit(
+                    SystemActor(),
+                    household_id,
+                    batch,
+                    search_off=True,
+                    wait=False,
+                    left=left,
+                )
+            )
+        except Exception:
+            log.exception("off-sync: fallbacks were not chosen again for %s", batch)
+            continue
+        held.extend(left)
+    for food_id in held:
+        try:
+            changed.extend(
+                await foods_service.refresh_after_commit(
+                    SystemActor(), household_id, [food_id], search_off=True
+                )
+            )
+        except Exception:
+            log.exception("off-sync: fallbacks were not chosen again for %s", food_id)
+    return changed
+
+
 async def _tell_recipes(followed: Followed) -> None:
-    """The recipes that read a food whose numbers the follow step changed re-snapshot
-    their future meals, as they do after any food write: once it has committed,
-    because that takes the recipe's lock, which comes before a food's."""
+    """Once the step has committed: the plain foods it left alone are chosen again, in
+    a transaction of their own (a failure is logged, and the next run or the next
+    write that touches the food chooses again), and the recipes that read a food
+    whose numbers the step changed re-snapshot their future meals, as they do after
+    any food write: that takes the recipe's lock, which comes before a food's."""
+    for household_id, food_ids in followed.deferred.items():
+        changed = await _choose_again(household_id, food_ids)
+        held = followed.changed.setdefault(household_id, [])
+        held.extend(i for i in changed if i not in held)
     for household_id, food_ids in followed.changed.items():
         await recipe_follow.after_food_write(SystemActor(), household_id, food_ids)
 

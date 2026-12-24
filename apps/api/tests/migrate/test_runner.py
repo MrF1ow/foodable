@@ -8,9 +8,13 @@ runner adds: the whole-run advisory lock, and the ledger bytes the Bun runner wr
 import asyncio
 import re
 import sys
+import threading
 import time
+import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any, LiteralString, cast
 
 import psycopg
 import pytest
@@ -21,7 +25,11 @@ from psycopg.conninfo import conninfo_to_dict
 from foodable_api.core.db import Pool, Pools
 from foodable_api.migrate import runner
 from foodable_api.migrate.errors import MigrationError
-from foodable_api.migrate.files import bootstrap_path, list_migration_files
+from foodable_api.migrate.files import (
+    bootstrap_path,
+    list_migration_files,
+    migrations_dir,
+)
 from foodable_api.migrate.runner import (
     LOCK_KEY,
     list_migrations,
@@ -1258,6 +1266,8 @@ MODEL_FILES = (
     "add_profile_show_ai",
 )
 MODEL_TABLES = ("foods", "off_sync_state", "meal_items", "recipes", "profiles")
+# The file that fills the columns of the first, after all five have applied.
+BACKFILL_FILE = "backfill_product_model"
 MODEL_TABLE_OF: dict[str, str] = dict(zip(MODEL_FILES, MODEL_TABLES, strict=True))
 MODEL_LEDGER = "select version from foodable_migrations.schema_migrations order by 1"
 
@@ -1345,7 +1355,7 @@ async def before_the_model_columns(
     (never connected to by a test: each makes its own copy)."""
     folder: Path = tmp_path_factory.mktemp("before_the_model_columns")
     for file in list_migration_files():
-        if file.name not in MODEL_FILES:
+        if file.name not in (*MODEL_FILES, BACKFILL_FILE):
             (folder / f"{file.label}.sql").write_text(
                 file.text(), encoding="utf-8", newline=""
             )
@@ -1383,7 +1393,7 @@ async def test_the_files_add_every_column_and_keep_every_row_as_it_was(
 
     applied = await model_run(model_columns_url)
 
-    assert model_names(applied) == list(MODEL_FILES)
+    assert model_names(applied) == [*MODEL_FILES, BACKFILL_FILE]
     for table, wanted in MODEL_NEW_COLUMNS.items():
         assert model_new_columns(model_columns_url, table) == wanted, table
         # Additive only: every column that stood is still there, in its place.
@@ -1467,7 +1477,7 @@ async def test_a_rerun_finds_nothing_to_do_and_every_file_applies_over_itself(
     await model_run(model_columns_url)
     ledger = rows(model_columns_url, MODEL_LEDGER)
     assert await model_run(model_columns_url) == []
-    for name in MODEL_FILES:
+    for name in (*MODEL_FILES, BACKFILL_FILE):
         execute(model_columns_url, model_file_text(name))
     assert rows(model_columns_url, MODEL_LEDGER) == ledger
     for table, wanted in MODEL_NEW_COLUMNS.items():
@@ -1642,6 +1652,541 @@ async def test_a_request_holding_a_table_takes_every_other_while_its_file_waits(
         for other in MODEL_TABLES:
             if other != held:
                 request.execute(_count_of(other))
-    assert model_names(await deploy) == list(MODEL_FILES)
+    assert model_names(await deploy) == [*MODEL_FILES, BACKFILL_FILE]
     for table, wanted in MODEL_NEW_COLUMNS.items():
         assert model_new_columns(model_columns_url, table) == wanted, table
+
+
+# ---------------------------------------------------------------------------
+# The backfill of the product model.
+#
+# The migrated template has already applied the file to an empty catalog, so each case
+# seeds foods, products and purchases and applies the file's text again: what a deploy
+# does to the foods it finds. A fallback is stored for each plain food without custom
+# numbers from its newest bought product with all four macros; an ``estimate`` source
+# becomes ``manual``; nothing else about a food changes; a second run changes nothing.
+# ---------------------------------------------------------------------------
+
+FILE = "20261223090000_backfill_product_model.sql"
+HH = "00000000-0000-4000-8000-0b0000000001"
+MACROS: dict[str, Any] = {"calories": 100, "protein_g": 5, "carbs_g": 10, "fat_g": 2}
+# Every column the backfill must leave alone (all but the source and the fallback).
+UNTOUCHED = (
+    "select md5(string_agg(to_jsonb(f)::text, '|' order by f.id)) from ("
+    "select id, household_id, kind, name, brand, calories, protein_g, carbs_g, fat_g, "
+    "fiber_g, sugar_g, saturated_fat_g, alcohol_g, caffeine_mg, nutrition_basis, "
+    "serving_amount, serving_unit, grams_per_each, grams_per_ml, off_source_id, "
+    "generic_food_id, usual_product_id, archived_at, created_at, updated_at, "
+    "concept, quick_logged from public.foods) f"
+)
+
+
+def _text() -> str:
+    return (Path(str(migrations_dir())) / FILE).read_text()
+
+
+def _insert(
+    conn: psycopg.Connection[Any],
+    name: str,
+    *,
+    kind: str = "food",
+    plain: str | None = None,
+    source: str | None = "manual",
+    made: datetime | None = None,
+    archived: bool = False,
+    food_id: str | None = None,
+    **numbers: Any,
+) -> str:
+    """One food row; ``numbers`` are its columns. Returns its id."""
+    new = food_id or str(uuid.uuid4())
+    cols: dict[str, Any] = {
+        "id": new,
+        "household_id": HH,
+        "kind": kind,
+        "name": name,
+        "normalized_name": f"{name.lower()}-{new}",
+        "generic_food_id": plain,
+        "nutrition_source": source,
+        **numbers,
+    }
+    if made is not None:
+        cols["created_at"] = made
+    if archived:
+        cols["archived_at"] = datetime(2026, 12, 1, tzinfo=UTC)
+    conn.execute(
+        cast(
+            "LiteralString",
+            f"insert into public.foods ({', '.join(cols)}) "  # noqa: S608 - fixed names
+            f"values ({', '.join(['%s'] * len(cols))})",
+        ),
+        list(cols.values()),
+    )
+    return new
+
+
+def _bought(
+    conn: psycopg.Connection[Any],
+    food_id: str,
+    when: datetime,
+    reason: str = "purchase",
+) -> None:
+    conn.execute(
+        "insert into public.stock_movements "
+        "(household_id, food_id, delta, unit, reason, created_at) "
+        "values (%s, %s, 1, 'each', %s, %s)",
+        (HH, food_id, reason, when),
+    )
+
+
+def _pick(url: str, food_id: str) -> tuple[str | None, str | None]:
+    found = rows(
+        url,
+        "select fallback_product_id::text, fallback_off_code "  # noqa: S608
+        f"from public.foods where id = '{food_id}'",
+    )[0]
+    return found[0], found[1]
+
+
+DAY = datetime(2026, 12, 10, 12, tzinfo=UTC)
+
+
+@pytest.fixture
+def seeded(migrated_url: str) -> dict[str, str]:
+    """Foods covering every case of the pick, none with a fallback yet."""
+    ids: dict[str, str] = {}
+    with psycopg.connect(migrated_url, autocommit=True) as conn:
+        conn.execute("drop index if exists public.households_singleton")
+        conn.execute(
+            "insert into public.households (id, name) values (%s, 'Home')", (HH,)
+        )
+
+        def product(plain: str, name: str, **over: Any) -> str:
+            return _insert(
+                conn,
+                name,
+                plain=plain,
+                made=over.pop("made", DAY),
+                **{**MACROS, **over},
+            )
+
+        # Two products bought at different times: the newer purchase wins, over a
+        # product made later and over one never bought.
+        eggs = ids["eggs"] = _insert(conn, "Eggs", source=None)
+        ids["eggs_old"] = product(eggs, "Old eggs", made=DAY)
+        ids["eggs_new"] = product(eggs, "New eggs", made=DAY - timedelta(days=9))
+        ids["eggs_never"] = product(eggs, "Never eggs", made=DAY + timedelta(days=9))
+        _bought(conn, ids["eggs_old"], DAY - timedelta(days=3))
+        _bought(conn, ids["eggs_new"], DAY - timedelta(days=1))
+        # A movement that is not a purchase is no purchase.
+        _bought(conn, ids["eggs_never"], DAY + timedelta(days=30), "adjust")
+
+        # No purchase anywhere: the newest made.
+        milk = ids["milk"] = _insert(conn, "Milk", source=None)
+        ids["milk_old"] = product(milk, "Old milk", made=DAY - timedelta(days=5))
+        ids["milk_new"] = product(milk, "New milk", made=DAY)
+
+        # Equal dates and no purchases: the lowest id.
+        rice = ids["rice"] = _insert(conn, "Rice", source=None)
+        ids["rice_b"] = product(
+            rice, "Rice b", food_id="00000000-0000-4000-8000-0b00000000b2"
+        )
+        ids["rice_a"] = product(
+            rice, "Rice a", food_id="00000000-0000-4000-8000-0b00000000a1"
+        )
+
+        # An archived product and one with three macros are not candidates.
+        oats = ids["oats"] = _insert(conn, "Oats", source=None)
+        product(oats, "Archived oats", archived=True)
+        product(oats, "Short oats", fat_g=None)
+        ids["oats_live"] = product(oats, "Live oats", made=DAY - timedelta(days=40))
+        short = ids["short"] = _insert(conn, "Short", source=None)
+        product(short, "Short only", carbs_g=None)
+
+        # Numbers typed on the food (a manual one, a guessed one, one with no source)
+        # keep it from a fallback, a bought product beside them or not.
+        for key in ("typed", "guessed", "unsourced"):
+            plain = ids[key] = _insert(
+                conn,
+                key.title(),
+                source={"typed": "manual", "guessed": "estimate"}.get(key),
+                **MACROS,
+            )
+            product(plain, f"{key} product")
+        # Numbers that came from OFF are no custom numbers: the bought product is read.
+        off = ids["off"] = _insert(conn, "Off", source="openfoodfacts", **MACROS)
+        ids["off_product"] = product(off, "Off product")
+        # One to three macros are no custom numbers either.
+        part = ids["part"] = _insert(conn, "Part", source="manual", calories=50)
+        ids["part_product"] = product(part, "Part product")
+        # An estimate with no macros is turned manual too, whatever is under it.
+        ids["bare_guess"] = _insert(conn, "Bare guess", source="estimate")
+
+        # Not plain foods: a supply, an archived food, a food with no product.
+        supply = ids["supply"] = _insert(conn, "Foil", kind="supply", source=None)
+        product(supply, "Foil roll")
+        gone = ids["gone"] = _insert(conn, "Gone", source=None, archived=True)
+        product(gone, "Gone product")
+        ids["none"] = _insert(conn, "None", source=None)
+
+        # A plain food that holds an OFF pick swaps to the product it can now read,
+        # and the pair clears (a pick is a product or an OFF code, never both).
+        held = ids["held"] = _insert(conn, "Held", source=None)
+        ids["held_product"] = product(held, "Held product")
+        conn.execute(
+            "update public.foods set fallback_off_code = '0000000000001', "
+            "fallback_off = '{}'::jsonb where id = %s",
+            (held,),
+        )
+    return ids
+
+
+def test_each_plain_food_stores_its_newest_bought_product(
+    migrated_url: str, seeded: dict[str, str]
+) -> None:
+    execute(migrated_url, _text())
+    picks = {k: _pick(migrated_url, v)[0] for k, v in seeded.items()}
+    assert picks["eggs"] == seeded["eggs_new"]
+    assert picks["milk"] == seeded["milk_new"]
+    assert picks["rice"] == seeded["rice_a"]
+    assert picks["oats"] == seeded["oats_live"]
+    assert picks["off"] == seeded["off_product"]
+    assert picks["part"] == seeded["part_product"]
+    assert picks["held"] == seeded["held_product"]
+    assert _pick(migrated_url, seeded["held"]) == (seeded["held_product"], None)
+    # No complete product, custom numbers, a supply, an archived food: none.
+    for key in ("short", "typed", "guessed", "unsourced", "supply", "gone", "none"):
+        assert picks[key] is None, key
+    # Only plain foods hold one: no product has a fallback.
+    assert (
+        scalar(
+            migrated_url,
+            "select count(*) from public.foods "
+            "where generic_food_id is not null and fallback_product_id is not null",
+        )
+        == 0
+    )
+
+
+def test_it_turns_an_estimate_into_manual_and_changes_no_number(
+    migrated_url: str, seeded: dict[str, str]
+) -> None:
+    before = scalar(migrated_url, UNTOUCHED)
+    assert (
+        scalar(
+            migrated_url,
+            "select count(*) from public.foods where nutrition_source = 'estimate'",
+        )
+        == 2
+    )
+    execute(migrated_url, _text())
+    assert scalar(migrated_url, UNTOUCHED) == before
+    assert (
+        scalar(
+            migrated_url,
+            "select count(*) from public.foods where nutrition_source = 'estimate'",
+        )
+        == 0
+    )
+    assert (
+        scalar(
+            migrated_url,
+            f"select nutrition_source from public.foods where id = '{seeded['guessed']}'",  # noqa: S608
+        )
+        == "manual"
+    )
+    assert (
+        scalar(
+            migrated_url,
+            f"select nutrition_source from public.foods where id = '{seeded['bare_guess']}'",  # noqa: S608
+        )
+        == "manual"
+    )
+
+
+def test_a_second_run_changes_nothing(
+    migrated_url: str, seeded: dict[str, str]
+) -> None:
+    # The rows and the transaction that last wrote each (``xmin``): a second run
+    # leaves the same values and writes no row at all.
+    state = "select to_jsonb(f), f.xmin::text from public.foods f order by f.id"
+    execute(migrated_url, _text())
+    after_one = rows(migrated_url, state)
+    execute(migrated_url, _text())
+    assert rows(migrated_url, state) == after_one
+
+
+def test_it_writes_no_row_and_reads_no_open_food_facts_row(
+    migrated_url: str, seeded: dict[str, str]
+) -> None:
+    counts = (
+        "select (select count(*) from public.foods) || '/' || "
+        "(select count(*) from public.stock_movements) || '/' || "
+        "(select count(*) from public.off_products)"
+    )
+    # No column, table, index, policy or constraint is added or dropped.
+    shape = (
+        "select md5(coalesce((select string_agg(table_name || '.' || column_name || "
+        "':' || data_type || ':' || is_nullable, ',' order by table_name, column_name) "
+        "from information_schema.columns where table_schema = 'public'), '') || "
+        "coalesce((select string_agg(indexdef, ',' order by indexname) from pg_indexes "
+        "where schemaname = 'public'), '') || "
+        "coalesce((select string_agg(tablename || policyname, ',' order by tablename, "
+        "policyname) from pg_policies where schemaname = 'public'), '') || "
+        "coalesce((select string_agg(conname, ',' order by conname) from pg_constraint "
+        "where connamespace = 'public'::regnamespace), ''))"
+    )
+    before = (scalar(migrated_url, counts), scalar(migrated_url, shape))
+    execute(migrated_url, _text())
+    assert (scalar(migrated_url, counts), scalar(migrated_url, shape)) == before
+    # ... and it did its work: picks stored, no estimate left
+    assert (
+        scalar(
+            migrated_url,
+            "select count(*) from public.foods where fallback_product_id is not null",
+        )
+        == 7
+    )
+    assert (
+        scalar(
+            migrated_url,
+            "select count(*) from public.foods where nutrition_source = 'estimate'",
+        )
+        == 0
+    )
+    assert "off_products" not in _text().replace("off_products' copy", "")
+    assert "off_sync_state" not in _text()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "archived_at = now()",
+        "calories = null",
+        "fat_g = null",
+        "generic_food_id = null",
+    ],
+    ids=["archived", "short of calories", "short of fat", "refiled"],
+)
+def test_a_product_changed_while_the_backfill_waited_is_not_stored(
+    migrated_url: str, seeded: dict[str, str], change: str
+) -> None:
+    """The picks are read first and the rows locked after, one lock at a time: a
+    request that changes the picked product while the backfill waits for a lock
+    commits first, and the product is then left out, never stored as the pick."""
+    pick, food = seeded["eggs_new"], seeded["eggs"]
+    done: list[BaseException | None] = []
+
+    def backfill() -> None:
+        try:
+            execute(migrated_url, _text())
+            done.append(None)
+        except BaseException as err:  # pragma: no cover - surfaced below
+            done.append(err)
+
+    with psycopg.connect(migrated_url) as holder:
+        holder.execute(
+            "select 1 from public.foods where id = %s for update",
+            (food,),
+        )
+        thread = threading.Thread(target=backfill)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 30
+            while not rows(
+                migrated_url,
+                "select 1 from pg_stat_activity where wait_event_type = 'Lock'",
+            ):
+                assert time.monotonic() < deadline, "the backfill never waited"
+                time.sleep(0.05)
+            execute(
+                migrated_url,
+                f"update public.foods set {change} where id = '{pick}'",  # noqa: S608
+            )
+        finally:
+            holder.commit()
+            thread.join(60)
+    assert done == [None]
+    assert _pick(migrated_url, food)[0] != pick
+
+
+def test_a_request_that_holds_the_picked_product_first_does_not_deadlock_with_the_backfill(
+    migrated_url: str,
+) -> None:
+    """A request takes foods in id order. The picked product's id sorts before the
+    plain food's here, so a request that archives it holds it and then takes the
+    food; the backfill key-shares the product in the same pass, before it writes the
+    food, and waits for the request without holding the food. A backfill that wrote
+    the food first and reached the product only through the foreign key would wait
+    for it holding the food, and the request would wait for the food."""
+    product, food = (
+        "00000000-0000-4000-8000-0b00000000a1",
+        "00000000-0000-4000-8000-0b00000000f1",
+    )
+    with psycopg.connect(migrated_url, autocommit=True) as conn:
+        conn.execute("drop index if exists public.households_singleton")
+        conn.execute(
+            "insert into public.households (id, name) values (%s, 'Home')", (HH,)
+        )
+        _insert(conn, "Eggs", source=None, food_id=food)
+        _insert(conn, "Kirkland eggs", plain=food, food_id=product, **MACROS)
+    done: list[BaseException | None] = []
+
+    def backfill() -> None:
+        try:
+            execute(migrated_url, _text())
+            done.append(None)
+        except BaseException as err:  # pragma: no cover - surfaced below
+            done.append(err)
+
+    with psycopg.connect(migrated_url) as request:
+        request.execute(
+            "select 1 from public.foods where id = %s for update", (product,)
+        )
+        thread = threading.Thread(target=backfill)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 30
+            while not rows(
+                migrated_url,
+                "select 1 from pg_stat_activity where wait_event_type = 'Lock'",
+            ):
+                assert time.monotonic() < deadline, "the backfill never waited"
+                time.sleep(0.05)
+            # The backfill waits on the product and holds nothing the request needs.
+            request.execute("set lock_timeout = '10s'")
+            request.execute(
+                "select 1 from public.foods where id = %s for no key update", (food,)
+            )
+        finally:
+            request.commit()
+            thread.join(60)
+    assert done == [None]
+    assert _pick(migrated_url, food)[0] == product
+
+
+def test_it_locks_only_foods_and_takes_them_in_id_order() -> None:
+    """The file names no table but foods and the ledger it reads, and it takes every
+    row it writes or key-shares in one id-ordered pass before the first update."""
+    text = _text()
+    written = {
+        word
+        for line in text.splitlines()
+        if not line.lstrip().startswith("--")
+        for word in line.replace(",", " ").split()
+        if word.startswith("public.")
+    }
+    assert written == {"public.foods", "public.stock_movements"}
+    assert text.index("order by t.id") < text.index("update public.foods")
+    assert "for no key update" in text
+    assert "for key share" in text
+
+
+def test_five_thousand_foods_take_a_moment(migrated_url: str) -> None:
+    """The statements that find the picks and write them, on 5,000 foods with a
+    product each and a purchase ledger."""
+    with psycopg.connect(migrated_url, autocommit=True) as conn:
+        conn.execute("drop index if exists public.households_singleton")
+        conn.execute(
+            "insert into public.households (id, name) values (%s, 'Home')", (HH,)
+        )
+        conn.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "nutrition_source) select gen_random_uuid(), %s, 'food', 'F' || n, "
+            "'f' || n, case when mod(n, 7) = 0 then 'estimate' end "
+            "from generate_series(1, 5000) n",
+            (HH,),
+        )
+        conn.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+            "select gen_random_uuid(), %s, 'food', 'P' || f.name || k, "
+            "'p' || f.normalized_name || k, f.id, 100, 5, 10, 2, 'manual' "
+            "from public.foods f, generate_series(1, 2) k where f.generic_food_id is null",
+            (HH,),
+        )
+        conn.execute(
+            "insert into public.stock_movements "
+            "(household_id, food_id, delta, unit, reason, created_at) "
+            "select %s, p.id, 1, 'each', 'purchase', now() - (random() * 100) * interval '1 day' "
+            "from public.foods p, generate_series(1, 3) where p.generic_food_id is not null",
+            (HH,),
+        )
+    started = time.perf_counter()
+    execute(migrated_url, _text())
+    took = time.perf_counter() - started
+    print(f"backfill of 5000 foods, 10000 products, 30000 purchases: {took:.2f}s")
+    assert took < 10
+    assert (
+        scalar(
+            migrated_url,
+            "select count(*) from public.foods "
+            "where generic_food_id is null and fallback_product_id is not null",
+        )
+        == 5000
+    )
+
+
+VERSION = FILE.split("_", 1)[0]
+
+
+async def test_a_backfill_that_fails_rolls_back_and_the_runner_stops(
+    migrated_url: str, seeded: dict[str, str]
+) -> None:
+    """The deploy's migrate step: the file runs in one transaction with its ledger row,
+    so a statement of it that fails leaves every food as it was, the ledger without the
+    file, and the runner raising (the pre-deploy stops the deploy); once what failed is
+    gone, the next run applies it."""
+    # as the database was before the deploy: the file not yet recorded or applied
+    execute(
+        migrated_url,
+        "update public.foods set fallback_product_id = null, "  # noqa: S608 - a fixed version
+        "fallback_off_code = null, fallback_off = null; "
+        f"delete from foodable_migrations.schema_migrations where version = '{VERSION}'",
+    )
+    before = rows(migrated_url, "select to_jsonb(f) from public.foods f order by f.id")
+    assert scalar(
+        migrated_url,
+        "select count(*) from public.foods where nutrition_source = 'estimate'",
+    )
+    # the last statement of the file fails: a write the database refuses
+    execute(
+        migrated_url,
+        "create function public.refuse_the_backfill() returns trigger "
+        "language plpgsql as $$ begin "
+        "if new.fallback_product_id is not null then "
+        "raise exception 'the backfill failed'; end if; return new; end $$; "
+        "create trigger refuse_the_backfill before update on public.foods "
+        "for each row execute function public.refuse_the_backfill()",
+    )
+    pools = await Pools.open(migrated_url, None)
+    try:
+        with pytest.raises(MigrationError, match="the backfill failed"):
+            await migrate(pools.owner)
+        assert (
+            rows(migrated_url, "select to_jsonb(f) from public.foods f order by f.id")
+            == before
+        )
+        assert (
+            scalar(
+                migrated_url,
+                "select count(*) from foodable_migrations.schema_migrations "  # noqa: S608 - a fixed version
+                f"where version = '{VERSION}'",
+            )
+            == 0
+        )
+        execute(
+            migrated_url,
+            "drop trigger refuse_the_backfill on public.foods; "
+            "drop function public.refuse_the_backfill()",
+        )
+        assert [name for name in await migrate(pools.owner) if VERSION in name]
+    finally:
+        await pools.close()
+    assert (
+        scalar(
+            migrated_url,
+            "select count(*) from public.foods where nutrition_source = 'estimate'",
+        )
+        == 0
+    )
+    assert _pick(migrated_url, seeded["eggs"])[0] == seeded["eggs_new"]

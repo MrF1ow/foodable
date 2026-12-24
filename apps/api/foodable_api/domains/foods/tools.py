@@ -357,7 +357,9 @@ async def upsert_food(args: UpsertFoodArgs) -> object:
             queue.discard()
             raise
         await queue.flush()
-        if args.generic_food_id or service.patch_moves_recipes(_upsert_patch(args)):
+        tells = bool(args.generic_food_id)
+        tells |= service.patch_tells_recipes(_upsert_patch(args))
+        if tells:
             await recipe_follow.after_food_write(
                 ctx.actor, household_id, [payload["id"]]
             )
@@ -485,11 +487,15 @@ async def merge_foods(args: MergeFoodsArgs) -> object:
         done = await run_destructive(ctx.caller, "merge_foods", write)
         if isinstance(done, Refused):
             return done.result
-        payload = done.value
+        household_id = await ctx.caller_household_id()
         await recipe_follow.after_food_write(
             ctx.actor,
-            await ctx.caller_household_id(),
+            household_id,
             [args.keep_id, args.drop_id],
+            refresh_fallbacks=True,
+        )
+        payload = await service.payload_after_follow_up(
+            ctx.actor, household_id, done.value
         )
         text = with_undo(
             f"Merged into {payload['name']}{service.id_tag(payload['id'], 'food_id')}",

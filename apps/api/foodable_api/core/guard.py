@@ -950,10 +950,46 @@ def _without_bookkeeping(row: Mapping[str, Any]) -> Row:
     return {k: v for k, v in row.items() if k not in BOOKKEEPING_COLUMNS}
 
 
-def _unchanged_since(current: Mapping[str, Any], after: Mapping[str, Any]) -> bool:
-    return canonical(_without_bookkeeping(current)) == canonical(
-        _without_bookkeeping(after)
+# A food's stored fallback: the product or the Open Food Facts row its numbers are read
+# from when it has none of its own. The three columns are one unit and derived, from the
+# products filed under the food and from the Open Food Facts copy, so a new product, a
+# sync or an archive moves them without anyone editing the food. An undo puts them back
+# together or leaves all three, never a mix (``_put_back_fallbacks``), and a row it
+# removes need not match them.
+_DERIVED_COLUMNS: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {"foods": ("fallback_product_id", "fallback_off_code", "fallback_off")}
+)
+
+
+# What names a stored fallback: the product, or the Open Food Facts code. The document
+# beside a code is the copy's row as the sync last read it, so it moves while the pick
+# stays the same.
+_PICK_COLUMNS = ("fallback_product_id", "fallback_off_code")
+
+
+def _without_derived(table: str, row: Mapping[str, Any]) -> Row:
+    kept = _without_bookkeeping(row)
+    for column in _DERIVED_COLUMNS.get(table, ()):
+        kept.pop(column, None)
+    return kept
+
+
+def _unchanged_since(
+    table: str, current: Mapping[str, Any], after: Mapping[str, Any]
+) -> bool:
+    return canonical(_without_derived(table, current)) == canonical(
+        _without_derived(table, after)
     )
+
+
+def _split_derived(
+    table: str, changed: Sequence[ColumnChange]
+) -> tuple[list[ColumnChange], bool]:
+    """The changed columns that are the action's own, and whether any of the derived
+    ones moved (``_DERIVED_COLUMNS``): those are put back as one unit, apart."""
+    derived = _DERIVED_COLUMNS.get(table, ())
+    own = [c for c in changed if c.column not in derived]
+    return own, len(own) != len(changed)
 
 
 def order_for_undo(changes: Sequence[Change]) -> list[Change]:
@@ -1231,7 +1267,8 @@ async def _referencing_rows(
     tx: Tx, table: str, key: Mapping[str, str]
 ) -> list[RowReference]:
     """The rows, by table, that point at this row; the row is locked while counted.
-    Only the stock ledger's audit links, which just clear themselves, are let go."""
+    Only the stock ledger's audit links and a food's stored fallback product, which
+    just clear themselves, are let go."""
     try:
         parents = await read_rows(tx, table, [key], lock=True)
         if not parents:
@@ -1244,6 +1281,15 @@ async def _referencing_rows(
                 clears
                 and fk.child_schema == "public"
                 and fk.child_table == _AUDIT_LINK_TABLE
+            ):
+                continue
+            # A food's stored fallback product clears itself, and the refresh after
+            # the undo chooses another (``_DERIVED_COLUMNS``).
+            if (
+                clears
+                and fk.child_schema == "public"
+                and fk.child_table == table == "foods"
+                and fk.child_cols == _DERIVED_COLUMNS["foods"][:1]
             ):
                 continue
             found = await tx.rows(
@@ -2027,6 +2073,13 @@ class _Undoer:
     restored_items: dict[str, str] = field(default_factory=lambda: {})
     # Foods the rows this undo wrote name, with the table of the first.
     food_refs: dict[str, str] = field(default_factory=lambda: {})
+    # The food rows whose stored fallback this undo may put back, once every row is
+    # back: ``(row key, the fallback columns the action found, those it left)``, the
+    # last ``None`` when the action never moved them (a merge moves them only in the
+    # follow-up after it commits).
+    fallbacks: list[tuple[Mapping[str, str], Row, Row | None]] = field(
+        default_factory=lambda: []
+    )
 
 
 # Used with ``fullmatch`` only: Python's ``$`` also matches before a final newline.
@@ -2095,6 +2148,7 @@ async def undo_agent_action(
                 # Only once every row is back: a food the action itself archived is
                 # live again by now.
                 await _refuse_archived_foods(undoer)
+                await _put_back_fallbacks(undoer)
                 await _compensate_ledger(undoer)
 
             await _keep_saved_recipes_whole(tx, record, changes, replay)
@@ -2112,7 +2166,15 @@ async def undo_agent_action(
     # The rows are back and committed: the recipes whose future meals read them
     # follow, as they follow the write that was undone (a failure is logged there).
     actor = UserActor(user_id, household_id)
-    await recipe_follow.after_food_write(actor, household_id, foods_put_back)
+    # A food row put back (a merge undone brings the dropped food and its products
+    # back) leaves the plain foods around it with fallbacks chosen for the merged
+    # catalog: they are chosen again, as the merge did once it committed.
+    await recipe_follow.after_food_write(
+        actor,
+        household_id,
+        foods_put_back,
+        refresh_fallbacks=any(c.table == "foods" for c in changes),
+    )
     await recipe_follow.after_recipe_write(actor, household_id, recipes_put_back)
     return undone
 
@@ -2169,7 +2231,7 @@ def _foods_to_lock(snapshot: Snapshot) -> list[str]:
                 column.before
                 for column in changed_columns(change.table, change.row, change.after)
                 if isinstance(column, ValueChange)
-                and column.column in _FOOD_REFERENCE_COLUMNS
+                and column.column in _FOOD_LOCK_COLUMNS
             )
     return sorted(i for i in wanted if isinstance(i, str) and _UUID.fullmatch(i))
 
@@ -2401,6 +2463,13 @@ async def _keep_saved_recipes_whole(
 
 _STOCK_COLUMNS = ("food_id", "amount")
 _FOOD_REFERENCE_COLUMNS = ("food_id", "generic_food_id", "usual_product_id")
+# What an undo locks up front on a row it updates: the foods the row named before, and
+# the product a plain food's stored fallback named (putting the three fallback columns
+# back takes a key lock on it, which comes in id order with the rest).
+_FOOD_LOCK_COLUMNS = (
+    *_FOOD_REFERENCE_COLUMNS,
+    "fallback_product_id",
+)
 
 
 def _note_food_reference(undoer: _Undoer, table: str, food_id: object) -> None:
@@ -2505,13 +2574,28 @@ async def _replay_change(undoer: _Undoer, change: Change) -> None:
             if change.after is not None
             else None
         )
-        if changed is None or not _still_as_the_write_left_it(current, changed):
+        own, moved = list(changed or []), False
+        if changed is not None:
+            own, moved = _split_derived(table, changed)
+        if changed is None or not _still_as_the_write_left_it(current, own):
             raise AgentUndoConflictError(Conflict("changed"), table, current)
         if table == "fridge_items":
             await _refuse_when_used_since(undoer, current, changed)
-        if not await _replace_columns(tx, table, key, restore_patch(changed)):
+        if not await _replace_columns(tx, table, key, restore_patch(own)):
             raise AgentUndoConflictError(Conflict("gone"), table, row)
-        for column in changed:
+        if table in _DERIVED_COLUMNS and (
+            moved or row.get("fallback_off_code") is not None
+        ):
+            undoer.fallbacks.append(
+                (
+                    key,
+                    _derived_of(table, row),
+                    _derived_of(table, change.after)
+                    if moved and change.after is not None
+                    else None,
+                )
+            )
+        for column in own:
             if (
                 isinstance(column, ValueChange)
                 and column.column in _FOOD_REFERENCE_COLUMNS
@@ -2523,7 +2607,7 @@ async def _replay_change(undoer: _Undoer, change: Change) -> None:
         return
     current = current_rows[0]
     # A row a person edited since is theirs now, not the agent's to remove.
-    if change.after is not None and not _unchanged_since(current, change.after):
+    if change.after is not None and not _unchanged_since(table, current, change.after):
         raise AgentUndoConflictError(Conflict("changed"), table, current)
     # Never lean on a cascade or a set-null: whatever was added to this row, or
     # pointed at it, since would go with it.
@@ -2531,6 +2615,64 @@ async def _replay_change(undoer: _Undoer, change: Change) -> None:
     if by:
         raise AgentUndoConflictError(Conflict("in_use", by=tuple(by)), table, current)
     await _delete_row(tx, table, key)
+
+
+def _derived_of(table: str, row: Mapping[str, Any]) -> Row:
+    return {c: row.get(c) for c in _DERIVED_COLUMNS[table]}
+
+
+async def _put_back_fallbacks(undoer: _Undoer) -> None:
+    """The fallback columns of the food rows this undo wrote, once every row is back.
+
+    The three are one unit (``_DERIVED_COLUMNS``), put back whole or not at all:
+
+    - what the action itself moved goes back to what it found only when the food
+      still holds the pick the action left (the same product, or the same Open Food
+      Facts code, whose document a sync may have rewritten since), and the product it
+      names, if any, is live and filed under the food;
+    - the Open Food Facts pair the food held before goes back whenever the food holds
+      none now, whether or not the action moved it. A merge moves the three only in
+      the follow-up after it commits, so the action's own record shows nothing
+      changed, and a pick whose row is gone from the copy cannot be chosen again: the
+      pair is the last numbers the food had. The refresh that follows the undo then
+      chooses again, and a live product still wins; a pick held now (a sync stored a
+      better one) is left alone.
+
+    Otherwise all three stay as they are. So the action's own columns never wait on a
+    sync or a new product, and the row never holds a mix of two picks or a product
+    that is gone."""
+    tx = undoer.tx
+    for key, found, left in undoer.fallbacks:
+        current = await read_rows(tx, "foods", [key], lock=True)
+        if not current:
+            continue
+        if left is not None and all(
+            canonical(current[0].get(c)) == canonical(left[c]) for c in _PICK_COLUMNS
+        ):
+            product = found["fallback_product_id"]
+            live = product is None or (
+                await tx.maybe_one(
+                    "select 1 as live from public.foods where id = %s "
+                    "and household_id = %s and generic_food_id = %s "
+                    "and archived_at is null",
+                    (product, undoer.record.household_id, key["id"]),
+                    "load food",
+                )
+                is not None
+            )
+            if live:
+                await _replace_columns(tx, "foods", key, RestorePatch(dict(found), {}))
+                continue
+        if found["fallback_off_code"] is None:
+            continue
+        if current[0].get("fallback_off_code") is not None:
+            continue
+        await _replace_columns(
+            tx,
+            "foods",
+            key,
+            RestorePatch({**found, "fallback_product_id": None}, {}),
+        )
 
 
 def _round_delta(amount: float) -> float:

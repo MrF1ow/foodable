@@ -476,17 +476,42 @@ def _without_api_only(messages: list[Any]) -> list[Any]:
     return kept
 
 
-# What ``get_food`` answers beyond the recording: the food's score for the caller's
-# settings and its label. The recording is TS's; this is the one change since.
+# What the tools answer beyond the recording, which is TS's: ``get_food``'s score for
+# the caller's settings and its label, and the sources ``upsert_food`` no longer takes
+# (``_without_estimate``).
 _GET_FOOD_SCORE: dict[str, Any] = {
     "score": {"type": ["integer", "null"], "minimum": 0, "maximum": 100},
     "score_label": {"type": "string"},
 }
 
 
+def _without_estimate(tool: dict[str, Any]) -> dict[str, Any]:
+    """``upsert_food``'s entry with ``estimate`` out of its ``nutrition_source``
+    values: a typed estimate is ``manual``."""
+    schema = cast("dict[str, Any]", tool["inputSchema"])
+    source = cast("dict[str, Any]", schema["properties"]["nutrition_source"])
+    values = cast("dict[str, Any]", source["anyOf"][0])
+    assert "estimate" in values["enum"], "the recording lists estimate"
+    narrowed = {**values, "enum": [v for v in values["enum"] if v != "estimate"]}
+    return {
+        **tool,
+        "inputSchema": {
+            **schema,
+            "properties": {
+                **schema["properties"],
+                "nutrition_source": {
+                    **source,
+                    "anyOf": [narrowed, *source["anyOf"][1:]],
+                },
+            },
+        },
+    }
+
+
 def _with_get_food_score(messages: list[Any]) -> list[Any]:
     """A recorded ``tools/list`` with the score ``get_food``'s output now carries
-    (``_GET_FOOD_SCORE``, last in its properties and in ``required``)."""
+    (``_GET_FOOD_SCORE``, last in its properties and in ``required``), and without
+    the ``estimate`` source ``upsert_food`` took."""
     changed: list[Any] = []
     for message in messages:
         if not isinstance(message, dict):
@@ -512,6 +537,8 @@ def _with_get_food_score(messages: list[Any]) -> list[Any]:
                             "required": [*schema["required"], *_GET_FOOD_SCORE],
                         },
                     }
+                if tool.get("name") == "upsert_food":
+                    tool = _without_estimate(tool)
                 listed.append(tool)
             entry = {
                 **entry,

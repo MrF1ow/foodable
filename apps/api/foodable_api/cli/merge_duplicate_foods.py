@@ -4,14 +4,17 @@ ported from the TS ``scripts/merge-duplicate-foods.ts`` and ``domain/food-merge-
 An operator job across every household: it plans the merges ``duplicate_pairs``
 finds (the same rules as ``service.duplicate_merges``, with the reason for each merge
 and each skip), prints them, and with ``--apply`` makes each one with
-``service.merge_foods`` in a system transaction of its own. A dry run is the
-default and writes nothing.
+``service.merge_foods`` in a system transaction of its own, then runs the follow-up
+the REST and MCP merges run once theirs has committed (the kept food's fallback is
+chosen again, and the planned meals of the recipes that use either food follow). A
+dry run is the default and writes nothing.
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
+from foodable_api.core import recipe_follow
 from foodable_api.core.actor import SystemActor
 from foodable_api.core.db import run
 from foodable_api.core.js_number import number_to_string
@@ -19,6 +22,7 @@ from foodable_api.core.js_text import json_stringify
 from foodable_api.domains.foods import service
 from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.service import Food
+from foodable_api.domains.recipes import service as recipes_service
 
 USAGE = """Usage: bun run foods:merge-duplicates [--dry-run] [--apply] [--json] [--help]
 
@@ -462,6 +466,14 @@ async def _merge(household_id: str, keep_id: str, drop_id: str) -> None:
         await service.merge_foods(FoodsStore(tx), household_id, keep_id, drop_id)
 
 
+async def _follow(household_id: str, keep_id: str, drop_id: str) -> None:
+    """What the REST merge runs once its transaction has committed. It logs its own
+    failures (to stderr, here) and never raises: the merge it follows stays merged."""
+    await recipe_follow.after_food_write(
+        SystemActor(), household_id, [keep_id, drop_id], refresh_fallbacks=True
+    )
+
+
 def _message(err: BaseException) -> str:
     message = getattr(err, "message", None)
     return message if isinstance(message, str) else str(err)
@@ -470,6 +482,10 @@ def _message(err: BaseException) -> str:
 async def run_job(*, apply: bool) -> Report:
     """``runMergeJob``: every household, oldest first."""
     report = Report(mode="apply" if apply else "dry-run", households=[])
+    if apply:
+        # The follow-up reaches the recipes only through the function their domain
+        # installs; the api's process has it from boot, this one asks for it here.
+        recipes_service.install_seams()
     for household_id in await _household_ids():
         foods, refs, aliases, plurals = await _catalog(household_id)
         planned, skipped = duplicate_pairs(foods, refs, aliases, plurals=plurals)
@@ -477,13 +493,15 @@ async def run_job(*, apply: bool) -> Report:
             for merge in planned:
                 try:
                     await _merge(household_id, merge.keep.id, merge.drop.id)
-                    merge.result = ("merged", None)
-                    report.merged_count += 1
                 except (
                     Exception
                 ) as err:  # each failure is reported per merge, as TS did
                     merge.result = ("failed", _message(err))
                     report.failed_count += 1
+                    continue
+                merge.result = ("merged", None)
+                report.merged_count += 1
+                await _follow(household_id, merge.keep.id, merge.drop.id)
         report.skipped_count += len(skipped)
         report.households.append(
             HouseholdReport(household_id, plurals, planned, skipped)

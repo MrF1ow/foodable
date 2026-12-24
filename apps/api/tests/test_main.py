@@ -170,6 +170,7 @@ async def test_the_deploy_schedules_every_sweep_with_its_ts_interval() -> None:
         "restock-runner": (15 * 60, 15 * 60),
         "recipe-draft-sweep": (24 * 60 * 60, 60),
         "recipe-fetch-memory-sweep": (24 * 60 * 60, 60),
+        "recipe-fallback-resnapshot": (24 * 60 * 60, 2 * 60),
         "notification-sweep": (60 * 60, 60),
     }
     app = create_app(make_settings())
