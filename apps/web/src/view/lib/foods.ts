@@ -5,8 +5,7 @@ import { additiveRisk, type AdditiveRisk } from "./additive-risk.js";
 import { dismissalKeyString, lookupDismissalKey } from "./notice-dismissals.js";
 export type FoodKind = "food" | "supply";
 
-export type NutritionSource =
-    "openfoodfacts" | "manual" | "estimate" | "recipe";
+export type NutritionSource = "openfoodfacts" | "manual" | "recipe";
 
 export type UsualAmount = { amount: number; unit: string };
 
@@ -2006,10 +2005,7 @@ export function foodFromRow(row: {
     const kind = row.kind === "supply" ? "supply" : "food";
     const source = row.nutrition_source;
     const nutritionSource: NutritionSource | null =
-        source === "openfoodfacts" ||
-        source === "manual" ||
-        source === "estimate" ||
-        source === "recipe"
+        source === "openfoodfacts" || source === "manual" || source === "recipe"
             ? source
             : null;
     const usualAmt =
