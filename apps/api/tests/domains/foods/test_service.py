@@ -76,7 +76,9 @@ from tests.core.conftest import (
     served,
 )
 from tests.domains.foods.conftest import (
+    CREAM_CODE,
     CREAM_OFF,
+    EGG_CODE,
     EGG_OFF,
     EGGS,
     HELD_BARE,
@@ -86,6 +88,7 @@ from tests.domains.foods.conftest import (
     MILK,
     PER_SERVING_OFF,
     call_tool,
+    recorded_statements,
     seed_macro_foods,
     set_strict_macros,
     table_state,
@@ -12269,3 +12272,296 @@ async def test_clearing_a_food_s_last_numbers_is_not_told_to_give_it_its_own(
         "food would be left without numbers. Ask the person whether to leave it as it "
         "is or to give it other numbers first."
     )
+
+
+# ============================================================================
+# ``foods_without_numbers``: the foods the write check would refuse, listed by the row
+# that is short, on real Postgres as ``foodable_app``
+
+TYPED_NUMBERS = (120.0, 5.0, 20.0, 3.0)
+
+
+def uid(rng: random.Random) -> str:
+    return str(uuid.UUID(int=rng.getrandbits(128), version=4))
+
+
+def add_food(
+    real: RealDb,
+    food_id: str,
+    name: str,
+    *,
+    household: str = HOUSEHOLD_ID,
+    kind: str = "food",
+    numbers: int = 0,
+    source: str | None = "manual",
+    filed_under: str | None = None,
+    archived: bool = False,
+) -> None:
+    """A food with its first ``numbers`` macros set."""
+    values = [TYPED_NUMBERS[i] if i < numbers else None for i in range(4)]
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, nutrition_source, generic_food_id, "
+        "archived_at) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+        "case when %s then now() end)",
+        (
+            food_id,
+            household,
+            kind,
+            name,
+            f"{name.lower()}-{food_id[-6:]}",
+            *values,
+            source if numbers else None,
+            filed_under,
+            archived,
+        ),
+    )
+
+
+async def listed(real: RealDb | None = None) -> list[service.Food]:
+    async with run(ME) as tx:
+        return await service.foods_without_numbers(FoodsStore(tx), HOUSEHOLD_ID)
+
+
+async def refused_row(food_id: str) -> str | None:
+    """The row ``require_numbers`` names when it refuses this food, else ``None``."""
+    async with run(ME) as tx:
+        store = FoodsStore(tx)
+        food = await service.find_food_by_id(store, HOUSEHOLD_ID, food_id)
+        try:
+            await service.require_numbers(store, HOUSEHOLD_ID, food)
+        except ApiError as err:
+            refusal = err
+        else:
+            return None
+    assert refusal.code == Code.needs_macros
+    return str(refusal.ext["food_id"])
+
+
+# ---- agrees with the write check, over random kitchens
+
+
+def random_kitchen(real: RealDb, rng: random.Random) -> list[str]:
+    """Plain foods with every kind of source of numbers, products filed under them
+    (one a usual, others not), supplies, archived foods and a second household's
+    foods, all from ``rng``. Returns the ids of the household's live foods."""
+    live: list[str] = []
+    products: list[str] = []
+    off_documents = [EGG_OFF, PER_SERVING_OFF, CREAM_OFF]
+    for n in range(rng.randint(3, 9)):
+        plain = uid(rng)
+        archived = rng.random() < 0.1
+        supply = rng.random() < 0.1
+        own = rng.choice([0, 0, 1, 2, 3, 4, 4])
+        add_food(
+            real,
+            plain,
+            f"Plain {n}",
+            kind="supply" if supply else "food",
+            numbers=own,
+            source=rng.choice(["manual", "openfoodfacts", "estimate", None]),
+            archived=archived,
+        )
+        if not archived:
+            live.append(plain)
+        mine: list[str] = []
+        for m in range(rng.choice([0, 0, 1, 2, 3])):
+            product = uid(rng)
+            add_food(
+                real,
+                product,
+                f"Plain {n} product {m}",
+                numbers=rng.choice([0, 1, 3, 4, 4]),
+                filed_under=plain,
+                archived=rng.random() < 0.2,
+            )
+            mine.append(product)
+            products.append(product)
+        for product in mine:
+            if not real.scalar(
+                "select archived_at is not null from public.foods where id = %s",
+                (product,),
+            ):
+                live.append(product)
+        if mine and rng.random() < 0.7:
+            real.execute(
+                "update public.foods set usual_product_id = %s where id = %s",
+                (rng.choice(mine), plain),
+            )
+        elif products and rng.random() < 0.1:
+            # A usual that is filed under another food reads as no usual.
+            real.execute(
+                "update public.foods set usual_product_id = %s where id = %s",
+                (rng.choice(products), plain),
+            )
+        pick = rng.random()
+        if mine and pick < 0.3:
+            real.execute(
+                "update public.foods set fallback_product_id = %s where id = %s",
+                (rng.choice(mine), plain),
+            )
+        elif pick < 0.6:
+            document = rng.choice(off_documents)
+            real.execute(
+                "update public.foods set fallback_off_code = %s, "
+                "fallback_off = %s::jsonb where id = %s",
+                (
+                    EGG_CODE if document is not CREAM_OFF else CREAM_CODE,
+                    json.dumps(document),
+                    plain,
+                ),
+            )
+    # Another household's short foods never count here.
+    add_food(real, uid(rng), "Elsewhere", household=OTHER_HOUSEHOLD_ID, numbers=0)
+    return live
+
+
+async def test_foods_without_numbers_lists_what_the_write_check_refuses_by_the_row_that_is_short(
+    bare: RealDb,
+) -> None:
+    set_strict_macros(bare, True)
+    seen: set[str] = set()
+    some_listed = some_clear = 0
+    for seed in range(40):
+        rng = random.Random(seed)  # noqa: S311 - a seeded bare, not a secret
+        bare.execute("delete from public.foods")
+        live = random_kitchen(bare, rng)
+        refused: dict[str, str | None] = {}
+        for food_id in live:
+            refused[food_id] = await refused_row(food_id)
+        async with run(ME) as tx:
+            resolved = await service.effective_foods_by_ids(
+                FoodsStore(tx), HOUSEHOLD_ID, live
+            )
+        seen |= {eff.source for eff in resolved.values()}
+        got = [food.id for food in await listed()]
+        wanted = {row for row in refused.values() if row is not None}
+        assert len(got) == len(set(got)), f"seed {seed}: listed twice"
+        assert set(got) == wanted, f"seed {seed}"
+        passing = {food_id for food_id, row in refused.items() if row is None}
+        assert not passing & set(got), f"seed {seed}: a food it lets through"
+        some_listed += bool(got)
+        some_clear += bool(passing)
+    # The kitchens met every source of numbers, short and complete.
+    assert seen == {"usual", "custom", "fallback", "own"}
+    assert some_listed > 10
+    assert some_clear > 10
+
+
+async def test_a_short_product_that_is_not_a_usual_is_listed_with_its_plain_food_complete(
+    bare: RealDb,
+) -> None:
+    add_food(bare, "00000000-0000-4000-8000-0a0000000001", "Oats", numbers=4)
+    add_food(
+        bare,
+        "00000000-0000-4000-8000-0a0000000002",
+        "Quaker Oats",
+        numbers=2,
+        filed_under="00000000-0000-4000-8000-0a0000000001",
+    )
+    assert [food.name for food in await listed()] == ["Quaker Oats"]
+
+
+async def test_a_plain_food_short_only_because_its_usual_is_short_is_listed_as_the_usual_once(
+    bare: RealDb,
+) -> None:
+    plain = "00000000-0000-4000-8000-0a0000000011"
+    usual = "00000000-0000-4000-8000-0a0000000012"
+    set_strict_macros(bare, True)
+    add_food(bare, plain, "Oat milk", numbers=4)
+    add_food(bare, usual, "Alpro", numbers=3, filed_under=plain)
+    bare.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (usual, plain)
+    )
+    assert [food.name for food in await listed()] == ["Alpro"]
+    assert await refused_row(plain) == usual
+
+
+async def test_supplies_archived_foods_and_other_households_foods_are_not_listed(
+    bare: RealDb,
+) -> None:
+    add_food(bare, "00000000-0000-4000-8000-0a0000000021", "Foil", kind="supply")
+    add_food(bare, "00000000-0000-4000-8000-0a0000000022", "Old", archived=True)
+    add_food(
+        bare,
+        "00000000-0000-4000-8000-0a0000000023",
+        "Theirs",
+        household=OTHER_HOUSEHOLD_ID,
+    )
+    add_food(bare, "00000000-0000-4000-8000-0a0000000024", "Rice", numbers=4)
+    assert await listed() == []
+
+
+async def test_the_list_is_by_name_as_the_saved_list_sorts_it(bare: RealDb) -> None:
+    for n, name in enumerate(["banana", "Banana", "apple", "Zucchini", "éclair"]):
+        add_food(bare, f"00000000-0000-4000-8000-0a00000001{n:02d}", name)
+    assert [food.name for food in await listed()] == [
+        "apple",
+        "banana",
+        "Banana",
+        "éclair",
+        "Zucchini",
+    ]
+
+
+# ---- how it reads the household
+
+
+def many_foods(real: RealDb, count: int) -> None:
+    """``count`` plain foods (one in four with no numbers) and a product under each
+    of the first half, a usual that is short for every other one."""
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, nutrition_source) "
+        "select ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, %s, "
+        "'food', 'Food ' || lpad(i::text, 6, '0'), 'food ' || lpad(i::text, 6, '0'), "
+        "case when i %% 4 = 0 then null else 100 end, "
+        "case when i %% 4 = 0 then null else 5 end, "
+        "case when i %% 4 = 0 then null else 20 end, "
+        "case when i %% 4 = 0 then null else 3 end, "
+        "case when i %% 4 = 0 then null else 'manual' end "
+        "from generate_series(1, %s) i",
+        (HOUSEHOLD_ID, count),
+    )
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, generic_food_id, nutrition_source) "
+        "select ('10000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, %s, "
+        "'food', 'Product ' || lpad(i::text, 6, '0'), "
+        "'product ' || lpad(i::text, 6, '0'), "
+        "case when i %% 2 = 0 then 90 end, "
+        "('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, "
+        "case when i %% 2 = 0 then 'manual' end "
+        "from generate_series(1, %s) i",
+        (HOUSEHOLD_ID, count // 2),
+    )
+    real.execute(
+        "update public.foods f set usual_product_id = "
+        "('10000000-0000-4000-8000-' || right(f.id::text, 12))::uuid "
+        "where f.household_id = %s and f.generic_food_id is null "
+        "and right(f.id::text, 12)::bigint <= %s",
+        (HOUSEHOLD_ID, count // 2),
+    )
+
+
+async def statements_for(size: int, real: RealDb) -> tuple[int, list[service.Food]]:
+    real.execute("delete from public.foods")
+    many_foods(real, size)
+    async with run(ME) as tx:
+        store = FoodsStore(tx)
+        with recorded_statements() as seen:
+            found = await service.foods_without_numbers(store, HOUSEHOLD_ID)
+    lowered = [text.lower() for text in seen]
+    assert not [t for t in lowered if " for " in t or t.endswith(" for update")], seen
+    return len(seen), found
+
+
+async def test_it_reads_a_household_in_the_same_number_of_statements_whatever_its_size(
+    bare: RealDb,
+) -> None:
+    small, few = await statements_for(20, bare)
+    large, many = await statements_for(400, bare)
+    assert small == large == 1
+    # Each product (half the size) is short, and so is each plain food with no usual
+    # (the upper half) whose number is a multiple of four: 10 + 3 and 200 + 50.
+    assert (len(few), len(many)) == (13, 250)

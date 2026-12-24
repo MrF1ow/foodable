@@ -7275,6 +7275,29 @@ async def require_numbers(
     )[0]
 
 
+async def foods_without_numbers(store: FoodsStore, household_id: str) -> list[Food]:
+    """The live foods whose numbers resolve to fewer than the four macros, each by
+    the row that is short and once, by name as the Saved list sorts it: the foods
+    ``require_numbers`` would refuse with ``strict-macros`` on. A plain food short
+    only because its usual product is short is listed as that product; a product
+    with no usual standing is listed on its own; supplies and archived foods are
+    not. Read in one statement, with no lock, whatever the household's size."""
+    listed = await list_foods(store, household_id)
+    catalog = {food.id: food for food in listed}
+    short: dict[str, Food] = {}
+    for food in listed:
+        if food.kind == "supply":
+            continue
+        eff = effective_food(food, catalog)
+        if has_all_macros(eff.food):
+            continue
+        row = food
+        if eff.source == "usual" and eff.product is not None:
+            row = catalog[eff.product.id]
+        short.setdefault(row.id, row)
+    return by_name_locale(sorted(short.values(), key=lambda f: f.id))
+
+
 async def require_new_food_numbers(household_id: str, food: Food) -> None:
     """With ``strict-macros`` on, a food a write has just made has all four macros
     (a supply needs none): refused naming what it lacks, with no id for it, as the

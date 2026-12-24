@@ -582,7 +582,9 @@
                     "lookup_failed",
                     "needs_macros",
                     "last_product_numbers",
-                    "last_numbers"
+                    "last_numbers",
+                    "foods_without_numbers",
+                    "numbers_not_ready"
                 ],
                 "title": "Code",
                 "type": "string"
@@ -15882,6 +15884,16 @@
                             }
                         },
                         "description": "No flag has that name"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Some foods are missing calories, protein, carbs or fat, and foods are not matched to ingredients yet"
                     },
                     "422": {
                         "content": {
