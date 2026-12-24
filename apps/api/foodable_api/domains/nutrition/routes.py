@@ -63,9 +63,16 @@ def _specs(items: list[MealItemIn] | None) -> list[service.MealItemSpec] | None:
             unit=i.unit,
             portions=i.portions,
             new_food=i.new_food,
+            macros=i.macros,
         )
         for i in items
     ]
+
+
+def _require_food_edit(found: Viewer, items: list[MealItemIn] | None) -> None:
+    """Macros sent with an item need ``food.edit`` beside the meal's own permission."""
+    for item in items or ():
+        foods.require_food_edit_for_macros(found.user_id, found.role, item.macros)
 
 
 @contextmanager
@@ -187,7 +194,9 @@ async def get_meal(
             "description": "Already logged: an idempotent replay found this meal",
             "model": MealWritten,
         },
-        **problem_responses(*_ERRORS, Code.invalid_input),
+        **problem_responses(
+            *_ERRORS, Code.invalid_input, Code.forbidden, Code.needs_macros
+        ),
     },
 )
 async def create_meal(
@@ -196,6 +205,7 @@ async def create_meal(
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> MealWritten:
     _storable(description=body.description, notes=body.notes)
+    _require_food_edit(found, body.items)
     iso, _ = await profile.resolve_write_timestamp(
         found.actor, found.user_id, body.logged_at, allow_future=True
     )
@@ -225,6 +235,7 @@ async def create_meal(
                 "create",
                 base_recipe=body.recipe_version == "base",
                 through=body.through,
+                check_numbers=True,
             )
     except foods.SimilarFoodsError as error:  # pragma: no cover - "create" never asks
         raise ApiError(Code.invalid_input, str(error)) from error
@@ -238,7 +249,12 @@ async def create_meal(
     operation_id="nutrition_update_meal",
     summary="Change one of the signed-in person's meals",
     responses=problem_responses(
-        *_ERRORS, Code.invalid_input, Code.not_found, Code.conflict
+        *_ERRORS,
+        Code.invalid_input,
+        Code.not_found,
+        Code.conflict,
+        Code.forbidden,
+        Code.needs_macros,
     ),
 )
 async def update_meal(
@@ -247,6 +263,7 @@ async def update_meal(
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> MealWritten:
     _storable(description=body.description, notes=body.notes)
+    _require_food_edit(found, body.items)
     iso, _ = await profile.resolve_write_timestamp(
         found.actor, found.user_id, body.logged_at, allow_future=True
     )
@@ -265,6 +282,7 @@ async def update_meal(
             given,
             _specs(body.items),
             _household_of(found),
+            check_numbers=True,
         )
     return _written(logged)
 

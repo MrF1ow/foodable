@@ -17,6 +17,7 @@ from foodable_api.core.actor import HouseholdActor
 from foodable_api.core.mcp import McpViewer
 from foodable_api.core.mcp_instructions import SERVER_INSTRUCTIONS
 from foodable_api.main import create_app
+from tests.mcp.conftest import NEEDS_MACROS_LINE, with_the_needs_macros_line
 from tests.support.app import make_settings, serving
 from tests.support.bun_eval import bun_eval
 from tests.support.mcp import (
@@ -139,8 +140,12 @@ async def test_every_modern_result_carries_the_request_s_identity() -> None:
 
 
 def test_the_instructions_are_typescript_s() -> None:
+    """The recorded text, with the one line the api added for ``needs_macros`` at its
+    end: the first 4096 characters, which some clients keep, are the recorded ones."""
     ts = bun_eval(
         'const m = await import(server + "/src/mcp/server.ts");'
         " return m.SERVER_INSTRUCTIONS;"
     )
-    assert ts == SERVER_INSTRUCTIONS
+    assert SERVER_INSTRUCTIONS.count(NEEDS_MACROS_LINE) == 1
+    assert SERVER_INSTRUCTIONS[:4096] == ts[:4096]
+    assert with_the_needs_macros_line(ts) == SERVER_INSTRUCTIONS

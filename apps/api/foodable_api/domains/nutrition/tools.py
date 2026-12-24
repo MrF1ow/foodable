@@ -105,6 +105,7 @@ async def log_meal(args: LogMealArgs) -> object:
                 ctx.caller_household_id,
                 args.on_similar or "ask",
                 through=args.through,
+                check_numbers=True,
             )
         except foods.SimilarFoodsError as error:
             progress = await service.meal_progress(
@@ -170,6 +171,7 @@ async def update_meal(args: UpdateMealArgs) -> object:
             given,
             _specs(args.items) if args.items else None,
             ctx.caller_household_id,
+            check_numbers=True,
         )
         meal = logged.meal
         extra = "".join(logged.notes)

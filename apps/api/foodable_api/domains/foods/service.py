@@ -33,12 +33,14 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Context
-from functools import cmp_to_key, lru_cache
+from functools import cmp_to_key, lru_cache, partial
 from typing import Any, Literal, NoReturn, Protocol, cast
+from weakref import WeakKeyDictionary
 
 from psycopg import errors as pg_errors
 
 from foodable_api.core import clock, food_source, recipe_follow
+from foodable_api.core import flags as feature_flags
 from foodable_api.core import product_score as ps
 from foodable_api.core.actor import Actor
 from foodable_api.core.collation import locale_compare, sort_key
@@ -67,6 +69,7 @@ from foodable_api.core.js_text import (
     js_trim,
 )
 from foodable_api.core.notify import NotificationEvent, Notify
+from foodable_api.core.permissions import Denied, can
 from foodable_api.core.quantity import (
     ConversionRow,
     Factors,
@@ -723,7 +726,7 @@ def new_food_from_patch(
     fields = {k: getattr(patch, k) for k in given if patch.given(k)}
     for key in _PATCH_NUTRIENTS:
         if key in fields:
-            fields[key] = parse_optional_nutrient(fields[key])
+            fields[key] = parse_typed_nutrient(key, fields[key])
     return new_food(household_id, kind, name, brand=brand, **fields)
 
 
@@ -2213,8 +2216,21 @@ async def write_food(store: FoodsStore, food: Food) -> Food | None:
     return None if row is None else food_from_row(row)
 
 
+# The foods each open transaction has made, by id: a refusal rolls the transaction back,
+# so the id of a food it made names nothing (``needs_macros_error``). Every food row
+# is made through ``insert_food``.
+_MADE: WeakKeyDictionary[Tx, set[str]] = WeakKeyDictionary()
+
+
+def made_in(tx: Tx) -> frozenset[str]:
+    """The ids of the foods this transaction has made."""
+    return frozenset(_MADE.get(tx, ()))
+
+
 async def insert_food(store: FoodsStore, food: Food) -> Food:
-    return food_from_row(await store.insert_food(food_to_row(food)))
+    made = food_from_row(await store.insert_food(food_to_row(food)))
+    _MADE.setdefault(store.tx, set()).add(made.id)
+    return made
 
 
 def is_name_taken(err: BaseException) -> bool:
@@ -2267,6 +2283,27 @@ def parse_optional_nutrient(value: float | None) -> float | None:
 
 # Postgres keeps 15 significant digits of a float it is sent.
 _STORED_DIGITS = Context(prec=15)
+
+
+def parse_typed_nutrient(
+    key: str, value: float | None, held: float | None = None
+) -> float | None:
+    """A nutrient a person or an agent types on a food: ``parse_optional_nutrient``,
+    and a macro is also at most its limit (calories ``MAX_CALORIES``, the others
+    ``MAX_MACRO_G``), flag on or off, as the ``macros`` of a write are. ``held`` is
+    the number the food has: the same number sent again is no edit of it, so it is
+    never refused for being over."""
+    number = parse_optional_nutrient(value)
+    if number is None or key not in _MACRO_WORDS:
+        return number
+    limit = _macro_limit(key)
+    if number > limit and not (
+        held is not None and _nutrient_or_held(number, held) == held
+    ):
+        raise UsualInputError(
+            f"The {_MACRO_WORDS[key]} must be a number from 0 to {limit}.", key
+        )
+    return number
 
 
 def _nutrient_or_held(sent: float | None, held: float | None) -> float | None:
@@ -2999,6 +3036,8 @@ async def link_product(
     product_id: str,
     food_id: str | None,
     notify: Notify | None = None,
+    *,
+    filing_left: dict[str, Standing] | None = None,
 ) -> Food:
     """Files a product under a plain food, or takes it out with ``food_id=None``.
     The product is locked to be rewritten and the food it goes under key-share
@@ -3009,7 +3048,13 @@ async def link_product(
     (``filing_locks``), and refreshed once it is made: the one the product leaves, the
     one it goes under, and the product itself when it was a plain food and is now a
     product (it has no fallback, so its stored one goes) or a product taken out (it is
-    a plain food again)."""
+    a plain food again).
+
+    With ``strict-macros`` on, a plain food filed over numbers it only read from its
+    fallback is refused here (``last_numbers``). A caller that writes numbers of its
+    own in the same edit passes ``filing_left``: the food's standing before is put in
+    it, and the caller asks ``refuse_lost_numbers(..., "filing")`` once its numbers are
+    written, so the edit is judged on what it leaves."""
     await lock_foods_until_stable(
         store,
         household_id,
@@ -3020,13 +3065,29 @@ async def link_product(
         if is_pg_uuid(product_id)
         else None
     )
+    # With ``strict-macros`` on: the plain food the product leaves, and the product
+    # itself when it is a plain food that becomes one, as they read their numbers now.
+    strict = before is not None and await strict_macros_on(household_id)
+    leaving = (
+        before.generic_food_id
+        if before is not None and before.generic_food_id != food_id
+        else None
+    )
+    becoming = (
+        product_id
+        if before is not None and before.generic_food_id is None and food_id
+        else None
+    )
+    was_leaving = await standing_of(store, household_id, [leaving]) if strict else {}
+    was_becoming = await standing_of(store, household_id, [becoming]) if strict else {}
     saved = await _file_product(store, household_id, product_id, food_id, notify)
     if before is not None:
         cleared: list[str] = []
         if before.generic_food_id is None and saved.generic_food_id is not None:
-            # A product reads no fallback, so a product pick goes; the Open Food Facts
-            # pair stays, for the day it is taken out again (nothing reads or
-            # refreshes a fallback on a product).
+            # A product reads no fallback and has no concept, so its product pick and
+            # its concept go with the filing; the Open Food Facts pair stays, for the
+            # day it is taken out again (nothing reads or refreshes a fallback on a
+            # product). Taking it out again gives it no concept: none is guessed.
             await store.clear_product_fallbacks(household_id, [product_id])
             cleared.append(product_id)
         changed = await refresh_for_event(
@@ -3034,6 +3095,13 @@ async def link_product(
             household_id,
             [product_id, before.generic_food_id, saved.generic_food_id, food_id],
         )
+        # Decided on what the refresh left, in this transaction: a refusal rolls the
+        # filing back with it.
+        await refuse_lost_numbers(store, household_id, was_leaving, "product")
+        if filing_left is None:
+            await refuse_lost_numbers(store, household_id, was_becoming, "filing")
+        else:
+            filing_left.update(was_becoming)
         return await fresh(store, household_id, saved, [*cleared, *changed])
     return saved
 
@@ -3199,20 +3267,36 @@ async def set_usual_product(
     product_id: str | None,
     purchase: UsualPurchase | None = None,
     notify: Notify | None = None,
+    macros: MacroFields | None = None,
 ) -> Food:
     """Makes a product the food's usual, or clears it with ``None``; ``purchase``
     goes on the product (on the food when clearing). Both are locked first, to be
     rewritten (step 0 of the lock order), with the plain foods whose fallback is
-    refreshed once the usual is set or cleared."""
+    refreshed once the usual is set or cleared.
+
+    A product can't become the usual without its four macros, because a short usual
+    would hide the food's own complete numbers: with ``strict-macros`` on it is
+    refused with ``needs_macros`` naming the product, unless ``macros`` came with the
+    request, which are saved on it first (``require_numbers``). The product's locks
+    are in the first step, with the rest."""
+    check = bool(product_id) and await checks_numbers(household_id, macros)
 
     async def plan() -> dict[str, FoodLock]:
         locks: dict[str, FoodLock] = dict.fromkeys(
             [food_id, *([product_id] if product_id else [])], "no key update"
         )
         locks = await with_plain_foods(store, household_id, locks)
+        if check:
+            locks = repo.widen_locks(
+                locks, await numbers_locks(store, household_id, [product_id])
+            )
         return locks
 
     await lock_foods_until_stable(store, household_id, plan)
+    if check and product_id and is_pg_uuid(product_id):
+        picked = await get_food(store, household_id, product_id)
+        if picked is not None and not picked.archived_at:
+            await require_numbers(store, household_id, picked, macros, filing=True)
     saved = await _set_usual_product(
         store, household_id, food_id, product_id, purchase, notify
     )
@@ -3307,8 +3391,14 @@ async def create_product(
     trimmed = js_trim(name)
     if not trimmed:
         raise FoodsInputError("Enter a food name.")
-    nutrients = {k: parse_optional_nutrient(fields.get(k)) for k in _PATCH_NUTRIENTS}
+    nutrients = {k: parse_typed_nutrient(k, fields.get(k)) for k in _PATCH_NUTRIENTS}
     has_nutrient = any(v is not None for v in nutrients.values())
+    # A supply needs no numbers, so a product typed under one is never checked.
+    checked = plain.kind != "supply" and await strict_macros_on(household_id)
+    if checked:
+        # A product typed with only some of the four never becomes the usual over a
+        # food's complete numbers: it is refused naming what it lacks.
+        assert_has_macros(nutrients, name=trimmed)
     allergens = _allergen_codes(fields.get("allergens") or [])
     # Only a product that is not made the usual needs this: ``set_usual_product``
     # tells it, and says it once.
@@ -3356,19 +3446,39 @@ async def add_product(
     food_id: str,
     product_id: str,
     notify: Notify | None = None,
+    macros: MacroFields | None = None,
 ) -> tuple[Food, bool]:
     """``addProduct``: files the product under the plain food; the first one
     becomes its usual. Returns the product and whether it was made the usual. The
     plain food is locked to be rewritten from the start, as it may become the
-    usual's food."""
-    await lock_foods_until_stable(
-        store,
-        household_id,
-        lambda: filing_locks(store, household_id, product_id, food_id, "no key update"),
-    )
+    usual's food. A product filed under a food has its four macros, as one made the
+    usual does: with ``strict-macros`` on a short one is refused naming it, unless
+    ``macros`` came with the request (``require_numbers``, its locks in the first
+    step)."""
+    check = await checks_numbers(household_id, macros)
+
+    async def plan() -> dict[str, FoodLock]:
+        locks = await filing_locks(
+            store, household_id, product_id, food_id, "no key update"
+        )
+        if check:
+            locks = repo.widen_locks(
+                locks, await numbers_locks(store, household_id, [product_id])
+            )
+        return locks
+
+    await lock_foods_until_stable(store, household_id, plan)
     food = await require_live_food(store, household_id, food_id)
     if food.generic_food_id:
         raise FoodsInputError("That food is a product of another food.")
+    if check:
+        await require_numbers(
+            store,
+            household_id,
+            await require_live_food(store, household_id, product_id),
+            macros,
+            filing=True,
+        )
     product = await link_product(store, household_id, product_id, food_id)
     refreshed = await require_live_food(store, household_id, food_id)
     if refreshed.usual_product_id:
@@ -3392,8 +3502,16 @@ async def remove_product(
 
 
 async def build_food_update(
-    store: FoodsStore, household_id: str, food_id: str, patch: FoodPatch
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    patch: FoodPatch,
+    *,
+    typed: bool = True,
 ) -> Food:
+    """The food as ``patch`` leaves it, checked and not yet written. ``typed`` is
+    ``False`` for a merge, whose patch carries numbers another food already holds:
+    the limits are for numbers someone types."""
     current = await find_food_by_id(store, household_id, food_id)
     name = (
         js_trim(patch.name)
@@ -3458,6 +3576,11 @@ async def build_food_update(
     def pick(key: str, parse: Any) -> Any:
         return parse(getattr(patch, key)) if patch.given(key) else getattr(current, key)
 
+    def nutrient(key: str) -> Any:
+        if not typed:
+            return parse_optional_nutrient
+        return partial(parse_typed_nutrient, key, held=getattr(current, key))
+
     nxt = replace(
         current,
         name=name,
@@ -3467,7 +3590,10 @@ async def build_food_update(
         grams_per_each=pick("grams_per_each", parse_positive_factor),
         grams_per_ml=pick("grams_per_ml", parse_positive_factor),
         **{
-            k: _nutrient_or_held(pick(k, parse_optional_nutrient), getattr(current, k))
+            k: _nutrient_or_held(
+                pick(k, nutrient(k)),
+                getattr(current, k),
+            )
             for k in _PATCH_NUTRIENTS
         },
         nutrition_source=patch.nutrition_source
@@ -3556,6 +3682,24 @@ async def update_food(
     archiving = archiving and current.archived_at is None
     linked = await store.linked_food_ids(household_id, food_id) if moves else []
     nxt = await build_food_update(store, household_id, food_id, patch)
+    # With ``strict-macros`` on: no edit leaves a food with fewer of the four macros
+    # than it had, and what the edit takes away (its numbers cleared, or the last
+    # product with numbers of the plain food an archived product leaves) is read
+    # again once the refresh below has chosen the fallback, in this transaction.
+    strict = moves and await strict_macros_on(household_id)
+    was_cleared: dict[str, Standing] = {}
+    was_product: dict[str, Standing] = {}
+    if strict:
+        refuse_fewer_macros(current, nxt)
+        keep_the_basis_of_numbers_it_fills(current, nxt)
+        if archiving:
+            was_product = await standing_of(
+                store, household_id, [current.generic_food_id]
+            )
+        else:
+            # Whatever else the body holds: ``archived: false`` on a live food changes
+            # nothing, so it is no way round the check of what the edit takes away.
+            was_cleared = await standing_of(store, household_id, [food_id])
     if patch.given("usual_store_id"):
         await hold_usual_store(store, household_id, nxt.usual_store_id)
     if archiving:
@@ -3591,6 +3735,8 @@ async def update_food(
         refreshed = [food_id, current.generic_food_id]
         refreshed.extend(linked)
         changed = await refresh_for_event(store, household_id, refreshed)
+        await refuse_lost_numbers(store, household_id, was_product, "product")
+        await refuse_lost_numbers(store, household_id, was_cleared, "cleared")
         if archiving and current.generic_food_id is None:
             # The products it unfiled are plain foods again and read the fallback
             # they kept while filed (a product keeps its Open Food Facts pair, and
@@ -4246,6 +4392,62 @@ async def find_or_create_food_by_barcode_from_hit(
     return created, True
 
 
+class BarcodeAnswer:
+    """The one lookup a write that plans its locks from a barcode makes: the plan reads
+    which food the barcode lands on (``landing``, read and never written), and the fill
+    that follows reads the same answer (``asked``), so a barcode is looked up once.
+
+    A barcode that lands on no food makes a row nobody else can hold, so the plan takes
+    nothing for it. A lookup that fails while planning is left to the fill, which
+    refuses it in its own words; that is harmless, as a read of the local copy of Open
+    Food Facts waits for no lock."""
+
+    def __init__(self, normalized: str, look: BarcodeLookup) -> None:
+        self.normalized = normalized
+        self._look = look
+        self._looked: list[Mapping[str, Any] | None] = []
+
+    async def asked(self, code: str) -> Mapping[str, Any] | None:
+        return self._looked[0] if self._looked else await self._look(code)
+
+    async def landing(self, store: FoodsStore, household_id: str) -> Food | None:
+        landed = await barcode_landing(store, household_id, self.normalized, None)
+        if landed is None:
+            if not self._looked:
+                # A lookup that fails is the fill's to refuse, in its own words.
+                with suppress(Exception):
+                    self._looked.append(await self._look(self.normalized))
+            if self._looked and self._looked[0] is not None:
+                landed = await barcode_landing(
+                    store, household_id, self.normalized, self._looked[0]
+                )
+        return None if landed is None else landed[0]
+
+
+def barcode_answer(barcode: str, lookup: BarcodeLookup | None) -> BarcodeAnswer | None:
+    """The one lookup of a barcode (``BarcodeAnswer``), or ``None`` for text that is no
+    barcode (the fill refuses it)."""
+
+    async def default_lookup(code: str) -> Mapping[str, Any] | None:
+        return await food_source.lookup_barcode(code)
+
+    normalized = food_source.normalize_barcode(barcode)
+    return BarcodeAnswer(normalized, lookup or default_lookup) if normalized else None
+
+
+async def barcode_numbers_locks(
+    store: FoodsStore, household_id: str, answer: BarcodeAnswer
+) -> dict[str, FoodLock]:
+    """Step 0 for a write that fills a food from a barcode and then checks its numbers:
+    the food the barcode lands on, with what the check takes of it (``numbers_locks``),
+    so the fill never writes a product before the check takes its plain food, which sorts
+    above it. Nothing when the barcode lands on no food."""
+    landed = await answer.landing(store, household_id)
+    return (
+        {} if landed is None else await numbers_locks(store, household_id, [landed.id])
+    )
+
+
 async def find_or_create_food_by_barcode(
     store: FoodsStore,
     household_id: str,
@@ -4253,11 +4455,16 @@ async def find_or_create_food_by_barcode(
     lookup: BarcodeLookup | None = None,
     *,
     filled: list[str] | None = None,
+    checking_numbers: bool = False,
 ) -> Food:
     """``findOrCreateFoodByBarcode``: a known barcode's food (filling its OFF
     quality once when it has none), else the food the OFF hit makes. ``filled``
     collects the id of a food whose nutrition Open Food Facts filled: the recipes
-    that read it follow once the caller's write has committed."""
+    that read it follow once the caller's write has committed.
+
+    ``checking_numbers`` is for a write that then checks the food's numbers
+    (``require_numbers``): every food the fill and the check take is locked first, in
+    one step by id (``barcode_numbers_locks``), before the fill writes a row."""
 
     async def default_lookup(code: str) -> Mapping[str, Any] | None:
         return await food_source.lookup_barcode(code)
@@ -4266,6 +4473,14 @@ async def find_or_create_food_by_barcode(
     normalized = food_source.normalize_barcode(barcode)
     if not normalized:
         raise FoodsInputError("Enter a valid barcode.")
+    if checking_numbers:
+        answer = BarcodeAnswer(normalized, look)
+        await lock_foods_until_stable(
+            store,
+            household_id,
+            lambda: barcode_numbers_locks(store, household_id, answer),
+        )
+        look = answer.asked
     existing_id = await store.get_barcode_food_id(household_id, normalized)
     if existing_id:
         existing = await get_food(store, household_id, existing_id)
@@ -4292,6 +4507,7 @@ async def file_scanned_product(
     barcode: str,
     notify: Notify | None = None,
     lookup: BarcodeLookup | None = None,
+    macros: MacroFields | None = None,
 ) -> tuple[Food, bool, str | None]:
     """Files the product a barcode names under a plain food, filling it from Open Food
     Facts first (``find_or_create_food_by_barcode``, ``add_product``): returns the
@@ -4307,12 +4523,7 @@ async def file_scanned_product(
     after one with a higher, and deadlock with an edit of that product, which takes
     them in order. A barcode that lands on no food makes a row nobody else can hold,
     so only the foods that exist are taken. Nothing is downloaded: the lookup reads the
-    local copy of Open Food Facts. For a barcode no household food has yet it is made
-    while the locks are planned, before any is held, and the fill reuses that answer.
-    For a barcode the household already has, the plan needs no lookup, so the fill
-    makes it with the locks held; so does the fill after a lookup that failed while
-    planning, and it refuses that one in its own words. That is harmless: a read of
-    the local copy waits for no lock."""
+    local copy of Open Food Facts (``BarcodeAnswer`` says what is looked up once)."""
     normalized = food_source.normalize_barcode(barcode)
     if not normalized:
         raise FoodsInputError("Enter a valid barcode.")
@@ -4320,27 +4531,10 @@ async def file_scanned_product(
     async def default_lookup(code: str) -> Mapping[str, Any] | None:
         return await food_source.lookup_barcode(code)
 
-    look = lookup or default_lookup
-    looked: list[Mapping[str, Any] | None] = []
-
-    async def asked(code: str) -> Mapping[str, Any] | None:
-        return looked[0] if looked else await look(code)
-
-    async def landing() -> Food | None:
-        landed = await barcode_landing(store, household_id, normalized, None)
-        if landed is None:
-            if not looked:
-                # A lookup that fails is the fill's to refuse, in its own words.
-                with suppress(Exception):
-                    looked.append(await look(normalized))
-            if looked and looked[0] is not None:
-                landed = await barcode_landing(
-                    store, household_id, normalized, looked[0]
-                )
-        return None if landed is None else landed[0]
+    answer = BarcodeAnswer(normalized, lookup or default_lookup)
 
     async def plan() -> dict[str, FoodLock]:
-        landed = await landing()
+        landed = await answer.landing(store, household_id)
         if landed is None:
             locks: dict[str, FoodLock] = {food_id: "no key update"}
             return await with_plain_foods(store, household_id, locks)
@@ -4349,9 +4543,11 @@ async def file_scanned_product(
         )
 
     await lock_foods_until_stable(store, household_id, plan)
-    picked = await find_or_create_food_by_barcode(store, household_id, barcode, asked)
+    picked = await find_or_create_food_by_barcode(
+        store, household_id, barcode, answer.asked
+    )
     product, made_usual = await add_product(
-        store, household_id, food_id, picked.id, notify
+        store, household_id, food_id, picked.id, notify, macros
     )
     return product, made_usual, picked.generic_food_id
 
@@ -6475,26 +6671,58 @@ class Scan:
     lookup_failed: bool = False
 
 
-async def resolve_scan(store: FoodsStore, household_id: str, raw: str) -> Scan:
+async def resolve_scan(
+    store: FoodsStore,
+    household_id: str,
+    raw: str,
+    macros: MacroFields | None = None,
+) -> Scan:
     """A product the household already has (checked first), else Open Food Facts,
     whose hit becomes a product row of its own (never folded into a food that only
-    goes by its name)."""
+    goes by its name). With ``strict-macros`` on a product that lacks macros is
+    refused, naming it (``needs_macros``), unless ``macros`` came with the scan, which
+    are saved on it first (``require_numbers``); nothing is written then. The product
+    the scan lands on is locked before the fill writes it, so the check takes no lock
+    late."""
     code = food_source.normalize_barcode(raw)
     if not code:
         return Scan("invalid", raw)
+    check = await checks_numbers(household_id, macros)
     known_id = await store.get_barcode_food_id(household_id, code)
     known = await get_food(store, household_id, known_id) if known_id else None
-    if known is not None and not known.archived_at:
+    live = known is not None and not known.archived_at
+    hit: Mapping[str, Any] | None = None
+    if not live:
+        try:
+            hit = await food_source.lookup_barcode(code)
+        except Exception:
+            return Scan("miss", code, lookup_failed=True)
+        if hit is None:
+            return Scan("miss", code)
+    if check:
+
+        async def plan() -> dict[str, FoodLock]:
+            if known is not None and live:
+                return await numbers_locks(store, household_id, [known.id])
+            landed = await barcode_landing(
+                store, household_id, code, hit, name_match=False
+            )
+            return (
+                {}
+                if landed is None
+                else await numbers_locks(store, household_id, [landed[0].id])
+            )
+
+        await lock_foods_until_stable(store, household_id, plan)
+    if known is not None and live:
+        if check:
+            await require_numbers(store, household_id, known, macros)
         return Scan("found", code, product_id=known.id)
-    try:
-        hit = await food_source.lookup_barcode(code)
-    except Exception:
-        return Scan("miss", code, lookup_failed=True)
-    if hit is None:
-        return Scan("miss", code)
     food, _created = await find_or_create_food_by_barcode_from_hit(
-        store, household_id, code, hit, name_match=False
+        store, household_id, code, cast("Mapping[str, Any]", hit), name_match=False
     )
+    if check:
+        await require_numbers(store, household_id, food, macros)
     return Scan("found", code, product_id=food.id)
 
 
@@ -6512,10 +6740,13 @@ async def add_usual_from_product(
     purchase: UsualPurchase | None,
     created_by: str | None,
     notify: Notify | None,
+    macros: MacroFields | None = None,
 ) -> Food:
     """``addUsualFromProduct``: the product is filed under the plain food it is and
     becomes its usual product; a plain product with no food named is the usual as
-    it is (stamped). Returns the plain food."""
+    it is (stamped). Returns the plain food. With ``strict-macros`` on the product
+    needs all four macros (``macros`` of the request saves them on it first), and a
+    plain product that is the usual as it is, its own."""
     product = await _found_food(store, household_id, product_id)
     if purchase is not None:
         await parse_usual_purchase(store, household_id, purchase)
@@ -6547,7 +6778,14 @@ async def add_usual_from_product(
     except FoodsInputError as err:
         _reraise_under_food(err)
     is_self = target.id == product.id
-    if is_self:
+    check = await checks_numbers(household_id, macros)
+    if is_self and check:
+        # The food this stamps, the usual product it has and what a refresh of it
+        # takes, at step 0, with the check of its numbers.
+        await lock_foods_until_stable(
+            store, household_id, lambda: numbers_locks(store, household_id, [target.id])
+        )
+    elif is_self:
         # The food this stamps (and gives its usual store), before it is read again.
         await store.lock_foods(household_id, {target.id: "no key update"})
     try:
@@ -6559,21 +6797,37 @@ async def add_usual_from_product(
                 raise UsualInputError(
                     "Pick the food this product is, or type a name for it.", "food"
                 )
+            if check:
+                await require_numbers(store, household_id, target, macros)
             if purchase is not None:
                 await set_usual_purchase(store, household_id, target.id, purchase)
         else:
             # Every food this rewrites, at step 0, before filing (which would take
             # the target key share only) and making it the usual.
-            await lock_foods_until_stable(
-                store,
-                household_id,
-                lambda: filing_locks(
+            async def plan() -> dict[str, FoodLock]:
+                locks = await filing_locks(
                     store, household_id, product.id, target.id, "no key update"
-                ),
-            )
+                )
+                if check:
+                    locks = repo.widen_locks(
+                        locks, await numbers_locks(store, household_id, [product.id])
+                    )
+                return locks
+
+            await lock_foods_until_stable(store, household_id, plan)
+            if check:
+                # Before the filing, which would lose the numbers a plain product
+                # reads from its fallback: it is judged as the row it will be.
+                await require_numbers(
+                    store,
+                    household_id,
+                    await _found_food(store, household_id, product.id),
+                    macros,
+                    filing=True,
+                )
             await link_product(store, household_id, product.id, target.id)
             await set_usual_product(
-                store, household_id, target.id, product.id, purchase, notify
+                store, household_id, target.id, product.id, purchase, notify, macros
             )
     except FoodsInputError as err:
         _reraise_under_food(err)
@@ -6671,6 +6925,482 @@ def _same_macro(a: float, b: float) -> bool:
     return abs(a - b) <= max(0.01, 0.005 * max(abs(a), abs(b)))
 
 
+class MacroFields(Protocol):
+    """What ``parse_macro_input`` reads: the basis, the serving a per-serving basis
+    needs, and the four macros as typed (text, a number or nothing). A request body
+    that sends ``macros`` has this shape (``MacrosIn``)."""
+
+    @property
+    def basis(self) -> str: ...
+    @property
+    def serving_amount(self) -> str | float | None: ...
+    @property
+    def serving_unit(self) -> str | None: ...
+    @property
+    def calories(self) -> str | float | None: ...
+    @property
+    def protein_g(self) -> str | float | None: ...
+    @property
+    def carbs_g(self) -> str | float | None: ...
+    @property
+    def fat_g(self) -> str | float | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class MacroInput:
+    """The four macros a write sends for a food that lacks them, in the shape Add a
+    usual types them: a basis (100 g, 100 ml or a serving in g or ml) and the values
+    as typed."""
+
+    basis: str
+    calories: str | float | None = None
+    protein_g: str | float | None = None
+    carbs_g: str | float | None = None
+    fat_g: str | float | None = None
+    serving_amount: str | float | None = None
+    serving_unit: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class TypedMacros:
+    """Typed macros as a food stores them: per 100 g or per 100 ml, whatever they
+    were typed per."""
+
+    per100: dict[str, float]
+    basis: Literal["100g", "100ml"]
+    serving: ServingLine | None
+
+
+def parse_macro_input(entry: MacroFields) -> TypedMacros:
+    """The basis, serving and four macros as typed, per 100 g or per 100 ml. A
+    refusal is a ``UsualInputError`` naming the input it is about, and nothing has
+    been written."""
+    if entry.basis not in ("per_100g", "per_100ml", "per_serving"):
+        raise UsualInputError(
+            "Pick what the macros are per: 100 g, 100 ml or a serving.", "basis"
+        )
+    entered = {
+        key: parse_macro(getattr(entry, key), field, label)
+        for key, field, label in _MACROS
+    }
+    serving = parse_serving(
+        entry.serving_amount, entry.serving_unit, entry.basis == "per_serving"
+    )
+    scale = 1.0
+    if entry.basis == "per_serving" and serving is not None:
+        # parse_serving requires a serving for this basis.
+        basis: Literal["100g", "100ml"] = "100ml" if serving.unit == "ml" else "100g"
+        scale = 100 / serving.amount
+    else:
+        basis = "100ml" if entry.basis == "per_100ml" else "100g"
+        if serving is not None and serving.unit != ("ml" if basis == "100ml" else "g"):
+            raise UsualInputError(
+                f"The serving must be in {'ml' if basis == '100ml' else 'g'} to match "
+                "the macros.",
+                "serving_unit",
+            )
+    per100 = {key: _round4(value * scale) for key, value in entered.items()}
+    return TypedMacros(per100, basis, serving)
+
+
+# ---------------------------------------------------------------------------
+# The four macros a write that names a food needs (``strict-macros``)
+
+STRICT_MACROS = "strict-macros"
+
+_MACRO_WORDS = {
+    "calories": "calories",
+    "protein_g": "protein",
+    "carbs_g": "carbs",
+    "fat_g": "fat",
+}
+
+
+def _macro_limit(key: str) -> int:
+    """The most a macro may be: read when asked, because the nutrition domain imports
+    this one."""
+    return nutrition.MAX_CALORIES if key == "calories" else nutrition.MAX_MACRO_G
+
+
+def _word_list(words: Sequence[str]) -> str:
+    if len(words) < 2:
+        return "".join(words)
+    return f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+@dataclass(frozen=True, slots=True)
+class ShortFood:
+    """A food (or the usual product that stands in for it) that lacks macros:
+    ``food_id`` is the row that is short, ``None`` for a food that is not made yet,
+    and ``of`` the plain food a short usual product belongs to."""
+
+    name: str
+    missing: tuple[str, ...]
+    food_id: str | None = None
+    of: str | None = None
+
+
+def needs_macros_error(short: Sequence[ShortFood]) -> ApiError:
+    """``400 needs_macros`` naming every food that is short, each with the macros it
+    lacks (``missing``) and the id of the row to fill (``food_id``). The first food's
+    own are also at the top of the body."""
+    first = short[0]
+    sentences: list[str] = []
+    for one in short:
+        label = one.name if one.of is None else f"{one.name} (the usual of {one.of})"
+        if one.food_id is None and len(one.missing) == len(MACRO_KEYS):
+            sentences.append(
+                f"{label} is new to your household, so it needs calories, protein, "
+                "carbs and fat."
+            )
+            continue
+        words = _word_list([_MACRO_WORDS[k] for k in one.missing])
+        sentences.append(f"{label} needs its {words} before it can be used.")
+    return ApiError(
+        Code.needs_macros,
+        " ".join(sentences),
+        missing=list(first.missing),
+        food_id=first.food_id,
+        name=first.name,
+        foods=[
+            {"food_id": one.food_id, "name": one.name, "missing": list(one.missing)}
+            for one in short
+        ],
+    )
+
+
+def assert_has_macros(
+    values: Mapping[str, float | None],
+    *,
+    name: str | None = None,
+    food_id: str | None = None,
+) -> None:
+    """Each macro that is there is a number from 0 to its limit (calories to
+    ``MAX_CALORIES``, the others to ``MAX_MACRO_G``) and all four are there: a
+    missing one is ``needs_macros`` naming them, a wrong one the usual refusal under
+    its input."""
+    for key, label in _MACRO_WORDS.items():
+        value = values.get(key)
+        if value is None:
+            continue
+        if not _finite(value) or value < 0 or value > _macro_limit(key):
+            raise UsualInputError(
+                f"The {label} must be a number from 0 to {_macro_limit(key)}.", key
+            )
+    missing = tuple(key for key in MACRO_KEYS if values.get(key) is None)
+    if missing:
+        raise needs_macros_error([ShortFood(name or "This food", missing, food_id)])
+
+
+def require_food_edit_for_macros(
+    user_id: str, role: str | None, macros: object | None
+) -> None:
+    """A request that sends ``macros`` saves numbers on a food, so it needs
+    ``food.edit`` beside the write's own permission: refused with ``forbidden``
+    before anything is read or written."""
+    if macros is None:
+        return
+    verdict = can(user_id, role, "food.edit")
+    if isinstance(verdict, Denied):
+        raise ApiError(Code.forbidden, verdict.reason)
+
+
+async def strict_macros_on(household_id: str) -> bool:
+    """Whether ``strict-macros`` is on for this household: read where the write is,
+    for the viewer's household, as every flag is."""
+    return await feature_flags.is_enabled(STRICT_MACROS, household_id)
+
+
+async def numbers_locks(
+    store: FoodsStore, household_id: str, food_ids: Iterable[str | None]
+) -> dict[str, FoodLock]:
+    """Step 0 of the lock order for a write that checks these foods' numbers: each
+    food and its usual product ``no key update`` (either can be the row the typed
+    macros go on), and what a refresh of their plain foods takes
+    (``with_plain_foods``). Supplies need no numbers and take no lock. The plan is
+    read without a lock, as every plan is."""
+    loaded = await foods_by_ids(store, household_id, food_ids)
+    locks: dict[str, FoodLock] = {}
+    for food in loaded.values():
+        if food.kind == "supply" or food.archived_at:
+            continue
+        locks[food.id] = "no key update"
+        if food.usual_product_id:
+            locks.setdefault(food.usual_product_id, "no key update")
+    return await with_plain_foods(store, household_id, locks)
+
+
+_BASIS_BOUND = ("fiber_g", "sugar_g", "saturated_fat_g", "alcohol_g", "caffeine_mg")
+
+
+async def _save_typed_macros(
+    store: FoodsStore, household_id: str, target: Food, typed: TypedMacros
+) -> Food:
+    """The four typed values as ``target``'s custom numbers, where they replace the
+    one to three it had: a typed number ends the food ``manual`` (and a quick log's
+    mark), as an edit of numbers does. Its other nutrients are per the basis it had:
+    typed on the other basis (100 g or 100 ml), they would mean the wrong amount, so
+    they become unknown; on the same basis they stay."""
+    changes: dict[str, Any] = {
+        **{key: value + 0.0 for key, value in typed.per100.items()},
+        "nutrition_basis": typed.basis,
+        "nutrition_source": "manual",
+        "quick_logged": False,
+        "updated_at": iso_now(),
+    }
+    if (target.nutrition_basis or "100g") != typed.basis:
+        changes.update(dict.fromkeys(_BASIS_BOUND))
+    if typed.serving is not None and target.serving is None:
+        changes["serving"] = typed.serving
+    saved = await write_food(store, replace(target, **changes))
+    if saved is None:
+        raise FoodsInputError("Unknown food.")
+    return saved
+
+
+def _without_unsaved_ids(tx: Tx, short: Sequence[ShortFood]) -> list[ShortFood]:
+    """``short`` with no id on a food this write made: the refusal rolls it back, so an
+    id for it would name nothing (``made_in``)."""
+    made = made_in(tx)
+    return [replace(one, food_id=None) if one.food_id in made else one for one in short]
+
+
+async def require_numbers_all(
+    store: FoodsStore,
+    household_id: str,
+    wanted: Sequence[tuple[Food, MacroFields | None]],
+    *,
+    filing: bool = False,
+) -> list[Food]:
+    """Every food a write names has all four macros, or the write is refused. The
+    foods are locked together first (``numbers_locks``) and read again, so a food that
+    got numbers meanwhile passes and the typed ones are ignored; one that is short and
+    came with ``macros`` takes them as custom numbers (on its usual product when that
+    is the row that is short), refreshes what depends on it and follows through the
+    recipes after the commit. Each food is judged once every ``macros`` sent has been
+    saved, so the same short food named twice with ``macros`` on one of them passes,
+    and when several come for one food the first win. A food still short with none to
+    save is refused with ``needs_macros`` naming every short food, only while
+    ``strict-macros`` is on. Supplies need no numbers. Returns each food as it stands
+    now.
+
+    ``filing`` is for a write that files these foods as products: a product reads no
+    fallback, so a plain food that is short on its own row takes the ``macros`` sent
+    there, even when a fallback makes what it reads complete (with none sent, the
+    filing itself refuses to lose them: ``refuse_lost_numbers``).
+
+    The write that calls it must hold one transaction for the foods it resolves, this
+    check and the rows it files under them, so a refusal changes nothing, and call
+    ``recipe_follow.after_food_write`` once it has committed."""
+    strict = await strict_macros_on(household_id)
+    if not strict and all(macros is None for _, macros in wanted):
+        return [food for food, _ in wanted]
+    typed: dict[int, TypedMacros] = {}
+    for index, (_, macros) in enumerate(wanted):
+        if macros is not None:
+            typed[index] = parse_macro_input(macros)
+            assert_has_macros(typed[index].per100)
+    ids = [food.id for food, _ in wanted if food.kind != "supply"]
+    if ids:
+        await lock_foods_until_stable(
+            store, household_id, lambda: numbers_locks(store, household_id, ids)
+        )
+    changed: list[str] = []
+    for index, (food, _) in enumerate(wanted):
+        if food.kind == "supply" or index not in typed:
+            continue
+        current, eff = await _resolved_numbers(store, household_id, food.id)
+        target = current
+        if filing and current.generic_food_id is None:
+            if has_all_macros(current):
+                continue
+        else:
+            if has_all_macros(eff.food):
+                continue
+            if eff.source == "usual" and eff.product is not None:
+                target = await find_food_by_id(store, household_id, eff.product.id)
+        await _save_typed_macros(store, household_id, target, typed[index])
+        changed.append(target.id)
+    if changed:
+        await refresh_for_event(store, household_id, changed)
+        recipe_follow.note_fallbacks_changed(household_id, changed)
+    out: list[Food] = []
+    short: dict[str, ShortFood] = {}
+    for food, _ in wanted:
+        if food.kind == "supply":
+            out.append(food)
+            continue
+        current, eff = await _resolved_numbers(store, household_id, food.id)
+        out.append(current)
+        if not strict or has_all_macros(eff.food):
+            continue
+        target = current
+        if eff.source == "usual" and eff.product is not None:
+            target = await find_food_by_id(store, household_id, eff.product.id)
+        short.setdefault(
+            target.id,
+            ShortFood(
+                target.name,
+                tuple(k for k in MACRO_KEYS if getattr(eff.food, k) is None),
+                target.id,
+                None if target.id == current.id else current.name,
+            ),
+        )
+    if short:
+        raise needs_macros_error(_without_unsaved_ids(store.tx, list(short.values())))
+    return out
+
+
+async def _resolved_numbers(
+    store: FoodsStore, household_id: str, food_id: str
+) -> tuple[Food, EffectiveFood]:
+    """A food as it stands now, and the numbers it resolves to."""
+    current = await find_food_by_id(store, household_id, food_id)
+    return current, (await effective_foods_by_ids(store, household_id, [food_id]))[
+        food_id
+    ]
+
+
+async def require_numbers(
+    store: FoodsStore,
+    household_id: str,
+    food: Food,
+    macros: MacroFields | None = None,
+    *,
+    filing: bool = False,
+) -> Food:
+    """``require_numbers_all`` for one food."""
+    return (
+        await require_numbers_all(store, household_id, [(food, macros)], filing=filing)
+    )[0]
+
+
+async def require_new_food_numbers(household_id: str, food: Food) -> None:
+    """With ``strict-macros`` on, a food a write has just made has all four macros
+    (a supply needs none): refused naming what it lacks, with no id for it, as the
+    refusal rolls it back."""
+    if food.kind == "supply":
+        return
+    if not await strict_macros_on(household_id):
+        return
+    lacking = tuple(k for k in MACRO_KEYS if getattr(food, k) is None)
+    if lacking:
+        raise needs_macros_error([ShortFood(food.name, lacking)])
+
+
+async def checks_numbers(household_id: str, macros: object | None) -> bool:
+    """Whether a write that names a product checks its numbers: ``strict-macros`` is
+    on, or the request sent ``macros`` to save. With neither the write runs as it
+    always did, and takes no lock the check needs."""
+    return macros is not None or await strict_macros_on(household_id)
+
+
+@dataclass(frozen=True, slots=True)
+class Standing:
+    """What a food's resolved numbers are: ``complete`` has all four macros, ``some``
+    has at least one."""
+
+    name: str
+    complete: bool
+    some: bool
+
+
+async def standing_of(
+    store: FoodsStore, household_id: str, food_ids: Iterable[str | None]
+) -> dict[str, Standing]:
+    """The resolved numbers (``effective_foods_by_ids``) of each live food of these
+    ids that needs any; a supply, an archived food and an id that names none are
+    left out."""
+    wanted = [i for i in dict.fromkeys(food_ids) if i]
+    if not wanted:
+        return {}
+    out: dict[str, Standing] = {}
+    for food_id, eff in (
+        await effective_foods_by_ids(store, household_id, wanted)
+    ).items():
+        food = eff.food
+        if food.kind == "supply" or food.archived_at:
+            continue
+        out[food_id] = Standing(
+            food.name,
+            has_all_macros(food),
+            any(getattr(food, key) is not None for key in MACRO_KEYS),
+        )
+    return out
+
+
+type LostNumbers = Literal["product", "filing", "cleared"]
+
+
+def _lost(kind: LostNumbers, was: Standing, now: Standing) -> bool:
+    if kind == "cleared":
+        return was.some and not now.some
+    return was.complete and not now.complete
+
+
+async def refuse_lost_numbers(
+    store: FoodsStore,
+    household_id: str,
+    before: Mapping[str, Standing],
+    kind: LostNumbers,
+) -> None:
+    """Refuses a write that took a food's numbers away, read after the write and its
+    refresh in the same transaction: ``product`` is the last product with numbers
+    taken off a food (``409 last_product_numbers``), ``filing`` a plain food filed as a
+    product whose numbers came only from its fallback, and ``cleared`` an edit that
+    cleared the last numbers a food had (both ``409 last_numbers``). The food's
+    numbers were all four before and are not now (``cleared``: it had some and has
+    none). The caller's transaction rolls the write back."""
+    if not before:
+        return
+    after = await standing_of(store, household_id, before)
+    for food_id, was in before.items():
+        now = after.get(food_id)
+        if now is None or not _lost(kind, was, now):
+            continue
+        if kind == "product":
+            raise ApiError(
+                Code.last_product_numbers,
+                f"This is the last product with numbers for {now.name}.",
+                food_id=food_id,
+                name=now.name,
+            )
+        raise ApiError(
+            Code.last_numbers,
+            f"These are the last numbers for {now.name}.",
+            food_id=food_id,
+            name=now.name,
+        )
+
+
+def refuse_fewer_macros(current: Food, nxt: Food) -> None:
+    """An edit that leaves a food with fewer of the four macros than it had is refused
+    (``needs_macros`` naming the ones it would lack); the caller reads the flag.
+    Clearing all four on a plain food is the one edit let through: ``refuse_lost_numbers``
+    decides it once its fallback is chosen again."""
+    if current.kind == "supply":
+        return
+    had = [k for k in MACRO_KEYS if getattr(current, k) is not None]
+    left = [k for k in MACRO_KEYS if getattr(nxt, k) is not None]
+    if len(left) >= len(had) or (not left and current.generic_food_id is None):
+        return
+    lacking = tuple(k for k in MACRO_KEYS if getattr(nxt, k) is None)
+    raise needs_macros_error([ShortFood(nxt.name, lacking, current.id)])
+
+
+def keep_the_basis_of_numbers_it_fills(current: Food, nxt: Food) -> None:
+    """An edit that only fills nutrients the food does not have, and changes none it
+    has, keeps the basis they are on, so milk per 100 ml stays per 100 ml when its
+    missing macros are added: the numbers an agent types have no other basis to name
+    (the tool has no field for it), and a food with no number held has none to keep.
+    Any other change to a number resets it, as it always did."""
+    if nxt.nutrition_basis is not None or current.nutrition_basis is None:
+        return
+    held = [key for key in _PATCH_NUTRIENTS if getattr(current, key) is not None]
+    if held and all(getattr(nxt, key) == getattr(current, key) for key in held):
+        nxt.nutrition_basis = current.nutrition_basis
+
+
 @dataclass(frozen=True, slots=True)
 class ByHand:
     name: str
@@ -6698,31 +7428,9 @@ async def add_usual_by_hand(
     name = collapse_spaces(entry.name or "")
     if not name:
         raise UsualInputError("Enter a food name.", "name")
-    if entry.basis not in ("per_100g", "per_100ml", "per_serving"):
-        raise UsualInputError(
-            "Pick what the macros are per: 100 g, 100 ml or a serving.", "basis"
-        )
-    entered = {
-        key: parse_macro(getattr(entry, key), field, label)
-        for key, field, label in _MACROS
-    }
-    serving = parse_serving(
-        entry.serving_amount, entry.serving_unit, entry.basis == "per_serving"
-    )
-    scale = 1.0
-    if entry.basis == "per_serving" and serving is not None:
-        # parse_serving requires a serving for this basis.
-        basis = "100ml" if serving.unit == "ml" else "100g"
-        scale = 100 / serving.amount
-    else:
-        basis = "100ml" if entry.basis == "per_100ml" else "100g"
-        if serving is not None and serving.unit != ("ml" if basis == "100ml" else "g"):
-            raise UsualInputError(
-                f"The serving must be in {'ml' if basis == '100ml' else 'g'} to match "
-                "the macros.",
-                "serving_unit",
-            )
-    per100 = {key: _round4(value * scale) for key, value in entered.items()}
+    typed = parse_macro_input(entry)
+    assert_has_macros(typed.per100)
+    per100, basis, serving = typed.per100, typed.basis, typed.serving
     purchase = (
         await parse_usual_purchase(store, household_id, entry.purchase)
         if entry.purchase is not None
@@ -7149,7 +7857,7 @@ async def merge_food_pair(
         raise FoodsInputError("Unknown food.")
     assert_mergeable(keep, drop, await list_foods(store, household_id))
     patch = _merge_pair_patch(keep, drop, picks)
-    nxt = await build_food_update(store, household_id, keep.id, patch)
+    nxt = await build_food_update(store, household_id, keep.id, patch, typed=False)
     nxt.nutrition_basis = _basis_after_picks(keep, drop, picks)
     nxt.nutrition_source = _source_after_pair_picks(keep, drop, nxt, patch)
     if basis_of(nxt) != basis_of(keep):
@@ -7239,6 +7947,21 @@ def archived_family(rows: Iterable[Food]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+async def archive_order(
+    household_id: str, food_ids: Sequence[str], rows: Mapping[str, Food]
+) -> list[str]:
+    """The order a batch archives its foods in: as picked, but with ``strict-macros``
+    on a plain food goes before the products filed under it (the Saved bulk delete,
+    with or without recipes). With it archived, taking its products out leaves nothing
+    to refuse, as archiving it alone; a product first would be refused as the last one
+    with numbers."""
+    if not await strict_macros_on(household_id):
+        return list(food_ids)
+    return sorted(
+        food_ids, key=lambda food_id: rows[food_id].generic_food_id is not None
+    )
+
+
 async def archive_saved_foods(
     store: FoodsStore, household_id: str, raw_ids: Sequence[str]
 ) -> tuple[Literal["applied", "already"], int, list[str]]:
@@ -7274,7 +7997,7 @@ async def archive_saved_foods(
     if unknown:
         raise FoodsInputError(BULK_STALE)
     touched = archived_family(rows[food_id] for food_id in todo)
-    for food_id in todo:
+    for food_id in await archive_order(household_id, todo, rows):
         await update_food(store, household_id, food_id, FoodPatch(archived=True))
     return "applied", len(todo), touched
 

@@ -55,6 +55,8 @@ from tests.domains.kitchen.conftest import (
     Twins,
     kitchen_rows,
     ledger_holds,
+    race_pair,
+    race_pairs,
     ts,
 )
 from tests.domains.recipes.conftest import OWNER, plan_day, today
@@ -4530,3 +4532,19 @@ async def test_a_share_document_carries_the_numbers_of_a_food_held_by_a_fallback
     assert "0123456789012" not in json.dumps(after)
     # Every other ingredient is shared as it was.
     assert after["ingredients"][1:] == before["ingredients"][1:]
+
+
+# ============================================================================
+# The lock races: each write that checks a food's numbers against each write that takes
+# the same rows, on real Postgres with ``strict-macros`` on (``race_pairs`` names the
+# pairs, ``race_pair`` says how they meet). This file runs a quarter of them; the kitchen, foods and nutrition route tests run the rest.
+# ============================================================================
+
+SHARE = race_pairs(3)
+
+
+@pytest.mark.parametrize(("first", "second"), SHARE, ids=[f"{a}-{b}" for a, b in SHARE])
+async def test_two_checked_writes_never_lose_a_lock_race(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch, first: str, second: str
+) -> None:
+    await race_pair(kitchen, monkeypatch, first, second)
