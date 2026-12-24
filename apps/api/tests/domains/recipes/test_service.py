@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import contextvars
 import dataclasses
 import json
 import random
@@ -6732,6 +6733,213 @@ async def test_an_amount_never_lands_unchecked_on_a_food_swapped_in_meanwhile(
         "where recipe_id = %s",
         (recipe["id"],),
     ) == [(EGGS, None)]
+
+
+def give_numbers(real: RealDb, food_id: str) -> None:
+    real.execute(
+        "update public.foods set calories = 364, protein_g = 10, carbs_g = 76, "
+        "fat_g = 1, nutrition_source = 'manual' where id = %s",
+        (food_id,),
+    )
+
+
+async def flour_to_taste(real: RealDb) -> tuple[str, str, str]:
+    """An omelette with flour to taste, flour with its four macros and eggs without,
+    the flag on: the recipe, the flour line and a session."""
+    recipe = await omelette(real)
+    line = await to_taste_line(real, recipe["id"], FLOUR)
+    give_numbers(real, FLOUR)
+    set_strict_macros(real, True)
+    return recipe["id"], line, await signed_in()
+
+
+THIRTY = {"amount": 30, "unit": "g"}
+
+
+async def edit_base(
+    real: RealDb, recipe_id: str, line: str, body: dict[str, Any], token: str
+) -> Any:
+    path = api(f"/recipes/{recipe_id}/ingredients/{line}")
+    return await call(real, "PATCH", path, body, token)
+
+
+def refused_for_eggs(res: Any) -> None:
+    assert res.status_code == 400, res.text
+    assert res.json()["code"] == "needs_macros"
+    assert res.json()["food_id"] == EGGS
+
+
+async def test_a_base_swap_is_checked_for_a_version_with_an_amount(
+    kitchen: RealDb,
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    amount = {"action": "amount", "ingredient_id": line, **THIRTY}
+    assert (await change_version(kitchen, recipe, amount, token)).status_code == 201
+    before = table_state(kitchen)
+    swap = {"food_id": EGGS}
+    refused_for_eggs(await edit_base(kitchen, recipe, line, swap, token))
+    assert table_state(kitchen) == before
+    answered = await call_tool(
+        OWNER,
+        "update_recipe_ingredient",
+        {"recipe_id": recipe, "ingredient_id": line, "food_id": EGGS},
+    )
+    assert answered["isError"] is True
+    assert "Eggs needs its" in tool_text(answered)
+    assert table_state(kitchen) == before
+    saved = await edit_base(
+        kitchen, recipe, line, {**swap, "macros": FLOUR_MACROS}, token
+    )
+    assert saved.status_code == 200, saved.text
+    assert numbers(kitchen, EGGS) == (364, 10, 76, 1, "manual")
+
+
+async def test_a_base_amount_is_checked_for_a_version_that_follows_it(
+    kitchen: RealDb,
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    swap = {"action": "food", "ingredient_id": line, "food_id": EGGS}
+    assert (await change_version(kitchen, recipe, swap, token)).status_code == 201
+    before = table_state(kitchen)
+    refused_for_eggs(await edit_base(kitchen, recipe, line, THIRTY, token))
+    # The numbers typed are the base line's food's, never the version's.
+    typed = {**THIRTY, "macros": FLOUR_MACROS}
+    refused_for_eggs(await edit_base(kitchen, recipe, line, typed, token))
+    assert table_state(kitchen) == before
+    answered = await call_tool(
+        OWNER,
+        "update_recipe_ingredient",
+        {"recipe_id": recipe, "ingredient_id": line, **THIRTY},
+    )
+    assert answered["isError"] is True
+    assert "Eggs needs its" in tool_text(answered)
+    assert table_state(kitchen) == before
+    set_strict_macros(kitchen, False)
+    unchecked = await edit_base(kitchen, recipe, line, typed, token)
+    assert unchecked.status_code == 200, unchecked.text
+
+
+async def test_a_base_edit_goes_through_when_it_leaves_no_version_newly_measured(
+    kitchen: RealDb,
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    held = [
+        # Already 30 g of eggs before the edit, and still that after it.
+        (OWNER_ID, "food", 30, "g", EGGS),
+        # To taste, whatever the base says.
+        (MEMBER_ID, "amount", None, "g", None),
+        # Without the line at all.
+        (ADMIN_ID, "remove", None, None, None),
+    ]
+    for person, action, amount, unit, food_id in held:
+        name = "Eggs" if food_id else None
+        kitchen.execute(
+            "insert into public.recipe_variant_overrides (household_id, recipe_id, "
+            "user_id, ingredient_id, action, amount, unit, food_id, display_name) "
+            "values (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (HOUSEHOLD_ID, recipe, person, line, action, amount, unit, food_id, name),
+        )
+    measured = await edit_base(kitchen, recipe, line, THIRTY, token)
+    assert measured.status_code == 200, measured.text
+    to_taste = await edit_base(kitchen, recipe, line, {"amount": None}, token)
+    assert to_taste.status_code == 200, to_taste.text
+    swapped = await edit_base(kitchen, recipe, line, {"food_id": EGGS}, token)
+    assert swapped.status_code == 200, swapped.text
+
+
+async def both_at_once(
+    real: RealDb,
+    monkeypatch: pytest.MonkeyPatch,
+    hook: str,
+    token: str,
+    first: tuple[str, str, Any],
+    second: tuple[str, str, Any],
+) -> tuple[Any, Any]:
+    """``first``, held right after its ``hook`` until ``second`` waits on its lock (or
+    has answered, when nothing made it wait), then both answers."""
+    real_hook = vars(service)[hook]
+    sent: list[asyncio.Future[Any]] = []
+
+    async def send(client: Any, request: tuple[str, str, Any]) -> Any:
+        method, path, body = request
+        return await client.request(method, path, json=body)
+
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        outside = contextvars.copy_context()  # not inside the first's transaction
+
+        async def then_the_other(*args: Any) -> Any:
+            got = await real_hook(*args)
+            if sent:
+                return got
+            other = outside.run(asyncio.ensure_future, send(client, second))
+            sent.append(other)
+            for _ in range(500):
+                if other.done() or real.scalar(
+                    "select count(*) from pg_stat_activity where "
+                    "datname = current_database() and wait_event_type = 'Lock'"
+                ):
+                    return got
+                await asyncio.sleep(0.02)
+            raise AssertionError("the second request neither waited nor answered")
+
+        monkeypatch.setattr(service, hook, then_the_other)
+        done = await send(client, first)
+        return done, await sent[0]
+
+
+def swap_and_amount(
+    recipe: str, line: str
+) -> tuple[tuple[str, str, Any], tuple[str, str, Any]]:
+    """The base line's swap to eggs, and a person's 30 g of that line."""
+    return (
+        ("PATCH", api(f"/recipes/{recipe}/ingredients/{line}"), {"food_id": EGGS}),
+        (
+            "POST",
+            api(f"/recipes/{recipe}/variants/me/changes"),
+            {"action": "amount", "ingredient_id": line, **THIRTY},
+        ),
+    )
+
+
+async def test_a_version_amount_and_a_base_swap_at_once_leave_no_short_food_measured(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    swap, amount = swap_and_amount(recipe, line)
+    version, base = await both_at_once(
+        kitchen, monkeypatch, "_require_line_numbers", token, amount, swap
+    )
+    assert version.status_code == 201, version.text
+    refused_for_eggs(base)
+
+
+async def test_a_base_swap_and_a_version_amount_at_once_leave_no_short_food_measured(
+    kitchen: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    swap, amount = swap_and_amount(recipe, line)
+    base, version = await both_at_once(
+        kitchen, monkeypatch, "guard_base_edit", token, swap, amount
+    )
+    assert base.status_code == 200, base.text
+    refused_for_eggs(version)
+
+
+async def test_a_base_amount_names_the_archived_food_a_version_would_measure(
+    kitchen: RealDb,
+) -> None:
+    recipe, line, token = await flour_to_taste(kitchen)
+    swap = {"action": "food", "ingredient_id": line, "food_id": EGGS}
+    assert (await change_version(kitchen, recipe, swap, token)).status_code == 201
+    kitchen.execute(
+        "update public.foods set archived_at = now() where id = %s", (EGGS,)
+    )
+    before = table_state(kitchen)
+    refused = await edit_base(kitchen, recipe, line, THIRTY, token)
+    assert refused.status_code == 422, refused.text
+    assert "Eggs is archived" in refused.json()["detail"]
+    assert table_state(kitchen) == before
 
 
 async def test_an_amount_in_a_version_is_checked_over_mcp(kitchen: RealDb) -> None:
