@@ -529,18 +529,22 @@ class FoodsStore:
     async def clear_product_fallbacks(
         self, household_id: str, food_ids: Sequence[str]
     ) -> None:
-        """Takes the product pick (``fallback_product_id``) off these foods and leaves
-        their Open Food Facts pair as it is: a plain food filed under another reads no
-        fallback, so its pick is cleared, but the last numbers Open Food Facts gave it
-        stay for the day it is taken out again. Not ``updated_at``."""
+        """What a plain food that is now filed under another one keeps no more: its
+        product pick (``fallback_product_id``) and its concept (``concept`` and
+        ``concept_source``), the one thing it was matched to, which only a plain food
+        has. Its Open Food Facts pair stays as it is: a product reads no fallback, but
+        the last numbers Open Food Facts gave it are kept for the day it is taken out
+        again. Not ``updated_at``."""
         ids = [i for i in food_ids if is_pg_uuid(i)]
         if not ids:
             return
         with failing_as("clear fallbacks"):
             await self.tx.execute(
-                "update public.foods set fallback_product_id = null "
+                "update public.foods set fallback_product_id = null, "
+                "concept = null, concept_source = null "
                 "where household_id = %s and id = any(%s::uuid[]) "
-                "and fallback_product_id is not null",
+                "and (fallback_product_id is not null or concept is not null "
+                "or concept_source is not null)",
                 (household_id, ids),
             )
 

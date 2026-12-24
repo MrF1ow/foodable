@@ -68,6 +68,12 @@ class Code(StrEnum):
     # A lookup the server makes on the viewer's behalf (Open Food Facts) failed: the
     # web shows it as "lookup failed" with ``detail``, as it does today.
     lookup_failed = "lookup_failed"
+    # A write names a food that lacks calories, protein, carbs or fat (``missing``
+    # lists them, ``food_id`` names the row that is short), or would take the last
+    # numbers a food or its products have.
+    needs_macros = "needs_macros"
+    last_product_numbers = "last_product_numbers"
+    last_numbers = "last_numbers"
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +112,11 @@ CODES: dict[Code, ErrorSpec] = {
     Code.already_in_household: ErrorSpec(403, "You already belong to a household"),
     Code.household_exists: ErrorSpec(403, "This deploy already has its household"),
     Code.lookup_failed: ErrorSpec(502, "The food lookup failed, retry shortly"),
+    Code.needs_macros: ErrorSpec(400, "The food needs its calories and macros"),
+    Code.last_product_numbers: ErrorSpec(
+        409, "That is the last product with numbers for the food"
+    ),
+    Code.last_numbers: ErrorSpec(409, "Those are the last numbers for the food"),
 }
 
 
@@ -178,7 +189,41 @@ def to_tool_result(error: ApiError) -> ToolResult:
     ``Error: <message>`` (``apps/server/src/analytics.ts``). The REST problem body keeps
     its ``detail`` without the prefix: the prefix belongs to the tool text alone.
     """
-    return tool_error(f"Error: {error.detail or error.spec.title}")
+    return tool_error(f"Error: {error.detail or error.spec.title}{agent_hint(error)}")
+
+
+def agent_hint(error: ApiError) -> str:
+    """What an agent does about an error, after its message (the tools gain no field,
+    so the text carries it). For ``needs_macros``: ask the person, then call
+    ``upsert_food`` with the missing numbers (the tool that was refused can be that
+    one, so it says what the call holds, not to call it) on the basis the food's
+    numbers are on: per 100 g, or per 100 ml for a food that has them per 100 ml. Only
+    an edit that leaves the numbers it has as they are keeps that basis. The id to fill
+    can be the usual product's, not the food the write names; a new product is made
+    with its ``generic_food_id``. For the two refusals that keep a food's last numbers: ask the person, and name no way
+    around, since what helps differs (a food that is to be filed can have no usual
+    product, and one that is being cleared has just lost its own numbers)."""
+    if error.code is Code.last_product_numbers or error.code is Code.last_numbers:
+        return (
+            " Nothing was changed, because the food would be left without numbers. "
+            "Ask the person whether to leave it as it is or to give it other numbers "
+            "first."
+        )
+    if error.code is not Code.needs_macros:
+        return ""
+    foods = cast(list[dict[str, Any]], error.ext.get("foods") or [])
+    targets = [
+        f"food_id {f['food_id']}" if f.get("food_id") else f"the name {f['name']!r}"
+        for f in foods
+    ]
+    return (
+        " Ask the person for what is missing, then call upsert_food with it (per 100 g, "
+        "or per 100 ml for a food whose numbers are per 100 ml)"
+        f"{' for ' + ', '.join(targets) if targets else ''}. Leave the numbers a food "
+        "already has as they are; a new food needs all four, and a new product keeps "
+        "its generic_food_id. Then send any other refused write again, naming a new "
+        "food by its food_id."
+    )
 
 
 def unexpected_tool_result(error: Exception) -> ToolResult:

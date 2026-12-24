@@ -133,7 +133,7 @@ async def add_fridge_item(args: AddFridgeItemArgs) -> object:
     async def handle() -> ToolResult:
         household_id = await ctx.caller_household_id()
         try:
-            prepared = await service.prepare_add(
+            item = await service.add_to_fridge(
                 ctx.actor,
                 household_id,
                 location_id=args.location_id,
@@ -157,7 +157,6 @@ async def add_fridge_item(args: AddFridgeItemArgs) -> object:
                     "unit": None,
                 },
             )
-        item = await service.add_item(ctx.actor, household_id, prepared)
         return text_result(
             f"Added {item.display_name} {service.js(item.amount)} {item.unit}"
             f"{id_tag(item.id)}",
@@ -311,6 +310,7 @@ async def add_grocery_line(args: AddGroceryLineArgs) -> object:
                 food_id=args.food_id,
                 on_similar=_on_similar(args.on_similar, args.new_food),
                 reuse_listed=True,
+                check_numbers=True,
             )
         except foods.SimilarFoodsError as err:
             return text_result(

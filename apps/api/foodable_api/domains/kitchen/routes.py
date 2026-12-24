@@ -313,7 +313,13 @@ async def list_fridge_items(
     operation_id="kitchen_create_fridge_item",
     summary="Put an amount of a food or supply in a place, through the ledger",
     status_code=201,
-    responses=problem_responses(*_ERRORS, Code.invalid_input, Code.conflict),
+    responses=problem_responses(
+        *_ERRORS,
+        Code.invalid_input,
+        Code.conflict,
+        Code.forbidden,
+        Code.needs_macros,
+    ),
 )
 async def create_fridge_item(
     body: FridgeItemCreate,
@@ -322,8 +328,9 @@ async def create_fridge_item(
     """A name like a catalog food's is 409 ``conflict`` with the foods it may be
     in ``detail``: send the ``food_id`` meant, or ``new_food`` to make a new one."""
     household_id = _household(found)
+    foods.require_food_edit_for_macros(found.user_id, found.role, body.macros)
     try:
-        prepared = await service.prepare_add(
+        added = await service.add_to_fridge(
             found.actor,
             household_id,
             location_id=str(body.location_id),
@@ -334,12 +341,13 @@ async def create_fridge_item(
             food_id=_str(body.food_id),
             barcode=body.barcode,
             on_similar="create" if body.new_food else "ask",
+            macros=body.macros,
+            actor_user_id=found.user_id,
         )
     except foods.SimilarFoodsError as err:
         raise ApiError(
             Code.conflict, str(err), similar=foods.similar_foods_wire(err.entries)
         ) from err
-    added = await service.add_item(found.actor, household_id, prepared, found.user_id)
     if body.remember_alias and body.food_id is not None and body.kind != "supply":
         await service.remember_alias(
             found.actor, household_id, str(body.food_id), body.remember_alias
@@ -536,7 +544,13 @@ async def list_grocery_lines(
     operation_id="kitchen_create_grocery_line",
     summary="Put a food or supply on the list, at its store and section",
     status_code=201,
-    responses=problem_responses(*_ERRORS, Code.invalid_input, Code.conflict),
+    responses=problem_responses(
+        *_ERRORS,
+        Code.invalid_input,
+        Code.conflict,
+        Code.forbidden,
+        Code.needs_macros,
+    ),
 )
 async def create_grocery_line(
     body: GroceryLineCreate,
@@ -546,6 +560,7 @@ async def create_grocery_line(
     the foods it may be in ``similar``. With ``check_allergens``, a food that may
     hold a member's allergen is 409 too, with ``allergen_notices``."""
     household_id = _household(found)
+    foods.require_food_edit_for_macros(found.user_id, found.role, body.macros)
     if body.check_allergens and body.kind == "food":
         preview = await service.allergen_preview(
             found.actor,
@@ -574,6 +589,8 @@ async def create_grocery_line(
             barcode=body.barcode,
             food_id=_str(body.food_id),
             on_similar="create" if body.new_food else "ask",
+            check_numbers=True,
+            macros=body.macros,
         )
     except foods.SimilarFoodsError as err:
         raise ApiError(
