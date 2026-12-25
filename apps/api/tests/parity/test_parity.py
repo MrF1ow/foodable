@@ -36,10 +36,15 @@ from tests.support.parity_normalize import (
 )
 from tests.support.parity_ported import (
     API_ONLY_TOOLS,
+    DELIBERATE_CHANGES,
     EXPECTED_FAIL,
+    MISSING,
     PARTLY_UNREPLAYED,
     PORTED,
+    DeliberateChange,
+    Edit,
     Unreplayed,
+    apply_edits,
 )
 from tests.support.parity_replay import (
     ABSENT,
@@ -170,9 +175,10 @@ def test_every_expected_failure_names_a_recorded_call_of_a_ported_tool() -> None
     recorded = {
         call["id"]: tool for tool, golden in GOLDENS.items() for call in golden["calls"]
     }
-    named = [*EXPECTED_FAIL, *PARTLY_UNREPLAYED]
+    named = [*EXPECTED_FAIL, *PARTLY_UNREPLAYED, *DELIBERATE_CHANGES]
     assert sorted(k for k in named if recorded.get(k) not in PORTED) == []
     assert set(EXPECTED_FAIL).isdisjoint(PARTLY_UNREPLAYED)
+    assert set(DELIBERATE_CHANGES).isdisjoint({*EXPECTED_FAIL, *PARTLY_UNREPLAYED})
 
 
 async def held_to_expectation(
@@ -292,6 +298,126 @@ def _same_outcome(got: Any, want: Any) -> bool:
     return shape is not None and shape == validation_shape(got_text)
 
 
+def held_to_the_recording(
+    call_id: str,
+    got: Mapping[str, Any],
+    recorded: Mapping[str, Any],
+    mask: Callable[[Any], Any] = _unmasked,
+    changes: Mapping[str, DeliberateChange] = DELIBERATE_CHANGES,
+) -> None:
+    """``got`` (``{"outcome": ..., "rows": ...}``) must be the recording, strictly,
+    once the call's deliberate change (``DELIBERATE_CHANGES``) is applied to the
+    recording in memory: any figure other than the declared one is a failure."""
+    want = apply_edits(call_id, recorded, changes)
+    outcome, want_outcome = mask(got["outcome"]), mask(want["outcome"])
+    if not _same_outcome(outcome, want_outcome):
+        assert _canonical(outcome) == _canonical(want_outcome), "outcome"
+    assert _canonical(got["rows"]) == _canonical(want["rows"]), "rows"
+
+
+def test_a_deliberate_change_edits_the_recording_and_nothing_else() -> None:
+    recorded: dict[str, Any] = {
+        "outcome": {"text": "Carbs: 315.2 / 250g (126%, 65.2g over)", "carbs_g": 30},
+        "rows": {"foods": {"updated": []}},
+    }
+    changes: dict[str, DeliberateChange] = {
+        "tool#1": DeliberateChange(
+            "moved on purpose",
+            (
+                Edit(
+                    ("outcome", "text"),
+                    "315.2 / 250g (126%, 65.2g",
+                    "315.1 / 250g (126%, 65.1g",
+                ),
+                Edit(("outcome", "carbs_g"), 30, 29.9),
+                Edit(("rows", "meals"), MISSING, {"updated": [{"key": "m"}]}),
+            ),
+        )
+    }
+
+    edited = apply_edits("tool#1", recorded, changes)
+
+    assert edited == {
+        "outcome": {"text": "Carbs: 315.1 / 250g (126%, 65.1g over)", "carbs_g": 29.9},
+        "rows": {"foods": {"updated": []}, "meals": {"updated": [{"key": "m"}]}},
+    }
+    assert recorded["outcome"]["carbs_g"] == 30  # the recording itself is not touched
+    assert apply_edits("tool#2", recorded, changes) == recorded  # no change declared
+
+
+def test_an_edit_that_names_a_wrong_old_value_is_red() -> None:
+    recorded: dict[str, Any] = {
+        "outcome": {"text": "315.2 of 315.2", "carbs_g": 30, "list": [1, 2]},
+        "rows": {"meals": {"updated": []}},
+    }
+
+    def red(*edits: Edit) -> str:
+        with pytest.raises(AssertionError) as raised:
+            apply_edits("tool#1", recorded, {"tool#1": DeliberateChange("why", edits)})
+        return str(raised.value)
+
+    assert "holds 30 at ('outcome', 'carbs_g'), not 31" in red(
+        Edit(("outcome", "carbs_g"), 31, 29.9)
+    )
+    assert "holds 30 at" in red(Edit(("outcome", "carbs_g"), 30.0, 29.9))  # a type too
+    assert "does not hold '316' exactly once" in red(  # not there at all
+        Edit(("outcome", "text"), "316", "315")
+    )
+    assert "does not hold '315.2' exactly once" in red(  # twice is not exactly once
+        Edit(("outcome", "text"), "315.2", "315.1")
+    )
+    assert "nothing at ('outcome', 'list', 5)" in red(
+        Edit(("outcome", "list", 5), 1, 2)
+    )
+    assert "nothing at ('outcome', 'gone')" in red(Edit(("outcome", "gone"), 1, 2))
+    assert "already has a value at ('rows', 'meals')" in red(
+        Edit(("rows", "meals"), MISSING, {})
+    )
+
+
+def test_a_figure_other_than_the_declared_one_is_red() -> None:
+    recorded: dict[str, Any] = {
+        "outcome": {"text": "Carbs: 315.2", "carbs_g": 315.2},
+        "rows": {"meals": {"inserted": []}},
+    }
+    changes: dict[str, DeliberateChange] = {
+        "tool#1": DeliberateChange(
+            "moved on purpose",
+            (
+                Edit(("outcome", "text"), "315.2", "315.1"),
+                Edit(("outcome", "carbs_g"), 315.2, 315.1),
+            ),
+        )
+    }
+    declared: dict[str, Any] = {
+        "outcome": {"text": "Carbs: 315.1", "carbs_g": 315.1},
+        "rows": {"meals": {"inserted": []}},
+    }
+
+    held_to_the_recording("tool#1", declared, recorded, changes=changes)
+    # Another figure than the declared one, in the text, in the number or in rows.
+    other_text: dict[str, Any] = {
+        **declared,
+        "outcome": {**declared["outcome"], "text": "Carbs: 315.0"},
+    }
+    other_figure: dict[str, Any] = {
+        **declared,
+        "outcome": {**declared["outcome"], "carbs_g": 315.0},
+    }
+    other_rows: dict[str, Any] = {
+        **declared,
+        "rows": {"meals": {"inserted": [{"key": "x"}]}},
+    }
+    for got, where in (
+        (other_text, "outcome"),
+        (other_figure, "outcome"),
+        (other_rows, "rows"),
+        (recorded, "outcome"),  # the api answering as recorded: the entry must go
+    ):
+        with pytest.raises(AssertionError, match=where):
+            held_to_the_recording("tool#1", got, recorded, changes=changes)
+
+
 @pytest.mark.parametrize(("tool", "call_id", "era"), _call_params())
 async def test_a_recorded_call_answers_as_recorded(
     tool: str,
@@ -312,12 +438,14 @@ async def test_a_recorded_call_answers_as_recorded(
         )
         golden = call.golden
         assert _canonical(args) == _canonical(for_era(golden["args"], era)), "args"
-        outcome = mask(outcome)
-        want_outcome = mask(for_era(golden["outcome"], era))
-        if not _same_outcome(outcome, want_outcome):
-            assert _canonical(outcome) == _canonical(want_outcome), "outcome"
-        assert _canonical(rows) == _canonical(for_era(golden.get("rows") or {}, era)), (
-            "rows"
+        held_to_the_recording(
+            call_id,
+            {"outcome": outcome, "rows": rows},
+            {
+                "outcome": for_era(golden["outcome"], era),
+                "rows": for_era(golden.get("rows") or {}, era),
+            },
+            mask,
         )
         want_envelope = for_era(golden.get("envelope"), era)
         if want_envelope is not None or got.envelope:

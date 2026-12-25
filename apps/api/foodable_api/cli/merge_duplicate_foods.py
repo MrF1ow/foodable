@@ -6,8 +6,8 @@ finds (the same rules as ``service.duplicate_merges``, with the reason for each 
 and each skip), prints them, and with ``--apply`` makes each one with
 ``service.merge_foods`` in a system transaction of its own, then runs the follow-up
 the REST and MCP merges run once theirs has committed (the kept food's fallback is
-chosen again, and the planned meals of the recipes that use either food follow). A
-dry run is the default and writes nothing.
+chosen again, and the meals from today on that hold either food, or a recipe that uses
+it, follow). A dry run is the default and writes nothing.
 """
 
 from collections.abc import Mapping, Sequence

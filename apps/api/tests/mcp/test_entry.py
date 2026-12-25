@@ -726,11 +726,28 @@ def _with_the_quick_log_items(tool: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _with_the_set_usual_product_text(tool: dict[str, Any]) -> dict[str, Any]:
+    """``set_usual_product``'s entry with what the api says now of the meals a new
+    usual reaches: those from today on follow it, the earlier ones do not."""
+    said = cast("str", tool["description"])
+    for recorded, now in (
+        (
+            "grocery lines and new meal logs read",
+            "grocery lines and meals from today on read",
+        ),
+        ("already-logged meals never change", "earlier meals never change"),
+    ):
+        assert said.count(recorded) == 1, "the recording differs"
+        said = said.replace(recorded, now, 1)
+    return {**tool, "description": said}
+
+
 def _with_get_food_score(messages: list[Any]) -> list[Any]:
     """A recorded ``tools/list`` with the score ``get_food``'s output now carries
     (``_GET_FOOD_SCORE``, last in its properties and in ``required``), without the
     ``estimate`` source ``upsert_food`` took, and with ``log_meal``'s new ``items``
-    and nutrient texts and ``update_meal``'s new description."""
+    and nutrient texts and the new descriptions of ``update_meal`` and
+    ``set_usual_product``."""
     changed: list[Any] = []
     for message in messages:
         if not isinstance(message, dict):
@@ -764,6 +781,8 @@ def _with_get_food_score(messages: list[Any]) -> list[Any]:
                     )
                 if tool.get("name") == "update_meal":
                     tool = _with_the_update_meal_text(tool)
+                if tool.get("name") == "set_usual_product":
+                    tool = _with_the_set_usual_product_text(tool)
                 listed.append(tool)
             entry = {
                 **entry,

@@ -58,7 +58,7 @@ The api and the web each may run several replicas, as long as they share one dat
 - The client-address configuration and the `FOODABLE_FLAGS` overlay, read once at boot
 - The api's connection pools and request-scoped transaction context
 
-**Background jobs** run in the api only (export archives, login and site sessions, rate limits, expired recipe drafts, fetch memory, the re-snapshot of planned recipe meals after the fallback backfill (`recipe-fallback-resnapshot`: two minutes after boot, then daily), notifications, the restock runner, the agent-action snapshot purge). Every replica schedules them, and each run takes a Postgres advisory lock per job name, so one replica runs each job at a time; the log says which replica took each job's lock. `FOODABLE_JOBS=off` runs none on that process (the cutover uses it while the old server still runs its own).
+**Background jobs** run in the api only (export archives, login and site sessions, rate limits, expired recipe drafts, fetch memory, the re-snapshot of today's and planned meals after the fallback backfill (`recipe-fallback-resnapshot`: two minutes after boot, then daily), notifications, the restock runner, the agent-action snapshot purge). Every replica schedules them, and each run takes a Postgres advisory lock per job name, so one replica runs each job at a time; the log says which replica took each job's lock. `FOODABLE_JOBS=off` runs none on that process (the cutover uses it while the old server still runs its own).
 
 ## Database
 
@@ -220,7 +220,7 @@ bun run foods:merge-duplicates --apply  # merge exactly what the dry run listed
 
 They run the api's `python -m foodable_api.cli merge-duplicate-foods` through uv, on the `DATABASE_URL` in `.env` or the shell; on Railway run that module in the api service (see [Railway](#railway)). `--json` prints the report as JSON. Each merge is its own transaction; a failed merge is reported and the rest continue, and a second `--apply` finds nothing to do. Reverting the code does not undo merges already applied.
 
-After each merge it commits, `--apply` also chooses the kept food's numbers again and updates the planned recipe meals that use either food. A failure in that step is printed on stderr with its cause, while the merge stays merged: it is counted as merged and the exit code stays 0. A second `--apply` finds nothing left to merge, so it does not run that step again.
+After each merge it commits, `--apply` also chooses the kept food's numbers again and updates the meals from today on that hold either food, or a recipe that uses it. A failure in that step is printed on stderr with its cause, while the merge stays merged: it is counted as merged and the exit code stays 0. A second `--apply` finds nothing left to merge, so it does not run that step again.
 
 ### Finding slow queries
 
