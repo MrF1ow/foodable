@@ -92,19 +92,41 @@ async def test_all_flags_on_tools_list_stays_within_the_size_budget(era: str) ->
 async def test_log_meal_items_text_names_the_quick_log_and_the_list_still_fits(
     era: str,
 ) -> None:
-    """``items`` says totals with items are ignored and totals alone log one serving
-    of a food of that name (made if new, never changed when it exists), which holds
-    with ``strict-macros`` on or off, and the list stays within budget with that
-    text."""
+    """``items`` says totals with items are ignored (or refused where macros are
+    required) and totals alone log one serving of a food of that name (made if new,
+    never changed when it exists), which holds with ``strict-macros`` on or off, and
+    the list stays within budget with that text."""
     tools = await _listed(era, frozenset(FLAGS))
     (log_meal,) = [t for t in tools if t["name"] == "log_meal"]
     said = log_meal["inputSchema"]["properties"]["items"]["description"]
-    assert "totals sent with items are ignored" in said
+    assert "totals sent with items are ignored with a warning, or refused if" in said
     assert "omit items and send calories, protein_g, carbs_g and fat_g" in said
     assert "one serving of a food of that name is logged, made if new" in said
     assert "With fewer it logs only the totals, or is refused if macros are" in said
     assert "reusable" not in said
     assert "logs a note" not in said
+    assert _js_length(json_stringify(tools)) <= TOOLS_LIST_MAX_CHARS
+
+
+@pytest.mark.parametrize("era", ERAS)
+async def test_update_meal_says_its_nutrition_fields_may_be_refused_and_the_list_fits(
+    era: str,
+) -> None:
+    """``update_meal``'s text is fixed at boot, so it says the nutrition fields may
+    be refused and what to do instead, true with ``strict-macros`` on or off, and the
+    advice to backfill holds only where they are accepted. Still no tool added."""
+    tools = await _listed(era, frozenset(FLAGS))
+    (update_meal,) = [t for t in tools if t["name"] == "update_meal"]
+    said = update_meal["description"]
+    assert "The nutrition fields may be refused" in said
+    assert "so change items instead" in said
+    assert (
+        "a meal with no items changes only its time, type, description and notes"
+        in said
+    )
+    assert "Where they are accepted, this also backfills nutrition" in said
+    assert "BACKFILL" not in said
+    assert len(tools) == TOOLS_LIST_MAX_COUNT
     assert _js_length(json_stringify(tools)) <= TOOLS_LIST_MAX_CHARS
 
 

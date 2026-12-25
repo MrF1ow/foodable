@@ -359,6 +359,9 @@ class MealRow(BaseModel):
     log_batch_id: str | None = None
     later_in_batch: int = 0
     items: list[MealItemRow] = Field(default_factory=list[MealItemRow])
+    # ``strict-macros`` is on and the meal has no items: its totals and items cannot
+    # change, and it cannot be logged again (``is_locked_meal``). False while it is off.
+    locked: bool = False
 
 
 class TodayPage(BaseModel):

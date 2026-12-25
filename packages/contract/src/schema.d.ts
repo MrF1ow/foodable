@@ -3194,6 +3194,9 @@ export interface components {
             | "lookup_failed"
             | "needs_macros"
             | "quick_logged_food"
+            | "meal_totals_from_items"
+            | "meal_locked"
+            | "meal_needs_item"
             | "last_product_numbers"
             | "last_numbers"
             | "foods_without_numbers"
@@ -5068,7 +5071,8 @@ export interface components {
         /**
          * MealAgain
          * @description Again on the Today page: ``date`` is the page's day (as its ``?date``
-         *     reads), ``submit_key`` names the rendered form so a second tap logs nothing.
+         *     reads), ``submit_key`` names the rendered form so a second tap logs nothing. A
+         *     meal with no items is refused (``meal_locked``) while ``strict-macros`` is on.
          */
         MealAgain: {
             date?: components["schemas"]["PostgresText"] | null;
@@ -5079,6 +5083,8 @@ export interface components {
          * @description A meal to log: free text with its figures, or ``items`` (foods and recipe
          *     portions) whose snapshot totals replace any figures sent. A meal of items may
          *     leave out its description: it is then written from the items ("2 each Eggs").
+         *     While ``strict-macros`` is on, totals sent with items are refused
+         *     (``meal_totals_from_items``).
          */
         MealCreate: {
             alcohol_g?: components["schemas"]["AlcoholG"] | null;
@@ -5315,6 +5321,11 @@ export interface components {
              * @default 0
              */
             later_in_batch: number;
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
             /** Log Batch Id */
             log_batch_id?: string | null;
             /** Logged At */
@@ -5338,7 +5349,8 @@ export interface components {
          *     the amounts. It has no day: a meal moves to another day through ``PATCH
          *     /meals/{id}``. Numbers may come as the form's text: a blank
          *     or missing one reads 0 and junk NaN (``Number``), which the sheet refuses in its
-         *     own words.
+         *     own words. While ``strict-macros`` is on, a meal with no items keeps its servings
+         *     (``meal_locked``).
          */
         MealSheetEdit: {
             /** Item Amounts */
@@ -5355,7 +5367,12 @@ export interface components {
          * MealUpdate
          * @description The meal's fields to change: a field left out is kept, ``null`` clears one
          *     that may be unknown (a nutrient, the notes). A meal always keeps a description
-         *     and a meal type, so neither may be ``null``.
+         *     and a meal type, so neither may be ``null``. While ``strict-macros`` is on a
+         *     meal's totals are the sum of its items: a nutrient sent with a value (zero
+         *     included) is refused (``meal_totals_from_items``), whether or not ``items``
+         *     come with it, and ``null`` leaves it as it is. A meal with no items is locked
+         *     (``meal_locked``) and an item meal keeps at least one item
+         *     (``meal_needs_item``).
          */
         MealUpdate: {
             alcohol_g?: components["schemas"]["AlcoholG"] | null;
@@ -13373,7 +13390,7 @@ export interface operations {
                     "application/json": components["schemas"]["MealWritten"];
                 };
             };
-            /** @description The food needs its calories and macros */
+            /** @description A meal's totals are the sum of its items */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13560,7 +13577,7 @@ export interface operations {
                     "application/json": components["schemas"]["MealWritten"];
                 };
             };
-            /** @description The food needs its calories and macros */
+            /** @description A meal needs at least one item */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -13649,6 +13666,15 @@ export interface operations {
                     "application/json": components["schemas"]["MealWritten"];
                 };
             };
+            /** @description That meal has no items, so it is locked */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -13709,6 +13735,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MealWritten"];
+                };
+            };
+            /** @description That meal has no items, so it is locked */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in required */

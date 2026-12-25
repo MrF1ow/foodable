@@ -450,10 +450,20 @@ def batch_line(meal: Mapping[str, Any]) -> str | None:
     return f"Range: log_batch_id {batch}{tail}"
 
 
-def missing_nutrient_note(meal: Mapping[str, Any]) -> str:
+def missing_nutrient_note(meal: Mapping[str, Any], strict: bool = False) -> str:
+    """What the answer says of the fiber and sugar a meal lacks. While ``strict-macros``
+    is on (``strict``) a meal's totals are its items' sum and ``update_meal`` refuses
+    them, so the note names no way to fill them in."""
     missing = [k for k in ("fiber_g", "sugar_g") if meal.get(k) is None]
     if not missing:
         return ""
+    if strict:
+        return (
+            f"\n\n(Not recorded on this meal: {', '.join(missing)}. A missing value is "
+            "not a zero — it leaves the whole day out of that nutrient's totals, "
+            "averages and goal line. A meal's totals are the sum of its items, so "
+            "they cannot be filled in on the meal.)"
+        )
     return (
         f"\n\n(Not recorded on this meal: {', '.join(missing)}. A missing value is "
         "not a zero — it leaves the whole day out of that nutrient's totals, "
@@ -1055,15 +1065,18 @@ async def _write_items_checked[T](
 
 
 async def _checks_numbers(
-    household_id: str, items: Sequence[MealItemSpec] | None
+    household_id: str,
+    items: Sequence[MealItemSpec] | None,
+    strict: bool | None = None,
 ) -> bool:
     """Whether a person's write of these items checks their foods' numbers: a food
-    is named and ``strict-macros`` is on or some item came with ``macros``."""
+    is named and ``strict-macros`` is on or some item came with ``macros``. ``strict``
+    is the flag as the write already read it (it is read once per write)."""
     if not items or all(not (i.food_id or i.name) for i in items):
         return False
-    return any(i.macros is not None for i in items) or await foods.strict_macros_on(
-        household_id
-    )
+    if any(i.macros is not None for i in items):
+        return True
+    return strict if strict is not None else await foods.strict_macros_on(household_id)
 
 
 async def meal_write_from_items(
@@ -1108,8 +1121,13 @@ def _with(spec: MealItemSpec, **changes: Any) -> MealItemSpec:
     return replace(spec, **changes)
 
 
-def caller_sent_totals(fields: Mapping[str, Any]) -> bool:
-    return any(fields.get(k) is not None for k in NUTRIENTS)
+def caller_sent_totals(
+    fields: Mapping[str, Any], unsent: frozenset[str] = frozenset()
+) -> bool:
+    """Whether the caller sent a total: a nutrient counts as sent when it is present
+    and not null. ``unsent`` are the nutrients a tool's arguments read as 0 that came
+    as null (``NutrientArgs.null_nutrients``), which are not sent either."""
+    return any(fields.get(k) is not None and k not in unsent for k in NUTRIENTS)
 
 
 COMPUTED_TOTALS_WARNING = (
@@ -1707,14 +1725,100 @@ def is_quick_log(items: Sequence[Mapping[str, Any]]) -> bool:
     return len(items) == 1 and bool(items[0].get("typed_totals"))
 
 
+# ---------------------------------------------------------------------------
+# Locked meals: while ``strict-macros`` is on a meal's totals are the sum of its
+# items, so a meal with no items cannot change its totals or take items.
+
+TOTALS_FROM_ITEMS = (
+    "A meal's totals are the sum of its items. Change an item's amount instead."
+)
+LOGGED_WITH_TOTALS_AND_ITEMS = (
+    "A meal's totals are the sum of its items. Send the items without totals, or "
+    "the totals without items."
+)
+MEAL_LOCKED = (
+    "This meal has no items, so its totals and items cannot change. Its time, meal "
+    "type, description and notes can, and it can be deleted."
+)
+MEAL_LOCKED_AGAIN = (
+    "This meal has no items, so it cannot be logged again. Delete it, or log a meal "
+    "with items."
+)
+MEAL_NEEDS_ITEM = "A meal needs at least one item; delete the meal instead"
+
+
+def is_locked_meal(item_count: int) -> bool:
+    """The one rule for a locked meal, which every refusal and every meal row's
+    ``locked`` ask: it has no items. A quick log has one item, so it is not locked."""
+    return item_count == 0
+
+
+def refuse_item_change(
+    item_count: int, *, adds: bool, empties: bool, totals: bool
+) -> None:
+    """The refusal for a change to a meal that holds ``item_count`` items, while
+    ``strict-macros`` is on (the caller read the flag once and calls this only
+    then). A locked meal refuses items and totals (``adds``, ``totals``: a servings
+    change is one); an item meal refuses to be left with none (``empties``). Time,
+    meal type, description and notes are no change of either."""
+    if is_locked_meal(item_count):
+        if adds or totals:
+            raise ApiError(Code.meal_locked, MEAL_LOCKED)
+    elif empties:
+        raise ApiError(Code.meal_needs_item, MEAL_NEEDS_ITEM)
+
+
+async def write_household(
+    household_id_of: Callable[[], Awaitable[str]], *, needed: bool
+) -> tuple[str, bool]:
+    """The household a meal write is in and whether ``strict-macros`` is on for it,
+    read once for all this domain decides about the write (the foods domain's check
+    of a food's numbers reads it itself). ``needed`` is a write that names foods: a
+    person in no household is refused as it always was. Any other write of a person
+    with none has no food to keep and no flag to read."""
+    if needed:
+        household_id = await household_id_of()
+    else:
+        kept = await _household_to_keep_food(household_id_of)
+        if kept is None:
+            return "", False
+        household_id = kept
+    return household_id, await foods.strict_macros_on(household_id)
+
+
 async def update_meal(
-    actor: Actor, user_id: str, meal_id: str, patch: MealPatch
+    actor: Actor,
+    user_id: str,
+    meal_id: str,
+    patch: MealPatch,
+    *,
+    strict: bool = False,
 ) -> Row:
-    """``updateMeal``: change the given fields; items given replace the meal's."""
+    """``updateMeal``: change the given fields; items given replace the meal's.
+    ``strict`` is ``strict-macros`` as the caller read it once for the write: a
+    meal with no items then refuses items and totals, and an item meal refuses to be
+    left with none, before anything is written."""
     async with run(actor) as tx:
-        existing = await repository.by_id(tx, user_id, meal_id, "update meal")
+        # Under the flag the meal is locked first, so the count of its items below is
+        # of the meal as the edit before this one left it, and no edit slips items onto
+        # a meal with none or empties one that has them between the count and the write.
+        existing = await repository.by_id(
+            tx, user_id, meal_id, "update meal", lock=strict
+        )
         if existing is None:
             raise ApiError(Code.not_found, "Failed to update meal: meal not found")
+        if strict:
+            new_items = patch.get("items")
+            held = (await repository.item_counts(tx, user_id, [meal_id])).get(
+                str(existing["id"]), 0
+            )
+            refuse_item_change(
+                held,
+                adds=bool(new_items),
+                empties=new_items is not None and not new_items,
+                totals=patch.given("servings")
+                or any(patch.given(k) for k in NUTRIENTS),
+            )
         update: dict[str, Any] = {}
         if patch.given("description"):
             update["description"] = weight.decode_escape_sequences(patch.description)
@@ -1784,6 +1888,8 @@ class Logged:
     notes: list[str]
     meal_ids: tuple[str, ...] = ()
     log_batch_id: str | None = None
+    strict: bool = False
+    """``strict-macros`` as the write read it, for the note the tool adds after it."""
 
 
 def _item_notes(fields: Mapping[str, Any], computed: ItemsWrite) -> list[str]:
@@ -1801,10 +1907,14 @@ def _item_notes(fields: Mapping[str, Any], computed: ItemsWrite) -> list[str]:
 
 QUICK_LOG_NEXT_STEP = (
     " Ask the person for what is missing, then send the log again with all four "
-    "macros: calories, protein_g, carbs_g and fat_g."
+    "macros: calories, protein_g, carbs_g and fat_g. If the household already has "
+    "this food (search_food), log it with items instead: its food_id, an amount "
+    "and a unit, and no totals."
 )
-"""What an agent does about a quick log that is short of macros. It is not to save a
-food with ``upsert_food``: one meal's numbers are for a serving, not per 100 g."""
+"""What an agent does about a quick log that is short of macros: give all four, or,
+when the household has the food its description names, log it with items. It is not
+to save a food with ``upsert_food``: one meal's numbers are for a serving, not per
+100 g."""
 
 QUICK_LOG_NAME_UNITS = 100
 """The longest name a quick log's food takes, in UTF-16 units: the longest a shared
@@ -1920,32 +2030,37 @@ async def _quick_log(
     days: list[profile.RangeDay] | None,
     through: str | None,
     household_id: str,
+    strict: bool,
 ) -> Logged:
     """A ``log_meal`` with typed totals and no items. With all four macros it is one
     transaction: the food (found by name or made), the meal and its item. With fewer
-    it is the totals-only meal it always was, or, with ``strict-macros`` on, refused
-    before anything is written."""
+    it is the totals-only meal it always was, or, with ``strict-macros`` on (``strict``,
+    read once by the caller), refused before anything is written."""
     totals = MealTotals.of(write)
     if totals.missing:
-        if await foods.strict_macros_on(household_id):
+        if strict:
+            # It is the log that lacks numbers, whatever the household holds under
+            # its name, so the answer speaks of the log.
+            short = foods.ShortFood(quick_log_name(write.description), totals.missing)
             raise foods.needs_macros_error(
-                [foods.ShortFood(quick_log_name(write.description), totals.missing)],
+                [short],
                 next_step=QUICK_LOG_NEXT_STEP,
+                detail=f"This log needs {short.words}.",
             )
-        return await _write_logged(actor, user_id, write, days, through, [])
+        return await _write_logged(actor, user_id, write, days, through, [], strict)
     if days is None and write.logged_at is None:
         write = replace(write, logged_at=profile.js_iso(clock.now()))
     async with run(actor) as tx:
         if await _already_written(tx, user_id, write, days, through):
             # A retry, also of a meal an earlier version wrote with no item: the
             # stored meal answers, and no food is made for it.
-            return await _write_logged(actor, user_id, write, days, through, [])
+            return await _write_logged(actor, user_id, write, days, through, [], strict)
         food = await quick_log_food(
             foods.store_of(tx), household_id, actor, write.description, totals
         )
         item = _quick_item(household_id, food, totals)
         with_item = replace(write, items=[item], item_digest=None)
-        return await _write_logged(actor, user_id, with_item, days, through, [])
+        return await _write_logged(actor, user_id, with_item, days, through, [], strict)
 
 
 async def _already_written(
@@ -1992,6 +2107,7 @@ async def log_meal(
     *,
     through: str | None = None,
     check_numbers: bool = False,
+    unsent: frozenset[str] = frozenset(),
 ) -> Logged:
     """Log a meal: free text as given, or built from ``items`` (foods and recipe
     portions), whose snapshot totals replace any figures in ``write``. The one
@@ -2006,18 +2122,26 @@ async def log_meal(
     ``check_numbers`` is for a person naming foods (the route and the tool): while
     ``strict-macros`` is on, or when an item came with ``macros``, every food ends
     with all four macros or the meal is refused, all in one transaction
-    (``_write_items_checked``)."""
+    (``_write_items_checked``).
+
+    While ``strict-macros`` is on a log with neither items nor a total is refused as a
+    quick log with fewer than four macros is: its meal would have no items, so no
+    number could ever be put on it. ``unsent`` are the nutrients the caller sent as
+    null (``NutrientArgs.null_nutrients``): while the flag is on they are not sent, and
+    with it off they are the 0 they read as."""
     days = await _range_of(actor, user_id, write, through)
-    # A person with no household has nowhere to keep a food: their typed totals are
-    # the totals-only meal they always were.
-    quick_household = (
-        await _household_to_keep_food(household_id_of)
-        if not items and caller_sent_totals({k: getattr(write, k) for k in NUTRIENTS})
-        else None
-    )
-    if quick_household is not None:
-        return await _quick_log(actor, user_id, write, days, through, quick_household)
-    household_id = await household_id_of() if items else ""
+    # The flag is read once, here, for the whole write. A person with no household has
+    # nowhere to keep a food and no flag: the meal is the one they always logged.
+    household_id, strict = await write_household(household_id_of, needed=bool(items))
+    if strict and unsent:
+        write = replace(write, **dict.fromkeys(unsent))
+    typed = caller_sent_totals({k: getattr(write, k) for k in NUTRIENTS})
+    if items and typed and strict:
+        raise ApiError(Code.meal_totals_from_items, LOGGED_WITH_TOTALS_AND_ITEMS)
+    if not items and household_id and (typed or strict):
+        return await _quick_log(
+            actor, user_id, write, days, through, household_id, strict
+        )
 
     async def snapshot_and_write(resolved: ResolvedItems | None) -> Logged:
         notes: list[str] = []
@@ -2037,9 +2161,11 @@ async def log_meal(
                 items=computed.items,
                 item_digest=computed.item_digest,
             )
-        return await _write_logged(actor, user_id, to_write, days, through, notes)
+        return await _write_logged(
+            actor, user_id, to_write, days, through, notes, strict
+        )
 
-    if check_numbers and items and await _checks_numbers(household_id, items):
+    if check_numbers and items and await _checks_numbers(household_id, items, strict):
         return await _write_items_checked(
             actor, household_id, items, on_similar, snapshot_and_write
         )
@@ -2070,6 +2196,7 @@ async def _write_logged(
     days: list[profile.RangeDay] | None,
     through: str | None,
     notes: list[str],
+    strict: bool = False,
 ) -> Logged:
     if days is not None and through is not None:
         done = await insert_meal_range(
@@ -2086,6 +2213,7 @@ async def _write_logged(
             notes,
             tuple(str(m["id"]) for m in done.meals),
             None if first.get("log_batch_id") is None else str(first["log_batch_id"]),
+            strict,
         )
     inserted = await insert_meal(actor, user_id, write)
     return Logged(
@@ -2094,6 +2222,7 @@ async def _write_logged(
         notes,
         (str(inserted.meal["id"]),),
         None,
+        strict,
     )
 
 
@@ -2165,6 +2294,24 @@ async def _with_typed_items(
     return out
 
 
+async def _refuse_item_change_of(
+    actor: Actor, user_id: str, meal_id: str, items: Sequence[MealItemSpec]
+) -> None:
+    """The refusal for ``items`` sent to this meal, before any food they name is
+    looked up or made: nothing is written on a refusal. A meal that is not there, or
+    an id that is no uuid, is left to the write, which answers it as it always did. The
+    write counts the meal's items again under its row lock and decides on that."""
+    if not is_pg_uuid(meal_id):
+        return
+    async with run(actor) as tx:
+        meal = await repository.by_id(tx, user_id, meal_id, "update meal")
+        if meal is None:
+            return
+        counts = await repository.item_counts(tx, user_id, [str(meal["id"])])
+        held = counts.get(str(meal["id"]), 0)
+    refuse_item_change(held, adds=bool(items), empties=not items, totals=False)
+
+
 async def edit_meal(
     actor: Actor,
     user_id: str,
@@ -2174,11 +2321,19 @@ async def edit_meal(
     household_id_of: Callable[[], Awaitable[str]],
     *,
     check_numbers: bool = False,
+    unsent: frozenset[str] = frozenset(),
 ) -> Logged:
     """Change the fields in ``given``; with ``items``, the meal's items and totals
-    are rebuilt from them (``update_meal``'s path). ``check_numbers`` is as for
-    ``log_meal``."""
-    household_id = await household_id_of() if items else ""
+    are rebuilt from them (``update_meal``'s path). ``check_numbers`` and ``unsent``
+    are as for ``log_meal``."""
+    household_id, strict = await write_household(household_id_of, needed=bool(items))
+    if strict:
+        if caller_sent_totals(given, unsent):
+            raise ApiError(Code.meal_totals_from_items, TOTALS_FROM_ITEMS)
+        # A nutrient sent as null changes nothing while the totals are the items' sum.
+        given = {k: v for k, v in given.items() if k not in NUTRIENTS}
+        if items is not None:
+            await _refuse_item_change_of(actor, user_id, meal_id, items)
     if items:
         # Before the foods are looked up: a line that only changes a quick log's
         # amount may name a food archived or merged away since.
@@ -2210,10 +2365,12 @@ async def edit_meal(
                 "items": computed.items,
                 "item_digest": computed.item_digest,
             }
-        meal = await update_meal(actor, user_id, meal_id, MealPatch(**patch))
-        return Logged(meal, False, notes, (str(meal["id"]),), None)
+        meal = await update_meal(
+            actor, user_id, meal_id, MealPatch(**patch), strict=strict
+        )
+        return Logged(meal, False, notes, (str(meal["id"]),), None, strict)
 
-    if check_numbers and items and await _checks_numbers(household_id, items):
+    if check_numbers and items and await _checks_numbers(household_id, items, strict):
         return await _write_items_checked(
             actor, household_id, items, None, snapshot_and_write
         )
@@ -4818,6 +4975,12 @@ async def with_meal_items(
     return await repository.attach_items(tx, user_id, meals)
 
 
+async def item_counts(tx: Tx, user_id: str, meal_ids: Sequence[str]) -> dict[str, int]:
+    """How many items each of the person's meals holds (a meal with none is left out),
+    for the views' ``locked`` on rows read without their items."""
+    return await repository.item_counts(tx, user_id, meal_ids)
+
+
 async def meal_times_between(
     tx: Tx, user_id: str, start_iso: str, end_iso: str
 ) -> list[str]:
@@ -5045,7 +5208,13 @@ async def log_again(
     submit_key: str | None,
 ) -> Inserted:
     """Again (``today-again.ts``): the meal logged once more, now when the page
-    showed today, else on the page's day. One rendered form's key logs once."""
+    showed today, else on the page's day. One rendered form's key logs once. While
+    ``strict-macros`` is on (read once, here), a meal with no items is not logged
+    again: the copy would have no items either."""
+    if await foods.strict_macros_on(household_id) and is_locked_meal(
+        len(meal.get("items") or [])
+    ):
+        raise ApiError(Code.meal_locked, MEAL_LOCKED_AGAIN)
     tz = await viewer_timezone(actor, user_id)
     now = clock.now()
     today = profile.date_in_tz(now, tz)
@@ -5454,7 +5623,10 @@ async def edit_from_sheet(
 ) -> Row:
     """Save the edit sheet: the slot, the time on the meal's own local day, each
     line's amount (only changed lines are rebuilt) or a quick meal's servings. A
-    sheet saved as it opened writes nothing. It never moves a meal to another day."""
+    sheet saved as it opened writes nothing. It never moves a meal to another day.
+    While ``strict-macros`` is on (read once, here) a meal with no items keeps its
+    servings, and any other change to its totals is refused."""
+    strict = await foods.strict_macros_on(household_id)
     tz = await viewer_timezone(actor, user_id)
     day = profile.date_in_tz(profile.parse_instant(meal["logged_at"]), tz)
     meal_type = js_trim(form.meal_type).lower()
@@ -5494,7 +5666,9 @@ async def edit_from_sheet(
                         user_id,
                     )
                 )
-                return await update_meal(actor, user_id, meal["id"], MealPatch(**patch))
+                return await update_meal(
+                    actor, user_id, meal["id"], MealPatch(**patch), strict=strict
+                )
         elif time_unchanged and meal_type == meal.get("meal_type"):
             return meal
         else:
@@ -5506,7 +5680,9 @@ async def edit_from_sheet(
             scaled = scale_meal_totals(meal, servings)
             patch.update({k: v for k, v in scaled.items() if v is not None})
             patch["servings"] = servings
-    return await update_meal(actor, user_id, meal["id"], MealPatch(**patch))
+    return await update_meal(
+        actor, user_id, meal["id"], MealPatch(**patch), strict=strict
+    )
 
 
 async def owned_meal(actor: Actor, user_id: str, meal_id: str) -> Row | None:

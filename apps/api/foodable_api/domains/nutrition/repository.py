@@ -128,6 +128,21 @@ async def attach_items(
     return meals
 
 
+async def item_counts(tx: Tx, user_id: str, meal_ids: Sequence[str]) -> dict[str, int]:
+    """How many items each of the person's meals holds, by meal id. A meal with none
+    is left out."""
+    if not meal_ids:
+        return {}
+    with failing_as("count meal items"):
+        rows = await tx.rows(
+            "select meal_id::text as meal_id, count(*)::int as items "
+            "from public.meal_items where user_id = %s "
+            "and meal_id = any(%s::uuid[]) group by meal_id",
+            (user_id, list(meal_ids)),
+        )
+    return {str(r["meal_id"]): int(r["items"]) for r in rows}
+
+
 async def replace_items(
     tx: Tx, user_id: str, meal_id: str, items: Sequence[dict[str, Any]], new_id: Any
 ) -> list[dict[str, Any]]:
@@ -199,11 +214,15 @@ async def replace_items(
 
 
 async def by_id(
-    tx: Tx, user_id: str, meal_id: str, context: str = "get meal"
+    tx: Tx, user_id: str, meal_id: str, context: str = "get meal", *, lock: bool = False
 ) -> dict[str, Any] | None:
+    """The person's meal; with ``lock``, ``for update`` until the transaction ends (a
+    meal is then read as the write before it left it)."""
     with failing_as(context):
         return await tx.maybe_one(
-            "select * from public.meals where id = %s and user_id = %s",
+            "select * from public.meals where id = %s and user_id = %s for update"
+            if lock
+            else "select * from public.meals where id = %s and user_id = %s",
             (meal_id, user_id),
             context,
         )

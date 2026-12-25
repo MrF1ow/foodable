@@ -5,7 +5,7 @@ The ``*_SPEC`` constants are what the TypeScript server advertised for each tool
 (the recorded goldens), kept verbatim; the parity list check holds them to the recording.
 """
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
@@ -13,7 +13,7 @@ from pydantic.json_schema import SkipJsonSchema
 from foodable_api.core.js_text import PostgresText
 from foodable_api.core.mcp import tool_spec
 from foodable_api.core.tool_context import NutritionWriteArgs, PersonArgs, ToolArgs
-from foodable_api.core.zod import Boolean, CoerceNumber, ZodString
+from foodable_api.core.zod import Boolean, CoerceNumber, ZodString, optional_coerce
 from foodable_api.domains.foods.schemas import MacrosIn
 
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
@@ -51,7 +51,34 @@ class MealItemArg(ToolArgs):
     new_food: Boolean | None = None
 
 
-class LogMealArgs(NutritionWriteArgs):
+class NutrientArgs(NutritionWriteArgs):
+    """A write whose nutrition fields a JSON ``null`` reads as 0 (``z.coerce``):
+    ``null_nutrients`` is which of them came as ``null``, so that a rule that counts a
+    field as sent when it is present and not ``null`` can tell a ``null`` from a 0.
+    Read as the arguments are validated (a tool's ``model_validate``), so a model
+    validator is not what holds it."""
+
+    _null_nutrients: frozenset[str] = frozenset()
+
+    @classmethod
+    def model_validate(cls, obj: Any, **kwargs: Any) -> Self:
+        args = super().model_validate(obj, **kwargs)
+        if isinstance(obj, dict):
+            given: dict[str, Any] = obj  # pyright: ignore[reportUnknownVariableType]
+            args._null_nutrients = frozenset(  # pyright: ignore[reportPrivateUsage]
+                name
+                for name, field in cls.model_fields.items()
+                if given.get(name, 0) is None and optional_coerce(field.annotation)
+            )
+        return args
+
+    @property
+    def null_nutrients(self) -> frozenset[str]:
+        """The nutrition fields sent as ``null`` (each reads as 0 in its field)."""
+        return self._null_nutrients
+
+
+class LogMealArgs(NutrientArgs):
     meal_type: MealType
     description: str
     calories: Calories | None = None
@@ -70,7 +97,7 @@ class LogMealArgs(NutritionWriteArgs):
     on_similar: Literal["ask", "create"] | None = None
 
 
-class UpdateMealArgs(NutritionWriteArgs):
+class UpdateMealArgs(NutrientArgs):
     id: str
     description: str | None = None
     meal_type: MealType | None = None
@@ -255,7 +282,9 @@ class MealItemIn(BaseModel):
 class MealCreate(BaseModel):
     """A meal to log: free text with its figures, or ``items`` (foods and recipe
     portions) whose snapshot totals replace any figures sent. A meal of items may
-    leave out its description: it is then written from the items ("2 each Eggs")."""
+    leave out its description: it is then written from the items ("2 each Eggs").
+    While ``strict-macros`` is on, totals sent with items are refused
+    (``meal_totals_from_items``)."""
 
     meal_type: MealType
     description: PostgresText | None = Field(default=None, min_length=1)
@@ -301,7 +330,12 @@ class MealCreate(BaseModel):
 class MealUpdate(BaseModel):
     """The meal's fields to change: a field left out is kept, ``null`` clears one
     that may be unknown (a nutrient, the notes). A meal always keeps a description
-    and a meal type, so neither may be ``null``."""
+    and a meal type, so neither may be ``null``. While ``strict-macros`` is on a
+    meal's totals are the sum of its items: a nutrient sent with a value (zero
+    included) is refused (``meal_totals_from_items``), whether or not ``items``
+    come with it, and ``null`` leaves it as it is. A meal with no items is locked
+    (``meal_locked``) and an item meal keeps at least one item
+    (``meal_needs_item``)."""
 
     description: PostgresText | SkipJsonSchema[None] = Field(default=None, min_length=1)
     meal_type: MealType | SkipJsonSchema[None] = None
@@ -397,7 +431,7 @@ class ExportCreated(BaseModel):
 LOG_MEAL_SPEC = tool_spec(
     "log_meal",
     title="Log Meal",
-    description="Log a meal entry with nutritional information. If the user doesn't specify the quantity or portion size, ask how much they ate before estimating calories and macros. When the user gives a barcode (typed, or read from a package photo), call lookup_barcode first, then scale its label data to the amount eaten. Fall back to web search or estimation only when no product is found, and use web search for branded products without a barcode. When logging from a photo of a plated or prepared meal (no package/barcode): first identify each dish, then establish whether it is a restaurant/takeout meal or homemade before anything else. If it is from a restaurant, ask which restaurant and where, then search the web for its menu — chains publish per-item nutrition, independent places list ingredients that reveal the butter, cream and oil the photo hides; if you cannot find the menu or tell which dish it is, say so and ask rather than guess. Either way, estimate portions in household measures the user can eyeball (a glass of, a handful of, a tablespoon of — NOT grams; for restaurant servings ask how much of it they actually ate), call search_meals to see how similar meals were logged and surface ingredients invisible in the photo, then interview the user across multiple turns — one question per message, covering which variation each dish is, how much they ate, and photo-invisible ingredients (oil, sugar, sauce, what a drink was made with) — until nothing is left open. Do NOT call this tool after a single question-and-answer round: only once every open question is resolved and the user has approved a full summary of the meal (or said to stop asking and just log it). Write the confirmed household-measure portions into the description itself (e.g. 'Oatmeal (1 glass raw oats, 2 glasses milk) with banana') so future searches are self-describing, and for a restaurant meal name the venue and city too (e.g. 'Pad thai with chicken (1 plate, finished) at Thai Basil, Podil, Kyiv').\n\nFiber, sugar and caffeine are tracked here alongside the headline macros, and they are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, exactly as you already send protein, carbs and fat. Not knowing the exact figure is not a reason to leave one out — you do not know the exact protein either. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.\nPutting '180 mg caffeine' or '6 g fiber' in notes or in the description instead of in the field leaves it out of every total, goal and chart.\nFor items from the household catalog, pass the plain food (\"eggs\", or its food_id) rather than a brand, so the household's usual product supplies the nutrition.",
+    description="Log a meal entry with nutritional information. If the user doesn't specify the quantity or portion size, ask how much they ate before estimating calories and macros. When the user gives a barcode (typed, or read from a package photo), call lookup_barcode first, then scale its label data to the amount eaten. Fall back to web search or estimation only when no product is found, and use web search for branded products without a barcode. When logging from a photo of a plated or prepared meal (no package/barcode): first identify each dish, then establish whether it is a restaurant/takeout meal or homemade before anything else. If it is from a restaurant, ask which restaurant and where, then search the web for its menu — chains publish per-item nutrition, independent places list ingredients that reveal the butter, cream and oil the photo hides; if you cannot find the menu or tell which dish it is, say so and ask rather than guess. Either way, estimate portions in household measures the user can eyeball (a glass of, a handful of, a tablespoon of — NOT grams; for restaurant servings ask how much of it they actually ate), call search_meals to see how similar meals were logged and surface ingredients invisible in the photo, then interview the user across multiple turns — one question per message, covering which variation each dish is, how much they ate, and photo-invisible ingredients (oil, sugar, sauce, what a drink was made with) — until nothing is left open. Do NOT call this tool after a single question-and-answer round: only once every open question is resolved and the user has approved a full summary of the meal (or said to stop asking and just log it). Write the confirmed household-measure portions into the description itself (e.g. 'Oatmeal (1 glass raw oats, 2 glasses milk) with banana') so future searches are self-describing, and for a restaurant meal name the venue and city too (e.g. 'Pad thai with chicken (1 plate, finished) at Thai Basil, Podil, Kyiv').\n\nWith items the foods supply the numbers: send no totals. On a meal without items, fiber, sugar and caffeine are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY such meal, as you send protein, carbs and fat. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every such entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.\nWithout items, putting '180 mg caffeine' or '6 g fiber' in notes or in the description instead of in the field leaves it out of every total, goal and chart.\nFor items from the household catalog, pass the plain food (\"eggs\", or its food_id) rather than a brand, so the household's usual product supplies the nutrition.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
@@ -440,13 +474,13 @@ LOG_MEAL_SPEC = tool_spec(
                     "maximum": 5000,
                 },
                 "fiber_g": {
-                    "description": "Dietary fiber in grams. Send this on every meal — treat it as mandatory alongside protein, carbs and fat, and estimate it rather than omitting it, because a missing value is not a zero and excludes the whole day from the user's fiber average and goal. Prefer a label or a barcode lookup, then a web search, then these anchors per 100 g: cooked lentils or beans 5-8 g, dry rolled oats 10 g, wholemeal bread 7 g, white bread 2.7 g, cooked wholewheat pasta 4 g (white 2 g), cooked brown rice 1.8 g (white 0.4 g), potato with skin 2 g, most vegetables 2-3 g, apple or pear with skin 2.4-3 g, banana 2.6 g, berries 5-7 g, almonds 12 g, chia 34 g. Meat, fish, eggs, dairy, oil and sugar contain none: send 0 there, do not omit the field.",
+                    "description": "Dietary fiber in grams, for a meal logged without items (with items the foods supply it: send no totals). Send it on every such meal, estimating rather than omitting it: a missing value is not a zero. Prefer a label or a barcode lookup, then a web search, then these anchors per 100 g: cooked lentils or beans 5-8 g, dry rolled oats 10 g, wholemeal bread 7 g, white bread 2.7 g, cooked wholewheat pasta 4 g (white 2 g), cooked brown rice 1.8 g (white 0.4 g), potato with skin 2 g, most vegetables 2-3 g, apple or pear with skin 2.4-3 g, banana 2.6 g, berries 5-7 g, almonds 12 g, chia 34 g. Meat, fish, eggs, dairy, oil and sugar contain none: send 0 there, do not omit the field.",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 5000,
                 },
                 "sugar_g": {
-                    "description": "TOTAL sugars in grams — including sugar naturally present in fruit, milk and juice, not just added sugar. Report the whole figure a nutrition label or database gives for 'Sugars'; do not try to separate out added sugar. Send this on every meal, estimating rather than omitting it: a missing value is not a zero and drops the whole day out of the sugar average and limit. Anchors per 100 g when you have nothing better: milk 5 g, plain yogurt 4.7 g, fruit yogurt 12 g, apple 10 g, banana 12 g, orange 9 g, berries 5-10 g, dried dates 63 g, cola 10.6 g, orange juice 8.4 g, ketchup 22 g, milk chocolate 52 g, bread 3-5 g. Meat, fish, eggs, cheese, oil, rice, pasta and most vegetables are ~0: send 0 there, do not omit the field.",
+                    "description": "TOTAL sugars in grams — including sugar naturally present in fruit, milk and juice, not just added sugar. Report the whole figure a nutrition label or database gives for 'Sugars'; do not try to separate out added sugar. On a meal logged without items (with items the foods supply it: send no totals), send this on every such meal, estimating rather than omitting it: a missing value is not a zero and drops the whole day out of the sugar average and limit. Anchors per 100 g when you have nothing better: milk 5 g, plain yogurt 4.7 g, fruit yogurt 12 g, apple 10 g, banana 12 g, orange 9 g, berries 5-10 g, dried dates 63 g, cola 10.6 g, orange juice 8.4 g, ketchup 22 g, milk chocolate 52 g, bread 3-5 g. Meat, fish, eggs, cheese, oil, rice, pasta and most vegetables are ~0: send 0 there, do not omit the field.",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 5000,
@@ -458,7 +492,7 @@ LOG_MEAL_SPEC = tool_spec(
                     "maximum": 500,
                 },
                 "caffeine_mg": {
-                    "description": "Caffeine in MILLIGRAMS (mg) — this field is the one that is not in grams, and a value under 1 almost certainly means grams were sent by mistake. Typical amounts: a 240 ml brewed coffee 95 mg, a single espresso 63 mg, instant coffee 62 mg, black tea 47 mg, green tea 28 mg, a 355 ml cola 34 mg, a 250 ml energy drink 80 mg, decaf 2 mg. Scale them to what was actually drunk (a double espresso is 126 mg), and for a branded drink prefer the figure on the label or the chain's published nutrition. Caffeine adds no calories, so it never changes the kcal figure. Unlike fiber_g and sugar_g, this field is conditional, so decide it on every entry rather than skipping it by default: if the item is a caffeine source at all — coffee including decaf, tea, matcha, yerba mate, cola and other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets — send a figure, searching the web for a branded drink whose label you do not know and falling back to the amounts above. Omit the field for anything that is not a caffeine source rather than sending 0 — a 0 records 'measured, and it was none', and one on a sandwich puts a caffeine row on the dashboard of a user who never drinks any.",
+                    "description": "Caffeine in MILLIGRAMS (mg) — this field is the one that is not in grams, and a value under 1 almost certainly means grams were sent by mistake. Typical amounts: a 240 ml brewed coffee 95 mg, a single espresso 63 mg, instant coffee 62 mg, black tea 47 mg, green tea 28 mg, a 355 ml cola 34 mg, a 250 ml energy drink 80 mg, decaf 2 mg. Scale them to what was actually drunk (a double espresso is 126 mg), and for a branded drink prefer the figure on the label or the chain's published nutrition. Caffeine adds no calories, so it never changes the kcal figure. Unlike fiber_g and sugar_g, this field is conditional, so on a meal logged without items (with items the foods supply it: send no totals) decide it on every entry rather than skipping it by default: if the item is a caffeine source at all — coffee including decaf, tea, matcha, yerba mate, cola and other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets — send a figure, searching the web for a branded drink whose label you do not know and falling back to the amounts above. Omit the field for anything that is not a caffeine source rather than sending 0 — a 0 records 'measured, and it was none', and one on a sandwich puts a caffeine row on the dashboard of a user who never drinks any.",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 5000,
@@ -479,7 +513,7 @@ LOG_MEAL_SPEC = tool_spec(
                     "maxLength": 255,
                 },
                 "items": {
-                    "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored (a warning is returned). To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
+                    "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored with a warning, or refused if macros are required. To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
                     "type": "array",
                     "items": {
                         "type": "object",
@@ -763,13 +797,13 @@ LOG_MEAL_SPEC = tool_spec(
                     "maximum": 5000,
                 },
                 "fiber_g": {
-                    "description": "Dietary fiber in grams. Send this on every meal — treat it as mandatory alongside protein, carbs and fat, and estimate it rather than omitting it, because a missing value is not a zero and excludes the whole day from the user's fiber average and goal. Prefer a label or a barcode lookup, then a web search, then these anchors per 100 g: cooked lentils or beans 5-8 g, dry rolled oats 10 g, wholemeal bread 7 g, white bread 2.7 g, cooked wholewheat pasta 4 g (white 2 g), cooked brown rice 1.8 g (white 0.4 g), potato with skin 2 g, most vegetables 2-3 g, apple or pear with skin 2.4-3 g, banana 2.6 g, berries 5-7 g, almonds 12 g, chia 34 g. Meat, fish, eggs, dairy, oil and sugar contain none: send 0 there, do not omit the field.",
+                    "description": "Dietary fiber in grams, for a meal logged without items (with items the foods supply it: send no totals). Send it on every such meal, estimating rather than omitting it: a missing value is not a zero. Prefer a label or a barcode lookup, then a web search, then these anchors per 100 g: cooked lentils or beans 5-8 g, dry rolled oats 10 g, wholemeal bread 7 g, white bread 2.7 g, cooked wholewheat pasta 4 g (white 2 g), cooked brown rice 1.8 g (white 0.4 g), potato with skin 2 g, most vegetables 2-3 g, apple or pear with skin 2.4-3 g, banana 2.6 g, berries 5-7 g, almonds 12 g, chia 34 g. Meat, fish, eggs, dairy, oil and sugar contain none: send 0 there, do not omit the field.",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 5000,
                 },
                 "sugar_g": {
-                    "description": "TOTAL sugars in grams — including sugar naturally present in fruit, milk and juice, not just added sugar. Report the whole figure a nutrition label or database gives for 'Sugars'; do not try to separate out added sugar. Send this on every meal, estimating rather than omitting it: a missing value is not a zero and drops the whole day out of the sugar average and limit. Anchors per 100 g when you have nothing better: milk 5 g, plain yogurt 4.7 g, fruit yogurt 12 g, apple 10 g, banana 12 g, orange 9 g, berries 5-10 g, dried dates 63 g, cola 10.6 g, orange juice 8.4 g, ketchup 22 g, milk chocolate 52 g, bread 3-5 g. Meat, fish, eggs, cheese, oil, rice, pasta and most vegetables are ~0: send 0 there, do not omit the field.",
+                    "description": "TOTAL sugars in grams — including sugar naturally present in fruit, milk and juice, not just added sugar. Report the whole figure a nutrition label or database gives for 'Sugars'; do not try to separate out added sugar. On a meal logged without items (with items the foods supply it: send no totals), send this on every such meal, estimating rather than omitting it: a missing value is not a zero and drops the whole day out of the sugar average and limit. Anchors per 100 g when you have nothing better: milk 5 g, plain yogurt 4.7 g, fruit yogurt 12 g, apple 10 g, banana 12 g, orange 9 g, berries 5-10 g, dried dates 63 g, cola 10.6 g, orange juice 8.4 g, ketchup 22 g, milk chocolate 52 g, bread 3-5 g. Meat, fish, eggs, cheese, oil, rice, pasta and most vegetables are ~0: send 0 there, do not omit the field.",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 5000,
@@ -781,7 +815,7 @@ LOG_MEAL_SPEC = tool_spec(
                     "maximum": 500,
                 },
                 "caffeine_mg": {
-                    "description": "Caffeine in MILLIGRAMS (mg) — this field is the one that is not in grams, and a value under 1 almost certainly means grams were sent by mistake. Typical amounts: a 240 ml brewed coffee 95 mg, a single espresso 63 mg, instant coffee 62 mg, black tea 47 mg, green tea 28 mg, a 355 ml cola 34 mg, a 250 ml energy drink 80 mg, decaf 2 mg. Scale them to what was actually drunk (a double espresso is 126 mg), and for a branded drink prefer the figure on the label or the chain's published nutrition. Caffeine adds no calories, so it never changes the kcal figure. Unlike fiber_g and sugar_g, this field is conditional, so decide it on every entry rather than skipping it by default: if the item is a caffeine source at all — coffee including decaf, tea, matcha, yerba mate, cola and other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets — send a figure, searching the web for a branded drink whose label you do not know and falling back to the amounts above. Omit the field for anything that is not a caffeine source rather than sending 0 — a 0 records 'measured, and it was none', and one on a sandwich puts a caffeine row on the dashboard of a user who never drinks any.",
+                    "description": "Caffeine in MILLIGRAMS (mg) — this field is the one that is not in grams, and a value under 1 almost certainly means grams were sent by mistake. Typical amounts: a 240 ml brewed coffee 95 mg, a single espresso 63 mg, instant coffee 62 mg, black tea 47 mg, green tea 28 mg, a 355 ml cola 34 mg, a 250 ml energy drink 80 mg, decaf 2 mg. Scale them to what was actually drunk (a double espresso is 126 mg), and for a branded drink prefer the figure on the label or the chain's published nutrition. Caffeine adds no calories, so it never changes the kcal figure. Unlike fiber_g and sugar_g, this field is conditional, so on a meal logged without items (with items the foods supply it: send no totals) decide it on every entry rather than skipping it by default: if the item is a caffeine source at all — coffee including decaf, tea, matcha, yerba mate, cola and other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets — send a figure, searching the web for a branded drink whose label you do not know and falling back to the amounts above. Omit the field for anything that is not a caffeine source rather than sending 0 — a 0 records 'measured, and it was none', and one on a sandwich puts a caffeine row on the dashboard of a user who never drinks any.",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 5000,
@@ -802,7 +836,7 @@ LOG_MEAL_SPEC = tool_spec(
                     "maxLength": 255,
                 },
                 "items": {
-                    "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored (a warning is returned). To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
+                    "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored with a warning, or refused if macros are required. To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
                     "type": "array",
                     "items": {
                         "type": "object",
@@ -2225,7 +2259,11 @@ DELETE_MEAL_SPEC = tool_spec(
 UPDATE_MEAL_SPEC = tool_spec(
     "update_meal",
     title="Update Meal",
-    description='Update fields of an existing meal entry. Only the fields you pass are changed, which also makes this the way to BACKFILL nutrition a meal was logged without: if a past meal has no fiber_g, sugar_g or (where it applies) caffeine_mg, estimate the value and pass just that field rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are tracked here alongside the headline macros, and they are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, exactly as you already send protein, carbs and fat. Not knowing the exact figure is not a reason to leave one out — you do not know the exact protein either. Work in this order: a nutrition label, a barcode lookup, or a chain\'s published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records "nobody measured this" and drops the whole day out of the user\'s fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain\'s nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means "measured, and it was none", which turns on a caffeine row for a user who never consumes any.',
+    description=(
+        "Update fields of an existing meal entry. Only the fields you pass are changed. "
+        "The nutrition fields may be refused: when macros are required a meal's totals are its items' sum, so change items instead, and a meal with no items changes only its time, type, description and notes. "
+        'Where they are accepted, this also backfills nutrition a meal was logged without: pass just the missing fiber_g, sugar_g or (where it applies) caffeine_mg rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, as you send protein, carbs and fat. Work in this order: a nutrition label, a barcode lookup, or a chain\'s published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records "nobody measured this" and drops the whole day out of the user\'s fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain\'s nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means "measured, and it was none", which turns on a caffeine row for a user who never consumes any.'
+    ),
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
@@ -2248,13 +2286,13 @@ UPDATE_MEAL_SPEC = tool_spec(
                 "carbs_g": {"type": "number", "minimum": 0, "maximum": 5000},
                 "fat_g": {"type": "number", "minimum": 0, "maximum": 5000},
                 "fiber_g": {
-                    "description": "Dietary fiber in grams. Every meal should carry one — pass it here for a meal logged without it, estimating from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
+                    "description": "Dietary fiber in grams. Every meal should carry one: estimate from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 5000,
                 },
                 "sugar_g": {
-                    "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one — pass it here for a meal logged without it, estimating if there is no label figure, and 0 for a food that genuinely has none.",
+                    "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one: estimate if there is no label figure, and 0 for a food that genuinely has none.",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 5000,
@@ -2277,7 +2315,7 @@ UPDATE_MEAL_SPEC = tool_spec(
                 },
                 "notes": {"type": "string"},
                 "items": {
-                    "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots and any totals you send are ignored.",
+                    "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots; totals sent with items are ignored with a warning, or refused if macros are required.",
                     "type": "array",
                     "items": {
                         "type": "object",
@@ -2536,13 +2574,13 @@ UPDATE_MEAL_SPEC = tool_spec(
                 "carbs_g": {"type": "number", "minimum": 0, "maximum": 5000},
                 "fat_g": {"type": "number", "minimum": 0, "maximum": 5000},
                 "fiber_g": {
-                    "description": "Dietary fiber in grams. Every meal should carry one — pass it here for a meal logged without it, estimating from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
+                    "description": "Dietary fiber in grams. Every meal should carry one: estimate from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 5000,
                 },
                 "sugar_g": {
-                    "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one — pass it here for a meal logged without it, estimating if there is no label figure, and 0 for a food that genuinely has none.",
+                    "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one: estimate if there is no label figure, and 0 for a food that genuinely has none.",
                     "type": "number",
                     "minimum": 0,
                     "maximum": 5000,
@@ -2565,7 +2603,7 @@ UPDATE_MEAL_SPEC = tool_spec(
                 },
                 "notes": {"type": "string"},
                 "items": {
-                    "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots and any totals you send are ignored.",
+                    "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots; totals sent with items are ignored with a warning, or refused if macros are required.",
                     "type": "array",
                     "items": {
                         "type": "object",
@@ -3260,7 +3298,8 @@ EXPORT_ALL_DATA_SPEC = tool_spec(
 
 class MealAgain(BaseModel):
     """Again on the Today page: ``date`` is the page's day (as its ``?date``
-    reads), ``submit_key`` names the rendered form so a second tap logs nothing."""
+    reads), ``submit_key`` names the rendered form so a second tap logs nothing. A
+    meal with no items is refused (``meal_locked``) while ``strict-macros`` is on."""
 
     date: PostgresText | None = None
     submit_key: PostgresText | None = None
@@ -3274,7 +3313,8 @@ class MealSheetEdit(BaseModel):
     the amounts. It has no day: a meal moves to another day through ``PATCH
     /meals/{id}``. Numbers may come as the form's text: a blank
     or missing one reads 0 and junk NaN (``Number``), which the sheet refuses in its
-    own words."""
+    own words. While ``strict-macros`` is on, a meal with no items keeps its servings
+    (``meal_locked``)."""
 
     meal_type: PostgresText = ""
     logged_time: PostgresText = ""

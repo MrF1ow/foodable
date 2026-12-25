@@ -531,14 +531,182 @@ _RECORDED_LOG_MEAL_ITEMS = (
     "is unchanged."
 )
 # What ``log_meal`` says of ``items`` now: typed totals with no items log one serving
-# of a food of that name.
+# of a food of that name, and totals sent with items are ignored with a warning, or
+# refused while macros are required.
 _QUICK_LOG_ITEMS = (
     "Foods and recipe portions that make up this meal. Calories and macros come from "
-    "catalog snapshots; totals sent with items are ignored (a warning is returned). "
+    "catalog snapshots; totals sent with items are ignored with a warning, or "
+    "refused if macros are required. "
     "To log typed totals, omit items and send calories, protein_g, carbs_g and "
     "fat_g: one serving of a food of that name is logged, made if new. With fewer "
     "it logs only the totals, or is refused if macros are required."
 )
+
+# What ``update_meal`` says now, as the three places of the recorded text that change
+# (recorded, now): its nutrition fields may be refused, so the backfill advice holds
+# only where they are accepted, and two sentences that only urged filling them in go.
+_UPDATE_MEAL_TEXT_CHANGES: tuple[tuple[str, str], ...] = (
+    (
+        "Only the fields you pass are changed, which also makes this the way to "
+        "BACKFILL nutrition a meal was logged without: if a past meal has no fiber_g, "
+        "sugar_g or (where it applies) caffeine_mg, estimate the value and pass just "
+        "that field rather than telling the user the figure in prose.",
+        "Only the fields you pass are changed. The nutrition fields may be refused: "
+        "when macros are required a meal's totals are its items' sum, so change items "
+        "instead, and a meal with no items changes only its time, type, description "
+        "and notes. Where they are accepted, this also backfills nutrition a meal was "
+        "logged without: pass just the missing fiber_g, sugar_g or (where it applies) "
+        "caffeine_mg rather than telling the user the figure in prose.",
+    ),
+    (
+        "Fiber, sugar and caffeine are tracked here alongside the headline macros, and "
+        "they are only worth tracking if they are actually filled in.",
+        "Fiber, sugar and caffeine are only worth tracking if they are actually "
+        "filled in.",
+    ),
+    (
+        "send them on EVERY meal, exactly as you already send protein, carbs and fat. "
+        "Not knowing the exact figure is not a reason to leave one out \u2014 you do not "
+        "know the exact protein either. Work in",
+        "send them on EVERY meal, as you send protein, carbs and fat. Work in",
+    ),
+)
+
+
+# And the three of its arguments' texts that change (argument, recorded, now): totals
+# sent with items are ignored with a warning, or refused if macros are required, and
+# fiber and sugar are no longer told to be passed on a meal logged without them, which
+# the flag refuses.
+_UPDATE_MEAL_ARGUMENT_TEXT_CHANGES: tuple[tuple[str, str, str], ...] = (
+    (
+        "items",
+        "When present, totals are recomputed from snapshots and any totals you send "
+        "are ignored.",
+        "When present, totals are recomputed from snapshots; totals sent with items "
+        "are ignored with a warning, or refused if macros are required.",
+    ),
+    (
+        "fiber_g",
+        "Every meal should carry one \u2014 pass it here for a meal logged without it, "
+        "estimating from the ingredients if no label figure exists,",
+        "Every meal should carry one: estimate from the ingredients if no label figure "
+        "exists,",
+    ),
+    (
+        "sugar_g",
+        "Every meal should carry one \u2014 pass it here for a meal logged without it, "
+        "estimating if there is no label figure,",
+        "Every meal should carry one: estimate if there is no label figure,",
+    ),
+)
+
+
+def _with_the_update_meal_text(tool: dict[str, Any]) -> dict[str, Any]:
+    """``update_meal``'s entry with the description and argument texts the api says
+    now."""
+    said = cast("str", tool["description"])
+    for recorded, now in _UPDATE_MEAL_TEXT_CHANGES:
+        assert recorded in said, "the recording differs"
+        said = said.replace(recorded, now, 1)
+    schema = cast("dict[str, Any]", tool["inputSchema"])
+    properties = cast("dict[str, Any]", schema["properties"])
+    for argument, recorded, now in _UPDATE_MEAL_ARGUMENT_TEXT_CHANGES:
+        before = cast("str", properties[argument]["description"])
+        assert recorded in before, "the recording differs"
+        properties = {
+            **properties,
+            argument: {
+                **properties[argument],
+                "description": before.replace(recorded, now, 1),
+            },
+        }
+    return {
+        **tool,
+        "description": said,
+        "inputSchema": {**schema, "properties": properties},
+    }
+
+
+# What ``log_meal`` says of fiber, sugar and caffeine now, as the places of the recorded
+# text that change (recorded, now): the foods supply the numbers of a meal with items,
+# which is refused totals while macros are required, so the nutrients are asked for on
+# a meal logged without items, and the sentence that only repeated how to estimate
+# fiber is gone.
+_LOG_MEAL_TEXT_CHANGES: tuple[tuple[str, str], ...] = (
+    (
+        "Fiber, sugar and caffeine are tracked here alongside the headline macros, and "
+        "they are only worth tracking if they are actually filled in.\n- fiber_g and "
+        "sugar_g: send them on EVERY meal, exactly as you already send protein, carbs "
+        "and fat. Not knowing the exact figure is not a reason to leave one out "
+        "\u2014 you do not know the exact protein either. Work in",
+        "With items the foods supply the numbers: send no totals. On a meal without "
+        "items, fiber, sugar and caffeine are only worth tracking if they are "
+        "actually filled in.\n- fiber_g and sugar_g: send them on EVERY such meal, as "
+        "you send protein, carbs and fat. Work in",
+    ),
+    (
+        "- caffeine_mg: decide it deliberately on every entry instead of defaulting",
+        "- caffeine_mg: decide it deliberately on every such entry instead of "
+        "defaulting",
+    ),
+    (
+        "\nPutting '180 mg caffeine'",
+        "\nWithout items, putting '180 mg caffeine'",
+    ),
+)
+
+# And the three of its arguments' texts that change (argument, recorded, now).
+_LOG_MEAL_ARGUMENT_TEXT_CHANGES: tuple[tuple[str, str, str], ...] = (
+    (
+        "fiber_g",
+        "Dietary fiber in grams. Send this on every meal \u2014 treat it as mandatory "
+        "alongside protein, carbs and fat, and estimate it rather than omitting it, "
+        "because a missing value is not a zero and excludes the whole day from the "
+        "user's fiber average and goal. Prefer",
+        "Dietary fiber in grams, for a meal logged without items (with items the "
+        "foods supply it: send no totals). Send it on every such meal, estimating "
+        "rather than omitting it: a missing value is not a zero. Prefer",
+    ),
+    (
+        "sugar_g",
+        "Send this on every meal, estimating rather than omitting it: a missing value",
+        "On a meal logged without items (with items the foods supply it: send no "
+        "totals), send this on every such meal, estimating rather than omitting it: "
+        "a missing value",
+    ),
+    (
+        "caffeine_mg",
+        "so decide it on every entry rather than skipping it by default:",
+        "so on a meal logged without items (with items the foods supply it: send no "
+        "totals) decide it on every entry rather than skipping it by default:",
+    ),
+)
+
+
+def _with_the_log_meal_nutrient_texts(tool: dict[str, Any]) -> dict[str, Any]:
+    """``log_meal``'s entry with the description and argument texts the api says now
+    about fiber, sugar and caffeine."""
+    said = cast("str", tool["description"])
+    for recorded, now in _LOG_MEAL_TEXT_CHANGES:
+        assert said.count(recorded) == 1, "the recording differs"
+        said = said.replace(recorded, now, 1)
+    schema = cast("dict[str, Any]", tool["inputSchema"])
+    properties = cast("dict[str, Any]", schema["properties"])
+    for argument, recorded, now in _LOG_MEAL_ARGUMENT_TEXT_CHANGES:
+        before = cast("str", properties[argument]["description"])
+        assert before.count(recorded) == 1, "the recording differs"
+        properties = {
+            **properties,
+            argument: {
+                **properties[argument],
+                "description": before.replace(recorded, now, 1),
+            },
+        }
+    return {
+        **tool,
+        "description": said,
+        "inputSchema": {**schema, "properties": properties},
+    }
 
 
 def _with_the_quick_log_items(tool: dict[str, Any]) -> dict[str, Any]:
@@ -562,7 +730,7 @@ def _with_get_food_score(messages: list[Any]) -> list[Any]:
     """A recorded ``tools/list`` with the score ``get_food``'s output now carries
     (``_GET_FOOD_SCORE``, last in its properties and in ``required``), without the
     ``estimate`` source ``upsert_food`` took, and with ``log_meal``'s new ``items``
-    text."""
+    and nutrient texts and ``update_meal``'s new description."""
     changed: list[Any] = []
     for message in messages:
         if not isinstance(message, dict):
@@ -591,7 +759,11 @@ def _with_get_food_score(messages: list[Any]) -> list[Any]:
                 if tool.get("name") == "upsert_food":
                     tool = _without_estimate(tool)
                 if tool.get("name") == "log_meal":
-                    tool = _with_the_quick_log_items(tool)
+                    tool = _with_the_log_meal_nutrient_texts(
+                        _with_the_quick_log_items(tool)
+                    )
+                if tool.get("name") == "update_meal":
+                    tool = _with_the_update_meal_text(tool)
                 listed.append(tool)
             entry = {
                 **entry,
