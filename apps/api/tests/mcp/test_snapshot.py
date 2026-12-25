@@ -88,6 +88,26 @@ async def test_all_flags_on_tools_list_stays_within_the_size_budget(era: str) ->
     assert _js_length(json_stringify(tools)) <= TOOLS_LIST_MAX_CHARS
 
 
+@pytest.mark.parametrize("era", ERAS)
+async def test_log_meal_items_text_names_the_quick_log_and_the_list_still_fits(
+    era: str,
+) -> None:
+    """``items`` says totals with items are ignored and totals alone log one serving
+    of a food of that name (made if new, never changed when it exists), which holds
+    with ``strict-macros`` on or off, and the list stays within budget with that
+    text."""
+    tools = await _listed(era, frozenset(FLAGS))
+    (log_meal,) = [t for t in tools if t["name"] == "log_meal"]
+    said = log_meal["inputSchema"]["properties"]["items"]["description"]
+    assert "totals sent with items are ignored" in said
+    assert "omit items and send calories, protein_g, carbs_g and fat_g" in said
+    assert "one serving of a food of that name is logged, made if new" in said
+    assert "With fewer it logs only the totals, or is refused if macros are" in said
+    assert "reusable" not in said
+    assert "logs a note" not in said
+    assert _js_length(json_stringify(tools)) <= TOOLS_LIST_MAX_CHARS
+
+
 def test_the_budget_the_docs_state_is_the_budget_the_test_holds() -> None:
     """The note in ``docs/agents/mcp-server.md`` names the cap and the tool count
     this file holds the list to, so a change to a tool's text is measured against

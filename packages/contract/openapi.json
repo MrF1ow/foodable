@@ -581,6 +581,7 @@
                     "household_exists",
                     "lookup_failed",
                     "needs_macros",
+                    "quick_logged_food",
                     "last_product_numbers",
                     "last_numbers",
                     "foods_without_numbers",
@@ -7185,6 +7186,12 @@
                         ],
                         "title": "Sugar G"
                     },
+                    "typed_totals": {
+                        "default": false,
+                        "description": "True when the item's figures were typed by a person (a quick log) and are not its food's: the item keeps them, and the food's own numbers are not what it was logged with.",
+                        "title": "Typed Totals",
+                        "type": "boolean"
+                    },
                     "unit": {
                         "anyOf": [
                             {
@@ -7395,6 +7402,12 @@
                             }
                         ],
                         "title": "Sugar G"
+                    },
+                    "typed_totals": {
+                        "default": false,
+                        "description": "True when the item's figures were typed by a person (a quick log) and are not its food's: the item keeps them, and the food's own numbers are not what it was logged with.",
+                        "title": "Typed Totals",
+                        "type": "boolean"
                     },
                     "unit": {
                         "anyOf": [
@@ -17129,6 +17142,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "That food came from a quick log"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -17187,6 +17210,16 @@
                             }
                         },
                         "description": "Successful Response"
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "That food came from a quick log"
                     },
                     "401": {
                         "content": {

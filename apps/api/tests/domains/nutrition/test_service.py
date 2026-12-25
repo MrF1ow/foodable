@@ -12,6 +12,7 @@ import time
 import zipfile
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
 
@@ -23,20 +24,25 @@ from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.core.db import run
-from foodable_api.core.errors import ApiError
+from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.guard import undo_agent_action
+from foodable_api.core.ids import new_id
+from foodable_api.core.js_text import js_length
 from foodable_api.core.mcp import RecordedTool, SentAsRecorded
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.foods import tools as foods_tools
 from foodable_api.domains.nutrition import repository, service
 from foodable_api.domains.nutrition import tools as nutrition_tools
+from foodable_api.domains.recipes import service as recipes_service
 from foodable_api.domains.recipes import tools as recipe_tools
 from foodable_api.domains.water import tools as water_tools
 from foodable_api.registry import DOMAINS
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
+    LONER_ID,
     MEMBER_ID,
+    OTHER_HOUSEHOLD_ID,
     OTHER_OWNER_ID,
     OWNER_ID,
     SECRET,
@@ -2236,14 +2242,10 @@ async def test_free_text_with_no_foods_is_logged_while_the_flag_is_on(
         seeded,
         "POST",
         "/meals",
-        {
-            "meal_type": "lunch",
-            "description": "Soup",
-            "calories": 300,
-            "logged_at": AT,
-        },
+        {"meal_type": "lunch", "description": "Soup", "logged_at": AT},
     )
     assert res.status_code == 201, res.text
+    assert res.json()["meal"]["items"] == []
 
 
 # ---- macros sent with an item
@@ -2523,3 +2525,1764 @@ async def test_following_the_hint_for_a_per_100_ml_food_logs_it_again_with_total
         "from public.meals"
     )
     assert totals == [(128.0, 6.8, 9.6, 7.2)]
+
+
+# ---------------------------------------------------------------------------
+# A quick log: a description and typed totals, no items. It makes a reusable food and
+# its meal gets one item of it. Each test runs ``service.log_meal``, or the tool and
+# the route that call it, against real Postgres with ``strict-macros`` on or off.
+
+
+QUICK_AT = "2026-12-12T12:00:00.000Z"
+TYPED_FOUR: dict[str, Any] = {
+    "calories": 612.4,
+    "protein_g": 31.25,
+    "carbs_g": 60.0,
+    "fat_g": 24.0,
+}
+
+
+async def _quick_household() -> str:
+    return HOUSEHOLD_ID
+
+
+def _write(description: str = "Mum's lasagne", **totals: Any) -> service.MealWrite:
+    return service.MealWrite(
+        description=description,
+        meal_type="dinner",
+        logged_at=QUICK_AT,
+        **(totals or TYPED_FOUR),
+    )
+
+
+async def _quick(description: str = "Mum's lasagne", **totals: Any) -> service.Logged:
+    return await service.log_meal(
+        OWNER, OWNER_ID, _write(description, **totals), None, _quick_household
+    )
+
+
+def _plain(row: tuple[Any, ...]) -> tuple[Any, ...]:
+    """A row with its numerics as the floats a test writes."""
+    return tuple(float(v) if isinstance(v, Decimal) else v for v in row)
+
+
+def _foods(real: RealDb, name: str) -> list[tuple[Any, ...]]:
+    return [_plain(r) for r in _food_rows(real, name)]
+
+
+def _food_rows(real: RealDb, name: str) -> list[tuple[Any, ...]]:
+    return real.rows(
+        "select id::text, name, calories, protein_g, carbs_g, fat_g, fiber_g, "
+        "sugar_g, alcohol_g, caffeine_mg, grams_per_each, default_unit, "
+        "nutrition_basis, nutrition_source, quick_logged, concept, archived_at "
+        "from public.foods where household_id = %s and name = %s order by id",
+        (HOUSEHOLD_ID, name),
+    )
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_four_typed_macros_make_a_food_and_log_one_each_of_it(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    logged = await _quick()
+
+    (food,) = _foods(seeded, "Mum's lasagne")
+    assert food[2:11] == (612.4, 31.25, 60, 24, None, None, None, None, 100)
+    assert food[11:15] == ("each", "100g", "manual", True)
+    assert food[15] is None  # a quick log's concept stays empty
+    (meal,) = seeded.rows(
+        "select description, calories, protein_g, carbs_g, fat_g, fiber_g, servings "
+        "from public.meals where id = %s",
+        (logged.meal["id"],),
+    )
+    assert _plain(meal) == ("Mum's lasagne", 612, 31.25, 60, 24, None, None)
+    (item,) = seeded.rows(
+        "select food_id::text, recipe_id, label, amount, unit, grams, portions, "
+        "calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, alcohol_g, "
+        "caffeine_mg, typed_totals from public.meal_items where meal_id = %s",
+        (logged.meal["id"],),
+    )
+    assert _plain(item) == (
+        food[0], None, "Mum's lasagne", 1, "each", None, None,
+        612.4, 31.25, 60, 24, None, None, None, None, True,
+    )  # fmt: skip
+
+
+def _meals(real: RealDb) -> list[tuple[Any, ...]]:
+    return [
+        _plain(r)
+        for r in real.rows(
+            "select description, calories, protein_g, carbs_g, fat_g, fiber_g, "
+            "sugar_g, alcohol_g, caffeine_mg, servings, idempotency_key "
+            "from public.meals order by logged_at, id"
+        )
+    ]
+
+
+def _quick_count(real: RealDb, table: str) -> int:
+    return int(real.scalar(f"select count(*) from public.{table}"))  # noqa: S608
+
+
+FEWER: list[dict[str, float]] = [
+    {"calories": 450},
+    {"calories": 450, "protein_g": 12},
+    {"calories": 0},
+    {"protein_g": 12, "carbs_g": 30, "fat_g": 4},
+    {"calories": 450, "protein_g": 12, "carbs_g": 30, "fiber_g": 3},
+]
+
+
+@pytest.mark.parametrize("totals", FEWER)
+async def test_fewer_than_four_macros_with_the_flag_off_log_a_totals_only_meal(
+    seeded: RealDb, totals: dict[str, float]
+) -> None:
+    set_strict_macros(seeded, False)
+    foods_before = _quick_count(seeded, "foods")
+    logged = await _quick("Snack bar", **totals)
+
+    assert _quick_count(seeded, "foods") == foods_before
+    assert _quick_count(seeded, "meal_items") == 0
+    assert not logged.meal.get("items")
+    (meal,) = _meals(seeded)
+    typed = {**dict.fromkeys(service.NUTRIENTS), **totals}
+    assert meal[:9] == ("Snack bar", *typed.values())
+    assert meal[9] is None
+
+
+@pytest.mark.parametrize("totals", FEWER)
+async def test_fewer_than_four_macros_with_the_flag_on_are_refused_and_write_nothing(
+    seeded: RealDb, totals: dict[str, float]
+) -> None:
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    with pytest.raises(ApiError) as refused:
+        await _quick("Snack bar", **totals)
+
+    assert refused.value.code == Code.needs_macros
+    absent = [k for k in foods.MACRO_KEYS if k not in totals]
+    assert refused.value.ext["missing"] == absent
+    assert refused.value.ext["food_id"] is None
+    assert refused.value.ext["name"] == "Snack bar"
+    assert refused.value.ext["foods"] == [
+        {"food_id": None, "name": "Snack bar", "missing": absent}
+    ]
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize(
+    ("description", "name"),
+    [
+        ("  Snack bar  ", "Snack bar"),
+        ("word " * 30, ("word " * 20).strip()),
+        ("Snack\\u0020bar", "Snack bar"),
+    ],
+)
+async def test_the_refusal_names_the_food_the_quick_log_would_have_made(
+    seeded: RealDb, description: str, name: str
+) -> None:
+    set_strict_macros(seeded, True)
+    with pytest.raises(ApiError) as refused:
+        await _quick(description, calories=450)
+
+    assert refused.value.ext["name"] == name
+    assert refused.value.ext["foods"][0]["name"] == name
+
+
+async def test_a_typed_zero_is_a_number_and_a_nutrient_not_typed_stays_unknown(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    logged = await _quick(
+        "Black coffee", calories=0, protein_g=0, carbs_g=0, fat_g=0, caffeine_mg=0
+    )
+
+    (food,) = _foods(seeded, "Black coffee")
+    assert food[2:10] == (0, 0, 0, 0, None, None, None, 0)
+    (item,) = seeded.rows(
+        "select calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, alcohol_g, "
+        "caffeine_mg from public.meal_items where meal_id = %s",
+        (logged.meal["id"],),
+    )
+    assert _plain(item) == (0, 0, 0, 0, None, None, None, 0)
+    (meal,) = _meals(seeded)
+    assert meal[1:9] == (0, 0, 0, 0, None, None, None, 0)
+
+
+async def test_a_quick_log_s_meal_keeps_the_whole_description_and_the_totals_as_typed(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    long_text = "Chicken and rice, " * 40 + "the end"
+    await _quick(
+        long_text,
+        calories=2.5,
+        protein_g=0.05,
+        carbs_g=10.005,
+        fat_g=1.25,
+        fiber_g=0.35,
+    )
+
+    (meal,) = _meals(seeded)
+    assert meal[0] == long_text
+    # Calories are stored whole as ever; the rest stay as typed, not rounded again.
+    assert meal[1:9] == (3, 0.05, 10.005, 1.25, 0.35, None, None, None)
+
+
+NAME_CASES: list[tuple[str, str]] = [
+    ("  Mum's lasagne  ", "Mum's lasagne"),
+    ("a" * 100, "a" * 100),
+    ("a" * 101, "a" * 100),
+    ("word " * 30, ("word " * 20).strip()),
+    ("x" * 98 + " yz and more", "x" * 98),
+    ("x" * 99 + " yz and more", "x" * 99),
+    ("y" * 100 + " tail", "y" * 100),
+    ("😀" * 60, "😀" * 50),
+    ("a" + "😀" * 60, "a" + "😀" * 49),
+    ("é" * 100 + "z", "é" * 100),
+    ("字" * 150, "字" * 100),
+    ("ok " + "👨‍👩‍👧‍👦" * 20, "ok"),
+    ("z" * 99 + "\u200d" + "q" * 20, "z" * 99),
+    ("aa" + "👨‍👩‍👧‍👦" * 20, "aa" + "👨‍👩‍👧‍👦" * 8 + "👨‍👩‍👧"),
+]
+
+
+@pytest.mark.parametrize(("description", "name"), NAME_CASES)
+def test_a_description_names_its_food_by_its_first_hundred_units_cut_at_a_space(
+    description: str, name: str
+) -> None:
+    assert service.quick_log_name(description) == name
+    assert js_length(service.quick_log_name(description)) <= 100
+
+
+@pytest.mark.parametrize("empty", ["", "   ", "\u3000\n\t"])
+def test_a_description_with_nothing_in_it_names_no_food(empty: str) -> None:
+    with pytest.raises(ApiError) as refused:
+        service.quick_log_name(empty)
+    assert refused.value.code == Code.invalid_input
+    assert refused.value.detail == "Enter a food name."
+
+
+@pytest.mark.parametrize(
+    ("typed", "stored"),
+    [
+        ("Lasagne \ud800 for two", "Lasagne \ufffd for two"),
+        ("Lasagne \\ud83d\\ude00 night", "Lasagne \U0001f600 night"),
+        ("Lasagne \\ud83d night", "Lasagne \ufffd night"),
+    ],
+)
+async def test_a_description_s_stray_surrogates_are_stored_as_the_meal_stores_them(
+    seeded: RealDb, typed: str, stored: str
+) -> None:
+    """A lone half of a pair is stored as U+FFFD and a pair typed as two escapes
+    joins, in the meal and in the food named after it: the same text both ways."""
+    logged = await _quick(typed)
+
+    (meal,) = _meals(seeded)
+    assert meal[0] == stored
+    (food,) = _foods(seeded, stored)
+    assert food[0] == str(logged.meal["items"][0]["food_id"])
+
+
+QUICK_RECIPE = "00000000-0000-4000-8000-0f0000000a41"
+SUPPLY = "00000000-0000-4000-8000-0f0000000041"
+ARCHIVED = "00000000-0000-4000-8000-0f0000000042"
+PRODUCT = "00000000-0000-4000-8000-0f0000000043"
+
+
+def _seed_lookalikes(real: RealDb) -> None:
+    """A supply, an archived food, an alias of Eggs and a brandless product, each
+    named so a quick log of that name meets it."""
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, nutrition_basis, nutrition_source, "
+        "archived_at) values "
+        "(%(supply)s, %(h)s, 'supply', 'Foil', 'foil', null, null, null, null, "
+        "null, null, null), "
+        "(%(old)s, %(h)s, 'food', 'Old jam', 'old jam', 250, 0.5, 60, 0.1, '100g', "
+        "'manual', now()), "
+        "(%(pb)s, %(h)s, 'food', 'Peanut butter', 'peanut butter', 588, 25, 20, 50, "
+        "'100g', 'manual', null)",
+        {"supply": SUPPLY, "old": ARCHIVED, "pb": PRODUCT, "h": HOUSEHOLD_ID},
+    )
+    real.execute(
+        "insert into public.food_aliases (household_id, food_id, alias) values "
+        "(%s, %s, 'hen eggs')",
+        (HOUSEHOLD_ID, EGGS),
+    )
+
+
+def _everything_but_the_meals(real: RealDb) -> dict[str, tuple[int, str]]:
+    state = table_state(real)
+    return {k: v for k, v in state.items() if k not in ("meals", "meal_items")}
+
+
+QUICK_FOUR = {"calories": 410, "protein_g": 9, "carbs_g": 52, "fat_g": 18}
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(
+    ("description", "reused"),
+    [
+        ("Eggs", EGGS),
+        ("  eggs  ", EGGS),
+        ("Hen eggs", EGGS),
+        ("Mystery stew", MYSTERY),
+        ("Peanut butter", PRODUCT),
+    ],
+)
+async def test_a_description_naming_a_live_food_reuses_it_and_never_changes_it(
+    seeded: RealDb, strict: bool, description: str, reused: str
+) -> None:
+    _seed_lookalikes(seeded)
+    set_strict_macros(seeded, strict)
+    before = table_state(seeded)
+    foods_before = {k: v for k, v in before.items() if k not in ("meals", "meal_items")}
+    logged = await _quick(description, **QUICK_FOUR)
+
+    assert _everything_but_the_meals(seeded) == foods_before
+    (item,) = seeded.rows(
+        "select food_id::text, amount, unit, calories, typed_totals "
+        "from public.meal_items where meal_id = %s",
+        (logged.meal["id"],),
+    )
+    assert _plain(item) == (reused, 1, "each", 410, True)
+    assert _meals(seeded)[0][0] == description
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(
+    ("description", "other"), [("Foil", SUPPLY), ("Old jam", ARCHIVED)]
+)
+async def test_a_description_naming_a_supply_or_an_archived_food_makes_its_own_food(
+    seeded: RealDb, strict: bool, description: str, other: str
+) -> None:
+    _seed_lookalikes(seeded)
+    set_strict_macros(seeded, strict)
+    untouched = seeded.rows("select * from public.foods where id = %s", (other,))
+    logged = await _quick(description, **QUICK_FOUR)
+
+    assert (
+        seeded.rows("select * from public.foods where id = %s", (other,)) == untouched
+    )
+    made = [r for r in _foods(seeded, description) if r[0] != other and r[16] is None]
+    assert len(made) == 1
+    assert made[0][14] is True  # quick_logged
+    (item,) = seeded.rows(
+        "select food_id::text from public.meal_items where meal_id = %s",
+        (logged.meal["id"],),
+    )
+    assert item[0] == made[0][0]
+
+
+# ---- a range, a retry and a meal the version before wrote
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(PARITY_NOW_ENV, "2026-12-12T15:00:00.000Z")
+
+
+def _archive_the_food(real: RealDb, name: str) -> None:
+    real.execute(
+        "update public.foods set archived_at = now() "
+        "where household_id = %s and name = %s",
+        (HOUSEHOLD_ID, name),
+    )
+
+
+async def _quick_range(
+    through: str = "2026-12-16", key: str | None = None, **totals: Any
+) -> service.Logged:
+    write = _write("Lunch box", **totals)
+    write.idempotency_key = key
+    return await service.log_meal(
+        OWNER, OWNER_ID, write, None, _quick_household, through=through
+    )
+
+
+@pytest.mark.usefixtures("clock")
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_range_makes_one_food_and_one_item_a_day(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    logged = await _quick_range("2026-12-15")
+
+    assert len(logged.meal_ids) == 4
+    assert len(_foods(seeded, "Lunch box")) == 1
+    rows = seeded.rows(
+        "select m.id::text, count(i.id), min(i.typed_totals::int), "
+        "count(distinct i.food_id) from public.meals m "
+        "left join public.meal_items i on i.meal_id = m.id group by m.id"
+    )
+    assert sorted(r[0] for r in rows) == sorted(logged.meal_ids)
+    assert [(r[1], r[2], r[3]) for r in rows] == [(1, 1, 1)] * 4
+
+
+@pytest.mark.usefixtures("clock")
+@pytest.mark.parametrize("key", [None, "form-1"])
+async def test_a_retry_of_a_range_is_deduplicated_and_makes_no_second_food(
+    seeded: RealDb, key: str | None
+) -> None:
+    set_strict_macros(seeded, True)
+    first = await _quick_range("2026-12-15", key)
+    # The food it made is gone by the time of the retry (archived, as a merge does):
+    # the name no longer finds it, so only the stored meal can answer the retry.
+    _archive_the_food(seeded, "Lunch box")
+    before = table_state(seeded)
+    again = await _quick_range("2026-12-15", key)
+
+    assert (first.deduplicated, again.deduplicated) == (False, True)
+    assert again.meal_ids == first.meal_ids
+    assert table_state(seeded) == before
+
+
+@pytest.mark.usefixtures("clock")
+async def test_a_retry_of_a_one_day_quick_log_is_deduplicated_and_makes_no_second_food(
+    seeded: RealDb,
+) -> None:
+    first = await _quick()
+    # The food it made is gone by the time of the retry (archived, as a merge does):
+    # the name no longer finds it, so only the stored meal can answer the retry.
+    _archive_the_food(seeded, "Mum's lasagne")
+    before = table_state(seeded)
+    again = await _quick()
+
+    assert (first.deduplicated, again.deduplicated) == (False, True)
+    assert again.meal["id"] == first.meal["id"]
+    assert table_state(seeded) == before
+    assert len(_foods(seeded, "Mum's lasagne")) == 1
+
+
+@pytest.mark.usefixtures("clock")
+async def test_a_retry_of_a_meal_the_version_before_logged_matches_it_and_makes_no_food(
+    seeded: RealDb,
+) -> None:
+    # What the version before wrote for this call: the totals, no item, the content key.
+    old = await service.insert_meal(OWNER, OWNER_ID, _write())
+    assert not old.deduplicated
+    before = table_state(seeded)
+    again = await _quick()
+
+    assert again.deduplicated is True
+    assert again.meal["id"] == old.meal["id"]
+    assert table_state(seeded) == before
+    assert _foods(seeded, "Mum's lasagne") == []
+
+
+# ---- at once, and a failure part way
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_two_quick_logs_at_once_make_one_food_and_the_same_meal_once(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    first, second = await asyncio.wait_for(
+        asyncio.gather(_quick(), _quick()), timeout=30
+    )
+
+    assert sorted([first.deduplicated, second.deduplicated]) == [False, True]
+    assert first.meal["id"] == second.meal["id"]
+    assert len(_foods(seeded, "Mum's lasagne")) == 1
+    assert _quick_count(seeded, "meals") == 1
+    assert _quick_count(seeded, "meal_items") == 1
+
+
+async def test_two_long_descriptions_that_start_alike_share_a_food_and_keep_their_totals(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    shared = (
+        "Sunday roast with all the trimmings, as made on the day we had company " * 2
+    )
+    await asyncio.wait_for(
+        asyncio.gather(
+            _quick(shared + "and gravy", **QUICK_FOUR),
+            _quick(shared + "and mustard", calories=720, protein_g=1, carbs_g=2,
+                   fat_g=3),
+        ),
+        timeout=30,
+    )  # fmt: skip
+    name = service.quick_log_name(shared)
+    (food,) = _foods(seeded, name)
+    assert food[14] is True
+    rows = seeded.rows(
+        "select m.description, m.calories, i.food_id::text, i.calories "
+        "from public.meals m join public.meal_items i on i.meal_id = m.id "
+        "order by m.calories"
+    )
+    assert [(_plain(r)[1], r[2], _plain(r)[3]) for r in rows] == [
+        (410, food[0], 410),
+        (720, food[0], 720),
+    ]
+    assert {r[0] for r in rows} == {shared + "and gravy", shared + "and mustard"}
+
+
+@pytest.mark.parametrize("failing", ["insert", "replace_items"])
+async def test_a_quick_log_that_fails_after_its_food_is_made_leaves_nothing_behind(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch, failing: str
+) -> None:
+    set_strict_macros(seeded, False)
+    before = table_state(seeded)
+
+    async def broken(*args: Any, **kwargs: Any) -> Any:
+        raise ApiError(Code.internal, "disk on fire")
+
+    monkeypatch.setattr(repository, failing, broken)
+    with pytest.raises(ApiError, match="disk on fire"):
+        await _quick()
+
+    assert table_state(seeded) == before
+
+
+# ---- the item keeps what was typed: an amount edit, Again, an items edit
+
+
+async def _logged_meal(real: RealDb, **kw: Any) -> dict[str, Any]:
+    """A quick log of Mum's lasagne, read back as the edit sheet and Again read it."""
+    logged = await _quick(**kw)
+    meal = await service.owned_meal(OWNER, OWNER_ID, str(logged.meal["id"]))
+    assert meal is not None
+    return meal
+
+
+async def _sheet(meal: dict[str, Any], amount: float) -> dict[str, Any]:
+    tz = await service.viewer_timezone(OWNER, OWNER_ID)
+    item = meal["items"][0]
+    return await service.edit_from_sheet(
+        OWNER,
+        OWNER_ID,
+        HOUSEHOLD_ID,
+        meal,
+        service.SheetEdit(
+            meal_type="dinner",
+            logged_time=service.local_time_value(meal["logged_at"], tz),
+            item_amounts={item["id"]: amount},
+            servings=None,
+        ),
+    )
+
+
+def _items(real: RealDb, meal_id: str) -> list[tuple[Any, ...]]:
+    return [
+        _plain(r)
+        for r in real.rows(
+            "select food_id::text, label, amount, unit, grams, calories, protein_g, "
+            "carbs_g, fat_g, typed_totals from public.meal_items "
+            "where meal_id = %s order by sort_order, id",
+            (meal_id,),
+        )
+    ]
+
+
+async def test_the_edit_sheet_scales_a_quick_log_s_own_totals_and_leaves_its_food_alone(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    food = _food_rows(seeded, "Mum's lasagne")[0][0]
+    foods_before = seeded.rows("select * from public.foods order by id")
+    edited = await _sheet(meal, 2)
+
+    assert foods_before == seeded.rows("select * from public.foods order by id")
+    assert _items(seeded, str(edited["id"])) == [
+        (food, "Mum's lasagne", 2, "each", None, 1224.8, 62.5, 120, 48, True)
+    ]
+    assert _meals(seeded)[0][:5] == ("Mum's lasagne", 1225, 62.5, 120, 48)
+
+
+async def test_an_items_edit_of_the_same_food_and_unit_scales_the_typed_totals(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    food = _food_rows(seeded, "Mum's lasagne")[0][0]
+    edited = await service.edit_meal(
+        OWNER,
+        OWNER_ID,
+        str(meal["id"]),
+        {},
+        [service.MealItemSpec(food_id=food, amount=3, unit="each")],
+        _quick_household,
+        check_numbers=True,
+    )
+
+    assert _items(seeded, str(edited.meal["id"])) == [
+        (food, "Mum's lasagne", 3, "each", None, 1837.2, 93.8, 180, 72, True)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("spec", "marked"),
+    [
+        ({"amount": 50, "unit": "g"}, False),
+        ({"amount": 1, "unit": "serving"}, False),
+        ({"food_id": EGGS, "amount": 1, "unit": "each"}, False),
+    ],
+)
+async def test_another_unit_or_another_food_in_an_items_edit_ends_the_mark(
+    seeded: RealDb, spec: dict[str, Any], marked: bool
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    food = _food_rows(seeded, "Mum's lasagne")[0][0]
+    edited = await service.edit_meal(
+        OWNER,
+        OWNER_ID,
+        str(meal["id"]),
+        {},
+        [service.MealItemSpec(**{"food_id": food, **spec})],
+        _quick_household,
+        check_numbers=True,
+    )
+
+    items = _items(seeded, str(edited.meal["id"]))
+    assert [i[-1] for i in items] == [marked]
+
+
+async def _with_two_lines(
+    real: RealDb, lines: list[dict[str, Any]]
+) -> tuple[str, list[tuple[Any, ...]]]:
+    """A quick log of Mum's lasagne whose food has since been edited, its items then
+    replaced by ``lines``: the meal's id and its stored items."""
+    set_strict_macros(real, False)
+    meal = await _logged_meal(real)
+    food = _food_rows(real, "Mum's lasagne")[0][0]
+    real.execute(
+        "update public.foods set calories = 999, protein_g = 99 where id = %s", (food,)
+    )
+    edited = await service.edit_meal(
+        OWNER,
+        OWNER_ID,
+        str(meal["id"]),
+        {},
+        [service.MealItemSpec(**{"food_id": food, **line}) for line in lines],
+        _quick_household,
+        check_numbers=True,
+    )
+    return str(edited.meal["id"]), _items(real, str(edited.meal["id"]))
+
+
+async def test_a_second_line_of_the_same_food_takes_the_food_s_numbers_not_the_typed_ones(
+    seeded: RealDb,
+) -> None:
+    _meal, items = await _with_two_lines(
+        seeded, [{"amount": 1, "unit": "each"}, {"amount": 1, "unit": "each"}]
+    )
+
+    assert [(i[5], i[6], i[9]) for i in items] == [
+        (612.4, 31.25, True),
+        (999, 99, False),
+    ]
+
+
+async def test_a_line_of_another_food_does_not_take_the_typed_item_from_the_lines_after_it(
+    seeded: RealDb,
+) -> None:
+    _meal, items = await _with_two_lines(
+        seeded,
+        [{"food_id": EGGS, "amount": 2, "unit": "each"}, {"amount": 2, "unit": "each"}],
+    )
+
+    assert [(i[1], i[9]) for i in items] == [("Eggs", False), ("Mum's lasagne", True)]
+    assert items[1][5] == 1224.8
+
+
+async def test_again_of_a_meal_with_a_typed_item_and_another_item_sums_them_both(
+    seeded: RealDb,
+) -> None:
+    meal_id, _items_now = await _with_two_lines(
+        seeded,
+        [{"amount": 1, "unit": "each"}, {"food_id": EGGS, "amount": 2, "unit": "each"}],
+    )
+    meal = await service.owned_meal(OWNER, OWNER_ID, meal_id)
+    assert meal is not None
+    relogged = await service.relog_meal(OWNER, HOUSEHOLD_ID, meal)
+
+    assert relogged.description != "Mum's lasagne"
+    assert relogged.nutrients["calories"] == pytest.approx(612.4 + 143, abs=0.1)
+    assert relogged.items is not None
+    assert [bool(i["typed_totals"]) for i in relogged.items] == [True, False]
+
+
+def _marked(
+    food_id: str, amount: float = 1, unit: str = "each", **over: Any
+) -> dict[str, Any]:
+    """A stored item whose totals were typed: 300 kcal for the amount it was logged at."""
+    return {
+        "food_id": food_id,
+        "amount": amount,
+        "unit": unit,
+        "grams": None,
+        "calories": 300.0,
+        "protein_g": 20.0,
+        "carbs_g": 40.0,
+        "fat_g": 10.0,
+        "typed_totals": True,
+        **over,
+    }
+
+
+def _pasta() -> foods.Food:
+    return foods.new_food(
+        HOUSEHOLD_ID, "food", "Pasta", calories=360, protein_g=12, carbs_g=72,
+        fat_g=1.5, grams_per_each=100, default_unit="each",
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("logged", "amount", "unit", "kept"),
+    [
+        # Its own food, its own unit: what was typed, by the new amount.
+        ({}, 2, "each", (600.0, True)),
+        ({}, 0.5, "each", (150.0, True)),
+        # Another unit: the food's numbers (100 g = 360 kcal), and no mark.
+        ({}, 100, "g", (360.0, False)),
+        # Totals nobody typed: the food's numbers (one each = 100 g = 360 kcal).
+        ({"typed_totals": False}, 1, "each", (360.0, False)),
+        ({"typed_totals": None}, 1, "each", (360.0, False)),
+    ],
+)
+def test_a_typed_item_keeps_its_figures_only_in_its_own_unit_scaled_by_the_amount(
+    logged: dict[str, Any], amount: float, unit: str, kept: tuple[float, bool]
+) -> None:
+    food = _pasta()
+    spec = service.MealItemSpec(
+        food_id=food.id,
+        amount=amount,
+        unit=unit,
+        logged=_marked(food.id, **logged),
+    )
+    item = service.snapshot_food_item(spec, food, 0)
+    assert (item["calories"], item["typed_totals"]) == kept
+
+
+def test_a_typed_item_of_another_food_or_of_no_food_is_not_kept() -> None:
+    food = _pasta()
+    spec = service.MealItemSpec(
+        food_id=food.id, amount=1, unit="each", logged=_marked(EGGS)
+    )
+    other = service.snapshot_food_item(spec, food, 0)
+    assert (other["calories"], other["typed_totals"]) == (360.0, False)
+    gone = service.snapshot_food_item(spec, None, 0)
+    assert (gone["calories"], gone["typed_totals"]) == (None, False)
+
+
+def test_a_typed_item_whose_line_has_no_amount_is_not_kept() -> None:
+    food = _pasta()
+    spec = service.MealItemSpec(
+        food_id=food.id, amount=None, unit="each", logged=_marked(food.id)
+    )
+    assert service.snapshot_food_item(spec, food, 0)["typed_totals"] is False
+
+
+async def test_an_item_written_without_the_mark_is_stored_unmarked(
+    seeded: RealDb,
+) -> None:
+    meal = await service.insert_meal(OWNER, OWNER_ID, _write("Plain", calories=100))
+    item = {
+        "food_id": EGGS,
+        "label": "Eggs",
+        "amount": 2,
+        "unit": "each",
+        "calories": 143,
+    }
+    async with run(OWNER) as tx:
+        (stored,) = await repository.replace_items(
+            tx, OWNER_ID, str(meal.meal["id"]), [item], new_id
+        )
+    assert stored["typed_totals"] is False
+
+
+async def test_replacing_a_quick_log_s_items_with_other_foods_ends_every_mark(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    edited = await service.edit_meal(
+        OWNER,
+        OWNER_ID,
+        str(meal["id"]),
+        {},
+        [
+            service.MealItemSpec(food_id=EGGS, amount=2, unit="each"),
+            service.MealItemSpec(food_id=MILK, amount=100, unit="ml"),
+        ],
+        _quick_household,
+        check_numbers=True,
+    )
+
+    assert [i[-1] for i in _items(seeded, str(edited.meal["id"]))] == [False, False]
+
+
+async def test_again_copies_the_mark_and_the_typed_totals_though_the_food_changed(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    food = _food_rows(seeded, "Mum's lasagne")[0][0]
+    seeded.execute(
+        "update public.foods set calories = 999, protein_g = 99 where id = %s", (food,)
+    )
+    again = await service.log_again(
+        OWNER, OWNER_ID, HOUSEHOLD_ID, meal, "2026-12-13", "again-1"
+    )
+
+    assert _items(seeded, str(again.meal["id"])) == [
+        (food, "Mum's lasagne", 1, "each", None, 612.4, 31.25, 60, 24, True)
+    ]
+    assert again.meal["description"] == "Mum's lasagne"
+    assert _plain((again.meal["calories"], again.meal["protein_g"])) == (612, 31.25)
+
+
+@pytest.mark.parametrize("gone", ["archived", "deleted"])
+async def test_again_copies_the_mark_when_the_food_is_archived_or_gone(
+    seeded: RealDb, gone: str
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    food = _food_rows(seeded, "Mum's lasagne")[0][0]
+    if gone == "archived":
+        seeded.execute(
+            "update public.foods set archived_at = now() where id = %s", (food,)
+        )
+    else:
+        seeded.execute("delete from public.foods where id = %s", (food,))
+    meal = await service.owned_meal(OWNER, OWNER_ID, str(meal["id"])) or {}
+    again = await service.log_again(
+        OWNER, OWNER_ID, HOUSEHOLD_ID, meal, "2026-12-13", "again-1"
+    )
+
+    (item,) = _items(seeded, str(again.meal["id"]))
+    assert item[0] == (food if gone == "archived" else None)
+    assert item[2:] == (1, "each", None, 612.4, 31.25, 60, 24, True)
+    assert again.meal["description"] == "Mum's lasagne"
+
+
+# ---- what an automatic rewrite, a merge or an undo leaves alone
+
+
+def _stored(real: RealDb, meal_id: str) -> list[Any]:
+    return real.rows(
+        "select to_jsonb(m) from public.meals m where id = %s "
+        "union all select to_jsonb(i) from public.meal_items i where meal_id = %s",
+        (meal_id, meal_id),
+    )
+
+
+async def test_an_undone_delete_brings_a_quick_log_s_item_back_with_its_mark(
+    seeded: RealDb,
+) -> None:
+    seeded.execute("update public.household_members set agents_can_delete = true")
+    set_strict_macros(seeded, False)
+    logged = await call_tool(
+        OWNER,
+        "log_meal",
+        {
+            "meal_type": "dinner",
+            "description": "Mum's lasagne",
+            "logged_at": QUICK_AT,
+            **TYPED_FOUR,
+        },
+    )
+    assert logged.get("isError") is not True, text(logged)
+    meal_id = str(seeded.scalar("select id::text from public.meals"))
+    before = _stored(seeded, meal_id)
+    assert before[1][0]["typed_totals"] is True
+
+    result = await call_tool(OWNER, "delete_meal", {"id": meal_id})
+    assert result.get("isError") is not True, text(result)
+    assert _quick_count(seeded, "meal_items") == 0
+    action = seeded.scalar(
+        "select id::text from public.agent_actions where tool = 'delete_meal'"
+    )
+    assert (await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, str(action))).status == (
+        "undone"
+    )
+
+    assert _stored(seeded, meal_id) == before
+    assert len(_foods(seeded, "Mum's lasagne")) == 1
+
+
+async def test_editing_or_merging_a_quick_log_s_food_leaves_its_meal_and_item_as_typed(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    meal_id = str(meal["id"])
+    food = _food_rows(seeded, "Mum's lasagne")[0][0]
+    before = _stored(seeded, meal_id)
+    meal_before = _meals(seeded)[0]
+
+    async with run(OWNER) as tx:
+        await foods.update_food(
+            foods.store_of(tx),
+            HOUSEHOLD_ID,
+            food,
+            foods.FoodPatch(calories=999, protein_g=99),
+        )
+    assert _stored(seeded, meal_id) == before
+
+    async with run(OWNER) as tx:
+        await foods.merge_foods(foods.store_of(tx), HOUSEHOLD_ID, EGGS, food)
+    # The item follows its food to the one kept, as every item does; what was typed,
+    # its label and its mark stay.
+    ((_, *typed),) = _items(seeded, meal_id)
+    assert _items(seeded, meal_id) == [(EGGS, *typed)]
+    assert typed == ["Mum's lasagne", 1, "each", None, 612.4, 31.25, 60, 24, True]
+    assert _meals(seeded)[0] == meal_before
+    assert _foods(seeded, "Mum's lasagne")[0][16] is not None  # archived
+
+
+async def test_a_recipe_re_snapshot_after_the_food_changes_leaves_a_quick_log_alone(
+    seeded: RealDb, clock: None
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    meal_id = str(meal["id"])
+    food = _food_rows(seeded, "Mum's lasagne")[0][0]
+    seeded.execute(
+        "insert into public.recipes (id, household_id, creator_id, name, "
+        "yield_portions, verification) values (%s, %s, %s, 'Lasagne night', 2, "
+        "'verified')",
+        (QUICK_RECIPE, HOUSEHOLD_ID, OWNER_ID),
+    )
+    seeded.execute(
+        "insert into public.recipe_ingredients (id, household_id, recipe_id, kind, "
+        "display_name, amount, unit, food_id) values "
+        "('00000000-0000-4000-8000-0f0000000a42', %s, %s, 'food', 'Lasagne', 2, "
+        "'each', %s)",
+        (HOUSEHOLD_ID, QUICK_RECIPE, food),
+    )
+    planned = await _recipe_portion(
+        {"recipe_id": QUICK_RECIPE, "portions": 1, "meal_type": "dinner",
+         "logged_at": "2026-12-14T18:00:00.000Z"},
+    )  # fmt: skip
+    assert planned.get("isError") is not True, text(planned)
+    plan = str(
+        seeded.scalar("select id::text from public.meals where id <> %s", (meal_id,))
+    )
+    before = _stored(seeded, meal_id)
+    plan_before = _stored(seeded, plan)
+
+    async with run(OWNER) as tx:
+        await foods.update_food(
+            foods.store_of(tx), HOUSEHOLD_ID, food, foods.FoodPatch(calories=999)
+        )
+    await recipes_service.resnapshot_for_foods(OWNER, HOUSEHOLD_ID, [food])
+
+    assert _stored(seeded, plan) != plan_before  # the control: the recipe followed
+    assert _stored(seeded, meal_id) == before
+
+
+async def test_what_is_not_a_quick_log_makes_no_food_and_no_item_of_typed_totals(
+    seeded: RealDb, clock: None
+) -> None:
+    set_strict_macros(seeded, False)
+    imported = await service.import_meals(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        OWNER_ID,
+        service.BulkImport(
+            meals=[
+                service.ImportRow(
+                    source_line=1,
+                    description="Imported stew",
+                    meal_type="dinner",
+                    logged_at="2026-12-10T18:00:00.000Z",
+                    **TYPED_FOUR,
+                )
+            ],
+            expected_row_count=1,
+        ),
+    )
+    assert isinstance(imported, service.ImportResult)
+    assert imported.summary["created"] == 1
+
+    old = await _quick("Old totals", calories=300)
+    old_id = str(old.meal["id"])
+    await service.edit_meal(
+        OWNER,
+        OWNER_ID,
+        old_id,
+        {"calories": 350, "protein_g": 10, "carbs_g": 30, "fat_g": 5},
+        None,
+        _quick_household,
+    )
+    meal = await service.owned_meal(OWNER, OWNER_ID, old_id) or {}
+    again = await service.log_again(
+        OWNER, OWNER_ID, HOUSEHOLD_ID, meal, "2026-12-13", "again-1"
+    )
+
+    seeded.execute(
+        "insert into public.recipes (id, household_id, creator_id, name, "
+        "yield_portions, verification) values (%s, %s, %s, 'Egg night', 2, "
+        "'verified')",
+        (QUICK_RECIPE, HOUSEHOLD_ID, OWNER_ID),
+    )
+    seeded.execute(
+        "insert into public.recipe_ingredients (id, household_id, recipe_id, kind, "
+        "display_name, amount, unit, food_id) values "
+        "('00000000-0000-4000-8000-0f0000000a43', %s, %s, 'food', 'Eggs', 2, "
+        "'each', %s)",
+        (HOUSEHOLD_ID, QUICK_RECIPE, EGGS),
+    )
+    portion = await _recipe_portion(
+        {"recipe_id": QUICK_RECIPE, "portions": 1, "meal_type": "dinner",
+         "logged_at": "2026-12-14T18:00:00.000Z"},
+    )  # fmt: skip
+    assert portion.get("isError") is not True, text(portion)
+
+    assert _quick_count(seeded, "foods where quick_logged") == 0
+    assert _quick_count(seeded, "meal_items where typed_totals") == 0
+    # The control: the same four numbers typed into a quick log do make one.
+    control = await _quick("Control lasagne")
+    assert _quick_count(seeded, "foods where quick_logged") == 1
+    assert [i[-1] for i in _items(seeded, str(control.meal["id"]))] == [True]
+    assert _items(seeded, old_id) == []
+    assert _items(seeded, str(again.meal["id"])) == []
+    assert _quick_count(seeded, "meal_items") == 2  # the portion's and the control's
+    stored = seeded.rows(
+        "select description, calories, protein_g from public.meals where id = %s",
+        (old_id,),
+    )
+    assert _plain(stored[0]) == ("Old totals", 350, 10)
+
+
+# ---- the route and the tool, with awkward values
+
+
+def _post(description: str = "Mum's lasagne", **over: Any) -> dict[str, Any]:
+    return {
+        "meal_type": "dinner",
+        "description": description,
+        "logged_at": QUICK_AT,
+        **TYPED_FOUR,
+        **over,
+    }
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_the_route_logs_a_quick_log_once_and_answers_a_repeat_with_it(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    first = await call(seeded, "POST", "/meals", _post())
+    second = await call(seeded, "POST", "/meals", _post())
+
+    assert (first.status_code, second.status_code) == (201, 200), first.text
+    meal = first.json()["meal"]
+    assert second.json()["meal"]["id"] == meal["id"]
+    assert [
+        (i["label"], i["amount"], i["unit"], i["grams"], i["calories"])
+        for i in meal["items"]
+    ] == [("Mum's lasagne", 1, "each", None, 612.4)]
+    assert meal["calories"] == 612
+    (food,) = _foods(seeded, "Mum's lasagne")
+    assert meal["items"][0]["food_id"] == food[0]
+    assert _quick_count(seeded, "meals") == 1
+
+
+async def test_the_route_says_which_item_of_a_meal_was_typed(seeded: RealDb) -> None:
+    """A quick log's one item carries ``typed_totals`` true, an item of the
+    catalog false, in the answer that logs the meal, the one that reads it back
+    and the day's list."""
+    typed = (await call(seeded, "POST", "/meals", _post("Mum's lasagne"))).json()[
+        "meal"
+    ]
+    plain = (
+        await call(
+            seeded,
+            "POST",
+            "/meals",
+            meal(
+                [{"food_id": EGGS, "amount": 2, "unit": "each"}],
+                logged_at="2026-12-12T13:00:00.000Z",
+            ),
+        )
+    ).json()["meal"]
+
+    assert [i["typed_totals"] for i in typed["items"]] == [True]
+    assert [i["typed_totals"] for i in plain["items"]] == [False]
+    one = await call(seeded, "GET", f"/meals/{typed['id']}")
+    other = await call(seeded, "GET", f"/meals/{plain['id']}")
+    assert [i["typed_totals"] for i in one.json()["items"]] == [True]
+    assert [i["typed_totals"] for i in other.json()["items"]] == [False]
+    day = await call(seeded, "GET", "/meals?date=2026-12-12")
+    assert {
+        m["id"]: [i["typed_totals"] for i in m["items"]] for m in day.json()["meals"]
+    } == {typed["id"]: [True], plain["id"]: [False]}
+
+
+async def test_the_route_refuses_fewer_than_four_macros_with_the_flag_on_and_writes_nothing(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    res = await call(
+        seeded,
+        "POST",
+        "/meals",
+        {
+            "meal_type": "snack",
+            "description": "Bar",
+            "calories": 200,
+            "logged_at": QUICK_AT,
+        },
+    )
+
+    assert res.status_code == 400, res.text
+    body = res.json()
+    assert body["code"] == "needs_macros"
+    assert body["missing"] == ["protein_g", "carbs_g", "fat_g"]
+    assert body["food_id"] is None
+    assert body["name"] == "Bar"
+    assert table_state(seeded) == before
+
+
+async def test_the_route_logs_calories_alone_as_a_totals_only_meal_with_the_flag_off(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    foods_before = _quick_count(seeded, "foods")
+    res = await call(
+        seeded,
+        "POST",
+        "/meals",
+        {
+            "meal_type": "snack",
+            "description": "Bar",
+            "calories": 200,
+            "logged_at": QUICK_AT,
+        },
+    )
+
+    assert res.status_code == 201, res.text
+    assert res.json()["meal"]["items"] == []
+    assert _quick_count(seeded, "foods") == foods_before
+
+
+DESCRIPTIONS: list[tuple[str, str, str]] = [
+    ("Mum's lasagne", "Mum's lasagne", "Mum's lasagne"),
+    ("  padded  ", "  padded  ", "padded"),
+    ("x" * 10000, "x" * 10000, "x" * 100),
+    ("字" * 2000, "字" * 2000, "字" * 100),
+    ("слово " * 400, "слово " * 400, ("слово " * 16).strip()),
+    ("😀" * 400, "😀" * 400, "😀" * 50),
+    ("👨‍👩‍👧‍👦 " * 100, "👨‍👩‍👧‍👦 " * 100, ("👨‍👩‍👧‍👦 " * 8).strip()),
+    ("مرحبا بالعالم " * 30, "مرحبا بالعالم " * 30, ("مرحبا بالعالم " * 7).strip()),
+    ("e\u0301" * 90, "e\u0301" * 90, "e\u0301" * 50),
+    ("caf\\u00e9 au lait", "café au lait", "café au lait"),
+    ("two\nlines", "two\nlines", "two\nlines"),
+]
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(
+    ("typed", "kept", "named"),
+    DESCRIPTIONS,
+    ids=[f"{i}" for i in range(len(DESCRIPTIONS))],
+)
+async def test_the_route_keeps_the_whole_description_and_names_the_food_by_its_start(
+    seeded: RealDb, strict: bool, typed: str, kept: str, named: str
+) -> None:
+    set_strict_macros(seeded, strict)
+    first = await call(seeded, "POST", "/meals", _post(typed))
+    second = await call(seeded, "POST", "/meals", _post(typed))
+
+    assert (first.status_code, second.status_code) == (201, 200), first.text
+    assert first.json()["meal"]["description"] == kept
+    assert _meals(seeded)[0][0] == kept
+    (food,) = [r for r in _food_rows(seeded, named) if r[16] is None]
+    assert food[14] is True
+    assert _quick_count(seeded, "meals") == 1
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(
+    "totals",
+    [
+        {"calories": 0, "protein_g": 0, "carbs_g": 0, "fat_g": 0},
+        {"calories": 20000, "protein_g": 5000, "carbs_g": 5000, "fat_g": 5000},
+        {"calories": 0.4, "protein_g": 0.005, "carbs_g": 0.004, "fat_g": 1e-9},
+        {"calories": 0.5, "protein_g": 1, "carbs_g": 2, "fat_g": 3},
+        {"calories": 1.5, "protein_g": 1, "carbs_g": 2, "fat_g": 3,
+         "fiber_g": 0, "sugar_g": 0, "alcohol_g": 0, "caffeine_mg": 0},
+    ],
+)  # fmt: skip
+async def test_the_route_takes_the_edges_of_every_number_as_typed(
+    seeded: RealDb, strict: bool, totals: dict[str, float]
+) -> None:
+    set_strict_macros(seeded, strict)
+    body = {
+        "meal_type": "dinner",
+        "description": "Edge",
+        "logged_at": QUICK_AT,
+        **totals,
+    }
+    res = await call(seeded, "POST", "/meals", body)
+
+    assert res.status_code == 201, res.text
+    (item,) = res.json()["meal"]["items"]
+    for key in service.NUTRIENTS:
+        assert item[key] == totals.get(key), key
+    (food,) = _foods(seeded, "Edge")
+    assert dict(zip(service.NUTRIENTS, food[2:10], strict=True)) == {
+        k: totals.get(k) for k in service.NUTRIENTS
+    }
+    assert res.json()["meal"]["calories"] == service.math_round(totals["calories"])
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(
+    "totals",
+    [
+        {"calories": -1, "protein_g": 1, "carbs_g": 1, "fat_g": 1},
+        {"calories": 20001, "protein_g": 1, "carbs_g": 1, "fat_g": 1},
+        {"calories": 1, "protein_g": 5001, "carbs_g": 1, "fat_g": 1},
+        {"calories": 1, "protein_g": 1, "carbs_g": 1, "fat_g": -0.001},
+        {"calories": 1, "protein_g": 1, "carbs_g": 1, "fat_g": 1, "caffeine_mg": -1},
+        {"calories": "1e400", "protein_g": 1, "carbs_g": 1, "fat_g": 1},
+        {"calories": "NaN", "protein_g": 1, "carbs_g": 1, "fat_g": 1},
+        {"calories": "ten", "protein_g": 1, "carbs_g": 1, "fat_g": 1},
+    ],
+)
+async def test_the_route_refuses_a_number_out_of_range_and_makes_no_food(
+    seeded: RealDb, strict: bool, totals: dict[str, Any]
+) -> None:
+    set_strict_macros(seeded, strict)
+    before = table_state(seeded)
+    body = {
+        "meal_type": "dinner",
+        "description": "Bad",
+        "logged_at": QUICK_AT,
+        **totals,
+    }
+    res = await call(seeded, "POST", "/meals", body)
+
+    assert res.status_code == 422, res.text
+    assert table_state(seeded) == before
+    # The control: the same words with numbers in range do make the food.
+    ok = await call(
+        seeded,
+        "POST",
+        "/meals",
+        {
+            "meal_type": "dinner",
+            "description": "Bad",
+            "logged_at": QUICK_AT,
+            **TYPED_FOUR,
+        },
+    )
+    assert ok.status_code == 201, ok.text
+    assert len(_foods(seeded, "Bad")) == 1
+
+
+@pytest.mark.usefixtures("clock")
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(
+    ("over", "status"),
+    [
+        ({"logged_at": "2026-12-12T08:00:00Z"}, 201),
+        ({"logged_at": "2026-12-12"}, 201),
+        ({"logged_at": "2026-12-12T08:00:00+05:30"}, 201),
+        ({"logged_at": "2027-12-31T08:00:00Z"}, 422),
+        ({"logged_at": "not a time"}, 422),
+        ({"through": "2026-12-14"}, 201),
+        ({"through": "2026-12-10"}, 422),
+        ({"through": "2027-12-31"}, 422),
+        ({"through": "someday"}, 422),
+        ({"idempotency_key": "k" * 255}, 201),
+        ({"idempotency_key": "k" * 256}, 422),
+        ({"idempotency_key": ""}, 422),
+    ],
+)
+async def test_the_route_answers_a_bad_date_or_key_by_name_and_makes_no_food_then(
+    seeded: RealDb, strict: bool, over: dict[str, Any], status: int
+) -> None:
+    set_strict_macros(seeded, strict)
+    before = _quick_count(seeded, "foods")
+    res = await call(seeded, "POST", "/meals", _post(**over))
+
+    assert res.status_code == status, res.text
+    assert _quick_count(seeded, "foods") == before + (1 if status == 201 else 0)
+    if status != 201:
+        assert _quick_count(seeded, "meals") == 0
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_key_that_already_wrote_a_meal_answers_it_and_makes_no_food(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    first = await call(seeded, "POST", "/meals", _post(idempotency_key="form-7"))
+    before = table_state(seeded)
+    again = await call(
+        seeded,
+        "POST",
+        "/meals",
+        _post("Something else", idempotency_key="form-7"),
+    )
+
+    assert (first.status_code, again.status_code) == (201, 200), again.text
+    assert again.json()["meal"]["id"] == first.json()["meal"]["id"]
+    assert table_state(seeded) == before
+
+
+async def test_the_description_with_a_nul_is_refused_by_the_route_and_nothing_is_written(
+    seeded: RealDb,
+) -> None:
+    before = table_state(seeded)
+    res = await call(seeded, "POST", "/meals", _post("bad\x00name"))
+
+    assert res.status_code == 422, res.text
+    assert table_state(seeded) == before
+    # The control: the same call without the NUL does make the food.
+    ok = await call(seeded, "POST", "/meals", _post("badname"))
+    assert ok.status_code == 201, ok.text
+    assert len(_foods(seeded, "badname")) == 1
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_the_tool_logs_a_quick_log_and_says_what_it_made(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    args = {
+        "meal_type": "dinner",
+        "description": "Mum's lasagne",
+        "logged_at": QUICK_AT,
+        **TYPED_FOUR,
+    }
+    first = await call_tool(OWNER, "log_meal", args)
+    again = await call_tool(OWNER, "log_meal", args)
+
+    assert first.get("isError") is not True, text(first)
+    assert text(first).startswith("Meal logged:")
+    assert "Item: Mum's lasagne (1 each) — 612.4 kcal" in text(first)
+    assert text(again).startswith("Meal already logged (idempotent retry):")
+    logged = first["structuredContent"]["logged_meal"]
+    assert (logged["calories"], logged["protein_g"], logged["fiber_g"]) == (
+        612,
+        31.25,
+        None,
+    )
+    assert len(_foods(seeded, "Mum's lasagne")) == 1
+    assert _quick_count(seeded, "meals") == 1
+
+
+async def test_a_food_the_tool_makes_is_marked_an_agent_s_and_one_the_route_makes_is_not(
+    seeded: RealDb,
+) -> None:
+    by_tool = await call_tool(
+        OWNER,
+        "log_meal",
+        {
+            "meal_type": "dinner",
+            "description": "Tool lasagne",
+            "logged_at": QUICK_AT,
+            **TYPED_FOUR,
+        },
+    )
+    by_route = await call(seeded, "POST", "/meals", _post("Route lasagne"))
+
+    assert by_tool.get("isError") is not True, text(by_tool)
+    assert by_route.status_code == 201, by_route.text
+    marks = {
+        name: ai_made
+        for name, ai_made in seeded.rows(
+            "select name, ai_made from public.foods "
+            "where household_id = %s and quick_logged",
+            (HOUSEHOLD_ID,),
+        )
+    }
+    assert marks == {"Tool lasagne": True, "Route lasagne": False}
+
+
+async def test_the_tool_refuses_fewer_than_four_macros_with_the_flag_on_naming_the_food(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    refused = await call_tool(
+        OWNER,
+        "log_meal",
+        {
+            "meal_type": "snack",
+            "description": "Bar",
+            "calories": 200,
+            "logged_at": QUICK_AT,
+        },
+    )
+
+    assert refused["isError"] is True
+    assert "Bar needs its protein, carbs and fat before it can be used." in text(
+        refused
+    )
+    assert table_state(seeded) == before
+
+
+async def test_a_person_with_no_household_logs_typed_totals_as_a_totals_only_meal(
+    seeded: RealDb,
+) -> None:
+    loner = UserActor(LONER_ID, None)
+    seeded.execute(
+        "insert into public.profiles (user_id) values (%s) on conflict do nothing",
+        (LONER_ID,),
+    )
+    foods_before = _quick_count(seeded, "foods")
+    for description, totals in (
+        ("One macro", {"calories": 300}),
+        ("Four macros", TYPED_FOUR),
+    ):
+        logged = await call_tool(
+            loner,
+            "log_meal",
+            {
+                "meal_type": "snack",
+                "description": description,
+                "logged_at": QUICK_AT,
+                **totals,
+            },
+        )
+        assert logged.get("isError") is not True, text(logged)
+        assert text(logged).startswith("Meal logged:")
+    # Each is the meal it always was: its own totals, no food and no item.
+    meals = seeded.rows(
+        "select description, calories from public.meals where user_id = %s "
+        "order by description",
+        (LONER_ID,),
+    )
+    assert [(d, float(c)) for d, c in meals] == [
+        ("Four macros", 612),
+        ("One macro", 300),
+    ]
+    assert _quick_count(seeded, "foods") == foods_before
+    assert _quick_count(seeded, "meal_items") == 0
+
+    # Items still need a household, and any other failure of the lookup is raised.
+    with_items = await call_tool(
+        loner,
+        "log_meal",
+        {
+            "meal_type": "snack",
+            "description": "With items",
+            "items": [{"food_id": EGGS, "amount": 1, "unit": "each"}],
+        },
+    )
+    assert with_items["isError"] is True
+    assert "not a household member" in text(with_items)
+
+    for failure in (
+        ApiError(Code.forbidden, "only the household owner or an admin may call this"),
+        ApiError(Code.no_household, "No household."),
+        RuntimeError("the lookup failed"),
+    ):
+
+        async def lookup_fails(failure: Exception = failure) -> str:
+            raise failure
+
+        with pytest.raises(type(failure), match=str(failure)):
+            await service.log_meal(
+                loner, LONER_ID, _write(calories=300), None, lookup_fails
+            )
+    assert _quick_count(seeded, "meals") == 2
+
+
+# ---- a quick log's amount does not need its food to be live
+
+
+async def _quick_meal_of_a_gone_food(
+    real: RealDb, gone: str
+) -> tuple[dict[str, Any], str]:
+    """A quick log of Mum's lasagne whose food is then archived or merged into Eggs:
+    the meal as it now reads, and the food its item names."""
+    set_strict_macros(real, False)
+    meal = await _logged_meal(real)
+    food = _food_rows(real, "Mum's lasagne")[0][0]
+    if gone == "archived":
+        real.execute(
+            "update public.foods set archived_at = now() where id = %s", (food,)
+        )
+    else:
+        async with run(OWNER) as tx:
+            await foods.merge_foods(foods.store_of(tx), HOUSEHOLD_ID, EGGS, food)
+        food = EGGS  # the item follows the merge to the food kept
+    now = await service.owned_meal(OWNER, OWNER_ID, str(meal["id"]))
+    assert now is not None
+    return now, food
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("how", ["the edit sheet", "update_meal"])
+@pytest.mark.parametrize("gone", ["archived", "merged away"])
+async def test_a_quick_log_s_amount_can_still_be_changed_once_its_food_is_gone(
+    seeded: RealDb, gone: str, how: str, strict: bool
+) -> None:
+    meal, food = await _quick_meal_of_a_gone_food(seeded, gone)
+    set_strict_macros(seeded, strict)
+    foods_before = seeded.rows("select * from public.foods order by id")
+
+    if how == "the edit sheet":
+        await _sheet(meal, 2)
+    else:
+        answered = await call_tool(
+            OWNER,
+            "update_meal",
+            {
+                "id": str(meal["id"]),
+                "items": [{"food_id": food, "amount": 2, "unit": "each"}],
+            },
+        )
+        assert answered.get("isError") is not True, text(answered)
+
+    # The item scales its own figures and keeps its mark, its label and its food.
+    assert _items(seeded, str(meal["id"])) == [
+        (food, "Mum's lasagne", 2, "each", None, 1224.8, 62.5, 120, 48, True)
+    ]
+    assert _meals(seeded)[0][1:5] == (1225, 62.5, 120, 48)
+    assert seeded.rows("select * from public.foods order by id") == foods_before
+
+
+async def test_a_gone_food_is_still_refused_for_everything_but_a_quick_log_s_amount(
+    seeded: RealDb,
+) -> None:
+    meal, food = await _quick_meal_of_a_gone_food(seeded, "archived")
+    eggs_meal = await service.log_meal(
+        OWNER,
+        OWNER_ID,
+        _write("Two eggs", calories=None),
+        [service.MealItemSpec(food_id=EGGS, amount=1, unit="each")],
+        _quick_household,
+    )
+    seeded.execute("update public.foods set archived_at = now() where id = %s", (EGGS,))
+    elsewhere = "00000000-0000-4000-8000-0f00000000ee"
+    seeded.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name) "
+        "values (%s, %s, 'food', 'Rice', 'rice')",
+        (elsewhere, OTHER_HOUSEHOLD_ID),
+    )
+    each = {"amount": 2, "unit": "each"}
+    refused: list[tuple[str, dict[str, Any]]] = [
+        # an item whose totals nobody typed
+        (str(eggs_meal.meal["id"]), {"items": [{"food_id": EGGS, **each}]}),
+        # the quick log's own food, with no amount, in another unit, or on a new line
+        (str(meal["id"]), {"items": [{"food_id": food, "unit": "each"}]}),
+        (str(meal["id"]), {"items": [{"food_id": food, "amount": 50, "unit": "g"}]}),
+        (
+            str(meal["id"]),
+            {"items": [{"food_id": food, **each}, {"food_id": food, **each}]},
+        ),
+        # another food, archived, and another household's
+        (str(meal["id"]), {"items": [{"food_id": EGGS, **each}]}),
+        (str(meal["id"]), {"items": [{"food_id": elsewhere, **each}]}),
+    ]
+    for meal_id, patch in refused:
+        before = table_state(seeded)
+        answered = await call_tool(OWNER, "update_meal", {"id": meal_id, **patch})
+        assert answered["isError"] is True, patch
+        assert text(answered) == "Error: Unknown food.", patch
+        assert table_state(seeded) == before, patch
+
+    # A marked item that names a food of another household is no food of this one's
+    # to keep: its amount line is refused as well, and nothing is read from it.
+    seeded.execute(
+        "update public.meal_items set food_id = %s where meal_id = %s",
+        (elsewhere, meal["id"]),
+    )
+    before = table_state(seeded)
+    answered = await call_tool(
+        OWNER,
+        "update_meal",
+        {"id": str(meal["id"]), "items": [{"food_id": elsewhere, **each}]},
+    )
+    assert answered["isError"] is True
+    assert text(answered) == "Error: Unknown food."
+    assert table_state(seeded) == before
+
+
+async def test_a_short_quick_log_through_the_tool_says_to_send_the_log_again_with_all_four(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    args = {
+        "meal_type": "snack",
+        "description": "Bar",
+        "calories": 200,
+        "logged_at": QUICK_AT,
+    }
+
+    refused = await call_tool(OWNER, "log_meal", args)
+    by_route = await call(seeded, "POST", "/meals", args)
+
+    # The agent is not sent to save a food: one meal's numbers are no food's per 100 g.
+    assert refused["isError"] is True
+    assert text(refused) == (
+        "Error: Bar needs its protein, carbs and fat before it can be used. "
+        "Ask the person for what is missing, then send the log again with all four "
+        "macros: calories, protein_g, carbs_g and fat_g."
+    )
+    # The web's answer is the one it always was: the same fields, and no hint.
+    assert by_route.status_code == 400, by_route.text
+    body = by_route.json()
+    assert body["code"] == "needs_macros"
+    assert body["detail"] == (
+        "Bar needs its protein, carbs and fat before it can be used."
+    )
+    assert set(body) == {
+        "type", "title", "status", "detail", "code",
+        "missing", "food_id", "name", "foods",
+    }  # fmt: skip
+    assert table_state(seeded) == before
+
+
+async def test_a_quick_log_s_item_belongs_to_the_household_as_every_item_does(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    food = _food_rows(seeded, "Mum's lasagne")[0][0]
+
+    assert (
+        seeded.scalar(
+            "select household_id::text from public.meal_items where meal_id = %s",
+            (meal["id"],),
+        )
+        == HOUSEHOLD_ID
+    )
+    async with run(OWNER) as tx:
+        refs = await foods.store_of(tx).count_food_refs(HOUSEHOLD_ID)
+    assert refs[food] == 1
+
+
+async def test_a_typed_item_is_kept_by_one_line_when_the_food_is_named_and_given_by_id(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    food = _food_rows(seeded, "Mum's lasagne")[0][0]
+    seeded.execute(
+        "update public.foods set calories = 999, protein_g = 99 where id = %s", (food,)
+    )
+    each = {"amount": 1, "unit": "each"}
+    answered = await call_tool(
+        OWNER,
+        "update_meal",
+        {
+            "id": str(meal["id"]),
+            "items": [{"name": "Mum's lasagne", **each}, {"food_id": food, **each}],
+        },
+    )
+
+    assert answered.get("isError") is not True, text(answered)
+    assert [(i[0], i[5], i[9]) for i in _items(seeded, str(meal["id"]))] == [
+        (food, 999, False),
+        (food, 612.4, True),
+    ]
+
+
+async def test_a_number_corrected_on_a_quick_log_is_what_again_and_an_amount_change_use(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    meal_id = str(meal["id"])
+    foods_before = seeded.rows("select * from public.foods order by id")
+    answered = await call_tool(
+        OWNER, "update_meal", {"id": meal_id, "calories": 700, "fiber_g": 5}
+    )
+    assert answered.get("isError") is not True, text(answered)
+    assert "(1 each) — 700 kcal" in text(answered)
+
+    corrected = await service.owned_meal(OWNER, OWNER_ID, meal_id)
+    assert corrected is not None
+    again = await service.log_again(
+        OWNER, OWNER_ID, HOUSEHOLD_ID, corrected, "2026-12-13", "a1"
+    )
+    assert (again.meal["calories"], again.meal["fiber_g"]) == (700, 5)
+
+    doubled = await _sheet(corrected, 2)
+    assert (doubled["calories"], doubled["protein_g"], doubled["fiber_g"]) == (
+        1400,
+        62.5,
+        10,
+    )
+    # The food keeps the first log's numbers.
+    assert seeded.rows("select * from public.foods order by id") == foods_before
+
+
+async def test_a_nutrient_sent_with_a_quick_log_s_new_amount_is_on_its_item_too(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    meal = await _logged_meal(seeded)
+    meal_id = str(meal["id"])
+    line = {"food_id": str(meal["items"][0]["food_id"]), "amount": 1, "unit": "each"}
+    answered = await call_tool(
+        OWNER, "update_meal", {"id": meal_id, "fiber_g": 7, "items": [line]}
+    )
+    assert answered.get("isError") is not True, text(answered)
+
+    changed = await service.owned_meal(OWNER, OWNER_ID, meal_id)
+    assert changed is not None
+    (item,) = changed["items"]
+    # The item's own figures stay as typed, finer than the meal's rounded totals.
+    assert (item["fiber_g"], item["calories"], item["protein_g"]) == (7, 612.4, 31.25)
+    assert (changed["fiber_g"], changed["protein_g"]) == (7, 31.3)
+    doubled = await _sheet(changed, 2)
+    assert (doubled["fiber_g"], doubled["protein_g"]) == (14, 62.5)
+
+
+async def test_a_number_corrected_on_a_meal_of_other_items_leaves_its_items_alone(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    logged = await service.log_meal(
+        OWNER,
+        OWNER_ID,
+        _write("Two eggs", calories=None),
+        [service.MealItemSpec(food_id=EGGS, amount=1, unit="each")],
+        _quick_household,
+    )
+    meal_id = str(logged.meal["id"])
+    items = _items(seeded, meal_id)
+    answered = await call_tool(
+        OWNER, "update_meal", {"id": meal_id, "calories": 700, "fiber_g": 5}
+    )
+
+    assert answered.get("isError") is not True, text(answered)
+    assert _items(seeded, meal_id) == items
+
+
+@pytest.mark.parametrize("amount", [1, 2])
+async def test_a_quick_log_keeps_what_was_typed_when_an_agent_changes_its_amount(
+    seeded: RealDb, amount: int
+) -> None:
+    set_strict_macros(seeded, False)
+    long = "Chicken burrito bowl " + "with extra guacamole and black beans " * 4 + "end"
+    meal = await _logged_meal(seeded, description=long)
+    food = str(meal["items"][0]["food_id"])
+
+    async def described_after(**fields: Any) -> str:
+        args = {
+            "id": str(meal["id"]),
+            "items": [{"food_id": food, "amount": amount, "unit": "each"}],
+        }
+        answered = await call_tool(OWNER, "update_meal", {**args, **fields})
+        assert answered.get("isError") is not True, text(answered)
+        return str(_meals(seeded)[0][0])
+
+    assert await described_after() == long
+    # A new text sent along is taken; items that end the quick log name the meal.
+    assert await described_after(description="Burrito bowl") == "Burrito bowl"
+    eggs = {"food_id": EGGS, "amount": 2, "unit": "each"}
+    own = {"food_id": food, "amount": amount, "unit": "each"}
+    name = str(meal["items"][0]["label"])
+    assert (
+        await described_after(items=[own, eggs])
+        == f"{amount} each {name} + 2 each Eggs"
+    )
+    assert await described_after() == f"{amount} each {name}"
+    assert await described_after(items=[eggs]) == "2 each Eggs"

@@ -91,7 +91,20 @@ export type RelogStoredItem = MealNutrients & {
     unit: string | null;
     grams: number | null;
     portions: number | null;
+    /** The api's word that a person typed this item's figures (a quick log). */
+    typed_totals?: boolean;
 };
+/**
+ * A meal whose one item is a quick log's: the figures were typed, the item only
+ * names the food they were filed under. It reads as the meal it was, as a meal
+ * logged with totals alone does.
+ */
+export function isTypedTotalsMeal(items: readonly object[]): boolean {
+    return (
+        items.length === 1 &&
+        (items[0] as { typed_totals?: unknown }).typed_totals === true
+    );
+}
 function specFromStoredItem(item: RelogStoredItem): MealItemSpec {
     if (item.recipe_id) {
         return {
@@ -121,8 +134,12 @@ export function recentLogDistinctKey(meal: {
     items?: readonly RelogStoredItem[];
 }): string {
     const items = meal.items ?? [];
+    const textKey = `text:${normalizeFoodName(meal.description)}`;
     if (items.length === 0) {
-        return `text:${normalizeFoodName(meal.description)}`;
+        return textKey;
+    }
+    if (isTypedTotalsMeal(items)) {
+        return textKey;
     }
     const specs = items.map(specFromStoredItem);
     specs.sort((a, b) => {

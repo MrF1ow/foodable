@@ -2698,10 +2698,12 @@ async def find_or_create_manual_food(
     name: str,
     *,
     on_similar: Literal["ask", "create"] = "create",
+    fields: Mapping[str, Any] | None = None,
 ) -> Food:
     """``findOrCreateManualFood``: the household's food by that name (or alias, or
     loose key), else a new one; with ``ask``, a name close to existing foods is
-    refused with ``SimilarFoodsError`` instead."""
+    refused with ``SimilarFoodsError`` instead. ``fields`` are the new food's
+    columns, used only when it is made: a food found is never changed."""
     trimmed = js_trim(name)
     if not trimmed:
         raise FoodsInputError(
@@ -2719,7 +2721,9 @@ async def find_or_create_manual_food(
         # transaction usable, and the food that write made is this one's answer, as
         # it is for a submit made a moment later.
         async with store.tx.connection.transaction():
-            return await insert_food(store, new_food(household_id, kind, trimmed))
+            return await insert_food(
+                store, new_food(household_id, kind, trimmed, **(fields or {}))
+            )
     except DatabaseError as err:
         if not is_name_taken(err):
             raise
@@ -3035,6 +3039,33 @@ async def filing_locks(
     return locks
 
 
+def refuse_quick_logged(product: Food) -> None:
+    """A food a quick log made is no product and no usual product: its numbers are
+    for one serving, so the plain food it went under would read them as 100 g. Edit
+    its numbers first, which ends the mark. Flag on or off."""
+    if product.quick_logged:
+        raise ApiError(
+            Code.quick_logged_food,
+            f"{product.name} came from a quick log. Edit its numbers first.",
+        )
+
+
+def refuse_merge_that_files_a_quick_log(
+    kept: Food, dropped_id: str, listed: Sequence[Food]
+) -> None:
+    """A merge files the kept food under the dropped food's plain food and makes it
+    the usual product of every food that had the dropped one: when the food it ends
+    with is still a quick log, that is a filing ``link_product`` refuses, so the merge
+    is refused too. ``kept`` is the food as the merge would write it, so a merge that
+    ends on the other food's numbers (a person picked them) has no mark left to refuse,
+    and one that files nothing is not refused."""
+    if kept.quick_logged and (
+        kept.generic_food_id is not None
+        or any(f.usual_product_id in (kept.id, dropped_id) for f in listed)
+    ):
+        refuse_quick_logged(kept)
+
+
 async def link_product(
     store: FoodsStore,
     household_id: str,
@@ -3072,6 +3103,8 @@ async def link_product(
     )
     # With ``strict-macros`` on: the plain food the product leaves, and the product
     # itself when it is a plain food that becomes one, as they read their numbers now.
+    if food_id is not None and before is not None:
+        refuse_quick_logged(before)
     strict = before is not None and await strict_macros_on(household_id)
     leaving = (
         before.generic_food_id
@@ -3338,6 +3371,7 @@ async def _set_usual_product(
     if product_id == food_id:
         raise FoodsInputError("Pick two different foods.")
     product = await require_live_food(store, household_id, product_id)
+    refuse_quick_logged(product)
     _assert_same_kind(food, product, food_id, product_id)
 
     async def announce() -> None:
@@ -3821,7 +3855,11 @@ async def merge_foods(
     stored Open Food Facts pair goes with its numbers when the kept food has none to
     stand on (``pair_that_goes_with_the_numbers``); a fallback chosen from the
     products and numbers the kept food ends with is the follow-up's, once this has
-    committed."""
+    committed.
+
+    A merge that would leave a quick-logged food filed under a plain food, or the
+    usual product of one, is refused with ``quick_logged_food`` before it writes
+    anything (``refuse_merge_that_files_a_quick_log``)."""
     await lock_merge(store, household_id, keep_id, drop_id)
     keep = await find_food_by_id(store, household_id, keep_id)
     drop = await get_food(store, household_id, drop_id)
@@ -3840,6 +3878,7 @@ async def merge_foods(
     )
     if generic:
         keep_next.usual_added_at = None
+    refuse_merge_that_files_a_quick_log(keep_next, drop_id, listed)
     for barcode in await store.delete_barcodes_for_food(household_id, drop_id):
         if not await store.get_barcode_food_id(household_id, barcode):
             await store.set_barcode(household_id, barcode, keep_id)
@@ -7077,10 +7116,13 @@ def short_food_of(eff: EffectiveFood) -> ShortFood | None:
     return ShortFood(eff.food.name, missing, eff.food.id)
 
 
-def needs_macros_error(short: Sequence[ShortFood]) -> ApiError:
+def needs_macros_error(
+    short: Sequence[ShortFood], *, next_step: str | None = None
+) -> ApiError:
     """``400 needs_macros`` naming every food that is short, each with the macros it
     lacks (``missing``) and the id of the row to fill (``food_id``). The first food's
-    own are also at the top of the body."""
+    own are also at the top of the body. ``next_step`` is what an agent does about it,
+    when that is not to save the food (the body does not carry it)."""
     first = short[0]
     sentences: list[str] = []
     for one in short:
@@ -7094,6 +7136,7 @@ def needs_macros_error(short: Sequence[ShortFood]) -> ApiError:
     return ApiError(
         Code.needs_macros,
         " ".join(sentences),
+        next_step=next_step,
         missing=list(first.missing),
         food_id=first.food_id,
         name=first.name,

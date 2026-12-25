@@ -3193,6 +3193,7 @@ export interface components {
             | "household_exists"
             | "lookup_failed"
             | "needs_macros"
+            | "quick_logged_food"
             | "last_product_numbers"
             | "last_numbers"
             | "foods_without_numbers"
@@ -5156,6 +5157,12 @@ export interface components {
             sort_order: number;
             /** Sugar G */
             sugar_g: number | null;
+            /**
+             * Typed Totals
+             * @description True when the item's figures were typed by a person (a quick log) and are not its food's: the item keeps them, and the food's own numbers are not what it was logged with.
+             * @default false
+             */
+            typed_totals: boolean;
             /** Unit */
             unit: string | null;
         };
@@ -5202,6 +5209,12 @@ export interface components {
             sort_order: number;
             /** Sugar G */
             sugar_g: number | null;
+            /**
+             * Typed Totals
+             * @description True when the item's figures were typed by a person (a quick log) and are not its food's: the item keeps them, and the food's own numbers are not what it was logged with.
+             * @default false
+             */
+            typed_totals: boolean;
             /** Unit */
             unit: string | null;
             /** User Id */
@@ -9157,6 +9170,15 @@ export interface operations {
                     "application/json": components["schemas"]["FoodOut"];
                 };
             };
+            /** @description That food came from a quick log */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Sign in required */
             401: {
                 headers: {
@@ -9206,6 +9228,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FoodOut"];
+                };
+            };
+            /** @description That food came from a quick log */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in required */

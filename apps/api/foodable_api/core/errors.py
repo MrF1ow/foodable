@@ -72,6 +72,9 @@ class Code(StrEnum):
     # lists them, ``food_id`` names the row that is short), or would take the last
     # numbers a food or its products have.
     needs_macros = "needs_macros"
+    # A food a quick log made is filed as a product or made a usual product: its
+    # numbers are for one serving, so the plain food would read them as 100 g.
+    quick_logged_food = "quick_logged_food"
     last_product_numbers = "last_product_numbers"
     last_numbers = "last_numbers"
     # Switching ``strict-macros`` on while foods are missing calories, protein, carbs
@@ -120,6 +123,7 @@ CODES: dict[Code, ErrorSpec] = {
     Code.household_exists: ErrorSpec(403, "This deploy already has its household"),
     Code.lookup_failed: ErrorSpec(502, "The food lookup failed, retry shortly"),
     Code.needs_macros: ErrorSpec(400, "The food needs its calories and macros"),
+    Code.quick_logged_food: ErrorSpec(400, "That food came from a quick log"),
     Code.last_product_numbers: ErrorSpec(
         409, "That is the last product with numbers for the food"
     ),
@@ -144,12 +148,16 @@ class ApiError(Exception):
         detail: str | None = None,
         *,
         headers: Sequence[tuple[str, str]] = (),
+        next_step: str | None = None,
         **ext: Any,
     ) -> None:
         super().__init__(detail or CODES[code].title)
         self.code = code
         self.detail = detail
         self.ext = ext
+        # What an agent does next, in place of the code's usual hint (``agent_hint``).
+        # A tool's answer carries it; the problem body never does.
+        self.next_step = next_step
         # Sent with the answer, repeated names kept (two Set-Cookie lines).
         self.headers = tuple(headers)
 
@@ -217,7 +225,10 @@ def agent_hint(error: ApiError) -> str:
     can be the usual product's, not the food the write names; a new product is made
     with its ``generic_food_id``. For the two refusals that keep a food's last numbers: ask the person, and name no way
     around, since what helps differs (a food that is to be filed can have no usual
-    product, and one that is being cleared has just lost its own numbers)."""
+    product, and one that is being cleared has just lost its own numbers). An error
+    that carries its own ``next_step`` says that instead."""
+    if error.next_step is not None:
+        return error.next_step
     if error.code is Code.last_product_numbers or error.code is Code.last_numbers:
         return (
             " Nothing was changed, because the food would be left without numbers. "
