@@ -10487,6 +10487,34 @@ async def test_a_short_usual_product_is_the_row_that_is_refused(
     assert "Alpro (the usual of Oat Milk)" in str(err.detail)
 
 
+async def test_the_row_a_short_food_is_filled_on_is_named_as_the_refusal_names_it(
+    real_db: RealDb, foods: dict[str, str]
+) -> None:
+    """``short_food_of`` is the one rule for which row is short and what it lacks: the
+    usual product when its numbers are the ones read, else the food itself, none for
+    a food whose numbers are all there."""
+    async with run(ME) as tx:
+        read = await service.effective_foods_by_ids(
+            FoodsStore(tx),
+            HH,
+            [foods[k] for k in ("oat_milk", "pasta", "tea", "rice", "bread")],
+        )
+    assert service.short_food_of(read[foods["oat_milk"]]) == service.ShortFood(
+        "Alpro", ("protein_g", "carbs_g", "fat_g"), foods["alpro"], "Oat Milk"
+    )
+    assert service.short_food_of(read[foods["pasta"]]) == service.ShortFood(
+        "Dry Pasta", ("protein_g", "carbs_g", "fat_g"), foods["pasta"]
+    )
+    assert service.short_food_of(read[foods["tea"]]) == service.ShortFood(
+        "Tea", ("calories", "protein_g", "carbs_g", "fat_g"), foods["tea"]
+    )
+    assert service.short_food_of(read[foods["rice"]]) is None
+    # A usual with a number hides the food's own four: the usual is the short row.
+    assert service.short_food_of(read[foods["bread"]]) == service.ShortFood(
+        "Sourdough", ("protein_g", "carbs_g", "fat_g"), foods["bread_usual"], "Bread"
+    )
+
+
 async def test_typed_macros_for_a_short_usual_go_on_the_usual_product(
     real_db: RealDb, foods: dict[str, str]
 ) -> None:

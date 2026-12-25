@@ -6050,7 +6050,8 @@ export interface components {
             | "ingredient_no_food"
             | "ingredient_no_amount"
             | "unresolved_lines"
-            | "no_instructions";
+            | "no_instructions"
+            | "ingredient_no_macros";
         /**
          * ProblemField
          * @description One field the request got wrong (``invalid_input``).
@@ -7068,8 +7069,12 @@ export interface components {
             grams_per_ml: number | null;
             /** Nutrition Basis */
             nutrition_basis?: ("100g" | "100ml") | null;
+            /** Own Numbers */
+            own_numbers?: boolean | null;
             /** Protein G */
             protein_g: number | null;
+            /** Quick Logged */
+            quick_logged?: boolean | null;
             /** Saturated Fat G */
             saturated_fat_g: number | null;
             /** Sugar G */
