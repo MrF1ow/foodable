@@ -195,7 +195,11 @@ async def get_meal(
             "model": MealWritten,
         },
         **problem_responses(
-            *_ERRORS, Code.invalid_input, Code.forbidden, Code.needs_macros
+            *_ERRORS,
+            Code.invalid_input,
+            Code.forbidden,
+            Code.needs_macros,
+            Code.meal_totals_from_items,
         ),
     },
 )
@@ -255,6 +259,9 @@ async def create_meal(
         Code.conflict,
         Code.forbidden,
         Code.needs_macros,
+        Code.meal_totals_from_items,
+        Code.meal_locked,
+        Code.meal_needs_item,
     ),
 )
 async def update_meal(
@@ -280,7 +287,7 @@ async def update_meal(
             found.user_id,
             str(meal_id),
             given,
-            _specs(body.items),
+            [] if body.items == [] else _specs(body.items),
             _household_of(found),
             check_numbers=True,
         )
@@ -348,7 +355,9 @@ async def _owned(found: Viewer, meal_id: str) -> service.Row:
             "description": "Already logged: this form's key logged it before",
             "model": MealWritten,
         },
-        **problem_responses(*_ERRORS, Code.invalid_input, Code.not_found),
+        **problem_responses(
+            *_ERRORS, Code.invalid_input, Code.not_found, Code.meal_locked
+        ),
     },
 )
 async def log_meal_again(
@@ -375,7 +384,11 @@ async def log_meal_again(
     operation_id="nutrition_edit_meal_from_sheet",
     summary="Save the Today edit sheet for one of the signed-in person's meals",
     responses=problem_responses(
-        *_ERRORS, Code.invalid_input, Code.not_found, Code.conflict
+        *_ERRORS,
+        Code.invalid_input,
+        Code.not_found,
+        Code.conflict,
+        Code.meal_locked,
     ),
 )
 async def edit_meal_from_sheet(

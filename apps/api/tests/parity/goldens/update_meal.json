@@ -622,7 +622,7 @@
     "admin": {
       "name": "update_meal",
       "title": "Update Meal",
-      "description": "Update fields of an existing meal entry. Only the fields you pass are changed, which also makes this the way to BACKFILL nutrition a meal was logged without: if a past meal has no fiber_g, sugar_g or (where it applies) caffeine_mg, estimate the value and pass just that field rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are tracked here alongside the headline macros, and they are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, exactly as you already send protein, carbs and fat. Not knowing the exact figure is not a reason to leave one out — you do not know the exact protein either. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.",
+      "description": "Update fields of an existing meal entry. Only the fields you pass are changed. The nutrition fields may be refused: when macros are required a meal's totals are its items' sum, so change items instead, and a meal with no items changes only its time, type, description and notes. Where they are accepted, this also backfills nutrition a meal was logged without: pass just the missing fiber_g, sugar_g or (where it applies) caffeine_mg rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, as you send protein, carbs and fat. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -664,13 +664,13 @@
             "maximum": 5000
           },
           "fiber_g": {
-            "description": "Dietary fiber in grams. Every meal should carry one — pass it here for a meal logged without it, estimating from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
+            "description": "Dietary fiber in grams. Every meal should carry one: estimate from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
             "type": "number",
             "minimum": 0,
             "maximum": 5000
           },
           "sugar_g": {
-            "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one — pass it here for a meal logged without it, estimating if there is no label figure, and 0 for a food that genuinely has none.",
+            "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one: estimate if there is no label figure, and 0 for a food that genuinely has none.",
             "type": "number",
             "minimum": 0,
             "maximum": 5000
@@ -695,7 +695,7 @@
             "type": "string"
           },
           "items": {
-            "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots and any totals you send are ignored.",
+            "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots; totals sent with items are ignored with a warning, or refused if macros are required.",
             "type": "array",
             "items": {
               "type": "object",
@@ -1166,7 +1166,7 @@
     "flags-off": {
       "name": "update_meal",
       "title": "Update Meal",
-      "description": "Update fields of an existing meal entry. Only the fields you pass are changed, which also makes this the way to BACKFILL nutrition a meal was logged without: if a past meal has no fiber_g, sugar_g or (where it applies) caffeine_mg, estimate the value and pass just that field rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are tracked here alongside the headline macros, and they are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, exactly as you already send protein, carbs and fat. Not knowing the exact figure is not a reason to leave one out — you do not know the exact protein either. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.",
+      "description": "Update fields of an existing meal entry. Only the fields you pass are changed. The nutrition fields may be refused: when macros are required a meal's totals are its items' sum, so change items instead, and a meal with no items changes only its time, type, description and notes. Where they are accepted, this also backfills nutrition a meal was logged without: pass just the missing fiber_g, sugar_g or (where it applies) caffeine_mg rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, as you send protein, carbs and fat. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1208,13 +1208,13 @@
             "maximum": 5000
           },
           "fiber_g": {
-            "description": "Dietary fiber in grams. Every meal should carry one — pass it here for a meal logged without it, estimating from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
+            "description": "Dietary fiber in grams. Every meal should carry one: estimate from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
             "type": "number",
             "minimum": 0,
             "maximum": 5000
           },
           "sugar_g": {
-            "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one — pass it here for a meal logged without it, estimating if there is no label figure, and 0 for a food that genuinely has none.",
+            "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one: estimate if there is no label figure, and 0 for a food that genuinely has none.",
             "type": "number",
             "minimum": 0,
             "maximum": 5000
@@ -1239,7 +1239,7 @@
             "type": "string"
           },
           "items": {
-            "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots and any totals you send are ignored.",
+            "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots; totals sent with items are ignored with a warning, or refused if macros are required.",
             "type": "array",
             "items": {
               "type": "object",
@@ -1716,7 +1716,7 @@
     "household": {
       "name": "update_meal",
       "title": "Update Meal",
-      "description": "Update fields of an existing meal entry. Only the fields you pass are changed, which also makes this the way to BACKFILL nutrition a meal was logged without: if a past meal has no fiber_g, sugar_g or (where it applies) caffeine_mg, estimate the value and pass just that field rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are tracked here alongside the headline macros, and they are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, exactly as you already send protein, carbs and fat. Not knowing the exact figure is not a reason to leave one out — you do not know the exact protein either. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.",
+      "description": "Update fields of an existing meal entry. Only the fields you pass are changed. The nutrition fields may be refused: when macros are required a meal's totals are its items' sum, so change items instead, and a meal with no items changes only its time, type, description and notes. Where they are accepted, this also backfills nutrition a meal was logged without: pass just the missing fiber_g, sugar_g or (where it applies) caffeine_mg rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, as you send protein, carbs and fat. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1758,13 +1758,13 @@
             "maximum": 5000
           },
           "fiber_g": {
-            "description": "Dietary fiber in grams. Every meal should carry one — pass it here for a meal logged without it, estimating from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
+            "description": "Dietary fiber in grams. Every meal should carry one: estimate from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
             "type": "number",
             "minimum": 0,
             "maximum": 5000
           },
           "sugar_g": {
-            "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one — pass it here for a meal logged without it, estimating if there is no label figure, and 0 for a food that genuinely has none.",
+            "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one: estimate if there is no label figure, and 0 for a food that genuinely has none.",
             "type": "number",
             "minimum": 0,
             "maximum": 5000
@@ -1789,7 +1789,7 @@
             "type": "string"
           },
           "items": {
-            "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots and any totals you send are ignored.",
+            "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots; totals sent with items are ignored with a warning, or refused if macros are required.",
             "type": "array",
             "items": {
               "type": "object",
@@ -2267,7 +2267,7 @@
     "member": {
       "name": "update_meal",
       "title": "Update Meal",
-      "description": "Update fields of an existing meal entry. Only the fields you pass are changed, which also makes this the way to BACKFILL nutrition a meal was logged without: if a past meal has no fiber_g, sugar_g or (where it applies) caffeine_mg, estimate the value and pass just that field rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are tracked here alongside the headline macros, and they are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, exactly as you already send protein, carbs and fat. Not knowing the exact figure is not a reason to leave one out — you do not know the exact protein either. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.",
+      "description": "Update fields of an existing meal entry. Only the fields you pass are changed. The nutrition fields may be refused: when macros are required a meal's totals are its items' sum, so change items instead, and a meal with no items changes only its time, type, description and notes. Where they are accepted, this also backfills nutrition a meal was logged without: pass just the missing fiber_g, sugar_g or (where it applies) caffeine_mg rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, as you send protein, carbs and fat. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2309,13 +2309,13 @@
             "maximum": 5000
           },
           "fiber_g": {
-            "description": "Dietary fiber in grams. Every meal should carry one — pass it here for a meal logged without it, estimating from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
+            "description": "Dietary fiber in grams. Every meal should carry one: estimate from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
             "type": "number",
             "minimum": 0,
             "maximum": 5000
           },
           "sugar_g": {
-            "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one — pass it here for a meal logged without it, estimating if there is no label figure, and 0 for a food that genuinely has none.",
+            "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one: estimate if there is no label figure, and 0 for a food that genuinely has none.",
             "type": "number",
             "minimum": 0,
             "maximum": 5000
@@ -2340,7 +2340,7 @@
             "type": "string"
           },
           "items": {
-            "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots and any totals you send are ignored.",
+            "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots; totals sent with items are ignored with a warning, or refused if macros are required.",
             "type": "array",
             "items": {
               "type": "object",
@@ -2811,7 +2811,7 @@
     "owner": {
       "name": "update_meal",
       "title": "Update Meal",
-      "description": "Update fields of an existing meal entry. Only the fields you pass are changed, which also makes this the way to BACKFILL nutrition a meal was logged without: if a past meal has no fiber_g, sugar_g or (where it applies) caffeine_mg, estimate the value and pass just that field rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are tracked here alongside the headline macros, and they are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, exactly as you already send protein, carbs and fat. Not knowing the exact figure is not a reason to leave one out — you do not know the exact protein either. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.",
+      "description": "Update fields of an existing meal entry. Only the fields you pass are changed. The nutrition fields may be refused: when macros are required a meal's totals are its items' sum, so change items instead, and a meal with no items changes only its time, type, description and notes. Where they are accepted, this also backfills nutrition a meal was logged without: pass just the missing fiber_g, sugar_g or (where it applies) caffeine_mg rather than telling the user the figure in prose. Meal ids come from get_meals or search_meals.\n\nFiber, sugar and caffeine are only worth tracking if they are actually filled in.\n- fiber_g and sugar_g: send them on EVERY meal, as you send protein, carbs and fat. Work in this order: a nutrition label, a barcode lookup, or a chain's published per-item nutrition; then a web search for that product or dish; then your own estimate from the ingredients and the portion. A 0 is the right answer wherever 0 is true (a steak, eggs, oil, black coffee) — what is wrong is omitting the field, because a missing value is not a zero: it records \"nobody measured this\" and drops the whole day out of the user's fiber and sugar averages, goal lines and charts.\n- caffeine_mg: decide it deliberately on every entry instead of defaulting to silence, but only send a number when the item really is a caffeine source — coffee of any kind (decaf included, about 2-5 mg), tea, matcha, yerba mate, cola and many other soft drinks, energy drinks, pre-workout, chocolate and cocoa, coffee ice cream, caffeine tablets. If it is one, get the figure from the label or the chain's nutrition, or search the web for the branded drink, or fall back to the typical amounts in the field description. If the item is plainly not a caffeine source, OMIT the field rather than sending 0 — an explicit 0 means \"measured, and it was none\", which turns on a caffeine row for a user who never consumes any.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2853,13 +2853,13 @@
             "maximum": 5000
           },
           "fiber_g": {
-            "description": "Dietary fiber in grams. Every meal should carry one — pass it here for a meal logged without it, estimating from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
+            "description": "Dietary fiber in grams. Every meal should carry one: estimate from the ingredients if no label figure exists, and 0 for a food that genuinely has none (meat, fish, eggs, dairy, oil).",
             "type": "number",
             "minimum": 0,
             "maximum": 5000
           },
           "sugar_g": {
-            "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one — pass it here for a meal logged without it, estimating if there is no label figure, and 0 for a food that genuinely has none.",
+            "description": "TOTAL sugars in grams, including sugar naturally present in fruit and milk — not only added sugar. Every meal should carry one: estimate if there is no label figure, and 0 for a food that genuinely has none.",
             "type": "number",
             "minimum": 0,
             "maximum": 5000
@@ -2884,7 +2884,7 @@
             "type": "string"
           },
           "items": {
-            "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots and any totals you send are ignored.",
+            "description": "Replace this meal's foods and recipe portions. When present, totals are recomputed from snapshots; totals sent with items are ignored with a warning, or refused if macros are required.",
             "type": "array",
             "items": {
               "type": "object",
