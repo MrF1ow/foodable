@@ -1178,6 +1178,36 @@ def _shared_import_outcome(result: object) -> tuple[bool, str | None]:
     return False, out.get("error_code") or "unknown"
 
 
+def _draft_note(result: service.SharedImportResult) -> str:
+    """What to tell the agent when the shared recipe arrived as a draft: that some of
+    its foods still need numbers or what else it needs, each problem quoted as the
+    check words it (it names the row to fill and what is missing), with the foods'
+    numbers said apart from any other problem, and that saving it is the person's
+    choice."""
+    if result.recipe.verification != "unverified":
+        return ""
+    numbers = " ".join(
+        p.message for p in result.problems if p.code == "ingredient_no_macros"
+    )
+    others = " ".join(
+        p.message for p in result.problems if p.code != "ingredient_no_macros"
+    )
+    note = " It arrived as a draft, not a saved recipe"
+    if numbers:
+        note += f", because some of its foods still need numbers: {numbers}"
+        if others:
+            note += f" It also needs this: {others}"
+    elif others:
+        note += f", because it still needs this: {others}"
+    else:
+        note += "."
+    ask = "Then ask" if numbers or others else "Ask"
+    return (
+        f"{note} {ask} the person whether to save it. It is deleted after 7 days "
+        "unless it is saved."
+    )
+
+
 async def import_shared_recipe(args: s.ImportSharedRecipeArgs) -> object:
     ctx = current_context()
 
@@ -1203,10 +1233,12 @@ async def import_shared_recipe(args: s.ImportSharedRecipeArgs) -> object:
             if failure is None:
                 raise
             return _import_failed(*failure)
+        # A draft was not saved: it was named, not saved, as a new name.
+        was = "named" if result.recipe.verification == "unverified" else "saved as"
         renamed = (
             ""
             if result.renamed_from is None
-            else f' It was saved as "{result.recipe.name}" because the household '
+            else f' It was {was} "{result.recipe.name}" because the household '
             f'already has "{result.renamed_from}".'
         )
         message = (
@@ -1215,7 +1247,7 @@ async def import_shared_recipe(args: s.ImportSharedRecipeArgs) -> object:
             f"{_plural(result.matched, 'ingredient', 'ingredients')} matched foods "
             "the household already had, "
             f"{_plural(result.created, 'ingredient', 'ingredients')} added as new "
-            f"foods.{renamed}"
+            f"foods.{renamed}{_draft_note(result)}"
         )
         return text_result(
             message,

@@ -13,7 +13,8 @@ from tests.support.app import make_settings
 # The unions in apps/server/src: RecipeImportStatus, RecipeSourceKind,
 # RecipeProblemCode (domain/recipe-import.ts), RecipeVerification, a version
 # line's change (domain/recipes.ts), VariantAction (domain/recipe-variants.ts),
-# and ShareLinkKind.
+# and ShareLinkKind; the problem code ``ingredient_no_macros`` was added to the
+# problem codes afterwards.
 _TS_UNIONS: dict[tuple[str, str], list[Any]] = {
     ("ImportOutcomeOut", "status"): [
         "imported", "unverified_needs_review", "paste_needed", "no_recipe_in_text",
@@ -27,7 +28,7 @@ _TS_UNIONS: dict[tuple[str, str], list[Any]] = {
     ],
     ("ImportProblemOut", "code"): [
         "no_name", "no_ingredients", "ingredient_no_food", "ingredient_no_amount",
-        "unresolved_lines", "no_instructions",
+        "unresolved_lines", "no_instructions", "ingredient_no_macros",
     ],
     ("ShareLinkOut", "kind"): ["recipe", "grocery_list"],
     ("RecipeLineOut", "change"): ["amount", "food", "add"],

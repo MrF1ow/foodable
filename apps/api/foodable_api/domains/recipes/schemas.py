@@ -35,7 +35,7 @@ type SourceKind = Literal[
 ]  # fmt: skip
 type ProblemCode = Literal[
     "no_name", "no_ingredients", "ingredient_no_food", "ingredient_no_amount",
-    "unresolved_lines", "no_instructions",
+    "unresolved_lines", "no_instructions", "ingredient_no_macros",
 ]  # fmt: skip
 type LineChange = Literal["amount", "food", "add"]
 
@@ -5246,6 +5246,11 @@ class ShareDocumentFoodOut(BaseModel):
     grams_per_ml: float | None
     grams_per_each: float | None
     nutrition_basis: Literal["100g", "100ml"] | None = None
+    # ``false`` when the numbers are not ones typed on the food (its usual product, a
+    # fallback or Open Food Facts supplied them); ``true`` for a quick log's food.
+    # Both left out when they do not apply, and ignored by an older Foodable.
+    own_numbers: bool | None = None
+    quick_logged: bool | None = None
 
 
 class ShareDocumentIngredientOut(BaseModel):

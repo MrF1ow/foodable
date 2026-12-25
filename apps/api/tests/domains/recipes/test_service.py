@@ -32,7 +32,7 @@ from typing import Any, cast
 import psycopg
 import pytest
 
-from foodable_api.core import food_source, recipe_follow, safe_fetch
+from foodable_api.core import flags, food_source, recipe_follow, safe_fetch
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.js_number import number_to_string
@@ -54,13 +54,14 @@ from tests.core.conftest import (
     served,
 )
 from tests.domains.foods.conftest import EGG_OFF, set_strict_macros, table_state
-from tests.domains.kitchen.conftest import EGGS, FLOUR, MILK, ROLL, STORE
+from tests.domains.kitchen.conftest import EGGS, FLOUR, FRIDGE, MILK, ROLL, STORE
 from tests.domains.recipes.conftest import (
     OWNER,
     Twins,
     api_step,
     plan_day,
     recipe_rows,
+    today,
     ts_steps,
 )
 from tests.domains.recipes.test_routes import (
@@ -6005,7 +6006,9 @@ def test_a_food_held_by_an_open_food_facts_fallback_is_shared_per_100_ml() -> No
     assert "0123456789029" not in json.dumps(block)
 
 
-def test_a_food_read_through_its_usual_product_is_shared_as_its_own_row() -> None:
+def test_a_food_read_through_its_usual_product_is_shared_with_the_product_s_numbers() -> (
+    None
+):
     plain = _share_food(calories=352)
     usual = _share_food(
         id="66666666-6666-4666-8666-666666666666",
@@ -6015,7 +6018,8 @@ def test_a_food_read_through_its_usual_product_is_shared_as_its_own_row() -> Non
     )
     plain = dataclasses.replace(plain, usual_product_id=usual.id)
     block = _shared(plain, catalog={plain.id: plain, usual.id: usual})
-    assert (block["calories"], block["grams_per_each"]) == (352, None)
+    assert (block["calories"], block["grams_per_each"]) == (999, 77)
+    assert block["own_numbers"] is False
 
 
 _NO_NUMBERS = dict(
@@ -7487,3 +7491,1901 @@ async def test_a_bulk_archive_with_a_recipe_keeps_the_picked_order_with_the_flag
     res = await call(kitchen, "POST", "/api/v1/foods/saved-archives", body)
     assert res.status_code == 200, res.text
     assert archived == [FLOUR, EGGS, MILK]
+
+
+# --- Drafts and numbers (strict-macros) ---------------------------------------
+# A draft needs its measured lines' foods to have all four macros while the flag is on;
+# a shared recipe carries the numbers its foods really have, and the receiver files
+# borrowed ones as Open Food Facts numbers.
+
+STEPS = "1. Simmer"
+FOUR_MACROS = {"calories": 364, "protein_g": 10, "carbs_g": 76, "fat_g": 1}
+
+
+@pytest.fixture
+def house(real_db: RealDb) -> RealDb:
+    seed_household(real_db)
+    return real_db
+
+
+async def _draft(*lines: service.ImportLine, name: str = "Imported soup") -> str:
+    made = await service.import_recipe_from_text(
+        OWNER,
+        household_id=HOUSEHOLD_ID,
+        creator_id=OWNER_ID,
+        text="pasted",
+        instructions=STEPS,
+        instructions_given=True,
+        name=name,
+        lines=lines or (service.ImportLine("Leek", 1, "g"),),
+    )
+    return made.recipe.id
+
+
+async def _plain_food(name: str) -> str:
+    from foodable_api.core.db import run
+    from foodable_api.domains.foods.repository import FoodsStore
+
+    async with run(OWNER) as tx:
+        food = await foods_service.find_or_create_manual_food(
+            FoodsStore(tx), HOUSEHOLD_ID, "food", name
+        )
+    return food.id
+
+
+async def _food_with_numbers(real: RealDb, name: str) -> str:
+    food_id = await _plain_food(name)
+    real.execute(
+        "update public.foods set calories = 143, protein_g = 12.6, carbs_g = 0.7, "
+        "fat_g = 9.5, nutrition_source = 'manual' where id = %s",
+        (food_id,),
+    )
+    return food_id
+
+
+async def _save(recipe_id: str) -> tuple[bool, list[service.Problem]]:
+    saved, _, problems, _ = await service.save_recipe_draft(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id
+    )
+    return saved, problems
+
+
+def _codes(problems: list[service.Problem]) -> list[str]:
+    return [p.code for p in problems]
+
+
+async def _rest(real: RealDb, method: str, path: str, body: Any = None) -> Any:
+    token = await create_session(OWNER_ID, None, None)
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.request(method, path, json=body)
+
+
+def _food_of(real: RealDb, recipe_id: str, name: str) -> str:
+    return str(
+        real.scalar(
+            "select f.id from public.recipe_ingredients i "
+            "join public.foods f on f.id = i.food_id "
+            "where i.recipe_id = %s and f.name = %s",
+            (recipe_id, name),
+        )
+    )
+
+
+# ---- the pure check
+
+_H = "h"
+
+
+def _draft_recipe(**over: Any) -> service.Recipe:
+    base = service.Recipe(
+        id="r",
+        household_id=_H,
+        creator_id="u",
+        name="Soup",
+        yield_portions=2,
+        instructions=STEPS,
+        source_url=None,
+        tags=(),
+        notes=None,
+        prep_minutes=None,
+        cook_minutes=None,
+        verification="unverified",
+        draft_expires_at="2030-01-01T00:00:00.000Z",
+        updated_at="2030-01-01T00:00:00.000Z",
+    )
+    return dataclasses.replace(base, **over)
+
+
+def _draft_line(
+    line_id: str,
+    food_id: str,
+    amount: float | None = 1,
+    unit: str = "g",
+    *,
+    name: str | None = None,
+) -> service.Ingredient:
+    return service.Ingredient(
+        id=line_id,
+        household_id=_H,
+        recipe_id="r",
+        display_name=name or f"name of {line_id}",
+        quantity=None if amount is None else service.Quantity(amount, unit),
+        food_id=food_id,
+        sort_order=0,
+        note="to taste" if amount is None else None,
+    )
+
+
+ALL_FOUR = ("calories", "protein_g", "carbs_g", "fat_g")
+
+
+def _short(
+    *food_ids: str, lacking: tuple[str, ...] = ALL_FOUR, of: str | None = None
+) -> dict[str, foods_service.ShortFood]:
+    """What a caller that checks a draft passes: each short food by id, as
+    ``short_food_of`` describes it."""
+    return {
+        food_id: foods_service.ShortFood(
+            f"Food {food_id}", lacking, f"row-{food_id}", of
+        )
+        for food_id in food_ids
+    }
+
+
+def test_a_draft_names_each_measured_line_whose_food_is_short_and_no_to_taste_line() -> (
+    None
+):
+    lines = [
+        _draft_line("measured-short", "short"),
+        _draft_line("measured-ok", "fine"),
+        _draft_line("taste-short", "short", None),
+    ]
+    problems = service.verify_recipe(
+        _draft_recipe(), lines, None, short_foods=_short("short")
+    )
+    assert [(p.code, p.ingredient_id) for p in problems] == [
+        ("ingredient_no_macros", "measured-short")
+    ]
+    assert "name of measured-short" in problems[0].message
+
+
+def test_a_saved_recipe_is_never_named_even_when_the_ids_are_passed() -> None:
+    lines = [_draft_line("measured-short", "short")]
+    named = service.verify_recipe(
+        _draft_recipe(), lines, None, short_foods=_short("short")
+    )
+    assert [p.code for p in named] == ["ingredient_no_macros"]
+    problems = service.verify_recipe(
+        _draft_recipe(verification="verified", draft_expires_at=None),
+        lines,
+        None,
+        short_foods=_short("short"),
+    )
+    assert problems == []
+
+
+def test_a_check_with_no_ids_is_the_check_it_always_was() -> None:
+    assert (
+        service.verify_recipe(
+            _draft_recipe(), [_draft_line("measured-short", "short")], None
+        )
+        == []
+    )
+
+
+def test_a_line_in_a_person_s_version_of_a_draft_is_named_like_any_line() -> None:
+    swapped = _draft_line("base-line", "short")
+    added = _draft_line("their-own", "short", 20)
+    problems = service.verify_recipe(
+        _draft_recipe(),
+        [_draft_line("base-line", "fine")],
+        None,
+        short_foods=_short("short"),
+        variant_lines=[swapped, added, _draft_line("their-taste", "short", None)],
+    )
+    assert [(p.code, p.ingredient_id) for p in problems] == [
+        ("ingredient_no_macros", "base-line"),
+        ("ingredient_no_macros", "their-own"),
+    ]
+
+
+def test_a_line_two_people_re_measure_is_named_once_and_as_the_recipe_s_own() -> None:
+    line = _draft_line("line", "leek", name="Leek")
+    said = _named(
+        _short("leek"),
+        base=[line],
+        version=[dataclasses.replace(line, quantity=n) for n in (2, 3)],
+    )
+    assert said.endswith("or swap the line to another food.")
+    assert "version" not in said
+
+
+def _named(
+    short: dict[str, foods_service.ShortFood],
+    *,
+    base: list[service.Ingredient] | None = None,
+    version: list[service.Ingredient] | None = None,
+    archived: frozenset[str] = frozenset(),
+) -> str:
+    problems = service.verify_recipe(
+        _draft_recipe(),
+        base or [],
+        None,
+        short_foods=short,
+        archived_food_ids=archived,
+        variant_lines=version or [],
+    )
+    named = [p for p in problems if p.code == "ingredient_no_macros"]
+    assert len(named) == 1
+    return named[0].message
+
+
+def test_a_short_usual_product_is_named_the_way_the_refusal_names_it_with_what_it_lacks() -> (
+    None
+):
+    short = {
+        "leek": foods_service.ShortFood(
+            "Leek bunch", ("protein_g", "carbs_g", "fat_g"), "bunch", "Leek"
+        )
+    }
+    said = _named(short, base=[_draft_line("line", "leek")])
+    assert "Leek bunch (the usual of Leek) needs its protein, carbs and fat." in said
+    assert "calories" not in said
+    assert "Give that product its numbers, or swap the line to another food." in said
+
+
+def test_a_food_with_some_of_its_numbers_is_told_only_what_it_lacks() -> None:
+    short = {"leek": foods_service.ShortFood("Leek", ("fat_g",), "leek")}
+    said = _named(short, base=[_draft_line("line", "leek", name="Leek")])
+    assert said == (
+        "Leek needs its fat. Give the food its numbers, or swap the line to another "
+        "food."
+    )
+
+
+def test_a_line_the_food_has_another_name_than_is_named_with_the_row_to_fill() -> None:
+    """After a merge the line still reads Leek while its food is Beetroot: the problem
+    says which row to give numbers to, as it does for a usual product."""
+    short = {
+        "beet": foods_service.ShortFood(
+            "Beetroot", ("protein_g", "carbs_g", "fat_g"), "beet"
+        )
+    }
+    said = _named(short, base=[_draft_line("line", "beet", name="Leek")])
+    assert said == (
+        "Leek: Beetroot needs its protein, carbs and fat. Give the food its numbers, "
+        "or swap the line to another food."
+    )
+
+
+def test_a_line_named_like_its_food_in_another_case_or_spacing_has_no_prefix() -> None:
+    short = {"leek": foods_service.ShortFood("Leek", ("fat_g",), "leek")}
+    for line_name in ("leek", "LEEK", "  Leek ", "Leek"):
+        said = _named(short, base=[_draft_line("line", "leek", name=line_name)])
+        assert said.startswith(f"{line_name} needs its fat."), said
+    spaced = {"two": foods_service.ShortFood("Green  Onion", ("fat_g",), "two")}
+    said = _named(spaced, base=[_draft_line("line", "two", name="green onion")])
+    assert said.startswith("green onion needs its fat."), said
+
+
+def test_the_archived_and_the_version_texts_name_a_food_that_has_another_name() -> None:
+    beet = {
+        "beet": foods_service.ShortFood(
+            "Beetroot", ("protein_g", "carbs_g", "fat_g"), "beet"
+        )
+    }
+    archived = _named(
+        beet,
+        base=[_draft_line("line", "beet", name="Leek")],
+        archived=frozenset({"beet"}),
+    )
+    assert archived == (
+        "Leek: Beetroot needs its protein, carbs and fat. It is archived. Swap the "
+        "line to another food or remove it."
+    )
+    theirs = _named(beet, version=[_draft_line("line", "beet", name="Leek")])
+    assert theirs == (
+        "Leek: Beetroot needs its protein, carbs and fat. Give the food its numbers, "
+        "or the person whose version it is or the household's owner can swap the line "
+        "to another food."
+    )
+    theirs_archived = _named(
+        beet,
+        version=[_draft_line("line", "beet", name="Leek")],
+        archived=frozenset({"beet"}),
+    )
+    assert theirs_archived.startswith(
+        "Leek: Beetroot needs its protein, carbs and fat."
+    )
+    assert "own version of the recipe" in theirs_archived
+
+
+def test_an_archived_food_s_line_offers_only_a_swap_or_a_removal() -> None:
+    said = _named(
+        _short("gone"),
+        base=[_draft_line("line", "gone")],
+        archived=frozenset({"gone"}),
+    )
+    assert "archived" in said
+    assert "Swap the line to another food or remove it." in said
+    assert "restore" not in said
+    assert "Give the food its numbers" not in said
+
+
+def test_an_archived_food_in_a_person_s_version_is_theirs_or_the_owner_s_to_swap() -> (
+    None
+):
+    said = _named(
+        _short("gone"),
+        version=[_draft_line("line", "gone")],
+        archived=frozenset({"gone"}),
+    )
+    assert "archived" in said
+    assert "own version of the recipe" in said
+    assert (
+        "that person or the household's owner can swap it to another food or remove it"
+        in said
+    )
+    assert "only" not in said
+    assert "restore" not in said
+    base_said = _named(
+        _short("gone"),
+        base=[_draft_line("line", "gone")],
+        archived=frozenset({"gone"}),
+    )
+    assert "own version" not in base_said
+
+
+# ---- saving a draft
+
+
+async def test_a_draft_with_a_short_food_stays_a_draft_and_names_the_line(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    saved, problems = await _save(recipe_id)
+    assert not saved
+    assert _codes(problems) == ["ingredient_no_macros"]
+    assert "Leek" in problems[0].message
+    assert house.scalar(
+        "select verification from public.recipes where id = %s", (recipe_id,)
+    ) == ("unverified")
+    answer = await _rest(house, "POST", f"/api/v1/recipes/recipes/{recipe_id}/save")
+    assert answer.status_code == 200, answer.text
+    body = answer.json()
+    assert body["saved"] is False
+    assert body["recipe"]["verification"] == "unverified"
+    assert any("Leek" in message for message in body["problems"])
+
+
+def test_an_import_s_headline_counts_each_ingredient_that_needs_numbers() -> None:
+    def problem(code: str, line: str | None) -> service.Problem:
+        return service.Problem(cast("Any", code), "", line, None)
+
+    short = [problem("ingredient_no_macros", line) for line in ("a", "b", "c")]
+    amount = problem("ingredient_no_amount", "d")
+    unread = problem("unresolved_lines", None)
+    assert service.import_review_count(short[:1]) == "1 ingredient"
+    assert service.import_review_count(short) == "3 ingredients"
+    assert service.import_review_count([amount, *short]) == "4 ingredients"
+    assert service.import_review_count([unread, *short]) == "3 ingredients"
+    # Two people's versions of one line are one ingredient to check.
+    assert service.import_review_count([*short, short[0]]) == "3 ingredients"
+
+
+async def test_a_link_imported_again_says_what_its_draft_still_needs(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    url = "https://example.com/soup"
+    house.execute(
+        "update public.recipes set source_url = %s where id = %s", (url, recipe_id)
+    )
+    _saved, problems = await _save(recipe_id)
+    again = await service.import_recipe_from_url(
+        OWNER,
+        household_id=HOUSEHOLD_ID,
+        creator_id=OWNER_ID,
+        url=url,
+        fetcher=cast("Any", None),  # a link already imported is never fetched
+        readers={},
+    )
+    assert (again.status, again.recipe_id) == ("duplicate", recipe_id)
+    assert _codes(problems) == ["ingredient_no_macros"]
+    assert list(again.problems) == problems
+
+
+async def test_a_supply_is_never_asked_for_numbers(house: RealDb) -> None:
+    """The write check leaves supplies out, so the draft's and the share's do too."""
+    from foodable_api.core.db import run
+    from foodable_api.domains.foods.repository import FoodsStore
+
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    leek = _food_of(house, recipe_id, "Leek")
+
+    async def share_is_short() -> bool:
+        async with run(OWNER) as tx:
+            return await service._line_foods_short(  # pyright: ignore[reportPrivateUsage]
+                FoodsStore(tx), HOUSEHOLD_ID, [leek]
+            )
+
+    assert await share_is_short()
+    house.execute("update public.foods set kind = 'supply' where id = %s", (leek,))
+    assert not await share_is_short()
+    assert (await _save(recipe_id)) == (True, [])
+
+
+async def test_the_same_draft_saves_with_the_flag_off(house: RealDb) -> None:
+    set_strict_macros(house, False)
+    saved, problems = await _save(await _draft())
+    assert (saved, problems) == (True, [])
+
+
+async def test_a_to_taste_line_with_no_numbers_never_holds_a_draft(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    recipe_id = await _draft(service.ImportLine("Salt", note="to taste"))
+    saved, problems = await _save(recipe_id)
+    assert (saved, problems) == (True, [])
+
+
+async def test_a_draft_saves_once_the_line_s_food_is_given_its_four_macros(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    assert not (await _save(recipe_id))[0]
+    leek = _food_of(house, recipe_id, "Leek")
+    typed = await _rest(house, "PATCH", f"/api/v1/foods/foods/{leek}", FOUR_MACROS)
+    assert typed.status_code == 200, typed.text
+    saved, problems = await _save(recipe_id)
+    assert (saved, problems) == (True, [])
+    assert house.scalar(
+        "select verification from public.recipes where id = %s", (recipe_id,)
+    ) == ("verified")
+
+
+async def test_the_check_takes_the_numbers_a_food_reads_not_only_its_own_columns(
+    house: RealDb,
+) -> None:
+    """A food with no numbers of its own that reads a usual product's passes."""
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    leek = _food_of(house, recipe_id, "Leek")
+    product = "00000000-0000-4000-8000-0f0000000001"
+    house.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+        "values (%s, %s, 'food', 'Leek bunch', 'leek bunch', %s, 61, 1.5, 14, 0.3, "
+        "'manual')",
+        (product, HOUSEHOLD_ID, leek),
+    )
+    house.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (product, leek)
+    )
+    assert (await _save(recipe_id))[0]
+
+
+async def test_a_draft_whose_short_food_is_archived_says_how_to_go_on(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    leek = _food_of(house, recipe_id, "Leek")
+    house.execute("update public.foods set archived_at = now() where id = %s", (leek,))
+    saved, problems = await _save(recipe_id)
+    assert not saved
+    assert _codes(problems) == ["ingredient_no_macros"]
+    assert "archived" in problems[0].message
+    assert "swap" in problems[0].message.lower()
+    # Nothing in the api restores an archived food, so the text does not offer it.
+    assert "restore" not in problems[0].message.lower()
+    # The way out: swap the line to a food that has its numbers, and it saves.
+    line = house.scalar(
+        "select id from public.recipe_ingredients where recipe_id = %s", (recipe_id,)
+    )
+    eggs = str(
+        house.scalar("select id from public.foods where name = 'Eggs'")
+        or await _food_with_numbers(house, "Eggs")
+    )
+    swapped = await _rest(
+        house,
+        "PATCH",
+        f"/api/v1/recipes/recipes/{recipe_id}/ingredients/{line}",
+        {"food_id": eggs},
+    )
+    assert swapped.status_code == 200, swapped.text
+    assert (await _save(recipe_id))[0]
+
+
+async def test_a_draft_whose_food_has_some_of_its_numbers_is_told_what_it_lacks(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    leek = _food_of(house, recipe_id, "Leek")
+    house.execute(
+        "update public.foods set calories = 61, nutrition_source = 'manual' "
+        "where id = %s",
+        (leek,),
+    )
+    saved, problems = await _save(recipe_id)
+    assert not saved
+    assert _codes(problems) == ["ingredient_no_macros"]
+    assert "needs its protein, carbs and fat." in problems[0].message
+    assert "calories" not in problems[0].message
+
+
+async def test_a_draft_whose_usual_product_is_short_names_the_row_to_fill(
+    house: RealDb,
+) -> None:
+    """Typing numbers on the plain food changes nothing while its usual product is
+    the short row, so the problem names the product, and saving works once that has
+    its numbers."""
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    leek = _food_of(house, recipe_id, "Leek")
+    bunch = "00000000-0000-4000-8000-0f0000000009"
+    house.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, nutrition_source) "
+        "values (%s, %s, 'food', 'Leek bunch', 'leek bunch', %s, 61, 'manual')",
+        (bunch, HOUSEHOLD_ID, leek),
+    )
+    house.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (bunch, leek)
+    )
+    saved, problems = await _save(recipe_id)
+    assert not saved
+    assert _codes(problems) == ["ingredient_no_macros"]
+    said = problems[0].message
+    assert "Leek bunch (the usual of Leek) needs its protein, carbs and fat." in said
+    typed = await _rest(house, "PATCH", f"/api/v1/foods/foods/{bunch}", FOUR_MACROS)
+    assert typed.status_code == 200, typed.text
+    assert (await _save(recipe_id)) == (True, [])
+
+
+async def test_a_line_whose_food_was_merged_into_another_names_the_row_to_fill(
+    house: RealDb,
+) -> None:
+    """A merge leaves the line reading Leek while its food is Beetroot, so the problem
+    says which row to give numbers to."""
+    from foodable_api.core.db import run
+    from foodable_api.domains.foods.repository import FoodsStore
+
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    leek = _food_of(house, recipe_id, "Leek")
+    beet = await _plain_food("Beetroot")
+    async with run(OWNER) as tx:
+        await foods_service.merge_foods(FoodsStore(tx), HOUSEHOLD_ID, beet, leek)
+    saved, problems = await _save(recipe_id)
+    assert not saved
+    assert [p.message for p in problems] == [
+        "Leek: Beetroot needs its calories, protein, carbs and fat. Give the food its "
+        "numbers, or swap the line to another food."
+    ]
+    typed = await _rest(house, "PATCH", f"/api/v1/foods/foods/{beet}", FOUR_MACROS)
+    assert typed.status_code == 200, typed.text
+    assert (await _save(recipe_id)) == (True, [])
+
+
+async def test_a_line_two_people_swap_to_two_short_foods_names_both(
+    house: RealDb,
+) -> None:
+    """Every person's version of a draft is looked at, not the first person's alone."""
+    recipe_id = await _draft()
+    leek = _food_of(house, recipe_id, "Leek")
+    house.execute(
+        "update public.foods set calories = 61, protein_g = 1.5, carbs_g = 14, "
+        "fat_g = 0.3, nutrition_source = 'manual' where id = %s",
+        (leek,),
+    )
+    line = str(
+        house.scalar(
+            "select id from public.recipe_ingredients where recipe_id = %s",
+            (recipe_id,),
+        )
+    )
+    db = service.Db(OWNER)
+    for user_id, name in ((OWNER_ID, "Flour"), (MEMBER_ID, "Rice")):
+        await service.set_recipe_variant(
+            db,
+            household_id=HOUSEHOLD_ID,
+            recipe_id=recipe_id,
+            user_id=user_id,
+            action="food",
+            ingredient_id=line,
+            food_id=await _plain_food(name),
+        )
+    set_strict_macros(house, True)
+    saved, problems = await _save(recipe_id)
+    assert not saved
+    assert _codes(problems) == ["ingredient_no_macros", "ingredient_no_macros"]
+    said = " ".join(p.message for p in problems)
+    assert "Flour needs its" in said
+    assert "Rice needs its" in said
+
+
+async def test_a_draft_whose_person_version_adds_a_short_food_stays_a_draft(
+    house: RealDb,
+) -> None:
+    recipe_id = await _draft()
+    db = service.Db(OWNER)
+    flour = await _plain_food("Flour")
+    await service.set_recipe_variant(
+        db,
+        household_id=HOUSEHOLD_ID,
+        recipe_id=recipe_id,
+        user_id=OWNER_ID,
+        action="add",
+        food_id=flour,
+        amount=50,
+        unit="g",
+    )
+    leek = _food_of(house, recipe_id, "Leek")
+    house.execute(
+        "update public.foods set calories = 61, protein_g = 1.5, carbs_g = 14, "
+        "fat_g = 0.3, nutrition_source = 'manual' where id = %s",
+        (leek,),
+    )
+    set_strict_macros(house, True)
+    saved, problems = await _save(recipe_id)
+    assert not saved
+    assert _codes(problems) == ["ingredient_no_macros"]
+    assert "Flour" in problems[0].message
+
+
+async def test_a_draft_check_with_the_flag_off_reads_no_foods_and_no_versions(
+    house: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    set_strict_macros(house, False)
+    recipe_id = await _draft()
+
+    async def never(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("the flag is off: no extra read")
+
+    monkeypatch.setattr(foods_service, "effective_foods_by_ids", never)
+    monkeypatch.setattr(service.Db, "list_overrides", never)
+    assert (await _save(recipe_id))[0]
+    flags.CACHE.invalidate()
+
+
+# ---- what a draft shows is what Save would answer now
+
+
+async def _read_draft(recipe_id: str) -> tuple[list[str], bool]:
+    """The problem codes ``get_recipe`` lists for a draft, and whether it calls it
+    ready to save."""
+    got = await call_tool(OWNER, "get_recipe", {"id": recipe_id})
+    assert not failed(got), tool_text(got)
+    out = got["structuredContent"]
+    return [p["code"] for p in out["problems"]], out["ready_to_save"]
+
+
+async def test_get_recipe_shows_a_draft_s_problems_as_they_stand_now_not_as_recorded(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    assert await _read_draft(recipe_id) == (["ingredient_no_macros"], False)
+    # The food gets its numbers outside the recipe: nothing rechecks the draft.
+    leek = _food_of(house, recipe_id, "Leek")
+    typed = await _rest(house, "PATCH", f"/api/v1/foods/foods/{leek}", FOUR_MACROS)
+    assert typed.status_code == 200, typed.text
+    assert await _read_draft(recipe_id) == ([], True)
+    assert (await _save(recipe_id)) == (True, [])
+
+
+async def test_get_recipe_follows_the_flag_for_a_draft_both_ways(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, False)
+    recipe_id = await _draft()
+    assert await _read_draft(recipe_id) == ([], True)
+    set_strict_macros(house, True)
+    assert await _read_draft(recipe_id) == (["ingredient_no_macros"], False)
+    assert not (await _save(recipe_id))[0]
+    set_strict_macros(house, False)
+    assert await _read_draft(recipe_id) == ([], True)
+    assert (await _save(recipe_id))[0]
+
+
+async def test_get_recipe_text_lists_what_save_would_refuse_for_only_while_the_flag_is_on(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+    got = await call_tool(OWNER, "get_recipe", {"id": recipe_id})
+    assert "needs its" in tool_text(got)
+    assert "ready to save" not in tool_text(got)
+    # Recorded while the flag was on; the flag is off now.
+    set_strict_macros(house, False)
+    got = await call_tool(OWNER, "get_recipe", {"id": recipe_id})
+    assert "needs its" not in tool_text(got)
+    assert "it passes the check and is ready to save" in tool_text(got)
+
+
+async def test_a_draft_read_with_the_flag_off_reads_the_foods_and_versions_it_always_did(
+    house: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Showing the check's answer on read costs no food or version read while the
+    flag is off: the page's own one of each, and with the flag on one more."""
+    recipe_id = await _draft()
+    calls: list[str] = []
+    wrapped_foods = foods_service.effective_foods_by_ids
+    wrapped_overrides = service.Db.list_overrides
+
+    async def foods_read(*args: Any, **kwargs: Any) -> Any:
+        calls.append("foods")
+        return await wrapped_foods(*args, **kwargs)
+
+    async def overrides_read(self: Any, *args: Any, **kwargs: Any) -> Any:
+        calls.append("versions")
+        return await wrapped_overrides(self, *args, **kwargs)
+
+    monkeypatch.setattr(foods_service, "effective_foods_by_ids", foods_read)
+    monkeypatch.setattr(service.Db, "list_overrides", overrides_read)
+    set_strict_macros(house, False)
+    await _read_draft(recipe_id)
+    assert sorted(calls) == ["foods", "versions"]
+    calls.clear()
+    set_strict_macros(house, True)
+    await _read_draft(recipe_id)
+    assert sorted(calls) == ["foods", "foods", "versions", "versions"]
+
+
+async def test_a_draft_read_with_the_flag_off_shows_what_it_recorded(
+    house: RealDb,
+) -> None:
+    """With the flag off nothing new is worked out for a draft that has its record: it
+    shows what it recorded (a draft's other problems depend on the recipe alone)."""
+    set_strict_macros(house, False)
+    recipe_id = await _draft()
+    house.execute(
+        "update public.recipe_imports set problems = %s::jsonb where recipe_id = %s",
+        (
+            json.dumps(
+                [
+                    {
+                        "code": "no_instructions",
+                        "message": "Add the steps.",
+                        "ingredient_id": None,
+                        "line": None,
+                    }
+                ]
+            ),
+            recipe_id,
+        ),
+    )
+    assert await _read_draft(recipe_id) == (["no_instructions"], False)
+    set_strict_macros(house, True)
+    assert await _read_draft(recipe_id) == (["ingredient_no_macros"], False)
+
+
+async def test_a_draft_a_share_made_is_checked_when_read_even_with_the_flag_off(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    result = await _receive(_draft_shared_doc(_shared_line("Leeks"), steps=None))
+    set_strict_macros(house, False)
+    assert await _read_draft(result.recipe.id) == (["no_instructions"], False)
+    assert not (await _save(result.recipe.id))[0]
+
+
+async def test_a_saved_recipe_reads_no_macro_problem_with_the_flag_on(
+    kitchen: RealDb,
+) -> None:
+    recipe_id = await _saved_with_a_short_food(kitchen)
+    kitchen.execute(
+        "insert into public.recipe_imports"
+        " (recipe_id, household_id, source_kind, source_text, source_text_origin,"
+        " problems) values (%s, %s, 'text', 'Omelette', 'pasted', %s::jsonb)",
+        (
+            recipe_id,
+            HOUSEHOLD_ID,
+            json.dumps(
+                [
+                    {
+                        "code": "no_name",
+                        "message": "Add a recipe name.",
+                        "ingredient_id": None,
+                        "line": None,
+                    }
+                ]
+            ),
+        ),
+    )
+    got = await call_tool(OWNER, "get_recipe", {"id": recipe_id})
+    assert not failed(got), tool_text(got)
+    # What it recorded, as always (the recipe has a name, so the check would not
+    # say it); Flour has no numbers and is not named.
+    assert [p["code"] for p in got["structuredContent"]["problems"]] == ["no_name"]
+
+
+async def test_the_recipe_rows_of_a_draft_carry_the_problems_as_they_stand_now(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    recipe_id = await _draft()
+
+    async def recorded() -> list[str]:
+        rows = await _rest(
+            house, "GET", f"/api/v1/recipes/recipe-rows?recipe_id={recipe_id}"
+        )
+        assert rows.status_code == 200, rows.text
+        return [p["code"] for p in rows.json()["imports"][0]["problems"]]
+
+    assert await recorded() == ["ingredient_no_macros"]
+    leek = _food_of(house, recipe_id, "Leek")
+    typed = await _rest(house, "PATCH", f"/api/v1/foods/foods/{leek}", FOUR_MACROS)
+    assert typed.status_code == 200, typed.text
+    assert await recorded() == []
+
+
+# ---- a saved recipe is never refused over it
+
+
+async def _saved_with_a_short_food(real: RealDb) -> str:
+    """The kitchen's omelette, then Flour (it has no numbers) added as a measured line,
+    and the foods stocked, before the flag is on."""
+    set_strict_macros(real, False)
+    recipe = await omelette(real)
+    added = await _rest(
+        real,
+        "POST",
+        f"/api/v1/recipes/recipes/{recipe['id']}/ingredients",
+        {"food_id": FLOUR, "amount": 100, "unit": "g"},
+    )
+    assert added.status_code == 201, added.text
+    for food_id, amount, unit in (
+        (EGGS, 6, "each"),
+        (MILK, 500, "ml"),
+        (FLOUR, 500, "g"),
+    ):
+        stocked = await _rest(
+            real,
+            "POST",
+            "/api/v1/kitchen/fridge-items",
+            {
+                "location_id": FRIDGE,
+                "kind": "food",
+                "food_id": food_id,
+                "amount": amount,
+                "unit": unit,
+            },
+        )
+        assert stocked.status_code == 201, stocked.text
+    set_strict_macros(real, True)
+    return str(recipe["id"])
+
+
+async def test_a_saved_recipe_with_a_short_food_verifies_with_the_flag_on(
+    kitchen: RealDb,
+) -> None:
+    recipe_id = await _saved_with_a_short_food(kitchen)
+    problems, verification = await service.recheck_recipe(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id
+    )
+    assert verification == "verified"
+    assert "ingredient_no_macros" not in _codes(problems)
+
+
+async def test_a_saved_recipe_with_a_short_food_takes_an_edit_and_an_undo_state(
+    kitchen: RealDb,
+) -> None:
+    from foodable_api.core.db import run
+
+    recipe_id = await _saved_with_a_short_food(kitchen)
+    db = service.Db(OWNER)
+    edited = await service.update_recipe(
+        db, HOUSEHOLD_ID, recipe_id, instructions="1. Whisk\n2. Fry"
+    )
+    assert edited is not None
+    async with run(OWNER) as tx:
+        state = await service.recipe_check_state(tx, HOUSEHOLD_ID, recipe_id)
+    assert state is not None
+    assert state.problems == ()
+
+
+async def test_a_saved_recipe_with_a_short_food_cooks_logs_and_goes_on_the_list(
+    kitchen: RealDb,
+) -> None:
+    recipe_id = await _saved_with_a_short_food(kitchen)
+    base = f"/api/v1/recipes/recipes/{recipe_id}"
+    listed = await _rest(
+        kitchen, "POST", f"{base}/grocery", {"store_id": STORE, "total_portions": 6}
+    )
+    assert listed.status_code == 200, listed.text
+    logged = await _rest(
+        kitchen,
+        "POST",
+        f"{base}/log",
+        {
+            "date": today(),
+            "meal_type": "dinner",
+            "people": [{"member_id": OWNER_ID, "portions": 1}],
+        },
+    )
+    assert logged.status_code == 201, logged.text
+    cooked = await _rest(kitchen, "POST", f"{base}/cook", {"total_portions": 1})
+    assert cooked.status_code == 200, cooked.text
+
+
+# ---- what a share writes for each food
+
+DRAFT_SHARE_HH = "11111111-1111-4111-8111-111111111111"
+DRAFT_FOOD = "22222222-2222-4222-8222-222222222222"
+USUAL = "33333333-3333-4333-8333-333333333333"
+PRODUCT = "44444444-4444-4444-8444-444444444444"
+
+
+def _food(**over: Any) -> Food:
+    base = Food(
+        id=DRAFT_FOOD,
+        household_id=DRAFT_SHARE_HH,
+        kind="food",
+        name="Red lentils",
+        normalized_name="red lentils",
+        nutrition_basis="100g",
+        grams_per_each=40,
+        calories=352,
+        protein_g=24.6,
+        carbs_g=63,
+        fat_g=1.1,
+        nutrition_source="manual",
+    )
+    return dataclasses.replace(base, **over)
+
+
+def _product(food_id: str, **over: Any) -> Food:
+    return _food(
+        id=food_id, generic_food_id=DRAFT_FOOD, nutrition_source="manual", **over
+    )
+
+
+def _block(food: Food, *others: Food) -> dict[str, Any]:
+    catalog = {f.id: f for f in (food, *others)}
+    eff = foods_service.effective_food(food, catalog)
+    line = service.Ingredient(
+        id="line",
+        household_id=DRAFT_SHARE_HH,
+        recipe_id="r",
+        display_name="Red lentils",
+        quantity=service.Quantity(300, "g"),
+        food_id=food.id,
+        sort_order=0,
+        note=None,
+    )
+    doc = service.recipe_share_document(
+        _draft_recipe(household_id=DRAFT_SHARE_HH, verification="verified"),
+        [line],
+        {food.id: food},
+        effective={food.id: eff},
+    )
+    assert doc is not None
+    return doc["ingredients"][0]["food"]
+
+
+def test_a_food_with_numbers_typed_on_it_is_shared_as_its_own() -> None:
+    block = _block(_food())
+    assert (block["calories"], block["grams_per_each"]) == (352, 40)
+    assert "own_numbers" not in block
+    assert "quick_logged" not in block
+
+
+def test_a_food_reading_its_usual_product_is_shared_with_the_product_s_numbers_not_as_its_own() -> (
+    None
+):
+    plain = _food(calories=999, usual_product_id=USUAL)
+    usual = _product(USUAL, calories=61, protein_g=1.5, carbs_g=14, fat_g=0.3)
+    block = _block(plain, usual)
+    assert (block["calories"], block["carbs_g"]) == (61, 14)
+    assert block["own_numbers"] is False
+
+
+def test_a_food_with_custom_numbers_under_a_usual_that_gives_the_numbers_is_not_own() -> (
+    None
+):
+    plain = _food(usual_product_id=USUAL)
+    usual = _product(USUAL, calories=61, protein_g=1.5, carbs_g=14, fat_g=0.3)
+    assert foods_service.has_custom_numbers(plain)
+    block = _block(plain, usual)
+    assert block["calories"] == 61
+    assert block["own_numbers"] is False
+
+
+def test_a_food_held_by_a_fallback_is_shared_with_its_numbers_and_not_as_its_own() -> (
+    None
+):
+    none = dict(
+        calories=None, protein_g=None, carbs_g=None, fat_g=None, nutrition_source=None
+    )
+    plain = _food(fallback_product_id=PRODUCT, **none)
+    product = _product(PRODUCT, calories=130, protein_g=3, carbs_g=28, fat_g=0.3)
+    block = _block(plain, product)
+    assert (block["calories"], block["fat_g"]) == (130, 0.3)
+    assert block["own_numbers"] is False
+
+
+def test_a_food_with_numbers_from_open_food_facts_is_not_shared_as_its_own() -> None:
+    plain = _food(nutrition_source="openfoodfacts", off_source_id="3017620422003")
+    assert _block(plain)["own_numbers"] is False
+
+
+def test_a_product_with_numbers_typed_on_it_is_shared_as_typed() -> None:
+    block = _block(_product(PRODUCT, calories=61, protein_g=1.5, carbs_g=14, fat_g=0.3))
+    assert block["calories"] == 61
+    assert "own_numbers" not in block
+
+
+def test_a_food_with_one_to_three_typed_macros_is_shared_as_typed() -> None:
+    one = dict(protein_g=None, carbs_g=None, fat_g=None)
+    block = _block(_food(**one))
+    assert (block["calories"], block["protein_g"]) == (352, None)
+    assert "own_numbers" not in block
+
+
+@pytest.mark.parametrize(
+    "numbers",
+    [{}, dict(protein_g=None, carbs_g=None, fat_g=None)],
+    ids=["four macros", "one macro"],
+)
+def test_a_food_with_open_food_facts_numbers_on_its_own_row_is_not_shared_as_its_own(
+    numbers: dict[str, Any],
+) -> None:
+    scanned = dataclasses.replace(
+        _product(PRODUCT, **numbers),
+        nutrition_source="openfoodfacts",
+        off_source_id="3017620422003",
+    )
+    assert _block(scanned)["own_numbers"] is False
+
+
+def test_a_quick_logged_food_reading_its_usual_product_s_numbers_is_shared_without_the_mark() -> (
+    None
+):
+    plain = _food(quick_logged=True, usual_product_id=USUAL)
+    usual = _product(USUAL, calories=61, protein_g=1.5, carbs_g=14, fat_g=0.3)
+    block = _block(plain, usual)
+    assert block["calories"] == 61
+    assert block["own_numbers"] is False
+    assert "quick_logged" not in block
+
+
+def test_a_quick_logged_food_held_by_a_fallback_is_shared_without_the_mark() -> None:
+    none = dict(
+        calories=None, protein_g=None, carbs_g=None, fat_g=None, nutrition_source=None
+    )
+    plain = _food(quick_logged=True, fallback_product_id=PRODUCT, **none)
+    product = _product(PRODUCT, calories=130, protein_g=3, carbs_g=28, fat_g=0.3)
+    block = _block(plain, product)
+    assert block["calories"] == 130
+    assert "quick_logged" not in block
+
+
+async def test_numbers_a_product_or_a_partial_food_had_typed_arrive_typed(
+    house: RealDb,
+) -> None:
+    product = _block(
+        _product(PRODUCT, calories=61, protein_g=1.5, carbs_g=14, fat_g=0.3)
+    )
+    partial = _block(_food(protein_g=None, carbs_g=None, fat_g=None))
+    await _receive(
+        _draft_shared_doc(
+            _shared_line("Leek bunch", **product),
+            _shared_line("Dry pasta", **partial),
+        )
+    )
+    assert _draft_row(house, "Leek bunch")[:2] == ("manual", None)
+    assert _draft_row(house, "Dry pasta")[:2] == ("manual", None)
+
+
+def test_a_food_with_no_numbers_at_all_is_written_empty_and_says_nothing_about_them() -> (
+    None
+):
+    empty = dict(
+        calories=None, protein_g=None, carbs_g=None, fat_g=None, nutrition_source=None
+    )
+    block = _block(_food(**empty))
+    assert (block["calories"], block["protein_g"], block["carbs_g"]) == (None,) * 3
+    assert "own_numbers" not in block
+
+
+def test_a_quick_logged_food_s_mark_travels_with_its_numbers() -> None:
+    block = _block(_food(quick_logged=True))
+    assert block["quick_logged"] is True
+    assert "own_numbers" not in block
+
+
+def test_the_factors_are_written_in_the_order_the_food_reads_them() -> None:
+    plain = _food(usual_product_id=USUAL, grams_per_each=10, grams_per_ml=None)
+    usual = _product(USUAL, calories=61, protein_g=1.5, carbs_g=14, fat_g=0.3)
+    usual = dataclasses.replace(usual, grams_per_each=25, grams_per_ml=1.1)
+    block = _block(plain, usual)
+    eff = foods_service.effective_food(plain, {plain.id: plain, usual.id: usual})
+    assert (block["grams_per_each"], block["grams_per_ml"]) == (
+        eff.food.grams_per_each,
+        eff.food.grams_per_ml,
+    )
+    assert (block["grams_per_each"], block["grams_per_ml"]) == (25, 1.1)
+
+
+# ---- what the reader accepts
+
+
+_NULLS = dict.fromkeys(
+    ["calories", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g",
+     "saturated_fat_g", "alcohol_g", "caffeine_mg", "grams_per_ml", "grams_per_each"]
+)  # fmt: skip
+
+
+def _document(food: dict[str, Any]) -> dict[str, Any]:
+    food = {**_NULLS, **food}
+    return {
+        "version": service.SHARE_DOCUMENT_VERSION,
+        "name": "Lentil soup",
+        "portions": 4,
+        "instructions": STEPS,
+        "tags": [],
+        "ingredients": [
+            {"food_name": "Red lentils", "amount": 300, "unit": "g", "food": food}
+        ],
+    }
+
+
+@pytest.mark.parametrize("key", ["own_numbers", "quick_logged"])
+@pytest.mark.parametrize("value", ["false", 0, 1, None, [], {}])
+def test_a_document_whose_flag_is_not_a_boolean_is_refused_at_its_path(
+    key: str, value: Any
+) -> None:
+    with pytest.raises(service.ShareDocumentError) as refused:
+        service.validate_share_document(_document({"calories": 1, key: value}))
+    assert f"ingredients.0.food.{key}: " in str(refused.value)
+    assert "expected boolean" in str(refused.value)
+
+
+def test_a_document_without_the_flags_is_read_as_it_always_was() -> None:
+    doc = service.validate_share_document(_document({"calories": 1}))
+    food = doc["ingredients"][0]["food"]
+    assert "own_numbers" not in food
+    assert "quick_logged" not in food
+
+
+def test_a_document_with_the_flags_is_read_and_keeps_them() -> None:
+    doc = service.validate_share_document(
+        _document({"calories": 1, "own_numbers": False, "quick_logged": True})
+    )
+    food = doc["ingredients"][0]["food"]
+    assert (food["own_numbers"], food["quick_logged"]) == (False, True)
+
+
+# ---- the receiver
+
+
+def _shared_line(
+    name: str, amount: float | None = 100, unit: str | None = "g", **food: Any
+) -> dict[str, Any]:
+    return {
+        "food_name": name,
+        "amount": amount,
+        "unit": unit,
+        "food": {**_NULLS, **food},
+    }
+
+
+def _draft_shared_doc(
+    *lines: dict[str, Any], steps: str | None = STEPS
+) -> dict[str, Any]:
+    return service.validate_share_document(
+        {
+            "version": service.SHARE_DOCUMENT_VERSION,
+            "name": "Lentil soup",
+            "portions": 4,
+            "instructions": steps,
+            "tags": [],
+            "ingredients": list(lines),
+        }
+    )
+
+
+async def _receive(doc: dict[str, Any]) -> service.SharedImportResult:
+    from foodable_api.core.db import run
+
+    async with run(OWNER) as tx:
+        return await service.import_shared_document(tx, HOUSEHOLD_ID, OWNER_ID, doc)
+
+
+def _draft_row(real: RealDb, name: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select nutrition_source, off_source_id, quick_logged, calories::float8, "
+        "protein_g::float8, nutrition_basis from public.foods "
+        "where household_id = %s and name = %s",
+        (HOUSEHOLD_ID, name),
+    )[0]
+
+
+RICE: dict[str, Any] = dict(calories=130, protein_g=2.7, carbs_g=28, fat_g=0.3)
+
+
+def _id_of(real: RealDb, name: str) -> str:
+    return str(
+        real.scalar(
+            "select id from public.foods where household_id = %s and name = %s",
+            (HOUSEHOLD_ID, name),
+        )
+    )
+
+
+async def _reads(food_id: str) -> foods_service.EffectiveFood:
+    from foodable_api.core.db import run
+    from foodable_api.domains.foods.repository import FoodsStore
+
+    async with run(OWNER) as tx:
+        found = await foods_service.effective_foods_by_ids(
+            FoodsStore(tx), HOUSEHOLD_ID, [food_id]
+        )
+    return found[food_id]
+
+
+async def test_numbers_that_were_not_the_senders_own_arrive_as_open_food_facts_ones_with_no_code(
+    house: RealDb,
+) -> None:
+    await _receive(
+        _draft_shared_doc(
+            _shared_line("Rice", own_numbers=False, **RICE),
+            _shared_line("Lentils", **RICE),
+        )
+    )
+    assert _draft_row(house, "Rice")[:2] == ("openfoodfacts", None)
+    assert _draft_row(house, "Lentils")[:2] == ("manual", None)
+    rice = await _reads(_id_of(house, "Rice"))
+    lentils = await _reads(_id_of(house, "Lentils"))
+    assert not foods_service.has_custom_numbers(rice.food)
+    assert rice.food.calories == 130
+    assert (lentils.source, lentils.food.calories) == ("custom", 130)
+
+
+async def test_a_quick_log_s_mark_is_kept_on_the_receivers_copy(house: RealDb) -> None:
+    await _receive(
+        _draft_shared_doc(
+            _shared_line("Lunch bowl", 1, "each", quick_logged=True, **RICE),
+            _shared_line("Plain rice", **RICE),
+        )
+    )
+    assert _draft_row(house, "Lunch bowl")[2] is True
+    assert _draft_row(house, "Plain rice")[2] is False
+
+
+async def test_a_food_the_receiver_already_has_is_matched_and_never_changed(
+    house: RealDb,
+) -> None:
+    mine = await _food_with_numbers(house, "Rice")
+    before = house.rows("select * from public.foods where id = %s", (mine,))
+    result = await _receive(
+        _draft_shared_doc(
+            _shared_line("Rice", own_numbers=False, quick_logged=True, **RICE),
+        )
+    )
+    assert [line.status for line in result.ingredients] == ["matched"]
+    assert house.rows("select * from public.foods where id = %s", (mine,)) == before
+
+
+async def test_a_product_the_receiver_buys_later_comes_before_the_borrowed_numbers(
+    house: RealDb,
+) -> None:
+    from foodable_api.core.db import run
+    from foodable_api.domains.foods.repository import FoodsStore
+
+    await _receive(_draft_shared_doc(_shared_line("Rice", own_numbers=False, **RICE)))
+    rice = _id_of(house, "Rice")
+    assert (await _reads(rice)).source == "own"
+    product = "00000000-0000-4000-8000-0f0000000002"
+    house.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+        "values (%s, %s, 'food', 'Basmati', 'basmati', %s, 350, 8, 77, 1, 'manual')",
+        (product, HOUSEHOLD_ID, rice),
+    )
+    async with run(OWNER) as tx:
+        await foods_service.refresh_fallback(FoodsStore(tx), HOUSEHOLD_ID, [rice])
+    bought = await _reads(rice)
+    assert (bought.source, bought.food.calories) == ("fallback", 350)
+    house.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (product, rice)
+    )
+    usual = await _reads(rice)
+    assert (usual.source, usual.food.calories) == ("usual", 350)
+    assert _draft_row(house, "Rice")[3] == 130  # the borrowed numbers stay on the row
+
+
+async def test_typed_numbers_beat_a_product_the_receiver_buys_later(
+    house: RealDb,
+) -> None:
+    await _receive(_draft_shared_doc(_shared_line("Rice", **RICE)))
+    rice = _id_of(house, "Rice")
+    house.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+        "values (%s, %s, 'food', 'Basmati', 'basmati', %s, 350, 8, 77, 1, 'manual')",
+        ("00000000-0000-4000-8000-0f0000000002", HOUSEHOLD_ID, rice),
+    )
+    assert (await _reads(rice)).source == "custom"
+
+
+async def test_borrowed_numbers_arrive_on_the_basis_they_have_and_typed_ones_on_none(
+    house: RealDb,
+) -> None:
+    await _receive(
+        _draft_shared_doc(
+            _shared_line("Rice", own_numbers=False, **RICE),
+            _shared_line("Milk", own_numbers=False, nutrition_basis="100ml", **RICE),
+            _shared_line("Lentils", **RICE),
+        )
+    )
+    assert _draft_row(house, "Rice")[5] == "100g"
+    assert _draft_row(house, "Milk")[5] == "100ml"
+    assert _draft_row(house, "Lentils")[5] is None
+
+
+MILK_SCAN: dict[str, Any] = {
+    "name": "Milk",
+    "nutrition_basis": "100ml",
+    "per_100": {
+        "calories": 64,
+        "protein_g": 3.3,
+        "carbs_g": 4.8,
+        "fat_g": 3.6,
+        "fiber_g": 0.0,
+        "sugar_g": 4.8,
+        "saturated_fat_g": 2.3,
+        "alcohol_g": None,
+    },
+}
+
+
+@pytest.mark.parametrize("borrowed", [False, True], ids=["typed", "borrowed"])
+async def test_a_scan_that_lands_on_a_received_food_by_name_leaves_its_numbers_as_they_were(
+    house: RealDb, borrowed: bool
+) -> None:
+    from foodable_api.core.db import run
+
+    numbers: dict[str, Any] = dict(calories=61, protein_g=3.2, carbs_g=4.7, fat_g=3.3)
+    if borrowed:
+        numbers["own_numbers"] = False
+    await _receive(_draft_shared_doc(_shared_line("Milk", **numbers)))
+    columns = (
+        "select nutrition_source, nutrition_basis, calories::float8, "
+        "sugar_g::float8, fiber_g::float8, saturated_fat_g::float8 "
+        "from public.foods where household_id = %s and name = 'Milk'"
+    )
+    before = house.rows(columns, (HOUSEHOLD_ID,))[0]
+    async with run(OWNER) as tx:
+        await foods_service.find_or_create_food_by_barcode_from_hit(
+            FoodsStore(tx), HOUSEHOLD_ID, "0000000000017", MILK_SCAN
+        )
+    after = house.rows(columns, (HOUSEHOLD_ID,))[0]
+    # Per 100 g numbers are never relabelled per 100 ml, and nothing is filled from
+    # a product that is per 100 ml.
+    assert after == before
+    assert after[1] == ("100g" if borrowed else None)
+
+
+async def test_a_scan_on_the_same_basis_still_fills_what_a_borrowed_food_lacks(
+    house: RealDb,
+) -> None:
+    from foodable_api.core.db import run
+
+    await _receive(_draft_shared_doc(_shared_line("Milk", own_numbers=False, **RICE)))
+    per_100g = {**MILK_SCAN, "nutrition_basis": "100g"}
+    async with run(OWNER) as tx:
+        await foods_service.find_or_create_food_by_barcode_from_hit(
+            FoodsStore(tx), HOUSEHOLD_ID, "0000000000017", per_100g
+        )
+    assert house.rows(
+        "select nutrition_basis, calories::float8, sugar_g::float8 "
+        "from public.foods where household_id = %s and name = 'Milk'",
+        (HOUSEHOLD_ID,),
+    )[0] == ("100g", 130, 4.8)
+
+
+# ---- a shared recipe whose measured line is still short
+
+
+def _flag_on(real: RealDb, name: str) -> None:
+    real.execute(
+        "insert into public.feature_flag_values (household_id, name, value) "
+        "values (%s, %s, 'true'::jsonb) on conflict (household_id, name) "
+        "do update set value = excluded.value",
+        (HOUSEHOLD_ID, name),
+    )
+    flags.CACHE.invalidate()
+
+
+def _verification(real: RealDb, recipe_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select verification, draft_expires_at - now() > interval '6 days 23 hours', "
+        "draft_expires_at - now() < interval '7 days 1 hour' "
+        "from public.recipes where id = %s",
+        (recipe_id,),
+    )[0]
+
+
+@pytest.mark.parametrize(
+    ("strict", "line", "arrives"),
+    [
+        (True, _shared_line("Leeks"), "unverified"),
+        (True, _shared_line("Leeks", None, None), "verified"),
+        (True, _shared_line("Leeks", **RICE), "verified"),
+        (True, _shared_line("Leeks", calories=61), "unverified"),
+        (False, _shared_line("Leeks"), "verified"),
+    ],
+    ids=[
+        "flag on, measured line with no numbers",
+        "flag on, to-taste line with no numbers",
+        "flag on, every number there",
+        "flag on, one macro of four",
+        "flag off, measured line with no numbers",
+    ],
+)
+async def test_a_shared_recipe_arrives_as_a_draft_only_when_a_measured_line_is_still_short_with_the_flag_on(
+    house: RealDb, strict: bool, line: dict[str, Any], arrives: str
+) -> None:
+    set_strict_macros(house, strict)
+    result = await _receive(_draft_shared_doc(line))
+    row = _verification(house, result.recipe.id)
+    assert row[0] == arrives
+    assert result.recipe.verification == arrives
+    if arrives == "unverified":
+        assert row[1:] == (True, True)  # seven days
+    else:
+        assert result.recipe.draft_expires_at is None
+
+
+async def test_a_shared_recipe_matching_a_household_food_without_numbers_is_a_draft(
+    house: RealDb,
+) -> None:
+    mine = await _plain_food("Leeks")
+    set_strict_macros(house, True)
+    result = await _receive(_draft_shared_doc(_shared_line("Leeks", **RICE)))
+    assert result.recipe.verification == "unverified"
+    assert [(line.status, line.food_id) for line in result.ingredients] == [
+        ("matched", mine)
+    ]
+
+
+async def test_the_draft_a_share_makes_names_the_line_and_saves_once_it_has_numbers(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    result = await _receive(
+        _draft_shared_doc(_shared_line("Rice", **RICE), _shared_line("Leeks"))
+    )
+    recipe_id = result.recipe.id
+    got = await _rest(house, "GET", f"/api/v1/recipes/recipes/{recipe_id}")
+    assert got.status_code == 200, got.text
+    saved, problems = await _save(recipe_id)
+    assert not saved
+    assert [(p.code, "Leeks" in p.message) for p in problems] == [
+        ("ingredient_no_macros", True)
+    ]
+    typed = await _rest(
+        house, "PATCH", f"/api/v1/foods/foods/{_id_of(house, 'Leeks')}", FOUR_MACROS
+    )
+    assert typed.status_code == 200, typed.text
+    assert (await _save(recipe_id)) == (True, [])
+    assert house.scalar(
+        "select verification from public.recipes where id = %s", (recipe_id,)
+    ) == ("verified")
+
+
+async def test_a_draft_from_a_share_is_a_draft_to_everything_that_treats_one_differently(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    result = await _receive(_draft_shared_doc(_shared_line("Leeks")))
+    base = f"/api/v1/recipes/recipes/{result.recipe.id}"
+    listed = await _rest(house, "GET", "/api/v1/recipes/recipes")
+    assert result.recipe.id not in [r["id"] for r in listed.json()["recipes"]]
+    drafts = await _rest(
+        house, "GET", "/api/v1/recipes/recipes?verification=unverified"
+    )
+    assert result.recipe.id in [r["id"] for r in drafts.json()["recipes"]]
+    cooked = await _rest(house, "POST", f"{base}/cook", {"total_portions": 1})
+    assert cooked.status_code == 422, cooked.text
+    assert cooked.json()["detail"] == service.RECIPE_DRAFT_REFUSAL
+    _flag_on(house, "mcp-share-links")
+    shared = await _rest(
+        house,
+        "POST",
+        "/api/v1/recipes/share-links",
+        {"kind": "recipe", "recipe_id": result.recipe.id},
+    )
+    assert shared.status_code == 422, shared.text
+    assert shared.json()["detail"] == service.RECIPE_DRAFT_REFUSAL
+
+
+def _imports_of(real: RealDb, recipe_id: str) -> Any:
+    return real.scalar(
+        "select count(*) from public.recipe_imports where recipe_id = %s", (recipe_id,)
+    )
+
+
+async def test_a_draft_a_share_makes_has_no_import_row_and_reads_like_any_draft(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    result = await _receive(
+        _draft_shared_doc(_shared_line("Rice", **RICE), _shared_line("Leeks"))
+    )
+    recipe_id = result.recipe.id
+    assert _imports_of(house, recipe_id) == 0
+    got = await call_tool(OWNER, "get_recipe", {"id": recipe_id})
+    assert not failed(got), tool_text(got)
+    assert "Import:" not in tool_text(got)
+    out = got["structuredContent"]
+    assert out["import"] is None
+    assert [p["code"] for p in out["problems"]] == ["ingredient_no_macros"]
+    assert out["ready_to_save"] is False
+    checked = await call_tool(OWNER, "verify_recipe", {"recipe_id": recipe_id})
+    assert [p["code"] for p in checked["structuredContent"]["problems"]] == [
+        "ingredient_no_macros"
+    ]
+    assert not (await _save(recipe_id))[0]
+    typed = await _rest(
+        house, "PATCH", f"/api/v1/foods/foods/{_id_of(house, 'Leeks')}", FOUR_MACROS
+    )
+    assert typed.status_code == 200, typed.text
+    assert (await _save(recipe_id)) == (True, [])
+    saved = await call_tool(OWNER, "get_recipe", {"id": recipe_id})
+    assert "Import:" not in tool_text(saved)
+    assert _imports_of(house, recipe_id) == 0
+
+
+async def test_a_draft_a_share_makes_is_discarded_brought_back_and_swept_like_any_draft(
+    house: RealDb,
+) -> None:
+    from foodable_api.core.guard import undo_agent_action
+    from foodable_api.domains.recipes import jobs
+
+    house.execute("update public.household_members set agents_can_delete = true")
+    set_strict_macros(house, True)
+    first = await _receive(_draft_shared_doc(_shared_line("Leeks")))
+    discarded = await call_tool(
+        OWNER, "discard_recipe_draft", {"recipe_id": first.recipe.id}
+    )
+    assert not failed(discarded), tool_text(discarded)
+    assert house.scalar("select count(*) from public.recipes") == 0
+    action = house.scalar(
+        "select id::text from public.agent_actions where tool = 'discard_recipe_draft'"
+    )
+    undone = await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, str(action))
+    assert undone.status == "undone", undone.message
+    assert _verification(house, first.recipe.id)[0] == "unverified"
+    assert _imports_of(house, first.recipe.id) == 0
+    house.execute(
+        "update public.recipes set draft_expires_at = now() - interval '1 day' "
+        "where id = %s",
+        (first.recipe.id,),
+    )
+    assert await jobs.sweep_expired_drafts() == 1
+    assert house.scalar("select count(*) from public.recipes") == 0
+
+
+async def test_the_answer_to_a_shared_import_says_it_is_a_draft_with_its_expiry(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    _flag_on(house, "mcp-share-links")
+    doc = _draft_shared_doc(_shared_line("Leeks"))
+    answer = await _rest(
+        house,
+        "POST",
+        "/api/v1/recipes/imports/shared",
+        {"document": json.dumps(doc)},
+    )
+    assert answer.status_code == 201, answer.text
+    recipe = answer.json()["recipe"]
+    assert recipe["verification"] == "unverified"
+    assert recipe["draft_expires_at"] is not None
+
+
+# ---- what an agent is told
+
+
+async def test_the_agent_is_told_a_shared_recipe_arrived_as_a_draft_and_why(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    result = await call_tool(
+        OWNER,
+        "import_shared_recipe",
+        {"document": json.dumps(_draft_shared_doc(_shared_line("Leeks")))},
+    )
+    assert not failed(result), tool_text(result)
+    said = tool_text(result)
+    assert "arrived as a draft" in said
+    assert "Leeks needs its calories, protein, carbs and fat" in said
+    assert "some of its foods still need numbers: Leeks needs its" in said
+    assert "have no numbers" not in said
+    assert "Give those foods" not in said
+    assert result["structuredContent"]["status"] == "imported"
+
+
+async def test_the_agent_is_told_nothing_of_a_draft_when_the_recipe_arrives_saved(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, False)
+    result = await call_tool(
+        OWNER,
+        "import_shared_recipe",
+        {"document": json.dumps(_draft_shared_doc(_shared_line("Leeks")))},
+    )
+    assert not failed(result), tool_text(result)
+    assert "draft" not in tool_text(result)
+
+
+async def _share_twice(house: RealDb, strict: bool, **second: Any) -> dict[str, Any]:
+    """Share a recipe called Lentil soup, then the same name again, and answer the
+    second: the household already has the first, so the second is renamed."""
+    set_strict_macros(house, strict)
+    first = await call_tool(
+        OWNER,
+        "import_shared_recipe",
+        {"document": json.dumps(_draft_shared_doc(_shared_line("Rice", **RICE)))},
+    )
+    assert not failed(first), tool_text(first)
+    answered = await call_tool(
+        OWNER,
+        "import_shared_recipe",
+        {
+            "document": json.dumps(
+                _draft_shared_doc(*second["lines"], **second.get("doc", {}))
+            )
+        },
+    )
+    assert not failed(answered), tool_text(answered)
+    return answered
+
+
+async def test_a_renamed_share_that_arrives_as_a_draft_is_not_said_to_be_saved(
+    house: RealDb,
+) -> None:
+    answered = await _share_twice(house, True, lines=[_shared_line("Leeks")])
+    said = tool_text(answered)
+    assert "arrived as a draft" in said
+    assert "saved as" not in said
+    assert (
+        'It was named "Lentil soup (2)" because the household already has '
+        '"Lentil soup".' in said
+    )
+
+
+async def test_a_renamed_share_that_arrives_saved_is_told_as_it_always_was(
+    house: RealDb,
+) -> None:
+    answered = await _share_twice(house, True, lines=[_shared_line("Rice", **RICE)])
+    recipe_id = answered["structuredContent"]["recipe_id"]
+    assert tool_text(answered) == (
+        'Imported "Lentil soup (2)" as a recipe '
+        f"[recipe_id: {recipe_id}]: 1 ingredient matched foods the household "
+        "already had, 0 ingredients added as new foods. It was saved as "
+        '"Lentil soup (2)" because the household already has "Lentil soup".'
+    )
+
+
+async def test_a_problem_that_is_not_about_numbers_does_not_follow_the_no_numbers_reason(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    answered = await call_tool(
+        OWNER,
+        "import_shared_recipe",
+        {
+            "document": json.dumps(
+                _draft_shared_doc(
+                    _shared_line("Leeks"), _shared_line("Rice", **RICE), steps=None
+                )
+            )
+        },
+    )
+    assert not failed(answered), tool_text(answered)
+    said = tool_text(answered)
+    assert "still need numbers: Leeks needs its" in said
+    assert "still need numbers: Add the steps" not in said
+    assert said.index("It also needs this: Add the steps.") > said.index(
+        "Leeks needs its"
+    )
+
+
+def _draft_note_for(*problems: service.Problem) -> str:
+    from foodable_api.domains.recipes import tools
+
+    return tools._draft_note(  # pyright: ignore[reportPrivateUsage]
+        service.SharedImportResult(
+            recipe=_draft_recipe(),
+            ingredients=[],
+            matched=0,
+            created=0,
+            renamed_from=None,
+            problems=problems,
+        )
+    )
+
+
+_NUMBERS = service.Problem(
+    "ingredient_no_macros",
+    "Leek bunch (the usual of Leek) needs its protein and fat. Give that product its "
+    "numbers, or swap the line to another food.",
+    "l1",
+    None,
+)
+_STEPS = service.Problem("no_instructions", "Add the steps.", None, None)
+_TAIL = "the person whether to save it. It is deleted after 7 days unless it is saved."
+
+
+def test_a_draft_note_with_only_numbers_says_which_foods_still_need_them() -> None:
+    assert _draft_note_for(_NUMBERS) == (
+        " It arrived as a draft, not a saved recipe, because some of its foods still "
+        f"need numbers: {_NUMBERS.message} Then ask {_TAIL}"
+    )
+
+
+def test_a_draft_note_with_only_problems_that_are_not_about_numbers_says_no_such_thing() -> (
+    None
+):
+    assert _draft_note_for(_STEPS) == (
+        " It arrived as a draft, not a saved recipe, because it still needs this: Add "
+        f"the steps. Then ask {_TAIL}"
+    )
+
+
+def test_a_draft_note_with_both_keeps_the_numbers_apart_from_the_other_problems() -> (
+    None
+):
+    assert _draft_note_for(_NUMBERS, _STEPS) == (
+        " It arrived as a draft, not a saved recipe, because some of its foods still "
+        f"need numbers: {_NUMBERS.message} It also needs this: Add the steps. Then "
+        f"ask {_TAIL}"
+    )
+
+
+def test_a_draft_note_with_no_problem_left_just_asks() -> None:
+    assert _draft_note_for() == (
+        f" It arrived as a draft, not a saved recipe. Ask {_TAIL}"
+    )
+
+
+async def test_the_verify_tool_names_a_draft_s_short_line_and_a_saved_recipe_s_never(
+    house: RealDb,
+) -> None:
+    set_strict_macros(house, True)
+    draft_id = await _draft()
+    named = await call_tool(OWNER, "verify_recipe", {"recipe_id": draft_id})
+    assert [p["code"] for p in named["structuredContent"]["problems"]] == [
+        "ingredient_no_macros"
+    ]
+    assert named["structuredContent"]["ready_to_save"] is False
+    set_strict_macros(house, False)
+    other = await _draft(name="Another soup")
+    assert (await _save(other))[0]
+    set_strict_macros(house, True)
+    saved = await call_tool(OWNER, "verify_recipe", {"recipe_id": other})
+    assert saved["structuredContent"]["problems"] == []
+
+
+# ---- what the refreshes do to a food that arrived with borrowed numbers
+
+
+def _columns(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select nutrition_source, off_source_id, calories::float8, protein_g::float8, "
+        "carbs_g::float8, fat_g::float8, nutrition_basis, quick_logged "
+        "from public.foods where id = %s",
+        (food_id,),
+    )[0]
+
+
+@pytest.mark.parametrize(
+    "numbers",
+    [RICE, {"calories": 130}],
+    ids=["all four macros", "one macro"],
+)
+async def test_neither_the_daily_open_food_facts_refresh_nor_the_fallback_refresh_changes_borrowed_numbers(
+    house: RealDb, numbers: dict[str, Any]
+) -> None:
+    from foodable_api.core import off_sync
+    from foodable_api.core.flags import configure_overlay
+    from tests.core.test_off_sync import (
+        AGENT,
+        _process_state,  # pyright: ignore[reportPrivateUsage]
+    )
+
+    before = _process_state()
+    off_sync.configure("us", AGENT)
+    try:
+        await _refreshes_leave_numbers_alone(house, numbers)
+    finally:
+        off_sync.configure(*before)
+        configure_overlay({})
+
+
+async def _refreshes_leave_numbers_alone(
+    house: RealDb, numbers: dict[str, Any]
+) -> None:
+    from foodable_api.core import off_sync
+    from foodable_api.core.actor import SystemActor
+    from foodable_api.core.db import run
+    from tests.core.test_off_sync import (
+        _a_concept_with_one_usable_row,  # pyright: ignore[reportPrivateUsage]
+        _follow_on,  # pyright: ignore[reportPrivateUsage]
+        _stored_fallback,  # pyright: ignore[reportPrivateUsage]
+    )
+
+    house.execute("truncate public.off_products, public.off_import_seen")
+    house.execute("truncate public.off_concepts")
+    await _a_concept_with_one_usable_row(house)
+    _follow_on(house)
+    await _receive(
+        _draft_shared_doc(_shared_line("Oat flakes", own_numbers=False, **numbers))
+    )
+    oats = _id_of(house, "Oat flakes")
+    house.execute(
+        "update public.foods set concept = 'en:oat-flakes' where id = %s", (oats,)
+    )
+    held = _columns(house, oats)
+    assert held[:2] == ("openfoodfacts", None)
+    async with run(SystemActor()) as tx:
+        followed = await off_sync.follow_off_changes(tx)
+        await off_sync.refresh_off_fallbacks(tx, followed)
+    assert _columns(house, oats) == held  # no number, source, basis or mark moved
+    pick = _stored_fallback(house, oats)
+    # With all four macros of its own the food keeps them and holds no pick; with
+    # fewer it is given the concept's row as a pick, beside the numbers it keeps.
+    assert pick == ((None, None) if len(numbers) == 4 else (None, "3333333333333"))
+
+
+async def test_the_share_document_a_link_serves_carries_both_keys_and_leaves_them_out_otherwise(
+    house: RealDb,
+) -> None:
+    _flag_on(house, "mcp-share-links")
+    result = await _receive(
+        _draft_shared_doc(
+            _shared_line("Rice", **RICE),
+            _shared_line("Onion", **RICE),
+            _shared_line("Lunch bowl", 1, "each", quick_logged=True, **RICE),
+        )
+    )
+    onion = _id_of(house, "Onion")
+    product = "00000000-0000-4000-8000-0f0000000003"
+    house.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+        "values (%s, %s, 'food', 'Brand onion', 'brand onion', %s, 40, 1, 9, 0.1, "
+        "'manual')",
+        (product, HOUSEHOLD_ID, onion),
+    )
+    house.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (product, onion)
+    )
+    made = await _rest(
+        house,
+        "POST",
+        "/api/v1/recipes/share-links",
+        {"kind": "recipe", "recipe_id": result.recipe.id},
+    )
+    token = made.json()["url"].rsplit("/s/", 1)[1]
+    served_doc = await _rest(
+        house, "GET", f"/api/v1/recipes/share-views/{token}/document"
+    )
+    assert served_doc.status_code == 200, served_doc.text
+    foods = {i["food_name"]: i["food"] for i in served_doc.json()["ingredients"]}
+    assert "own_numbers" not in foods["Rice"]
+    assert "quick_logged" not in foods["Rice"]
+    assert (foods["Onion"]["calories"], foods["Onion"]["own_numbers"]) == (40, False)
+    assert foods["Lunch bowl"]["quick_logged"] is True

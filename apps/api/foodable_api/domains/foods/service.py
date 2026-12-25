@@ -7038,6 +7038,29 @@ class ShortFood:
     food_id: str | None = None
     of: str | None = None
 
+    @property
+    def label(self) -> str:
+        """The row's name, and the plain food it is the usual of when it is one."""
+        return self.name if self.of is None else f"{self.name} (the usual of {self.of})"
+
+    @property
+    def words(self) -> str:
+        """The macros it lacks, in words: ``calories, protein and fat``."""
+        return _word_list([_MACRO_WORDS[k] for k in self.missing])
+
+
+def short_food_of(eff: EffectiveFood) -> ShortFood | None:
+    """What a food's numbers lack, as ``needs_macros`` names it: the row to fill is
+    the usual product when its numbers are the ones read (typing on the plain food
+    changes nothing then), else the food itself, and ``missing`` is what that row
+    does not read. ``None`` when all four macros are there."""
+    missing = tuple(k for k in MACRO_KEYS if getattr(eff.food, k) is None)
+    if not missing:
+        return None
+    if eff.source == "usual" and eff.product is not None:
+        return ShortFood(eff.product.name, missing, eff.product.id, eff.food.name)
+    return ShortFood(eff.food.name, missing, eff.food.id)
+
 
 def needs_macros_error(short: Sequence[ShortFood]) -> ApiError:
     """``400 needs_macros`` naming every food that is short, each with the macros it
@@ -7046,15 +7069,13 @@ def needs_macros_error(short: Sequence[ShortFood]) -> ApiError:
     first = short[0]
     sentences: list[str] = []
     for one in short:
-        label = one.name if one.of is None else f"{one.name} (the usual of {one.of})"
         if one.food_id is None and len(one.missing) == len(MACRO_KEYS):
             sentences.append(
-                f"{label} is new to your household, so it needs calories, protein, "
-                "carbs and fat."
+                f"{one.label} is new to your household, so it needs calories, "
+                "protein, carbs and fat."
             )
             continue
-        words = _word_list([_MACRO_WORDS[k] for k in one.missing])
-        sentences.append(f"{label} needs its {words} before it can be used.")
+        sentences.append(f"{one.label} needs its {one.words} before it can be used.")
     return ApiError(
         Code.needs_macros,
         " ".join(sentences),
@@ -7231,20 +7252,9 @@ async def require_numbers_all(
             continue
         current, eff = await _resolved_numbers(store, household_id, food.id)
         out.append(current)
-        if not strict or has_all_macros(eff.food):
-            continue
-        target = current
-        if eff.source == "usual" and eff.product is not None:
-            target = await find_food_by_id(store, household_id, eff.product.id)
-        short.setdefault(
-            target.id,
-            ShortFood(
-                target.name,
-                tuple(k for k in MACRO_KEYS if getattr(eff.food, k) is None),
-                target.id,
-                None if target.id == current.id else current.name,
-            ),
-        )
+        lacking = short_food_of(eff)
+        if strict and lacking is not None and lacking.food_id is not None:
+            short.setdefault(lacking.food_id, lacking)
     if short:
         raise needs_macros_error(_without_unsaved_ids(store.tx, list(short.values())))
     return out

@@ -1168,9 +1168,66 @@ def _amount_ok(ingredient: Ingredient) -> bool:
     return ingredient.quantity is not None or is_not_measured_note(ingredient.note)
 
 
+def _needs_macros_problem(
+    line: Ingredient, short: foods.ShortFood, *, archived: bool, in_version: bool
+) -> Problem:
+    """What a line's food lacks, naming the row to fill as ``needs_macros`` does: a line
+    that is not named as that row is (a usual product, or a food a merge put in) says
+    its own name first. Only ways that exist are offered: the numbers go on that row,
+    or the line takes another food or goes (nothing restores an archived food). A line
+    in a person's own version is theirs, or the household owner's, to swap or remove."""
+    name = line.display_name
+    same = foods.normalize_food_name(name) == foods.normalize_food_name(short.label)
+    lead = (
+        f"{name} needs its {short.words}."
+        if same
+        else f"{name}: {short.label} needs its {short.words}."
+    )
+    if archived and in_version:
+        return Problem(
+            "ingredient_no_macros",
+            f"{lead} It is archived, and the line is in a person's own version of the "
+            "recipe: that person or the household's owner can swap it to another food "
+            "or remove it.",
+            line.id,
+            None,
+        )
+    if archived:
+        return Problem(
+            "ingredient_no_macros",
+            f"{lead} It is archived. Swap the line to another food or remove it.",
+            line.id,
+            None,
+        )
+    fill = (
+        "Give the food its numbers"
+        if short.of is None
+        else "Give that product its numbers"
+    )
+    by = (
+        "the person whose version it is or the household's owner can swap the line to "
+        "another food"
+        if in_version
+        else "swap the line to another food"
+    )
+    return Problem("ingredient_no_macros", f"{lead} {fill}, or {by}.", line.id, None)
+
+
 def verify_recipe(
-    recipe: Recipe, ingredients: Sequence[Ingredient], import_row: RecipeImport | None
+    recipe: Recipe,
+    ingredients: Sequence[Ingredient],
+    import_row: RecipeImport | None,
+    *,
+    short_foods: Mapping[str, foods.ShortFood] | None = None,
+    archived_food_ids: frozenset[str] = frozenset(),
+    variant_lines: Sequence[Ingredient] = (),
 ) -> list[Problem]:
+    """The check. ``short_foods`` are the foods whose numbers hold fewer than four
+    macros (by food id, each as ``short_food_of`` describes it) and ``variant_lines``
+    the lines a person's version of the recipe changes or adds; the caller that checks
+    a draft while ``strict-macros`` is on works them out (this loads nothing). They
+    make ``ingredient_no_macros`` for a draft's measured lines, never for a to-taste
+    line and never for a saved recipe."""
     problems: list[Problem] = []
     if not js_trim(recipe.name):
         problems.append(Problem("no_name", "Add a recipe name.", None, None))
@@ -1212,6 +1269,24 @@ def verify_recipe(
             )
     if not recipe_steps(recipe.instructions):
         problems.append(Problem("no_instructions", "Add the steps.", None, None))
+    if short_foods and is_draft(recipe):
+        named: set[tuple[str, str]] = set()
+        for in_version, lines in ((False, ingredients), (True, variant_lines)):
+            for line in lines:
+                short = short_foods.get(line.food_id or "")
+                if line.quantity is None or short is None or not line.food_id:
+                    continue
+                if (line.id, line.food_id) in named:
+                    continue
+                named.add((line.id, line.food_id))
+                problems.append(
+                    _needs_macros_problem(
+                        line,
+                        short,
+                        archived=line.food_id in archived_food_ids,
+                        in_version=in_version,
+                    )
+                )
     return problems
 
 
@@ -1773,6 +1848,78 @@ def assert_can_delete(recipe: Recipe, user_id: str, is_owner: bool) -> None:
         )
 
 
+async def verify_loaded_recipe(
+    db: Db,
+    household_id: str,
+    recipe: Recipe,
+    ingredients: Sequence[Ingredient],
+    import_row: RecipeImport | None,
+) -> list[Problem]:
+    """``verify_recipe`` for a caller that checks a recipe it may be saving: a draft,
+    while ``strict-macros`` is on, also has its measured lines' foods (and the foods a
+    person's version puts in) looked at, and the ones short of a macro are passed on.
+    A saved recipe, and a draft with the flag off, read nothing more."""
+    if not is_draft(recipe) or not await foods.strict_macros_on(household_id):
+        return verify_recipe(recipe, ingredients, import_row)
+    overrides = await db.list_overrides(household_id, recipe.id)
+    variant_lines: list[Ingredient] = []
+    for user_id in dict.fromkeys(o.user_id.lower() for o in overrides):
+        variant_lines.extend(
+            v.line
+            for v in variant_for(recipe.id, ingredients, overrides, user_id).lines
+            if v.change is not None
+        )
+    wanted = [
+        line.food_id
+        for line in (*ingredients, *variant_lines)
+        if line.quantity is not None and line.food_id
+    ]
+    named = (
+        await with_foods(
+            db, lambda store: foods.effective_foods_by_ids(store, household_id, wanted)
+        )
+        if wanted
+        else {}
+    )
+    short = {
+        food_id: lacking
+        for food_id, eff in named.items()
+        if eff.food.kind != "supply" and (lacking := foods.short_food_of(eff))
+    }
+    return verify_recipe(
+        recipe,
+        ingredients,
+        import_row,
+        short_foods=short,
+        archived_food_ids=frozenset(
+            i for i in short if named[i].food.archived_at is not None
+        ),
+        variant_lines=variant_lines,
+    )
+
+
+async def problems_to_show(
+    db: Db,
+    household_id: str,
+    recipe: Recipe,
+    ingredients: Sequence[Ingredient],
+    import_row: RecipeImport | None,
+) -> list[Problem]:
+    """The problems a reader shows. A saved recipe shows what it recorded. A draft shows
+    what Save would answer now (``verify_loaded_recipe``), because what the check
+    depends on (a food's numbers, a merge, the usual, the flag) changes outside the
+    recipe and a recorded problem goes stale. A draft with an import row, read while
+    the flag is off, keeps what it recorded (less the numbers problem a flag that was
+    on recorded), so that read adds no food or version read; one with no row (a
+    share's) has nothing recorded and is always checked."""
+    recorded = list(import_row.problems) if import_row else []
+    if not is_draft(recipe):
+        return recorded
+    if import_row is not None and not await foods.strict_macros_on(household_id):
+        return [p for p in recorded if p.code != "ingredient_no_macros"]
+    return await verify_loaded_recipe(db, household_id, recipe, ingredients, import_row)
+
+
 async def recheck_recipe(
     db: Db, household_id: str, recipe_id: str
 ) -> tuple[list[Problem], Verification]:
@@ -1784,7 +1931,9 @@ async def recheck_recipe(
             raise RecipeInputError("Unknown recipe.")
         ingredients = await db.list_ingredients(household_id, recipe_id)
         import_row = await db.get_import(household_id, recipe_id)
-        problems = verify_recipe(recipe, ingredients, import_row)
+        problems = await verify_loaded_recipe(
+            db, household_id, recipe, ingredients, import_row
+        )
         if import_row:
             await db.record_problems(household_id, recipe_id, problems)
         return problems, recipe.verification
@@ -3602,7 +3751,9 @@ async def save_recipe_draft(
             return True, True, [], recipe
         ingredients = await db.list_ingredients(household_id, recipe_id)
         import_row = await db.get_import(household_id, recipe_id)
-        problems = verify_recipe(recipe, ingredients, import_row)
+        problems = await verify_loaded_recipe(
+            db, household_id, recipe, ingredients, import_row
+        )
         if problems:
             if import_row:
                 await db.record_problems(household_id, recipe_id, problems)
@@ -5801,8 +5952,8 @@ async def get_recipe_read(
     recipe = view.recipe
     macros = macros_wire(macros_for_person(lines, recipe.yield_portions, 1, catalog))
     import_row = await db.get_import(household_id, recipe_id)
-    problems = list(import_row.problems) if import_row else []
     base = await db.list_ingredients(household_id, recipe_id) if view.variant else lines
+    problems = await problems_to_show(db, household_id, recipe, base, import_row)
     warnings = await mention_warnings_for(db, household_id, recipe, base, import_row)
     reasons = list(dict.fromkeys(notice_sentence(n) for n in gap_notices))
     reason_tail = f" ({'; '.join(reasons)})" if reasons else ""
@@ -8140,6 +8291,12 @@ def _doc_array(value: Any, path: list[str | int]) -> list[Any]:
     return cast("list[Any]", value)
 
 
+# What a food block may say beside its numbers: that they were not the sender's own
+# typed ones (``own_numbers: false``) and that its numbers are one quick log's
+# (``quick_logged: true``). Both optional; an older Foodable ignores them.
+_DOC_FOOD_FLAGS = ("own_numbers", "quick_logged")
+
+
 def _doc_food(value: Any, path: list[str | int]) -> dict[str, Any]:
     raw = _doc_object(value, path)
     out: dict[str, Any] = {}
@@ -8167,6 +8324,15 @@ def _doc_food(value: Any, path: list[str | int]) -> dict[str, Any]:
                 'Invalid option: expected one of "100g"|"100ml"',
             )
         out["nutrition_basis"] = basis
+    for key in _DOC_FOOD_FLAGS:
+        if key in raw:
+            flag = raw[key]
+            if not isinstance(flag, bool):
+                raise _DocIssueError(
+                    [*path, key],
+                    f"Invalid input: expected boolean, received {_zod_received(flag)}",
+                )
+            out[key] = flag
     return out
 
 
@@ -8315,16 +8481,19 @@ def _plain(value: str) -> str:
 
 def _food_block(food: Food, effective: EffectiveFood | None = None) -> dict[str, Any]:
     """Field by field, so a new food column never reaches a document by accident;
-    ``nutrition_basis`` only for a per-100 ml food. A food held by a stored fallback
-    (``effective`` says so) is written as ``effective_food`` reads it: the fallback's
-    numbers and basis and the conversion factors in its order (the fallback's, then the
-    usual product's, then the food's own), so a shared recipe and the sender's own
-    totals agree. Any other food is written as its own row, as it always was."""
-    nums = (
-        effective.food
-        if effective is not None and effective.source == "fallback"
-        else food
-    )
+    ``nutrition_basis`` only for a per-100 ml food. A food is written as
+    ``effective_food`` reads it (``effective``): the numbers and basis it really has,
+    from its usual product, its own typed numbers or a fallback, and the conversion
+    factors in its order, so a shared recipe and the sender's own totals agree.
+    ``own_numbers: false`` says the receiver must not take the numbers for typed ones:
+    a usual product or a fallback supplied them, or they are Open Food Facts' own on
+    the row itself. Numbers typed on a food or a product (one to four macros) are
+    shared as typed, with no key, and a food with no numbers says nothing.
+    ``quick_logged: true`` keeps a quick log's mark, only where the numbers are the
+    food's own (a usual product or a fallback supplying them is not a quick log's
+    100 g). Without ``effective`` the food's own row is written, with neither
+    ``own_numbers`` nor anything about where it came from."""
+    nums = effective.food if effective is not None else food
     block: dict[str, Any] = {
         "calories": nums.calories,
         "protein_g": nums.protein_g,
@@ -8340,6 +8509,15 @@ def _food_block(food: Food, effective: EffectiveFood | None = None) -> dict[str,
     }
     if nums.nutrition_basis == "100ml":
         block["nutrition_basis"] = "100ml"
+    borrowed = effective is not None and (
+        effective.source in ("usual", "fallback")
+        or nums.nutrition_source == "openfoodfacts"
+    )
+    if borrowed and foods.has_any_nutrient(nums):
+        block["own_numbers"] = False
+    its_own = effective is None or effective.source in ("own", "custom")
+    if food.quick_logged and its_own:
+        block["quick_logged"] = True
     return block
 
 
@@ -8370,10 +8548,11 @@ def recipe_share_document(
 ) -> dict[str, Any] | None:
     """``recipeShareDocument``: the portable document for a recipe, or None when it
     is outside the document's bounds or would serialise past ``max_bytes``. A known
-    food is shared under its own name with its nutrition: its own row's, or its
-    stored fallback's where ``effective`` says that is where its numbers come from;
-    an ingredient with no food, or one ``foods_by_id`` lacks, under its own name with
-    none."""
+    food is shared under its own name with the nutrition ``effective`` says it reads
+    (its usual product's, the numbers typed on it, its stored fallback's or Open Food
+    Facts'), with ``_food_block``'s marks for numbers that were not its own typed
+    ones and for a quick log; without ``effective`` its own row's. An ingredient with
+    no food, or one ``foods_by_id`` lacks, is shared under its own name with none."""
     lines: list[dict[str, Any]] = []
     for ingredient in sorted(ingredients, key=lambda i: i.sort_order):
         food = (
@@ -8639,6 +8818,8 @@ class SharedImportResult:
     matched: int
     created: int
     renamed_from: str | None
+    # What a draft still needs before it can be saved (empty for a saved recipe).
+    problems: tuple[Problem, ...] = ()
 
 
 def _has_shipped_nutrition(food: Mapping[str, Any]) -> bool:
@@ -8662,6 +8843,20 @@ async def _insert_import_food(store: FoodsStore, food: Food) -> Food:
         if foods.is_name_taken(err):
             raise ApiError(Code.conflict, CONCURRENT_CHANGE) from err
         raise
+
+
+async def _line_foods_short(
+    store: FoodsStore, household_id: str, food_ids: Sequence[str]
+) -> bool:
+    """Whether, with ``strict-macros`` on, any of these foods (a measured line's) reads
+    fewer than four macros: the same answer as the flag's write check."""
+    if not food_ids or not await foods.strict_macros_on(household_id):
+        return False
+    named = await foods.effective_foods_by_ids(store, household_id, food_ids)
+    return any(
+        eff.food.kind != "supply" and foods.short_food_of(eff) is not None
+        for eff in named.values()
+    )
 
 
 async def import_shared_document(
@@ -8717,6 +8912,7 @@ async def import_shared_document(
     created: dict[str, tuple[str, str]] = {}
     for key, food_name, n in new_foods:
         shipped = _has_shipped_nutrition(n)
+        borrowed = shipped and not n.get("own_numbers", True)
         food = await _insert_import_food(
             store,
             foods.new_food(
@@ -8732,15 +8928,44 @@ async def import_shared_document(
                 saturated_fat_g=n["saturated_fat_g"],
                 alcohol_g=n["alcohol_g"],
                 caffeine_mg=n["caffeine_mg"],
-                nutrition_basis=n.get("nutrition_basis") if shipped else None,
+                # Borrowed numbers keep the basis they have (per 100 g when the
+                # document names none), so no later scan takes them for Open Food
+                # Facts' own and relabels them; typed ones keep none, as they did.
+                nutrition_basis=(
+                    n.get("nutrition_basis") or ("100g" if borrowed else None)
+                    if shipped
+                    else None
+                ),
                 grams_per_ml=n["grams_per_ml"],
                 grams_per_each=n["grams_per_each"],
-                nutrition_source="manual" if shipped else None,
+                # Numbers the sender typed are typed here too. Numbers its food only
+                # read (a usual product, a fallback, Open Food Facts) arrive as
+                # ``openfoodfacts`` with no code of its own: never custom, so a
+                # product bought later comes before them.
+                nutrition_source=(
+                    None if not shipped else "openfoodfacts" if borrowed else "manual"
+                ),
+                quick_logged=n.get("quick_logged", False),
                 created_by=creator_id,
             ),
         )
         created[key] = (food.id, food.name)
 
+    line_food_ids: list[str] = []
+    for _, _, (kind, ref, _) in planned:
+        line_food_ids.append(ref if kind == "matched" else created[ref][0])
+    # With ``strict-macros`` on, a measured line whose food still has no numbers
+    # makes a draft (seven days, like any import) for the check to name, instead of
+    # a saved recipe nobody could have checked.
+    draft = await _line_foods_short(
+        store,
+        household_id,
+        [
+            food_id
+            for (amount, unit, _), food_id in zip(planned, line_food_ids, strict=True)
+            if amount is not None and unit is not None
+        ],
+    )
     recipe = await create_recipe(
         db,
         household_id=household_id,
@@ -8749,9 +8974,11 @@ async def import_shared_document(
         yield_portions=doc["portions"],
         instructions=doc["instructions"],
         tags=doc["tags"],
-        verification="verified",
+        verification="unverified" if draft else "verified",
+        draft_expires_at=draft_expiry_from(clock.now_ms()) if draft else None,
     )
     lines: list[SharedImportLine] = []
+    problems: list[Problem] = []
     for index, (amount, unit, target) in enumerate(planned):
         kind, ref, food_name = target
         if kind == "matched":
@@ -8780,12 +9007,23 @@ async def import_shared_document(
             )
         )
         lines.append(SharedImportLine(display, food_id, status))
+    if draft:
+        # A share carries no source of its own, so the draft has no import row:
+        # what it shows is the check's answer when it is read, as for any draft.
+        problems = await verify_loaded_recipe(
+            db,
+            household_id,
+            recipe,
+            await db.list_ingredients(household_id, recipe.id),
+            None,
+        )
     return SharedImportResult(
         recipe=recipe,
         ingredients=lines,
         matched=sum(1 for line in lines if line.status == "matched"),
         created=sum(1 for line in lines if line.status == "created"),
         renamed_from=renamed_from,
+        problems=tuple(problems),
     )
 
 
@@ -10829,7 +11067,11 @@ def import_review_count(problems: Sequence[Problem]) -> str:
     ingredient_ids: set[str] = set()
     loose = 0
     for problem in problems:
-        if problem.code in ("ingredient_no_food", "ingredient_no_amount"):
+        if problem.code in (
+            "ingredient_no_food",
+            "ingredient_no_amount",
+            "ingredient_no_macros",
+        ):
             if problem.ingredient_id:
                 ingredient_ids.add(problem.ingredient_id)
             else:
@@ -11363,7 +11605,9 @@ async def import_recipe_from_url(
         # what is left to fix (a saved recipe has nothing left).
         problems: list[Problem] = []
         if is_draft(duplicate):
-            problems = verify_recipe(
+            problems = await verify_loaded_recipe(
+                db,
+                household_id,
                 duplicate,
                 await db.list_ingredients(household_id, duplicate.id),
                 await db.get_import(household_id, duplicate.id),
@@ -11569,12 +11813,21 @@ async def recipe_rows(
         overrides = await repo.list_overrides(tx, household_id, recipe.id)
         portions = await repo.list_portions(tx, household_id, [recipe.id])
         imported = await repo.get_import(tx, household_id, recipe.id)
+    base = [ingredient_from_row(r) for r in lines]
+    import_row = None if imported is None else import_from_row(imported)
+    if import_row is not None:
+        import_row = replace(
+            import_row,
+            problems=tuple(
+                await problems_to_show(db, household_id, recipe, base, import_row)
+            ),
+        )
     return RecipeRowSet(
         [recipe],
-        [ingredient_from_row(r) for r in lines],
+        base,
         [override_from_row(r) for r in overrides],
         [portion_from_row(r) for r in portions],
-        [] if imported is None else [import_from_row(imported)],
+        [] if import_row is None else [import_row],
         favourites,
     )
 

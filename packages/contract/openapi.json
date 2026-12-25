@@ -9908,7 +9908,8 @@
                     "ingredient_no_food",
                     "ingredient_no_amount",
                     "unresolved_lines",
-                    "no_instructions"
+                    "no_instructions",
+                    "ingredient_no_macros"
                 ],
                 "type": "string"
             },
@@ -13024,6 +13025,17 @@
                         ],
                         "title": "Nutrition Basis"
                     },
+                    "own_numbers": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Own Numbers"
+                    },
                     "protein_g": {
                         "anyOf": [
                             {
@@ -13034,6 +13046,17 @@
                             }
                         ],
                         "title": "Protein G"
+                    },
+                    "quick_logged": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Quick Logged"
                     },
                     "saturated_fat_g": {
                         "anyOf": [
