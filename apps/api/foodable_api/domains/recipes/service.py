@@ -218,6 +218,10 @@ class Recipe:
     verification: Verification
     draft_expires_at: str | None
     updated_at: str | None
+    # Made while an MCP tool's handler ran: set on insert by the repository alone
+    # (``recipe_to_row`` leaves it out, so an update never changes it) and never sent;
+    # a view sends ``ai_icon`` for it.
+    ai_made: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -297,6 +301,7 @@ def recipe_from_row(row: Mapping[str, Any]) -> Recipe:
         if expires is None or expires == ""
         else iso_string(_parse_required(str(expires))),
         updated_at=now_iso() if updated is None or updated == "" else str(updated),
+        ai_made=row.get("ai_made") is True,
     )
 
 
@@ -11775,6 +11780,8 @@ class RecipeRowSet:
     portions: list[Portion]
     imports: list[RecipeImport]
     favourite_ids: list[str]
+    # The viewer's Show AI switch, read in the same transaction as the rows.
+    shows_ai: bool = False
 
 
 async def recipe_rows(
@@ -11789,6 +11796,7 @@ async def recipe_rows(
     with ``recipe_id``, that recipe alone (none when it is not the household's)."""
     async with db.tx() as tx:
         favourites = await repo.list_favourites(tx, household_id, user_id)
+        shows_ai = await profile.shows_ai(tx, user_id)
         if recipe_id is None:
             saved = await repo.list_recipes(tx, household_id, "verified")
             drafts = await repo.list_recipes(tx, household_id, "unverified")
@@ -11804,10 +11812,11 @@ async def recipe_rows(
                 [],
                 [],
                 favourites,
+                shows_ai,
             )
         row = await repo.get_recipe(tx, household_id, recipe_id)
         if row is None:
-            return RecipeRowSet([], [], [], [], [], favourites)
+            return RecipeRowSet([], [], [], [], [], favourites, shows_ai)
         recipe = recipe_from_row(row)
         lines = await repo.list_ingredients(tx, household_id, recipe.id)
         overrides = await repo.list_overrides(tx, household_id, recipe.id)
@@ -11829,6 +11838,7 @@ async def recipe_rows(
         [portion_from_row(r) for r in portions],
         [] if import_row is None else [import_row],
         favourites,
+        shows_ai,
     )
 
 

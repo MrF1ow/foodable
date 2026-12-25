@@ -7,8 +7,10 @@ import pytest
 from foodable_api.core.actor import UserActor
 from foodable_api.core.auth.site_sessions import create_session
 from tests.core.conftest import (
+    ADMIN_ID,
     HOUSEHOLD_ID,
     LONER_ID,
+    MEMBER_ID,
     OWNER_ID,
     RealDb,
     auth_app,
@@ -63,6 +65,7 @@ async def test_a_person_with_no_row_reads_every_default(seeded: RealDb) -> None:
         "preferred_drink_unit": None,
         "hidden_nutrients": [],
         "theme": None,
+        "show_ai": False,
     }
 
 
@@ -140,3 +143,76 @@ async def test_only_a_hideable_nutrient_has_a_switch(seeded: RealDb) -> None:
         seeded, OWNER_ID, "PUT", f"{PATH}/hidden-nutrients/alcohol", {"hidden": True}
     )
     assert (res.status_code, res.json()["code"]) == (422, "invalid_input")
+
+
+# ---- Show AI: the person's own switch, off until they turn it on
+
+
+async def test_show_ai_is_read_and_written_by_the_signed_in_person_for_themselves(
+    seeded: RealDb,
+) -> None:
+    assert (await call(seeded, OWNER_ID, "GET", PATH)).json()["show_ai"] is False
+    turned_on = await call(seeded, OWNER_ID, "PATCH", PATH, {"show_ai": True})
+    assert (turned_on.status_code, turned_on.json()["show_ai"]) == (200, True)
+    assert (await call(seeded, OWNER_ID, "GET", PATH)).json()["show_ai"] is True
+    # Nobody else's switch moved: the admin has no row and reads off.
+    assert (await call(seeded, ADMIN_ID, "GET", PATH)).json()["show_ai"] is False
+    assert seeded.rows(
+        "select user_id::text, show_ai from public.profiles order by user_id"
+    ) == [(OWNER_ID, True)]
+    turned_off = await call(seeded, OWNER_ID, "PATCH", PATH, {"show_ai": False})
+    assert turned_off.json()["show_ai"] is False
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"timezone": "Europe/Berlin"},
+        {"hidden_nutrients": ["sugar"], "widgets_enabled": False},
+        {},
+    ],
+)
+async def test_a_change_that_does_not_name_show_ai_leaves_it_as_it_is(
+    seeded: RealDb, body: dict[str, Any]
+) -> None:
+    await call(seeded, OWNER_ID, "PATCH", PATH, {"show_ai": True})
+    res = await call(seeded, OWNER_ID, "PATCH", PATH, body)
+    assert (res.status_code, res.json()["show_ai"]) == (200, True)
+    assert seeded.scalar(
+        "select show_ai from public.profiles where user_id = %s", (OWNER_ID,)
+    )
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '{"show_ai": "true"}',
+        '{"show_ai": 1}',
+        '{"show_ai": 0}',
+        '{"show_ai": "on"}',
+        '{"show_ai": []}',
+        '{"show_ai": null}',
+    ],
+)
+async def test_show_ai_takes_only_true_or_false_and_cannot_be_cleared(
+    seeded: RealDb, body: str
+) -> None:
+    res = await call_raw(seeded, OWNER_ID, "PATCH", PATH, body)
+    assert (res.status_code, res.json()["code"]) == (422, "invalid_input")
+    assert seeded.scalar("select count(*) from public.profiles") == 0
+
+
+async def test_a_member_s_switch_is_their_own_and_the_route_has_no_way_to_name_another(
+    seeded: RealDb,
+) -> None:
+    res = await call(
+        seeded,
+        MEMBER_ID,
+        "PATCH",
+        PATH,
+        {"show_ai": True, "user_id": OWNER_ID},
+    )
+    assert (res.status_code, res.json()["user_id"]) == (200, MEMBER_ID)
+    assert seeded.rows(
+        "select user_id::text, show_ai from public.profiles order by user_id"
+    ) == [(MEMBER_ID, True)]

@@ -434,6 +434,33 @@ async def test_trends_read_the_last_365_local_days(
     assert [m["id"] for m in page["meals"]] == [first]
 
 
+@pytest.mark.parametrize("path", [TODAY, TRENDS], ids=["today", "trends"])
+async def test_a_page_about_another_member_never_carries_their_show_ai(
+    seeded: RealDb, at_now: None, path: str
+) -> None:
+    _show_ai(seeded, OWNER_ID, True)
+    _show_ai(seeded, MEMBER_ID, True)
+    # A member looks at the owner, whose switch is on: the page carries the member's
+    # own switch for the viewer and none of the owner's for the subject.
+    page = await _page(seeded, f"{path}?member={OWNER_ID}", MEMBER_ID)
+    assert page["subject_profile"]["user_id"] == OWNER_ID
+    assert page["viewer_profile"]["show_ai"] is True
+    assert page["subject_profile"]["show_ai"] is False
+    # The owner looks at the member whose switch is on: the same.
+    page = await _page(seeded, f"{path}?member={MEMBER_ID}")
+    assert page["subject_profile"]["user_id"] == MEMBER_ID
+    assert page["subject_profile"]["show_ai"] is False
+    # A person looking at their own page, with or without naming themselves, reads
+    # their own choice both ways.
+    for own in (path, f"{path}?member={OWNER_ID}"):
+        _show_ai(seeded, OWNER_ID, True)
+        page = await _page(seeded, own)
+        assert page["subject_profile"]["show_ai"] is True
+        _show_ai(seeded, OWNER_ID, False)
+        page = await _page(seeded, own)
+        assert page["subject_profile"]["show_ai"] is False
+
+
 async def test_the_recent_log_reads_the_90_days_before_today(
     seeded: RealDb, at_now: None
 ) -> None:
@@ -1169,3 +1196,200 @@ async def test_a_food_row_says_whether_its_numbers_are_short(kitchen: RealDb) ->
     rows = {row["id"]: row for row in page["foods"]["foods"]}
     assert rows[EGGS]["needs_macros"] is True
     assert rows[ROLL]["needs_macros"] is False
+
+
+# ---- the agent icon: ``ai_icon`` on the food rows and recipe rows a page returns
+
+MARKED_FOODS = (YOGURT, MILK, BRAND)
+TWIN_ONE = "00000000-0000-4000-8000-1a3000000001"
+TWIN_TWO = "00000000-0000-4000-8000-1a3000000002"
+# The pages whose recipe rows the icon rides on.
+RECIPE_PAGES = ("fridge", "saved", "recipes", "recipe", "log search")
+
+
+def _mark_ai(real: RealDb) -> None:
+    real.execute(
+        "update public.foods set ai_made = true where id = any(%s::uuid[])",
+        (list(MARKED_FOODS),),
+    )
+    real.execute("update public.recipes set ai_made = true where id = %s", (RECIPE,))
+
+
+def _show_ai(real: RealDb, user_id: str, on: bool) -> None:
+    real.execute(
+        "insert into public.profiles (user_id, show_ai) values (%s, %s) "
+        "on conflict (user_id) do update set show_ai = excluded.show_ai",
+        (user_id, on),
+    )
+
+
+def _icons(page: dict[str, Any]) -> dict[str, bool]:
+    return {
+        row["id"]: row["ai_icon"]
+        for row in [*page["foods"]["foods"], *page["foods"]["extra"]]
+    }
+
+
+@pytest.mark.parametrize("name", sorted(PAGES))
+async def test_ai_icon_is_true_only_for_an_ai_made_row_and_a_viewer_whose_show_ai_is_on(
+    catalog: RealDb, name: str
+) -> None:
+    _recipe(catalog)
+    _mark_ai(catalog)
+    # Off, and no profile row at all: nothing is shown, whatever was made.
+    assert not any(_icons(await _page(catalog, PAGES[name])).values())
+    _show_ai(catalog, OWNER_ID, False)
+    assert not any(_icons(await _page(catalog, PAGES[name])).values())
+    # On for the owner: only the marked rows, and only for them.
+    _show_ai(catalog, OWNER_ID, True)
+    got = _icons(await _page(catalog, PAGES[name]))
+    assert {food for food, shown in got.items() if shown} == set(MARKED_FOODS) & set(
+        got
+    )
+    assert got[YOGURT] is True
+    assert got[BARE] is False
+    # The viewer's switch is their own: a member with no row still sees none.
+    member = await _page(catalog, PAGES[name], MEMBER_ID)
+    assert not any(_icons(member).values())
+
+
+@pytest.mark.parametrize("name", RECIPE_PAGES)
+async def test_ai_icon_is_on_the_recipe_rows_of_a_viewer_whose_show_ai_is_on(
+    catalog: RealDb, name: str
+) -> None:
+    _recipe(catalog)
+    catalog.execute(
+        "insert into public.recipes (id, household_id, creator_id, name, "
+        "yield_portions) values (%s, %s, %s, 'Plain', 2)",
+        ("00000000-0000-4000-8000-1a1000000002", HOUSEHOLD_ID, OWNER_ID),
+    )
+    _mark_ai(catalog)
+
+    async def icons(user_id: str) -> dict[str, bool]:
+        rows = (await _page(catalog, PAGES[name], user_id))["recipes"]["recipes"]
+        return {row["name"]: row["ai_icon"] for row in rows}
+
+    assert not any((await icons(OWNER_ID)).values())
+    _show_ai(catalog, OWNER_ID, True)
+    shown = await icons(OWNER_ID)
+    assert shown["Porridge"] is True
+    assert shown.get("Plain", False) is False
+    assert not any((await icons(MEMBER_ID)).values())
+
+
+@pytest.mark.parametrize("on", [False, True])
+async def test_a_product_page_and_the_duplicates_page_carry_the_icon_the_same_way(
+    catalog: RealDb, on: bool
+) -> None:
+    _mark_ai(catalog)
+    _food(catalog, TWIN_ONE, "Twin Muesli")
+    _food(catalog, TWIN_TWO, "Large Twin Muesli")
+    catalog.execute("update public.foods set ai_made = true where id = %s", (TWIN_ONE,))
+    _show_ai(catalog, OWNER_ID, on)
+    page = await _page(catalog, f"/api/v1/views/kitchen-pages/products/{BRAND}")
+    assert page["product"]["food"]["ai_icon"] is on
+    assert page["product"]["plain"]["ai_icon"] is on
+    other = await _page(catalog, f"/api/v1/views/kitchen-pages/products/{BARE}")
+    assert other["product"]["food"]["ai_icon"] is False
+    pairs = (await _page(catalog, "/api/v1/views/settings/possible-duplicates"))[
+        "duplicates"
+    ]["pairs"]
+    shown = {
+        row["id"]: row["ai_icon"]
+        for pair in pairs
+        for row in (pair["subject"], pair["related"])
+    }
+    assert set(shown) == {TWIN_ONE, TWIN_TWO}
+    assert shown == {TWIN_ONE: on, TWIN_TWO: False}
+
+
+@pytest.mark.parametrize("name", sorted(PAGES))
+async def test_a_page_adds_the_icon_only_to_the_rows_it_already_returned(
+    catalog: RealDb, name: str
+) -> None:
+    _recipe(catalog)
+    _mark_ai(catalog)
+    _show_ai(catalog, OWNER_ID, True)
+    page = await _page(catalog, PAGES[name])
+    (catalog_answer,) = await get_all(catalog, OWNER_ID, "/api/v1/foods/food-rows")
+    rows = catalog_answer.json()
+    # The icon is true for exactly the marked rows, not merely the same as the catalog's.
+    assert {row["id"] for row in rows["foods"] if row["ai_icon"]} == set(
+        MARKED_FOODS
+    ) & {row["id"] for row in rows["foods"]}
+    assert any(row["ai_icon"] for row in page["foods"]["foods"])
+    # Row for row what the catalog route answers for the same viewer, icon included.
+    assert page["foods"]["foods"] == rows["foods"]
+    assert [row["id"] for row in page["foods"]["foods"]] == [
+        row["id"] for row in rows["foods"]
+    ]
+    assert set(page["foods"]["foods"][0]) == set(rows["foods"][0]) | {"ai_icon"}
+
+
+async def _statements(real: RealDb, path: str, monkeypatch: pytest.MonkeyPatch) -> int:
+    from psycopg import AsyncConnection
+
+    asked: list[object] = []
+    execute = AsyncConnection.execute
+
+    async def counted(self: Any, query: Any, params: Any = None, **kw: Any) -> Any:
+        # The per-connection role binding repeats with how the page's reads share
+        # connections, which is timing: only the reads themselves are counted.
+        if "set_config" not in str(query):
+            asked.append(query)
+        return await execute(self, query, params, **kw)
+
+    with monkeypatch.context() as scope:
+        scope.setattr(AsyncConnection, "execute", counted)
+        await _page(real, path)
+    return len(asked)
+
+
+@pytest.mark.parametrize("name", sorted(PAGES))
+async def test_the_icon_costs_no_statement_per_row(
+    catalog: RealDb, name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _recipe(catalog)
+    _mark_ai(catalog)
+    _show_ai(catalog, OWNER_ID, True)
+    await _page(catalog, PAGES[name])  # the first read syncs notices: not counted
+    few = await _statements(catalog, PAGES[name], monkeypatch)
+    for n in range(12):
+        _food(catalog, f"00000000-0000-4000-8000-1a2000000{n:03d}", f"Extra {n}")
+        catalog.execute(
+            "insert into public.recipes (id, household_id, creator_id, name, "
+            "yield_portions, ai_made) values (%s, %s, %s, %s, 2, true)",
+            (
+                f"00000000-0000-4000-8000-1a4000000{n:03d}",
+                HOUSEHOLD_ID,
+                OWNER_ID,
+                f"Extra stew {n}",
+            ),
+        )
+    catalog.execute("update public.foods set ai_made = true")
+    # Twelve more marked foods and recipes, shown: the same statements.
+    assert await _statements(catalog, PAGES[name], monkeypatch) == few
+
+
+async def test_the_flag_that_made_a_row_never_leaves_the_api(catalog: RealDb) -> None:
+    _recipe(catalog)
+    _mark_ai(catalog)
+    _show_ai(catalog, OWNER_ID, True)
+    paths = [
+        *PAGES.values(),
+        f"/api/v1/views/kitchen-pages/products/{BRAND}",
+        "/api/v1/views/settings/possible-duplicates",
+        "/api/v1/foods/food-rows",
+        "/api/v1/foods/foods",
+        "/api/v1/recipes/recipe-rows",
+        "/api/v1/profile/profiles/me",
+    ]
+    answers = await get_all(catalog, OWNER_ID, *paths)
+    for path, answer in zip(paths, answers, strict=True):
+        assert answer.status_code == 200, path
+        assert "ai_made" not in answer.text, path
+    # The icon, which is what is sent instead, is there for the marked rows.
+    assert '"ai_icon":true' in answers[
+        paths.index("/api/v1/foods/food-rows")
+    ].text.replace(" ", "")
+    assert "ai_made" not in json.dumps(auth_app(catalog).openapi())

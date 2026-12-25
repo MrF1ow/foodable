@@ -25,9 +25,10 @@ from typing import Any, Literal
 
 from foodable_api.core import clock, js_date
 from foodable_api.core import tz as tz_names
-from foodable_api.core.actor import Actor
+from foodable_api.core.actor import Actor, UserActor
 from foodable_api.core.db import Tx, run
 from foodable_api.core.errors import ApiError, Code
+from foodable_api.core.ids import is_pg_uuid
 from foodable_api.core.js_number import string_to_number
 from foodable_api.core.js_text import js_trim, json_stringify
 from foodable_api.domains.profile import repository
@@ -508,6 +509,12 @@ def widgets_enabled_of(profile: Profile | None) -> bool:
     return True if value is None else bool(value)
 
 
+def show_ai_of(profile: Profile | None) -> bool:
+    """Whether the person shows the agent icon: off until they turn it on, and off
+    for a person with no profile row."""
+    return profile is not None and profile.get("show_ai") is True
+
+
 def alcohol_enabled_of(profile: Profile | None) -> bool:
     value = profile.get("alcohol_tracking_enabled") if profile else None
     return bool(value) if value is not None else False
@@ -528,6 +535,15 @@ async def get_profile(actor: Actor, user_id: str) -> Profile | None:
         return await repository.get_profile(tx, user_id)
 
 
+async def shows_ai(tx: Tx, user_id: str | None) -> bool:
+    """Whether this viewer's pages carry the agent icon: their own Show AI switch.
+    A viewer with no profile row, and the household's token (no ``user_id``), count as
+    off. One statement, in the caller's transaction."""
+    if user_id is None or not is_pg_uuid(user_id):
+        return False
+    return await repository.get_show_ai(tx, user_id) is True
+
+
 async def user_timezone(actor: Actor, user_id: str) -> str:
     """The zone a person's days are read in: theirs, else UTC."""
     return timezone_of(await get_profile(actor, user_id)) or "UTC"
@@ -538,7 +554,15 @@ async def preferred_weight_unit(actor: Actor, user_id: str) -> WeightUnit | None
 
 
 async def update_profile(actor: Actor, user_id: str, patch: dict[str, Any]) -> Profile:
-    """Save the given settings (a ``None`` value clears one); creates the row."""
+    """Save the given settings (a ``None`` value clears one); creates the row.
+
+    Show AI is the one setting only its own person writes: the signed-in person for
+    their own profile. Another member, an admin, the household's token and background
+    work are refused, whoever the ``user_id`` names."""
+    if "show_ai" in patch and not (
+        isinstance(actor, UserActor) and actor.user_id == user_id
+    ):
+        raise ApiError(Code.forbidden, "Only you can change Show AI for yourself.")
     async with run(actor) as tx:
         return await repository.upsert_profile(tx, user_id, patch, js_iso(clock.now()))
 
@@ -677,7 +701,13 @@ async def set_alcohol_tracking(
 
 # Settings that cannot be cleared: a null for one of them is refused.
 _REQUIRED = frozenset(
-    {"timezone", "widgets_enabled", "alcohol_tracking_enabled", "hidden_nutrients"}
+    {
+        "timezone",
+        "widgets_enabled",
+        "alcohol_tracking_enabled",
+        "hidden_nutrients",
+        "show_ai",
+    }
 )
 
 
@@ -694,6 +724,7 @@ def profile_out(user_id: str, profile: Profile | None) -> dict[str, Any]:
         "preferred_drink_unit": drink_unit_of(profile),
         "hidden_nutrients": [n for n in HIDEABLE_NUTRIENTS if n in (hidden or [])],
         "theme": theme if theme in THEMES else None,
+        "show_ai": show_ai_of(profile),
     }
 
 

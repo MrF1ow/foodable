@@ -5,12 +5,17 @@ from pathlib import Path
 
 import pytest
 
-from foodable_api.core.actor import UserActor
+from foodable_api.core.actor import Actor, HouseholdActor, SystemActor, UserActor
+from foodable_api.core.db import run
+from foodable_api.core.errors import ApiError, Code
 from foodable_api.domains.profile import service
 from foodable_api.domains.water import service as water
 from foodable_api.domains.weight import service as weight
 from tests.core.conftest import (
+    ADMIN_ID,
     HOUSEHOLD_ID,
+    LONER_ID,
+    MEMBER_ID,
     OWNER_ID,
     RealDb,
     seed_household,
@@ -194,6 +199,7 @@ await p.upsertProfile(input.userId, {
         "preferred_drink_unit": None,
         "hidden_nutrients": [],
         "theme": "dark",
+        "show_ai": False,
     }
     assert await service.user_timezone(OWNER, OWNER_ID) == "Asia/Tokyo"
 
@@ -309,3 +315,95 @@ def test_a_clock_time_a_daylight_saving_change_skips_moves_forward() -> None:
     on 03:30 (EDT, 07:30Z); the ambiguous 01:30 on 2027-11-07 takes the first."""
     assert _written("2027-03-14T02:30", allow_future=True) == "2027-03-14T07:30:00.000Z"
     assert _written("2027-11-07T01:30", allow_future=True) == "2027-11-07T05:30:00.000Z"
+
+
+# ---- Show AI is written only by its own person
+
+AWKWARD_IDS = [
+    "",
+    "0",
+    "-1",
+    "not-a-uuid",
+    "00000000-0000-0000-0000-000000000000",
+    "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+    "id with space",
+    "../x",
+    "a" * 200,
+]
+
+
+def _actors() -> list[tuple[str, Actor, str, bool]]:
+    """(who, the actor, whose profile, written)."""
+    return [
+        ("the person for themselves", OWNER, OWNER_ID, True),
+        ("a person with no household for themselves", UserActor(LONER_ID, None), LONER_ID, True),
+        ("the owner for a member", OWNER, MEMBER_ID, False),
+        ("an admin for the owner", UserActor(ADMIN_ID, HOUSEHOLD_ID), OWNER_ID, False),
+        ("an admin for a member", UserActor(ADMIN_ID, HOUSEHOLD_ID), MEMBER_ID, False),
+        ("a member for the owner", UserActor(MEMBER_ID, HOUSEHOLD_ID), OWNER_ID, False),
+        ("the household's token for a member", HouseholdActor(HOUSEHOLD_ID), MEMBER_ID, False),
+        ("the household's token for the owner", HouseholdActor(HOUSEHOLD_ID), OWNER_ID, False),
+        ("background work for the owner", SystemActor(), OWNER_ID, False),
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("actor", "whose", "written"),
+    [pytest.param(a, w, ok, id=who) for who, a, w, ok in _actors()],
+)
+async def test_show_ai_is_written_only_by_the_signed_in_person_for_their_own_profile(
+    seeded: RealDb, actor: Actor, whose: str, written: bool
+) -> None:
+    if written:
+        saved = await service.update_settings(actor, whose, {"show_ai": True})
+        assert saved["show_ai"] is True
+        assert seeded.scalar(
+            "select show_ai from public.profiles where user_id = %s", (whose,)
+        )
+        return
+    with pytest.raises(ApiError) as refused:
+        await service.update_settings(actor, whose, {"show_ai": True})
+    assert refused.value.code == Code.forbidden
+    assert seeded.scalar("select count(*) from public.profiles") == 0
+
+
+@pytest.mark.parametrize("whose", AWKWARD_IDS)
+async def test_show_ai_for_an_id_that_is_not_the_signed_in_person_is_refused_whatever_it_looks_like(
+    seeded: RealDb, whose: str
+) -> None:
+    with pytest.raises(ApiError) as refused:
+        await service.update_settings(OWNER, whose, {"show_ai": True})
+    assert refused.value.code == Code.forbidden
+    assert seeded.scalar("select count(*) from public.profiles") == 0
+
+
+async def test_the_household_s_token_still_writes_the_other_settings_of_a_member(
+    seeded: RealDb,
+) -> None:
+    saved = await service.update_profile(
+        HouseholdActor(HOUSEHOLD_ID), MEMBER_ID, {"timezone": "Europe/Berlin"}
+    )
+    assert saved["timezone"] == "Europe/Berlin"
+    assert saved["show_ai"] is False
+
+
+@pytest.mark.parametrize("whose", AWKWARD_IDS)
+async def test_a_viewer_whose_id_names_no_profile_shows_no_ai(
+    seeded: RealDb, whose: str
+) -> None:
+    async with run(OWNER) as tx:
+        assert await service.shows_ai(tx, whose) is False
+
+
+async def test_the_household_s_token_and_a_person_with_no_row_show_no_ai_and_a_person_who_asked_does(
+    seeded: RealDb,
+) -> None:
+    seeded.execute(
+        "insert into public.profiles (user_id, show_ai) values (%s, true)",
+        (OWNER_ID,),
+    )
+    async with run(OWNER) as tx:
+        assert await service.shows_ai(tx, OWNER_ID) is True
+        assert await service.shows_ai(tx, OWNER_ID.upper()) is True
+        assert await service.shows_ai(tx, MEMBER_ID) is False
+        assert await service.shows_ai(tx, None) is False

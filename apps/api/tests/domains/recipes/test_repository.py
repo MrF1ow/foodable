@@ -1,20 +1,43 @@
 """recipes/repository.py: the advisory locks a recipe write takes are TypeScript's,
 key for key and in TypeScript's order (``tests/fixtures/advisory_locks.json``), so a
-write on either server waits for the other's instead of deadlocking."""
+write on either server waits for the other's instead of deadlocking. A recipe a tool's
+handler makes is marked as the agent's, on insert, and no later edit changes the
+mark."""
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from fastmcp import FastMCP
 
 from foodable_api.core import db as core_db
+from foodable_api.core.actor import HouseholdActor, UserActor
+from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.db import run
+from foodable_api.core.mcp import RecordedTool, SentAsRecorded
 from foodable_api.domains.recipes import repository as repo
 from foodable_api.domains.recipes import service
-from tests.core.conftest import ADMIN_ID, HOUSEHOLD_ID, OWNER_ID, RealDb
-from tests.domains.kitchen.conftest import EGGS
+from foodable_api.registry import DOMAINS
+from tests.core.conftest import (
+    ADMIN_ID,
+    HOUSEHOLD_ID,
+    OWNER_ID,
+    RealDb,
+    auth_app,
+    served,
+)
+from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]
+from tests.domains.kitchen.conftest import EGGS, kitchen
 from tests.domains.recipes.conftest import OWNER
+from tests.domains.recipes.test_service import (
+    _draft_shared_doc,  # pyright: ignore[reportPrivateUsage]
+    _flag_on,  # pyright: ignore[reportPrivateUsage]
+    _shared_line,  # pyright: ignore[reportPrivateUsage]
+)
+
+__all__ = ["kitchen"]
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 HELD = (
@@ -259,3 +282,203 @@ async def test_an_align_and_a_reset_take_the_align_lock_exclusive_first(
         == 1
     )
     assert taken == [("xact", align), ("delete", ADMIN_ID), ("xact_shared", align)]
+
+
+# ---- who made it: the mark set on insert while a tool's handler runs
+
+HOUSEHOLD = HouseholdActor(HOUSEHOLD_ID)
+
+type Args = Mapping[str, Any]
+
+
+async def tool(
+    actor: UserActor | HouseholdActor, name: str, arguments: Args
+) -> dict[str, Any]:
+    mcp = FastMCP("every domain")
+    for domain in DOMAINS:
+        if domain.register_tools is not None:
+            domain.register_tools(mcp)
+    found = await mcp.get_tool(name)
+    assert isinstance(found, RecordedTool)
+    with _as(actor):
+        answered = await found.run(dict(arguments))
+    return (
+        cast("SentAsRecorded", answered)
+        .to_mcp_result()
+        .model_dump(mode="json", by_alias=True, exclude_none=True)
+    )
+
+
+async def rest(real: RealDb, method: str, path: str, body: Any = None) -> Any:
+    token = await create_session(OWNER_ID, None, None)
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.request(method, path, json=body)
+
+
+def marks(real: RealDb, table: str) -> dict[str, bool]:
+    return {
+        str(name): bool(mark)
+        for name, mark in real.rows(f"select name, ai_made from public.{table}")  # noqa: S608
+    }
+
+
+def _shared_args() -> dict[str, Any]:
+    doc = _draft_shared_doc(_shared_line("Shared Leeks"))
+    return {"document": json.dumps(doc)}
+
+
+# Each way a tool makes a recipe: the tool and its arguments, and the recipe it makes.
+CASES: dict[str, tuple[str, Args, str]] = {
+    "create_recipe": (
+        "create_recipe",
+        {"name": "Marked Stew", "yield_portions": 2},
+        "Marked Stew",
+    ),
+    "import_recipe_from_text": (
+        "import_recipe_from_text",
+        {
+            "text": "Marked Bread\n2 cups Marked Flour\nBake it.",
+            "name": "Marked Bread",
+            "yield_portions": 2,
+            "instructions": "Bake it.",
+            "ingredients": [{"name": "Marked Flour", "amount": 2, "unit": "cup"}],
+            "on_similar": "create",
+        },
+        "Marked Bread",
+    ),
+    "import_recipe_from_url": (
+        "import_recipe_from_url",
+        {
+            "url": "https://www.tiktok.com/@cook/video/7000000000000000001",
+            "text": "Marked Pancakes\n2 cups Marked Batter\n1. Fry the batter.\n2. Serve.",
+        },
+        "Marked Pancakes",
+    ),
+    "import_shared_recipe": ("import_shared_recipe", _shared_args(), "Lentil soup"),
+}
+
+
+@pytest.mark.parametrize("who", ["a person's token", "the household's token"])
+@pytest.mark.parametrize("case", sorted(CASES))
+async def test_a_recipe_a_tool_makes_is_marked_with_the_foods_it_made(
+    kitchen: RealDb, case: str, who: str
+) -> None:
+    name, arguments, recipe = CASES[case]
+    actor = HOUSEHOLD if who.startswith("the") else OWNER
+    if actor is HOUSEHOLD:
+        arguments = {**arguments, "user_id": OWNER_ID}
+    foods_before = set(marks(kitchen, "foods"))
+    result = await tool(actor, name, arguments)
+    assert result.get("isError") is not True, result
+    assert marks(kitchen, "recipes") == {recipe: True}
+    new_foods = {
+        food: mark
+        for food, mark in marks(kitchen, "foods").items()
+        if food not in foods_before
+    }
+    # A recipe typed by hand has no lines to make a food; an import has.
+    assert bool(new_foods) is (name != "create_recipe"), new_foods
+    assert all(new_foods.values()), new_foods
+
+
+async def test_an_ingredient_added_by_a_tool_to_a_persons_recipe_marks_its_food_and_not_the_recipe(
+    kitchen: RealDb,
+) -> None:
+    made = await rest(
+        kitchen,
+        "POST",
+        "/api/v1/recipes/recipes",
+        {"name": "Mine", "yield_portions": 1},
+    )
+    assert made.status_code == 201, made.text
+    added = await tool(
+        OWNER,
+        "add_recipe_ingredient",
+        {
+            "recipe_id": made.json()["id"],
+            "name": "Marked Dill",
+            "amount": 5,
+            "unit": "g",
+            "new_food": True,
+        },
+    )
+    assert added.get("isError") is not True, added
+    assert marks(kitchen, "recipes") == {"Mine": False}
+    assert marks(kitchen, "foods")["Marked Dill"] is True
+
+
+async def test_a_recipe_a_request_makes_is_not_marked(kitchen: RealDb) -> None:
+    _flag_on(kitchen, "mcp-share-links")
+    foods_before = set(marks(kitchen, "foods"))
+    made = await rest(
+        kitchen,
+        "POST",
+        "/api/v1/recipes/recipes",
+        {"name": "Mine", "yield_portions": 1},
+    )
+    assert made.status_code == 201, made.text
+    shared = await rest(
+        kitchen,
+        "POST",
+        "/api/v1/recipes/imports/shared",
+        {"document": _shared_args()["document"]},
+    )
+    assert shared.status_code == 201, shared.text
+    await tool(OWNER, "create_recipe", {"name": "Control stew", "yield_portions": 2})
+    assert marks(kitchen, "recipes") == {
+        "Mine": False,
+        "Lentil soup": False,
+        "Control stew": True,
+    }
+    new_foods = {
+        f: m for f, m in marks(kitchen, "foods").items() if f not in foods_before
+    }
+    assert new_foods
+    assert not any(new_foods.values()), new_foods
+
+
+async def test_no_edit_by_a_person_or_an_agent_changes_a_recipe_s_mark(
+    kitchen: RealDb,
+) -> None:
+    agent = await tool(
+        OWNER, "create_recipe", {"name": "Agent stew", "yield_portions": 2}
+    )
+    person = await rest(
+        kitchen,
+        "POST",
+        "/api/v1/recipes/recipes",
+        {"name": "Person stew", "yield_portions": 2},
+    )
+    assert agent.get("isError") is not True
+    assert person.status_code == 201
+    ids = dict(kitchen.rows("select name, id::text from public.recipes"))
+    # An agent edits the person's recipe, a person edits the agent's.
+    edited = await tool(
+        OWNER, "update_recipe", {"id": ids["Person stew"], "notes": "by an agent"}
+    )
+    assert edited.get("isError") is not True, edited
+    patched = await rest(
+        kitchen,
+        "PATCH",
+        f"/api/v1/recipes/recipes/{ids['Agent stew']}",
+        {"notes": "by a person"},
+    )
+    assert patched.status_code == 200, patched.text
+    assert marks(kitchen, "recipes") == {"Agent stew": True, "Person stew": False}
+
+
+async def test_no_tool_result_or_recipe_row_names_the_mark(kitchen: RealDb) -> None:
+    await tool(OWNER, "create_recipe", {"name": "Agent stew", "yield_portions": 2})
+    ids = dict(kitchen.rows("select name, id::text from public.recipes"))
+    assert marks(kitchen, "recipes")["Agent stew"] is True
+    for name, arguments in (
+        ("list_recipes", {}),
+        ("get_recipe", {"id": ids["Agent stew"]}),
+    ):
+        answered = await tool(OWNER, name, arguments)
+        assert answered.get("isError") is not True, (name, answered)
+        assert "ai_made" not in json.dumps(answered), name
+        assert "ai_icon" not in json.dumps(answered), name
+    got = await rest(kitchen, "GET", "/api/v1/recipes/recipe-rows")
+    assert "ai_made" not in got.text
