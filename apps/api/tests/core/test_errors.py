@@ -265,6 +265,9 @@ def needs_macros_error() -> ApiError:
     [
         ("needs_macros", 400),
         ("quick_logged_food", 400),
+        ("meal_totals_from_items", 400),
+        ("meal_locked", 400),
+        ("meal_needs_item", 400),
         ("last_product_numbers", 409),
         ("last_numbers", 409),
         ("foods_without_numbers", 409),

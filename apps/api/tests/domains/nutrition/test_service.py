@@ -5,16 +5,19 @@ re-imported through either server and exported again, byte for byte."""
 
 import asyncio
 import contextlib
+import inspect
 import io
 import itertools
 import json
 import time
 import zipfile
-from collections.abc import Awaitable, Callable
-from dataclasses import replace
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, LiteralString, cast
+from urllib.parse import quote
 
 import psycopg
 import pytest
@@ -2234,18 +2237,28 @@ async def test_a_meal_of_foods_that_have_numbers_is_logged_while_the_flag_is_on(
     assert res.json()["meal"]["calories"] == 143
 
 
-async def test_free_text_with_no_foods_is_logged_while_the_flag_is_on(
-    seeded: RealDb,
+@pytest.mark.parametrize("strict", [False, True], ids=["flag off", "flag on"])
+async def test_free_text_with_no_foods_and_no_numbers_is_logged_only_while_the_flag_is_off(
+    seeded: RealDb, strict: bool
 ) -> None:
-    set_strict_macros(seeded, True)
+    """With the flag on it is a quick log with none of its four macros: refused, as
+    one with fewer than four is, since a meal with no items could never be given any."""
+    set_strict_macros(seeded, strict)
+    before = table_state(seeded)
     res = await call(
         seeded,
         "POST",
         "/meals",
         {"meal_type": "lunch", "description": "Soup", "logged_at": AT},
     )
-    assert res.status_code == 201, res.text
-    assert res.json()["meal"]["items"] == []
+    if strict:
+        assert res.status_code == 400, res.text
+        assert res.json()["code"] == "needs_macros"
+        assert res.json()["missing"] == ["calories", "protein_g", "carbs_g", "fat_g"]
+        assert table_state(seeded) == before
+    else:
+        assert res.status_code == 201, res.text
+        assert res.json()["meal"]["items"] == []
 
 
 # ---- macros sent with an item
@@ -3900,7 +3913,7 @@ async def test_a_food_the_tool_makes_is_marked_an_agent_s_and_one_the_route_make
     assert marks == {"Tool lasagne": True, "Route lasagne": False}
 
 
-async def test_the_tool_refuses_fewer_than_four_macros_with_the_flag_on_naming_the_food(
+async def test_the_tool_refuses_fewer_than_four_macros_with_the_flag_on_saying_what_the_log_lacks(
     seeded: RealDb,
 ) -> None:
     set_strict_macros(seeded, True)
@@ -3917,9 +3930,7 @@ async def test_the_tool_refuses_fewer_than_four_macros_with_the_flag_on_naming_t
     )
 
     assert refused["isError"] is True
-    assert "Bar needs its protein, carbs and fat before it can be used." in text(
-        refused
-    )
+    assert "This log needs protein, carbs and fat." in text(refused)
     assert table_state(seeded) == before
 
 
@@ -4120,17 +4131,17 @@ async def test_a_short_quick_log_through_the_tool_says_to_send_the_log_again_wit
     # The agent is not sent to save a food: one meal's numbers are no food's per 100 g.
     assert refused["isError"] is True
     assert text(refused) == (
-        "Error: Bar needs its protein, carbs and fat before it can be used. "
+        "Error: This log needs protein, carbs and fat. "
         "Ask the person for what is missing, then send the log again with all four "
-        "macros: calories, protein_g, carbs_g and fat_g."
+        "macros: calories, protein_g, carbs_g and fat_g. If the household already "
+        "has this food (search_food), log it with items instead: its food_id, an "
+        "amount and a unit, and no totals."
     )
-    # The web's answer is the one it always was: the same fields, and no hint.
+    # The web's answer has the same fields, the log's sentence, and no hint.
     assert by_route.status_code == 400, by_route.text
     body = by_route.json()
     assert body["code"] == "needs_macros"
-    assert body["detail"] == (
-        "Bar needs its protein, carbs and fat before it can be used."
-    )
+    assert body["detail"] == "This log needs protein, carbs and fat."
     assert set(body) == {
         "type", "title", "status", "detail", "code",
         "missing", "food_id", "name", "foods",
@@ -4286,3 +4297,1771 @@ async def test_a_quick_log_keeps_what_was_typed_when_an_agent_changes_its_amount
     )
     assert await described_after() == f"{amount} each {name}"
     assert await described_after(items=[eggs]) == "2 each Eggs"
+
+
+# ---------------------------------------------------------------------------
+# Locked meals (`strict-macros`): Locked meals: while ``strict-macros`` is on a meal's totals are the sum of its items,
+# and a meal with no items is locked. Each test makes its meals with the flag off (the
+# way every meal made before the flag was), turns it on, and asks over REST and over the
+# tool. With the flag off every answer is the one it always was.
+#
+# Three shapes of meal: an item meal (a log sheet's, from foods), a quick log (typed
+# totals, which made a food and one item of it) and a locked meal (totals only: what an
+# import wrote, and what every meal was before items).
+
+LK_AT = "2026-11-30T12:00:00.000Z"
+LK_MEALS = "/api/v1/nutrition/meals"
+LK_SHAPES = ["item meal", "quick log", "locked meal"]
+LK_NUTRIENTS = [
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "fiber_g",
+    "sugar_g",
+    "alcohol_g",
+    "caffeine_mg",
+]
+LK_TOTALS_FROM_ITEMS = (
+    "A meal's totals are the sum of its items. Change an item's amount instead."
+)
+LK_NEEDS_ITEM = "A meal needs at least one item; delete the meal instead"
+LK_LOCKED = (
+    "This meal has no items, so its totals and items cannot change. Its time, meal "
+    "type, description and notes can, and it can be deleted."
+)
+LK_LOCKED_AGAIN = (
+    "This meal has no items, so it cannot be logged again. Delete it, or log a meal "
+    "with items."
+)
+LK_BOTH = (
+    "A meal's totals are the sum of its items. Send the items without totals, or "
+    "the totals without items."
+)
+LK_EGGS = [{"food_id": EGGS, "amount": 2, "unit": "each"}]
+LK_MILK = [{"food_id": MILK, "amount": 200, "unit": "ml"}]
+
+
+async def _lk_session_call(
+    real: RealDb, user_id: str, method: str, path: str, body: Any = None
+) -> Any:
+    """A request to the app as ``user_id``, signed in."""
+    token = await create_session(user_id, None, None)
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.request(method, path, json=body)
+
+
+@pytest.fixture
+def lk_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(PARITY_NOW_ENV, "2026-12-02T03:30:00.000Z")
+
+
+@dataclass(frozen=True)
+class LkAnswer:
+    """What one request answered, the same for a route and for a tool."""
+
+    ok: bool
+    code: str | None
+    detail: str
+    body: Any
+
+
+async def _lk_household() -> str:
+    return HOUSEHOLD_ID
+
+
+async def _lk_meal(real: RealDb, shape: str, label: str = "") -> str:
+    """The id of a meal of ``shape``, written with ``strict-macros`` off. A second
+    meal of one shape needs its own ``label``: the same meal twice is one write."""
+    set_strict_macros(real, False)
+    known = {str(r[0]) for r in real.rows("select id::text from public.meals")}
+    if shape == "locked meal":
+        await service.insert_meal(
+            OWNER,
+            OWNER_ID,
+            service.MealWrite(
+                description=f"Soup{label}",
+                meal_type="lunch",
+                calories=300,
+                protein_g=12,
+                carbs_g=30,
+                fat_g=9,
+                logged_at=LK_AT,
+            ),
+        )
+    elif shape == "quick log":
+        await service.log_meal(
+            OWNER,
+            OWNER_ID,
+            service.MealWrite(
+                description=f"Mum's lasagne{label}",
+                meal_type="dinner",
+                calories=612,
+                protein_g=31,
+                carbs_g=60,
+                fat_g=24,
+                logged_at=LK_AT,
+            ),
+            None,
+            _lk_household,
+        )
+    else:
+        logged = await call_tool(
+            OWNER,
+            "log_meal",
+            {
+                "meal_type": "lunch",
+                "description": f"Eggs{label}",
+                "items": LK_EGGS,
+                "logged_at": LK_AT,
+            },
+        )
+        assert not logged.get("isError"), text(logged)
+    (made,) = {
+        str(r[0]) for r in real.rows("select id::text from public.meals")
+    } - known
+    return made
+
+
+def _lk_only_meal(real: RealDb) -> str:
+    ((meal_id,),) = real.rows("select id::text from public.meals")
+    return str(meal_id)
+
+
+def _lk_state(real: RealDb, meal_id: str) -> dict[str, Any]:
+    """The meal and its items as stored, for 'nothing changed' and 'it changed'."""
+    (meal,) = real.rows(
+        "select description, meal_type, calories, protein_g, carbs_g, fat_g, "
+        "fiber_g, sugar_g, alcohol_g, caffeine_mg, servings, "
+        "to_char(logged_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI'), "
+        "notes from public.meals where id = %s",
+        (meal_id,),
+    )
+    items = real.rows(
+        "select food_id::text, amount::float8, unit from public.meal_items "
+        "where meal_id = %s order by sort_order, id",
+        (meal_id,),
+    )
+    return {"meal": meal, "items": items}
+
+
+async def _lk_rest(
+    real: RealDb, method: str, path: str, body: Any = None, user_id: str = OWNER_ID
+) -> LkAnswer:
+    res = await _lk_session_call(real, user_id, method, path, body)
+    ok = res.status_code < 400
+    data = res.json() if res.content else None
+    return LkAnswer(
+        ok,
+        None if ok or not data else data.get("code"),
+        "" if ok or not data else str(data.get("detail")),
+        data,
+    )
+
+
+async def _lk_tool(name: str, args: dict[str, Any]) -> LkAnswer:
+    result = await call_tool(OWNER, name, args)
+    if not result.get("isError"):
+        return LkAnswer(True, None, "", text(result))
+    detail = text(result)
+    return LkAnswer(False, None, detail.removeprefix("Error: "), detail)
+
+
+async def _lk_update(
+    real: RealDb, via: str, meal_id: str, body: dict[str, Any]
+) -> LkAnswer:
+    if via == "REST":
+        return await _lk_rest(real, "PATCH", f"{LK_MEALS}/{meal_id}", body)
+    return await _lk_tool("update_meal", {"id": meal_id, **body})
+
+
+def _lk_refused(answer: LkAnswer, code: str, detail: str, via: str) -> None:
+    assert not answer.ok, answer
+    # A route names the code; a tool answers in the words.
+    if via == "REST":
+        assert answer.code == code, answer
+        assert answer.detail == detail
+    else:
+        assert answer.detail.startswith(detail), answer
+
+
+# ---------------------------------------------------------------------------
+# Flag off: every answer is what it always was
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("shape", LK_SHAPES)
+async def test_locked_off_a_typed_total_still_changes_every_meal_shape(
+    seeded: RealDb, shape: str, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, shape)
+    before = _lk_state(seeded, meal_id)
+    answer = await _lk_update(seeded, via, meal_id, {"calories": 111, "fiber_g": 3})
+    assert answer.ok, answer
+    after = _lk_state(seeded, meal_id)
+    assert (after["meal"][2], after["meal"][6]) == (111, 3)
+    # The items are the ones the meal had: only the totals moved.
+    assert after["items"] == before["items"]
+
+
+@pytest.mark.parametrize("shape", LK_SHAPES)
+async def test_locked_off_a_null_nutrient_still_clears_it(
+    seeded: RealDb, shape: str
+) -> None:
+    meal_id = await _lk_meal(seeded, shape)
+    answer = await _lk_rest(
+        seeded, "PATCH", f"{LK_MEALS}/{meal_id}", {"calories": None, "fat_g": None}
+    )
+    assert answer.ok, answer
+    meal = _lk_state(seeded, meal_id)["meal"]
+    assert (meal[2], meal[5]) == (None, None)
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_off_a_meal_with_no_items_takes_its_first_item(
+    seeded: RealDb, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, "locked meal")
+    answer = await _lk_update(seeded, via, meal_id, {"items": LK_EGGS})
+    assert answer.ok, answer
+    state = _lk_state(seeded, meal_id)
+    assert [item[0] for item in state["items"]] == [EGGS]
+    assert state["meal"][2] == 143  # 2 eggs of 50 g at 143 kcal per 100 g
+
+
+async def test_locked_off_again_logs_a_meal_with_no_items(
+    seeded: RealDb, lk_clock: None
+) -> None:
+    meal_id = await _lk_meal(seeded, "locked meal")
+    answer = await _lk_rest(seeded, "POST", f"{LK_MEALS}/{meal_id}/again", {})
+    assert answer.ok, answer
+    assert len(seeded.rows("select 1 from public.meals")) == 2
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_off_an_empty_item_list_changes_nothing(
+    seeded: RealDb, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, "item meal")
+    before = _lk_state(seeded, meal_id)
+    answer = await _lk_update(seeded, via, meal_id, {"items": []})
+    assert answer.ok, answer
+    assert _lk_state(seeded, meal_id) == before
+
+
+async def test_locked_off_totals_sent_with_items_are_ignored_with_a_warning(
+    seeded: RealDb,
+) -> None:
+    logged = await call_tool(
+        OWNER,
+        "log_meal",
+        {
+            "meal_type": "lunch",
+            "description": "Eggs",
+            "items": LK_EGGS,
+            "calories": 9999,
+            "logged_at": LK_AT,
+        },
+    )
+    assert not logged.get("isError"), text(logged)
+    assert "calories" in text(logged)
+    assert "ignored" in text(logged).lower()
+    assert seeded.rows("select calories from public.meals") == [(143,)]
+
+
+async def test_locked_off_the_note_after_a_log_still_names_update_meal(
+    seeded: RealDb,
+) -> None:
+    logged = await call_tool(
+        OWNER,
+        "log_meal",
+        {
+            "meal_type": "lunch",
+            "description": "Eggs",
+            "items": LK_EGGS,
+            "logged_at": LK_AT,
+        },
+    )
+    assert "fill it in with update_meal, id " in text(logged)
+
+
+# ---------------------------------------------------------------------------
+# Flag on: a typed total is refused on every shape, and nothing is written
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("shape", LK_SHAPES)
+async def test_locked_on_every_nutrient_is_refused_on_every_meal_shape(
+    seeded: RealDb, shape: str, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, shape)
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    for field in LK_NUTRIENTS:
+        answer = await _lk_update(seeded, via, meal_id, {field: 5, "notes": "x"})
+        _lk_refused(answer, "meal_totals_from_items", LK_TOTALS_FROM_ITEMS, via)
+        assert table_state(seeded) == before, field
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("shape", LK_SHAPES)
+async def test_locked_on_a_nutrient_of_zero_is_a_typed_total_and_refused(
+    seeded: RealDb, shape: str, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, shape)
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    for field in LK_NUTRIENTS:
+        answer = await _lk_update(seeded, via, meal_id, {field: 0})
+        _lk_refused(answer, "meal_totals_from_items", LK_TOTALS_FROM_ITEMS, via)
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("shape", LK_SHAPES)
+async def test_locked_on_a_nutrient_sent_with_items_is_refused_not_ignored(
+    seeded: RealDb, shape: str, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, shape)
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    answer = await _lk_update(seeded, via, meal_id, {"calories": 5, "items": LK_MILK})
+    _lk_refused(answer, "meal_totals_from_items", LK_TOTALS_FROM_ITEMS, via)
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("shape", LK_SHAPES)
+async def test_locked_on_a_null_nutrient_and_a_left_out_one_change_nothing(
+    seeded: RealDb, shape: str
+) -> None:
+    """``null`` on a route is the same as leaving the field out: while the totals are
+    the items' sum there is nothing to clear. (With the flag off it wrote NULL.)"""
+    meal_id = await _lk_meal(seeded, shape)
+    before = _lk_state(seeded, meal_id)
+    set_strict_macros(seeded, True)
+    answer = await _lk_rest(
+        seeded,
+        "PATCH",
+        f"{LK_MEALS}/{meal_id}",
+        {"calories": None, "protein_g": None, "fiber_g": None, "notes": "Hot"},
+    )
+    assert answer.ok, answer
+    after = _lk_state(seeded, meal_id)
+    assert after["meal"][:12] == before["meal"][:12]
+    assert after["meal"][12] == "Hot"
+    assert after["items"] == before["items"]
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("shape", LK_SHAPES)
+async def test_locked_on_time_type_description_and_notes_still_change(
+    seeded: RealDb, shape: str, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, shape)
+    before = _lk_state(seeded, meal_id)
+    set_strict_macros(seeded, True)
+    answer = await _lk_update(
+        seeded,
+        via,
+        meal_id,
+        {
+            "meal_type": "snack",
+            "description": "Renamed",
+            "notes": "With rice",
+            "logged_at": "2026-11-30T15:00:00.000Z",
+        },
+    )
+    assert answer.ok, answer
+    after = _lk_state(seeded, meal_id)
+    assert after["meal"][:2] == ("Renamed", "snack")
+    assert after["meal"][11].startswith("2026-11-30 15:00")
+    assert after["meal"][12] == "With rice"
+    # Totals and items are as they were.
+    assert after["meal"][2:11] == before["meal"][2:11]
+    assert after["items"] == before["items"]
+
+
+# ---------------------------------------------------------------------------
+# Flag on: a meal with no items is locked
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_on_a_locked_meal_refuses_items_the_first_one_too(
+    seeded: RealDb, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, "locked meal")
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    answer = await _lk_update(seeded, via, meal_id, {"items": LK_EGGS})
+    _lk_refused(answer, "meal_locked", LK_LOCKED, via)
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_on_a_nutrient_wins_over_the_lock(
+    seeded: RealDb, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, "locked meal")
+    set_strict_macros(seeded, True)
+    answer = await _lk_update(seeded, via, meal_id, {"calories": 5, "items": LK_EGGS})
+    _lk_refused(answer, "meal_totals_from_items", LK_TOTALS_FROM_ITEMS, via)
+
+
+async def test_locked_on_again_refuses_a_locked_meal_and_logs_the_others(
+    seeded: RealDb, lk_clock: None
+) -> None:
+    locked = await _lk_meal(seeded, "locked meal")
+    quick = await _lk_meal(seeded, "quick log")
+    items = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    refused = await _lk_rest(seeded, "POST", f"{LK_MEALS}/{locked}/again", {})
+    _lk_refused(refused, "meal_locked", LK_LOCKED_AGAIN, "REST")
+    assert table_state(seeded) == before
+    for meal_id in (quick, items):
+        again = await _lk_rest(seeded, "POST", f"{LK_MEALS}/{meal_id}/again", {})
+        assert again.ok, again
+    assert len(seeded.rows("select 1 from public.meals")) == 5
+
+
+async def test_locked_on_the_edit_sheet_keeps_a_locked_meal_s_servings(
+    seeded: RealDb, lk_clock: None
+) -> None:
+    meal_id = await _lk_meal(seeded, "locked meal")
+    set_strict_macros(seeded, True)
+    path = f"{LK_MEALS}/{meal_id}/sheet-edit"
+    body = {"meal_type": "lunch", "logged_time": "03:30"}
+    before = table_state(seeded)
+    refused = await _lk_rest(seeded, "POST", path, {**body, "servings": 2})
+    _lk_refused(refused, "meal_locked", LK_LOCKED, "REST")
+    assert table_state(seeded) == before
+    # Its time and slot still change, with the servings as they are.
+    moved = await _lk_rest(
+        seeded, "POST", path, {**body, "meal_type": "dinner", "servings": 1}
+    )
+    assert moved.ok, moved
+    state = _lk_state(seeded, meal_id)
+    assert (state["meal"][1], state["meal"][2], state["meal"][10]) == (
+        "dinner",
+        300,
+        None,
+    )
+
+
+@pytest.mark.parametrize("scope", ["one", "following"])
+@pytest.mark.parametrize("shape", LK_SHAPES)
+async def test_locked_on_a_meal_of_any_shape_can_be_deleted(
+    seeded: RealDb, shape: str, scope: str
+) -> None:
+    meal_id = await _lk_meal(seeded, shape)
+    set_strict_macros(seeded, True)
+    gone = await _lk_rest(seeded, "DELETE", f"{LK_MEALS}/{meal_id}?scope={scope}")
+    assert gone.ok, gone
+    assert seeded.rows("select 1 from public.meals") == []
+    assert seeded.rows("select 1 from public.meal_items") == []
+
+
+async def test_locked_on_a_range_of_locked_meals_is_deleted_from_a_day_on(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    logged = await service.log_meal(
+        OWNER,
+        OWNER_ID,
+        service.MealWrite(
+            description="Lunch box", meal_type="lunch", calories=400, logged_at=LK_AT
+        ),
+        None,
+        _lk_household,
+        through="2026-12-02",
+    )
+    assert len(logged.meal_ids) == 3
+    assert seeded.rows("select 1 from public.meal_items") == []
+    ids = [
+        str(r[0])
+        for r in seeded.rows("select id::text from public.meals order by logged_at")
+    ]
+    set_strict_macros(seeded, True)
+    gone = await _lk_rest(seeded, "DELETE", f"{LK_MEALS}/{ids[1]}?scope=following")
+    assert gone.ok, gone
+    left = [str(r[0]) for r in seeded.rows("select id::text from public.meals")]
+    assert left == [ids[0]]
+
+
+# ---------------------------------------------------------------------------
+# Flag on: an item meal keeps at least one item
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("shape", ["item meal", "quick log"])
+async def test_locked_on_an_edit_that_would_leave_no_item_is_refused(
+    seeded: RealDb, shape: str, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, shape)
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    answer = await _lk_update(seeded, via, meal_id, {"items": []})
+    _lk_refused(answer, "meal_needs_item", LK_NEEDS_ITEM, via)
+    assert table_state(seeded) == before
+
+
+async def test_locked_on_an_empty_item_list_on_a_locked_meal_changes_nothing(
+    seeded: RealDb,
+) -> None:
+    meal_id = await _lk_meal(seeded, "locked meal")
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    answer = await _lk_rest(
+        seeded, "PATCH", f"{LK_MEALS}/{meal_id}", {"items": [], "notes": None}
+    )
+    assert answer.ok, answer
+    assert table_state(seeded) == before
+
+
+async def test_locked_on_a_meal_patch_that_empties_the_items_is_refused_in_the_service(
+    seeded: RealDb,
+) -> None:
+    """The only way into ``update_meal`` that is not a route, a tool or the edit
+    sheet: a caller that builds the patch itself cannot leave a meal with none."""
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    with pytest.raises(ApiError) as caught:
+        await service.update_meal(
+            OWNER,
+            OWNER_ID,
+            meal_id,
+            service.MealPatch(items=[], item_digest="x"),
+            strict=True,
+        )
+    assert caught.value.code is Code.meal_needs_item
+    assert table_state(seeded) == before
+
+
+async def test_locked_on_the_edit_sheet_cannot_remove_an_item(
+    seeded: RealDb, lk_clock: None
+) -> None:
+    """The sheet takes an amount for each item, and an amount is more than zero: a
+    form that leaves the item out is refused as it always was, and nothing goes."""
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    answer = await _lk_rest(
+        seeded,
+        "POST",
+        f"{LK_MEALS}/{meal_id}/sheet-edit",
+        {"meal_type": "lunch", "logged_time": "03:30", "item_amounts": {}},
+    )
+    assert not answer.ok
+    assert answer.body["detail"] == "Enter an amount greater than zero."
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_on_new_items_replace_an_item_meal_s_items(
+    seeded: RealDb, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, True)
+    answer = await _lk_update(seeded, via, meal_id, {"items": LK_MILK})
+    assert answer.ok, answer
+    state = _lk_state(seeded, meal_id)
+    assert [item[0] for item in state["items"]] == [MILK]
+    assert state["meal"][2] == 128  # 200 ml at 64 kcal per 100 ml
+
+
+# ---------------------------------------------------------------------------
+# Totals and items together on a new meal
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_on_a_log_of_items_and_typed_totals_is_refused(
+    seeded: RealDb, via: str
+) -> None:
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    body = {
+        "meal_type": "lunch",
+        "description": "Eggs",
+        "items": LK_EGGS,
+        "calories": 500,
+        "logged_at": LK_AT,
+    }
+    if via == "REST":
+        answer = await _lk_rest(seeded, "POST", LK_MEALS, body)
+    else:
+        answer = await _lk_tool("log_meal", body)
+    _lk_refused(answer, "meal_totals_from_items", LK_BOTH, via)
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_on_a_log_of_a_new_food_by_name_and_totals_makes_no_food(
+    seeded: RealDb, via: str
+) -> None:
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    body = {
+        "meal_type": "lunch",
+        "description": "Fruit",
+        "items": [{"name": "Dragon fruit", "amount": 1, "unit": "each"}],
+        "protein_g": 4,
+        "logged_at": LK_AT,
+    }
+    if via == "REST":
+        answer = await _lk_rest(seeded, "POST", LK_MEALS, body)
+    else:
+        answer = await _lk_tool("log_meal", body)
+    _lk_refused(answer, "meal_totals_from_items", LK_BOTH, via)
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("value", [0, 7])
+@pytest.mark.parametrize("field", LK_NUTRIENTS)
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_on_a_log_of_items_with_any_one_typed_total_is_refused(
+    seeded: RealDb, via: str, field: str, value: int
+) -> None:
+    """Every way of sending a total with items is the one refusal: each of the eight
+    nutrition fields, a zero as much as a figure. With the flag off the same log
+    goes through as it always did, the items' totals kept."""
+    body = {
+        "meal_type": "lunch",
+        "description": "Eggs",
+        "items": LK_EGGS,
+        field: value,
+        "logged_at": LK_AT,
+    }
+
+    async def send() -> LkAnswer:
+        if via == "REST":
+            return await _lk_rest(seeded, "POST", LK_MEALS, body)
+        return await _lk_tool("log_meal", body)
+
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    _lk_refused(await send(), "meal_totals_from_items", LK_BOTH, via)
+    assert table_state(seeded) == before
+    set_strict_macros(seeded, False)
+    assert (await send()).ok
+    assert len(seeded.rows("select 1 from public.meals")) == 1
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_on_items_alone_and_typed_totals_alone_still_log(
+    seeded: RealDb, via: str
+) -> None:
+    set_strict_macros(seeded, True)
+    typed = {
+        "meal_type": "dinner",
+        "description": "Pasta bake",
+        "calories": 700,
+        "protein_g": 30,
+        "carbs_g": 80,
+        "fat_g": 20,
+        "logged_at": LK_AT,
+    }
+    items = {
+        "meal_type": "lunch",
+        "description": "Eggs",
+        "items": LK_EGGS,
+        "logged_at": LK_AT,
+    }
+    for body in (typed, items):
+        if via == "REST":
+            answer = await _lk_rest(seeded, "POST", LK_MEALS, body)
+        else:
+            answer = await _lk_tool("log_meal", body)
+        assert answer.ok, answer
+    assert len(seeded.rows("select 1 from public.meals")) == 2
+    # Both have an item: neither is locked.
+    assert seeded.rows(
+        "select count(*) from public.meals m where not exists "
+        "(select 1 from public.meal_items i where i.meal_id = m.id)"
+    ) == [(0,)]
+
+
+# ---------------------------------------------------------------------------
+# One rule: the function decides every refusal, whichever way a meal is changed
+
+
+def _lk_never_locked(count: int) -> bool:
+    return False
+
+
+def _lk_always_locked(count: int) -> bool:
+    return True
+
+
+async def test_locked_one_function_decides_every_refusal(
+    seeded: RealDb, lk_clock: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Flip ``is_locked_meal`` and the item change, the edit sheet and Again all follow:
+    nothing else in the nutrition domain decides what a locked meal is."""
+    items = await _lk_meal(seeded, "item meal")
+
+    async def refusals(round_: str) -> list[str | None]:
+        found: list[LkAnswer] = []
+        for how in ("items", "again", "servings"):
+            locked = await _lk_meal(seeded, "locked meal", f"{round_} {how}")
+            set_strict_macros(seeded, True)
+            if how == "items":
+                found.append(
+                    await _lk_update(seeded, "REST", locked, {"items": LK_EGGS})
+                )
+            elif how == "again":
+                found.append(
+                    await _lk_rest(seeded, "POST", f"{LK_MEALS}/{locked}/again", {})
+                )
+            else:
+                found.append(
+                    await _lk_rest(
+                        seeded,
+                        "POST",
+                        f"{LK_MEALS}/{locked}/sheet-edit",
+                        {"meal_type": "lunch", "logged_time": "03:30", "servings": 2},
+                    )
+                )
+        found.append(await _lk_rest(seeded, "POST", f"{LK_MEALS}/{items}/again", {}))
+        return [a.code for a in found]
+
+    assert await refusals("rule") == [
+        "meal_locked",
+        "meal_locked",
+        "meal_locked",
+        None,
+    ]
+    monkeypatch.setattr(service, "is_locked_meal", _lk_never_locked)
+    assert await refusals("never") == [None, None, None, None]
+    monkeypatch.setattr(service, "is_locked_meal", _lk_always_locked)
+    again = await _lk_rest(seeded, "POST", f"{LK_MEALS}/{items}/again", {})
+    assert again.code == "meal_locked"
+
+
+@pytest.mark.parametrize(
+    ("count", "locked"), [(0, True), (1, False), (2, False), (17, False)]
+)
+def test_locked_a_meal_is_locked_when_it_has_no_items(count: int, locked: bool) -> None:
+    assert service.is_locked_meal(count) is locked
+
+
+# ---------------------------------------------------------------------------
+# What a refusal does not say, and what the note says
+
+
+async def test_locked_on_the_note_after_a_log_does_not_name_update_meal(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    logged = await call_tool(
+        OWNER,
+        "log_meal",
+        {
+            "meal_type": "lunch",
+            "description": "Eggs",
+            "items": LK_EGGS,
+            "logged_at": LK_AT,
+        },
+    )
+    note = text(logged)
+    assert "Not recorded on this meal: fiber_g" in note
+    assert "update_meal" not in note
+    assert "cannot be filled in on the meal" in note
+
+
+async def test_locked_on_the_note_after_an_edit_does_not_name_update_meal(
+    seeded: RealDb,
+) -> None:
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, True)
+    edited = await call_tool(OWNER, "update_meal", {"id": meal_id, "notes": "Hot"})
+    assert not edited.get("isError"), text(edited)
+    assert "Not recorded on this meal" in text(edited)
+    assert "update_meal" not in text(edited)
+
+
+# ---------------------------------------------------------------------------
+# The ways round the lock
+
+
+async def test_locked_on_again_of_another_person_s_meal_is_not_found(
+    seeded: RealDb, lk_clock: None
+) -> None:
+    meal_id = await _lk_meal(seeded, "locked meal")
+    set_strict_macros(seeded, True)
+    other = await _lk_rest(
+        seeded, "POST", f"{LK_MEALS}/{meal_id}/again", {}, user_id=MEMBER_ID
+    )
+    assert not other.ok
+    assert other.code == "not_found"
+
+
+async def test_locked_on_a_retry_with_the_same_key_is_found_not_written(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    body = {
+        "meal_type": "dinner",
+        "description": "Pasta bake",
+        "calories": 700,
+        "protein_g": 30,
+        "carbs_g": 80,
+        "fat_g": 20,
+        "logged_at": LK_AT,
+        "idempotency_key": "k-lock-1",
+    }
+    first = await _lk_rest(seeded, "POST", LK_MEALS, body)
+    again = await _lk_rest(seeded, "POST", LK_MEALS, body)
+    assert first.ok
+    assert again.ok
+    assert again.body["deduplicated"] is True
+    assert len(seeded.rows("select 1 from public.meals")) == 1
+
+
+async def test_locked_on_an_import_writes_totals_only_meals_that_arrive_locked(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, True)
+    imported = await call_tool(
+        OWNER,
+        "bulk_import_meals",
+        {
+            "meals": [
+                {
+                    "meal_type": "lunch",
+                    "description": "Old soup",
+                    "calories": 250,
+                    "protein_g": 9,
+                    "logged_at": "2026-10-01T12:00:00.000Z",
+                    "source_line": 1,
+                }
+            ],
+            "expected_row_count": 1,
+        },
+    )
+    assert not imported.get("isError"), text(imported)
+    assert seeded.rows("select calories, protein_g from public.meals") == [(250, 9)]
+    assert seeded.rows("select 1 from public.meal_items") == []
+    meal_id = _lk_only_meal(seeded)
+    again = await _lk_update(seeded, "MCP", meal_id, {"items": LK_EGGS})
+    assert not again.ok
+    assert "no items" in again.detail
+
+
+async def test_locked_on_deleting_then_undoing_a_meal_restores_it_as_it_was(
+    seeded: RealDb,
+) -> None:
+    seeded.execute("update public.household_members set agents_can_delete = true")
+    kept: dict[str, dict[str, Any]] = {}
+    for shape in ("locked meal", "item meal"):
+        meal_id = await _lk_meal(seeded, shape)
+        kept[meal_id] = _lk_state(seeded, meal_id)
+        set_strict_macros(seeded, True)
+        gone = await call_tool(OWNER, "delete_meal", {"id": meal_id})
+        assert not gone.get("isError"), text(gone)
+        assert seeded.rows("select 1 from public.meals where id = %s", (meal_id,)) == []
+        action = seeded.scalar(
+            "select id::text from public.agent_actions where tool = 'delete_meal' "
+            "order by created_at desc limit 1"
+        )
+        await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, str(action))
+        assert _lk_state(seeded, meal_id) == kept[meal_id]
+
+
+# ---------------------------------------------------------------------------
+# The flag is read once for a write, so a flip in the middle of one cannot split it
+
+
+@dataclass
+class LkFlagReads:
+    """Reads of ``strict_macros_on`` made by the nutrition service, and a flip to run
+    after the first one."""
+
+    reads: int = 0
+    flip_to: bool | None = None
+
+
+def _lk_spy_on_the_flag(monkeypatch: pytest.MonkeyPatch, real: RealDb) -> LkFlagReads:
+    seen = LkFlagReads()
+    original = foods.strict_macros_on
+
+    async def spy(household_id: str) -> bool:
+        value = await original(household_id)
+        frame = inspect.currentframe()
+        caller = (
+            frame.f_back.f_globals.get("__name__") if frame and frame.f_back else None
+        )
+        if caller == service.__name__:
+            seen.reads += 1
+            if seen.reads == 1 and seen.flip_to is not None:
+                set_strict_macros(real, seen.flip_to)
+        return value
+
+    monkeypatch.setattr(foods, "strict_macros_on", spy)
+    return seen
+
+
+@pytest.mark.parametrize("flag", [False, True])
+@pytest.mark.parametrize(
+    "write",
+    [
+        "edit_meal with items",
+        "edit_meal with a note",
+        "log_meal with items",
+        "log_meal with typed totals",
+        "log_again",
+        "edit_from_sheet",
+    ],
+)
+async def test_locked_the_flag_is_read_once_for_a_write(
+    seeded: RealDb,
+    monkeypatch: pytest.MonkeyPatch,
+    lk_clock: None,
+    write: str,
+    flag: bool,
+) -> None:
+    """Counts this domain's reads: the foods domain's check of a food's numbers reads
+    the flag itself."""
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, flag)
+    seen = _lk_spy_on_the_flag(monkeypatch, seeded)
+    await _lk_do(write, meal_id)
+    assert seen.reads == 1, write
+
+
+async def _lk_do(write: str, meal_id: str) -> None:
+    if write == "edit_meal with items":
+        await service.edit_meal(
+            OWNER, OWNER_ID, meal_id, {}, [_lk_spec(MILK, 200, "ml")], _lk_household
+        )
+    elif write == "edit_meal with a note":
+        await service.edit_meal(
+            OWNER, OWNER_ID, meal_id, {"notes": "Hot"}, None, _lk_household
+        )
+    elif write == "log_meal with items":
+        await service.log_meal(
+            OWNER,
+            OWNER_ID,
+            service.MealWrite(description="Eggs", meal_type="lunch", logged_at=LK_AT),
+            [_lk_spec(EGGS, 1, "each")],
+            _lk_household,
+        )
+    elif write == "log_meal with typed totals":
+        await service.log_meal(
+            OWNER,
+            OWNER_ID,
+            service.MealWrite(
+                description="Pasta",
+                meal_type="lunch",
+                calories=700,
+                protein_g=30,
+                carbs_g=80,
+                fat_g=20,
+                logged_at=LK_AT,
+            ),
+            None,
+            _lk_household,
+        )
+    elif write == "log_again":
+        meal = await service.get_meal(OWNER, OWNER_ID, meal_id)
+        assert meal is not None
+        await service.log_again(OWNER, OWNER_ID, HOUSEHOLD_ID, meal, None, None)
+    else:
+        meal = await service.get_meal(OWNER, OWNER_ID, meal_id)
+        assert meal is not None
+        item = meal["items"][0]["id"]
+        await service.edit_from_sheet(
+            OWNER,
+            OWNER_ID,
+            HOUSEHOLD_ID,
+            meal,
+            service.SheetEdit("lunch", "03:30", {item: 3}, None),
+        )
+
+
+def _lk_spec(food_id: str, amount: float, unit: str) -> service.MealItemSpec:
+    return service.MealItemSpec(food_id=food_id, amount=amount, unit=unit)
+
+
+async def test_locked_a_flag_turned_on_in_the_middle_of_a_write_leaves_all_of_it(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The write read the flag Off and went on as an Off write: its new items and its
+    totals are written together, and nothing is refused halfway."""
+    meal_id = await _lk_meal(seeded, "item meal")
+    seen = _lk_spy_on_the_flag(monkeypatch, seeded)
+    seen.flip_to = True
+    await service.edit_meal(
+        OWNER,
+        OWNER_ID,
+        meal_id,
+        {"notes": "Hot", "calories": 1},
+        [_lk_spec(MILK, 200, "ml")],
+        _lk_household,
+    )
+    state = _lk_state(seeded, meal_id)
+    assert [item[0] for item in state["items"]] == [MILK]
+    assert state["meal"][12] == "Hot"
+    assert state["meal"][2] == 128
+    assert seen.reads == 1
+
+
+async def test_locked_a_flag_turned_off_in_the_middle_of_a_write_leaves_none_of_it(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The write read the flag On: the typed total is refused, and nothing is written
+    although the flag is Off again by the time the write would run."""
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    before.pop("feature_flag_values")
+    seen = _lk_spy_on_the_flag(monkeypatch, seeded)
+    seen.flip_to = False
+    with pytest.raises(ApiError) as caught:
+        await service.edit_meal(
+            OWNER,
+            OWNER_ID,
+            meal_id,
+            {"notes": "Hot", "calories": 1},
+            [_lk_spec(MILK, 200, "ml")],
+            _lk_household,
+        )
+    assert caught.value.code is Code.meal_totals_from_items
+    after = table_state(seeded)
+    after.pop("feature_flag_values")
+    assert after == before
+
+
+async def test_locked_a_flag_turned_on_in_the_middle_of_a_log_writes_it_whole(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = _lk_spy_on_the_flag(monkeypatch, seeded)
+    seen.flip_to = True
+    logged = await service.log_meal(
+        OWNER,
+        OWNER_ID,
+        service.MealWrite(
+            description="Eggs", meal_type="lunch", calories=900, logged_at=LK_AT
+        ),
+        [_lk_spec(EGGS, 2, "each")],
+        _lk_household,
+    )
+    # Read Off: the totals sent with items are ignored, as they were.
+    assert logged.strict is False
+    assert seeded.rows("select calories from public.meals") == [(143,)]
+    assert len(seeded.rows("select 1 from public.meal_items")) == 1
+
+
+# ---------------------------------------------------------------------------
+# A household's meals.csv imported into a fresh household
+
+
+async def test_locked_the_meals_csv_imports_into_a_fresh_household_as_locked_meals(
+    seeded: RealDb, lk_clock: None
+) -> None:
+    """Every kind of meal exports as totals and imports as totals: the same numbers,
+    no items, so with the flag on every one of them arrives locked. A quick log, whose
+    item is its food, is one of them. The import is not refused."""
+    await _lk_meal(seeded, "item meal")
+    await _lk_meal(seeded, "quick log")
+    await _lk_meal(seeded, "locked meal")
+    seeded.execute(
+        "update public.meals set fiber_g = 1.25, sugar_g = 0.1 where fiber_g is null and sugar_g is null and calories = 300"
+    )
+    await service.export_all_data(OWNER, OWNER_ID, SECRET)
+    rows = bun_live(
+        WIDGET_PARSE, {"csv": files_of(archive_of(seeded, OWNER_ID))["meals.csv"]}
+    )
+    assert len(rows) == 3
+    set_strict_macros(seeded, True)
+    set_strict_macros(seeded, True, OTHER_HOUSEHOLD_ID)
+
+    result = await service.import_meals(
+        UserActor(OTHER_OWNER_ID, OTHER_HOUSEHOLD_ID),
+        OTHER_OWNER_ID,
+        service.BulkImport(
+            meals=[service.ImportRow(**row) for row in rows],
+            expected_row_count=len(rows),
+        ),
+    )
+    assert isinstance(result, service.ImportResult)
+    assert result.summary["created"] == 3
+
+    columns = (
+        "description, meal_type, calories, protein_g::float8, carbs_g::float8, "
+        "fat_g::float8, fiber_g::float8, sugar_g::float8, alcohol_g::float8, "
+        "caffeine_mg::float8, notes"
+    )
+    mine = seeded.rows(
+        f"select {columns} from public.meals where user_id = %s "  # noqa: S608
+        "order by description",
+        (OWNER_ID,),
+    )
+    theirs = seeded.rows(
+        f"select {columns} from public.meals where user_id = %s "  # noqa: S608
+        "order by description",
+        (OTHER_OWNER_ID,),
+    )
+    assert len(theirs) == 3
+    assert theirs == mine
+    assert (
+        seeded.rows(
+            "select 1 from public.meal_items where user_id = %s", (OTHER_OWNER_ID,)
+        )
+        == []
+    )
+
+    page = await _lk_rest(
+        seeded,
+        "GET",
+        "/api/v1/views/log-pages/today?date=2026-11-30",
+        user_id=OTHER_OWNER_ID,
+    )
+    shown = page.body["page"]["meals"]
+    assert sorted(m["description"] for m in shown) == [
+        "Eggs",
+        "Mum's lasagne",
+        "Soup",
+    ]
+    assert [m["locked"] for m in shown] == [True, True, True]
+    imported = str(shown[0]["id"])
+    refused = await _lk_rest(
+        seeded,
+        "PATCH",
+        f"{LK_MEALS}/{imported}",
+        {"items": LK_EGGS},
+        user_id=OTHER_OWNER_ID,
+    )
+    assert refused.code == "meal_locked"
+
+
+# ---------------------------------------------------------------------------
+# Awkward ids, numbers and text: one table each, over the values a caller can send
+
+# A typed total as the request reads it today: whether the value is a figure the field
+# takes (``""`` and ``"-0"`` read as zero, ``" 7 "`` as 7), or is not valid.
+LK_NUMBERS: list[tuple[str, bool]] = [
+    ("", True),
+    ("0", True),
+    ("-0", True),
+    ("-1", False),
+    ("007", True),
+    (" 7 ", True),
+    ("0.1", True),
+    ("1,5", False),
+    ("1e9", False),
+    ("9007199254740993", False),
+    ("NaN", False),
+    ("Infinity", False),
+    ("\u0663", False),
+]
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_every_printed_number_is_refused_or_invalid_as_it_always_was(
+    seeded: RealDb, via: str
+) -> None:
+    for n, (value, takes) in enumerate(LK_NUMBERS):
+        off = await _lk_meal(seeded, "item meal", f" off {n}")
+        on = await _lk_meal(seeded, "item meal", f" on {n}")
+        set_strict_macros(seeded, False)
+        was = await _lk_update(seeded, via, off, {"calories": value})
+        set_strict_macros(seeded, True)
+        before = table_state(seeded)
+        now = await _lk_update(seeded, via, on, {"calories": value})
+        assert was.ok is takes, (value, was)
+        if takes:
+            # A figure the field takes is a typed total: refused, nothing written.
+            _lk_refused(now, "meal_totals_from_items", LK_TOTALS_FROM_ITEMS, via)
+        else:
+            # A value that is not a figure is the answer it always was.
+            assert (now.ok, now.code, now.detail) == (was.ok, was.code, was.detail)
+        assert table_state(seeded) == before, value
+
+
+LK_IDS = [
+    "",
+    "0",
+    "-1",
+    "not-a-uuid",
+    "00000000-0000-0000-0000-000000000000",
+    "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+    "id with space",
+    "../x",
+    "a" * 200,
+]
+
+
+async def _lk_by_id(
+    real: RealDb, via: str, meal_id: str, body: dict[str, Any]
+) -> LkAnswer:
+    if via == "REST":
+        return await _lk_rest(
+            real, "PATCH", f"{LK_MEALS}/{quote(meal_id, safe='')}", body
+        )
+    return await _lk_tool("update_meal", {"id": meal_id, **body})
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_every_printed_id_answers_the_same_with_the_flag_on_and_off(
+    seeded: RealDb, via: str
+) -> None:
+    """An id that names no meal has no items to count: the lock and the last-item rule
+    never answer for it, and the answer is the one the flag off gives."""
+    await _lk_meal(seeded, "locked meal")
+    bodies: list[dict[str, Any]] = [{"items": LK_EGGS}, {"items": []}, {"notes": "x"}]
+    for body in bodies:
+        for meal_id in LK_IDS:
+            set_strict_macros(seeded, False)
+            was = await _lk_by_id(seeded, via, meal_id, body)
+            set_strict_macros(seeded, True)
+            before = table_state(seeded)
+            now = await _lk_by_id(seeded, via, meal_id, body)
+            assert (now.ok, now.code, now.detail) == (was.ok, was.code, was.detail), (
+                meal_id,
+                body,
+            )
+            assert not now.ok, (meal_id, body)
+            assert table_state(seeded) == before, (meal_id, body)
+
+
+@pytest.mark.parametrize("meal_id", LK_IDS)
+async def test_locked_every_printed_id_is_not_found_by_again_with_the_flag_on(
+    seeded: RealDb, lk_clock: None, meal_id: str
+) -> None:
+    await _lk_meal(seeded, "locked meal")
+    path = f"{LK_MEALS}/{quote(meal_id, safe='')}/again"
+    set_strict_macros(seeded, False)
+    was = await _lk_rest(seeded, "POST", path, {})
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    answer = await _lk_rest(seeded, "POST", path, {})
+    assert (answer.ok, answer.code, answer.detail) == (was.ok, was.code, was.detail)
+    assert answer.code == "not_found"
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("shape", ["item meal", "locked meal"])
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_an_upper_case_meal_id_is_the_same_meal(
+    seeded: RealDb, shape: str, via: str
+) -> None:
+    meal_id = (await _lk_meal(seeded, shape)).upper()
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    if shape == "item meal":
+        answer = await _lk_update(seeded, via, meal_id, {"items": []})
+        _lk_refused(answer, "meal_needs_item", LK_NEEDS_ITEM, via)
+    else:
+        answer = await _lk_update(seeded, via, meal_id, {"items": LK_EGGS})
+        _lk_refused(answer, "meal_locked", LK_LOCKED, via)
+    assert table_state(seeded) == before
+
+
+LK_TEXTS = [
+    "",
+    " ",
+    "a\nb",
+    "tab\there",
+    "a\u0000b",
+    "\U0001f469\u200d\U0001f469\u200d\U0001f467",
+    "\u05d0\u05d1\u05d2",
+    "<script>",
+    "'; --",
+    "x" * 10000,
+]
+
+
+LK_PLAIN_TEXTS = [
+    "\U0001f469\u200d\U0001f469\u200d\U0001f467",
+    "\u05d0\u05d1\u05d2",
+    "<script>",
+    "'; --",
+]
+
+
+@pytest.mark.parametrize("field", ["description", "notes"])
+@pytest.mark.parametrize("shape", LK_SHAPES)
+async def test_locked_every_printed_text_is_taken_or_refused_as_it_is_with_the_flag_off(
+    seeded: RealDb, shape: str, field: str
+) -> None:
+    """A locked meal's description and notes change, or are refused, the way any
+    meal's always did; the flag adds nothing to what text can do."""
+    for n, value in enumerate(LK_TEXTS):
+        set_strict_macros(seeded, False)
+        off = await _lk_meal(seeded, shape, f" {n}")
+        was = await _lk_update(seeded, "REST", off, {field: value})
+        column = 0 if field == "description" else 12
+        stored_off = _lk_state(seeded, off)["meal"][column]
+        seeded.execute("delete from public.meals where id = %s", (off,))
+        on = await _lk_meal(seeded, shape, f" {n}")
+        set_strict_macros(seeded, True)
+        before = _lk_state(seeded, on)
+        now = await _lk_update(seeded, "REST", on, {field: value})
+        assert (now.ok, now.code, now.detail) == (was.ok, was.code, was.detail), value
+        if value in LK_PLAIN_TEXTS:
+            # Text with nothing to decode or trim is stored as sent.
+            assert was.ok, value
+            assert stored_off == value, value
+        if was.ok:
+            assert _lk_state(seeded, on)["meal"][column] == stored_off, value
+        else:
+            assert _lk_state(seeded, on) == before, value
+        seeded.execute("delete from public.meals where id = %s", (on,))
+
+
+# ---------------------------------------------------------------------------
+# A log with neither items nor numbers, a retry, and two edits at once
+
+LK_NO_NUMBERS = "This log needs calories, protein, carbs and fat."
+LK_THROUGH = "2026-12-02"
+
+
+async def _lk_log_no_numbers(
+    real: RealDb, via: str, through: str | None = None, description: str = "Coffee"
+) -> LkAnswer:
+    """A log of ``description`` alone: no items and no number."""
+    body: dict[str, Any] = {
+        "meal_type": "snack",
+        "description": description,
+        "logged_at": LK_AT,
+    }
+    if through is not None:
+        body["through"] = through
+    if via == "REST":
+        return await _lk_rest(real, "POST", LK_MEALS, body)
+    return await _lk_tool("log_meal", body)
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("through", [None, LK_THROUGH], ids=["one day", "a range"])
+async def test_locked_a_log_with_no_items_and_no_numbers_is_refused_with_the_flag_on(
+    seeded: RealDb, lk_clock: None, via: str, through: str | None
+) -> None:
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    answer = await _lk_log_no_numbers(seeded, via, through)
+    assert not answer.ok, answer
+    if via == "REST":
+        assert answer.code == "needs_macros", answer
+    assert LK_NO_NUMBERS in answer.detail, answer
+    # Nothing is written: no meal, no item and no food.
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize(
+    ("through", "days"), [(None, 1), (LK_THROUGH, 3)], ids=["one day", "a range"]
+)
+async def test_locked_off_a_log_with_no_items_and_no_numbers_is_still_written(
+    seeded: RealDb, lk_clock: None, via: str, through: str | None, days: int
+) -> None:
+    answer = await _lk_log_no_numbers(seeded, via, through)
+    assert answer.ok, answer
+    meals = seeded.rows(
+        "select calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, alcohol_g, "
+        "caffeine_mg from public.meals"
+    )
+    assert meals == [(None,) * 8] * days
+    assert seeded.scalar("select count(*) from public.meal_items") == 0
+    assert seeded.scalar("select count(*) from public.foods where name = 'Coffee'") == 0
+
+
+async def test_locked_a_person_with_no_household_still_logs_a_meal_with_no_numbers(
+    seeded: RealDb, lk_clock: None
+) -> None:
+    """The flag is a household's: someone in none has no food to keep and no switch,
+    so their log of a description alone is the meal it always was."""
+    set_strict_macros(seeded, True)
+    seeded.execute(
+        "insert into public.profiles (user_id) values (%s) on conflict do nothing",
+        (LONER_ID,),
+    )
+    loner = UserActor(LONER_ID, None)
+    for through in (None, LK_THROUGH):
+        logged = await call_tool(
+            loner,
+            "log_meal",
+            {
+                "meal_type": "snack",
+                "description": f"Coffee {through}",
+                "logged_at": LK_AT,
+                **({"through": through} if through else {}),
+            },
+        )
+        assert not logged.get("isError"), text(logged)
+    assert seeded.rows(
+        "select count(*), count(calories) from public.meals where user_id = %s",
+        (LONER_ID,),
+    ) == [(4, 0)]
+    assert seeded.scalar("select count(*) from public.meal_items") == 0
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_a_retry_of_a_log_with_no_numbers_written_before_the_flag_is_refused(
+    seeded: RealDb, lk_clock: None, via: str
+) -> None:
+    """A retry is a log like any other: it is answered by the refusal, and no way
+    through ``log_meal`` answers that meal with the note of a flag that is off."""
+    first = await _lk_log_no_numbers(seeded, via)
+    assert first.ok, first
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    retry = await _lk_log_no_numbers(seeded, via)
+    assert not retry.ok, retry
+    assert LK_NO_NUMBERS in retry.detail, retry
+    assert table_state(seeded) == before
+
+
+# ---------------------------------------------------------------------------
+# A log refused for its numbers speaks of the log, not of a food
+
+SL_ALL = "This log needs calories, protein, carbs and fat."
+SL_NEXT_STEP = (
+    " Ask the person for what is missing, then send the log again with all four "
+    "macros: calories, protein_g, carbs_g and fat_g. If the household already has "
+    "this food (search_food), log it with items instead: its food_id, an amount "
+    "and a unit, and no totals."
+)
+SL_MACROS = ["calories", "protein_g", "carbs_g", "fat_g"]
+# What the log is called, the numbers it sends, what the refusal says, and the macros
+# it lacks. The household has Eggs with all four, and has no Coffee.
+SL_LOGS: list[tuple[str, dict[str, float], str, list[str]]] = [
+    ("Eggs", {}, SL_ALL, SL_MACROS),
+    ("eggs", {}, SL_ALL, SL_MACROS),
+    ("2 eggs", {}, SL_ALL, SL_MACROS),
+    ("Coffee", {}, SL_ALL, SL_MACROS),
+    ("Eggs", {"fiber_g": 3}, SL_ALL, SL_MACROS),
+    (
+        "Eggs",
+        {"calories": 200},
+        "This log needs protein, carbs and fat.",
+        ["protein_g", "carbs_g", "fat_g"],
+    ),
+    (
+        "Coffee",
+        {"calories": 200, "protein_g": 5},
+        "This log needs carbs and fat.",
+        ["carbs_g", "fat_g"],
+    ),
+    (
+        "eggs",
+        {"protein_g": 12, "carbs_g": 1, "fat_g": 9},
+        "This log needs calories.",
+        ["calories"],
+    ),
+]
+
+
+async def _sl_log(
+    real: RealDb,
+    via: str,
+    description: str,
+    numbers: dict[str, float],
+    through: str | None = None,
+) -> LkAnswer:
+    """A log of ``description`` with the ``numbers`` it is given and no items."""
+    body: dict[str, Any] = {
+        "meal_type": "snack",
+        "description": description,
+        "logged_at": LK_AT,
+        **numbers,
+    }
+    if through is not None:
+        body["through"] = through
+    if via == "REST":
+        return await _lk_rest(real, "POST", LK_MEALS, body)
+    return await _lk_tool("log_meal", body)
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("through", [None, LK_THROUGH], ids=["one day", "a range"])
+async def test_locked_a_log_short_of_numbers_is_refused_as_the_log_whatever_its_name(
+    seeded: RealDb, lk_clock: None, via: str, through: str | None
+) -> None:
+    """It is the log that lacks numbers, not a food: the household's Eggs, in any
+    case and with an amount in front, and a name it has never seen, are all answered
+    in the log's words, naming only what the log lacks."""
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    for description, numbers, said, missing in SL_LOGS:
+        answer = await _sl_log(seeded, via, description, numbers, through)
+        assert not answer.ok, (description, numbers, answer)
+        if via == "REST":
+            assert answer.detail == said, (description, numbers, answer)
+            assert answer.body == {
+                "type": answer.body["type"],
+                "title": answer.body["title"],
+                "status": 400,
+                "detail": said,
+                "code": "needs_macros",
+                "missing": missing,
+                "food_id": None,
+                "name": description,
+                "foods": [{"food_id": None, "name": description, "missing": missing}],
+            }, (description, numbers)
+        else:
+            assert answer.detail == said + SL_NEXT_STEP, (description, numbers)
+        assert table_state(seeded) == before, (description, numbers)
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_a_new_food_named_in_items_is_still_new_to_the_household(
+    seeded: RealDb, lk_clock: None, via: str
+) -> None:
+    """The refusal of a food named in ``items`` is about that food, and it is new."""
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    body = {
+        "meal_type": "snack",
+        "description": "Lunch",
+        "logged_at": LK_AT,
+        "items": [{"name": "Lentils", "amount": 100, "unit": "g"}],
+    }
+    answer = (
+        await _lk_rest(seeded, "POST", LK_MEALS, body)
+        if via == "REST"
+        else await _lk_tool("log_meal", body)
+    )
+    assert not answer.ok, answer
+    new = "Lentils is new to your household, so it needs calories, protein, carbs and fat."
+    if via == "REST":
+        assert answer.code == "needs_macros", answer
+        assert answer.detail == new, answer
+        assert answer.body["foods"] == [
+            {"food_id": None, "name": "Lentils", "missing": SL_MACROS}
+        ]
+    else:
+        assert answer.detail.startswith(new), answer
+    assert table_state(seeded) == before
+
+
+LK_WRITES = [
+    "a log of items",
+    "a quick log",
+    "a retry of a quick log",
+    "a range of quick logs",
+    "an edit with items",
+    "an edit with a note",
+    "an edit with items and a note",
+]
+
+
+@pytest.mark.parametrize("flag", [False, True], ids=["flag off", "flag on"])
+@pytest.mark.parametrize("write", LK_WRITES)
+async def test_locked_every_log_and_edit_reports_the_flag_it_read_for_its_note(
+    seeded: RealDb, lk_clock: None, write: str, flag: bool
+) -> None:
+    """``Logged.strict`` is what the tool's note reads: a write the flag was on for
+    never answers as if it were off, a retry of an earlier write included."""
+    meal_id = await _lk_meal(seeded, "item meal")
+    quick = service.MealWrite(
+        description="Pasta",
+        meal_type="lunch",
+        calories=700,
+        protein_g=30,
+        carbs_g=80,
+        fat_g=20,
+        logged_at=LK_AT,
+    )
+    if write in ("a retry of a quick log", "a range of quick logs"):
+        # Written before the flag went on, so the call below is a retry of it.
+        await service.log_meal(
+            OWNER, OWNER_ID, quick, None, _lk_household, through=LK_THROUGH
+        ) if write == "a range of quick logs" else await service.log_meal(
+            OWNER, OWNER_ID, quick, None, _lk_household
+        )
+    set_strict_macros(seeded, flag)
+    logged: service.Logged
+    if write == "a log of items":
+        logged = await service.log_meal(
+            OWNER,
+            OWNER_ID,
+            service.MealWrite(description="Eggs", meal_type="lunch", logged_at=LK_AT),
+            [_lk_spec(EGGS, 1, "each")],
+            _lk_household,
+        )
+    elif write in ("a quick log", "a retry of a quick log"):
+        logged = await service.log_meal(OWNER, OWNER_ID, quick, None, _lk_household)
+    elif write == "a range of quick logs":
+        logged = await service.log_meal(
+            OWNER, OWNER_ID, quick, None, _lk_household, through=LK_THROUGH
+        )
+    else:
+        logged = await service.edit_meal(
+            OWNER,
+            OWNER_ID,
+            meal_id,
+            {"notes": "Hot"} if "note" in write else {},
+            [_lk_spec(MILK, 200, "ml")] if "items" in write else None,
+            _lk_household,
+        )
+    assert logged.strict is flag, write
+
+
+async def _lk_wait_for_a_lock(real: RealDb, task: asyncio.Task[Any]) -> None:
+    """Until the edit under test is done or waits on a lock another connection holds
+    (the row of its meal), at most five seconds."""
+    for _ in range(100):
+        if task.done() or real.scalar(
+            "select count(*) from pg_locks where not granted"
+        ):
+            return
+        await asyncio.sleep(0.05)
+
+
+@asynccontextmanager
+async def _lk_connection_holding(
+    real: RealDb, meal_id: str, *statements: LiteralString
+) -> AsyncGenerator[psycopg.AsyncConnection[Any]]:
+    """A second connection that has run ``statements`` on the meal in a transaction
+    it has not committed: it holds the meal's row lock, as an edit does between its
+    ``update`` and its commit. The caller commits it."""
+    async with await psycopg.AsyncConnection.connect(real.owner_url) as other:
+        for statement in statements:
+            await other.execute(
+                statement, {"meal": meal_id, "milk": MILK, "household": HOUSEHOLD_ID}
+            )
+        yield other
+
+
+LK_SWAP: tuple[LiteralString, ...] = (
+    "update public.meals set calories = 128, protein_g = 6.8, carbs_g = 9.6, "
+    "fat_g = 7.2 where id = %(meal)s",
+    "delete from public.meal_items where meal_id = %(meal)s",
+    "insert into public.meal_items (id, meal_id, user_id, household_id, food_id, "
+    "label, amount, unit, grams, calories, protein_g, carbs_g, fat_g, sort_order, "
+    "typed_totals) select gen_random_uuid(), id, user_id, %(household)s, %(milk)s, "
+    "'Milk', 200, 'ml', 200, 128, 6.8, 9.6, 7.2, 0, false "
+    "from public.meals where id = %(meal)s",
+)
+
+
+async def _lk_items_of_meal(real: RealDb, meal_id: str) -> list[tuple[str, float]]:
+    return [
+        (str(food), float(calories))
+        for food, calories in real.rows(
+            "select food_id::text, calories from public.meal_items "
+            "where meal_id = %s order by sort_order, id",
+            (meal_id,),
+        )
+    ]
+
+
+@pytest.mark.parametrize("flag", [False, True], ids=["flag off", "flag on"])
+async def test_locked_an_edit_racing_an_item_swap_answers_with_the_items_that_are_kept(
+    seeded: RealDb, flag: bool
+) -> None:
+    """A description edit that waits for the meal's row while another edit swaps its
+    item answers with the swapped item: the totals it reports are those items'."""
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, flag)
+    async with _lk_connection_holding(seeded, meal_id, *LK_SWAP) as other:
+        edit = asyncio.create_task(
+            _lk_rest(seeded, "PATCH", f"{LK_MEALS}/{meal_id}", {"description": "Hot"})
+        )
+        await _lk_wait_for_a_lock(seeded, edit)
+        await other.commit()
+        answer = await edit
+    assert answer.ok, answer
+    meal = answer.body["meal"]
+    assert [(i["food_id"], i["calories"]) for i in meal["items"]] == [(MILK, 128)]
+    assert meal["calories"] == 128
+    assert await _lk_items_of_meal(seeded, meal_id) == [(MILK, 128)]
+
+
+async def test_locked_the_service_answers_with_the_items_a_racing_swap_left(
+    seeded: RealDb,
+) -> None:
+    """The same race through the service, which the tool and the sheet share."""
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, True)
+    async with _lk_connection_holding(seeded, meal_id, *LK_SWAP) as other:
+        edit = asyncio.create_task(
+            service.edit_meal(
+                OWNER, OWNER_ID, meal_id, {"notes": "Hot"}, None, _lk_household
+            )
+        )
+        await _lk_wait_for_a_lock(seeded, edit)
+        await other.commit()
+        logged = await edit
+    assert [i["food_id"] for i in logged.meal["items"]] == [MILK]
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_an_edit_that_would_empty_a_meal_racing_a_swap_leaves_the_swapped_item(
+    seeded: RealDb, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, True)
+    async with _lk_connection_holding(seeded, meal_id, *LK_SWAP) as other:
+        edit = asyncio.create_task(_lk_update(seeded, via, meal_id, {"items": []}))
+        await _lk_wait_for_a_lock(seeded, edit)
+        await other.commit()
+        answer = await edit
+    _lk_refused(answer, "meal_needs_item", LK_NEEDS_ITEM, via)
+    assert await _lk_items_of_meal(seeded, meal_id) == [(MILK, 128)]
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_an_edit_that_adds_items_racing_an_edit_of_a_locked_meal_is_refused(
+    seeded: RealDb, via: str
+) -> None:
+    meal_id = await _lk_meal(seeded, "locked meal")
+    set_strict_macros(seeded, True)
+    async with _lk_connection_holding(
+        seeded, meal_id, "update public.meals set notes = 'Hot' where id = %(meal)s"
+    ) as other:
+        edit = asyncio.create_task(_lk_update(seeded, via, meal_id, {"items": LK_EGGS}))
+        await _lk_wait_for_a_lock(seeded, edit)
+        await other.commit()
+        answer = await edit
+    _lk_refused(answer, "meal_locked", LK_LOCKED, via)
+    assert await _lk_items_of_meal(seeded, meal_id) == []
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_locked_an_edit_counts_the_items_of_the_meal_as_the_edit_before_it_left_it(
+    seeded: RealDb, via: str
+) -> None:
+    """The count an edit decides on is read under the meal's row lock, after any edit
+    in front of it has committed: a meal the edit before it left with no items
+    refuses the items the edit brings, however many it had when this one began."""
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, True)
+    async with _lk_connection_holding(
+        seeded,
+        meal_id,
+        "update public.meals set notes = 'Emptied' where id = %(meal)s",
+        "delete from public.meal_items where meal_id = %(meal)s",
+    ) as other:
+        edit = asyncio.create_task(_lk_update(seeded, via, meal_id, {"items": LK_MILK}))
+        await _lk_wait_for_a_lock(seeded, edit)
+        await other.commit()
+        answer = await edit
+    _lk_refused(answer, "meal_locked", LK_LOCKED, via)
+    assert await _lk_items_of_meal(seeded, meal_id) == []
+
+
+async def test_locked_two_item_swaps_at_once_leave_one_of_them_and_its_totals(
+    seeded: RealDb,
+) -> None:
+    meal_id = await _lk_meal(seeded, "item meal")
+    set_strict_macros(seeded, True)
+    swaps = await asyncio.gather(
+        service.edit_meal(
+            OWNER, OWNER_ID, meal_id, {}, [_lk_spec(MILK, 200, "ml")], _lk_household
+        ),
+        service.edit_meal(
+            OWNER, OWNER_ID, meal_id, {}, [_lk_spec(EGGS, 4, "each")], _lk_household
+        ),
+        return_exceptions=True,
+    )
+    assert [s for s in swaps if isinstance(s, BaseException)] == []
+    items = await _lk_items_of_meal(seeded, meal_id)
+    assert len(items) == 1
+    calories = seeded.scalar(
+        "select calories from public.meals where id = %s", (meal_id,)
+    )
+    assert float(calories) == pytest.approx(items[0][1], abs=1)

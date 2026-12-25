@@ -34,6 +34,33 @@ async def macros_required(household_id: str) -> bool:
     return await foods.strict_macros_on(household_id)
 
 
+async def mark_locked(
+    found: Viewer, household_id: str, *meal_lists: Sequence[dict[str, Any]]
+) -> None:
+    """Each meal row's ``locked``: the nutrition service's rule (``is_locked_meal``)
+    while ``strict-macros`` is on; while it is off a row keeps ``MealRow``'s false.
+    A row read without its items has them counted, in one statement, only while the
+    flag is on."""
+    rows = [meal for meals in meal_lists for meal in meals]
+    if not rows or not await foods.strict_macros_on(household_id):
+        return
+    counts: dict[str, int] = {}
+    bare = [meal for meal in rows if "items" not in meal]
+    if bare:
+        async with run(found.actor) as tx:
+            for user_id in sorted({str(meal["user_id"]) for meal in bare}):
+                counts.update(
+                    await nutrition.item_counts(
+                        tx,
+                        user_id,
+                        [str(m["id"]) for m in bare if str(m["user_id"]) == user_id],
+                    )
+                )
+    for meal in rows:
+        held = len(meal["items"]) if "items" in meal else counts.get(str(meal["id"]), 0)
+        meal["locked"] = nutrition.is_locked_meal(held)
+
+
 # ---- the badge on each food and product row
 
 
@@ -223,6 +250,7 @@ async def today(
         ]
         latest = await goals.latest_weight_row(tx, found.user_id)
     logged = sorted({ins.date_in_tz(at_, tz) for at_ in instants})
+    await mark_locked(found, household_id, meals, week_meals)
     return {
         "viewer_profile": profile.profile_out(found.user_id, viewer_profile),
         "subject_profile": _subject_profile_out(found, subject_id, subject_profile),
@@ -261,6 +289,7 @@ async def trends(
         weights = await weight.weigh_ins_in_window(tx, subject_id, lo, hi)
         standing = await goals.goals_row(tx, subject_id)
         goal_days = await goals.day_override_rows(tx, subject_id, start, today_)
+    await mark_locked(found, household_id, meals)
     return {
         "viewer_profile": profile.profile_out(found.user_id, viewer_profile),
         "subject_profile": _subject_profile_out(found, subject_id, subject_profile),
@@ -325,14 +354,20 @@ async def log_history(found: Viewer, query: str, limit: int) -> tuple[bool, list
     trimmed = js_trim(query)
     tz = await profile.user_timezone(found.actor, found.user_id)
     if trimmed:
-        return False, await nutrition.search_meals(
+        found_meals = await nutrition.search_meals(
             found.actor, found.user_id, [trimmed], limit, "", tz
         )
-    end = profile.date_in_tz(clock.now(), tz)
-    start = nutrition.shift_local_date(end, -RECENT_LOG_SCAN_DAYS)
-    return True, await nutrition.meals_between(
-        found.actor, found.user_id, start, end, tz
-    )
+        recent = False
+    else:
+        end = profile.date_in_tz(clock.now(), tz)
+        start = nutrition.shift_local_date(end, -RECENT_LOG_SCAN_DAYS)
+        found_meals = await nutrition.meals_between(
+            found.actor, found.user_id, start, end, tz
+        )
+        recent = True
+    if found.household_id is not None:
+        await mark_locked(found, found.household_id, found_meals)
+    return recent, found_meals
 
 
 async def log_search_off(

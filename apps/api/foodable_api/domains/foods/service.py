@@ -7117,12 +7117,17 @@ def short_food_of(eff: EffectiveFood) -> ShortFood | None:
 
 
 def needs_macros_error(
-    short: Sequence[ShortFood], *, next_step: str | None = None
+    short: Sequence[ShortFood],
+    *,
+    next_step: str | None = None,
+    detail: str | None = None,
 ) -> ApiError:
     """``400 needs_macros`` naming every food that is short, each with the macros it
     lacks (``missing``) and the id of the row to fill (``food_id``). The first food's
     own are also at the top of the body. ``next_step`` is what an agent does about it,
-    when that is not to save the food (the body does not carry it)."""
+    when that is not to save the food (the body does not carry it). ``detail`` is the
+    sentence when what is short is not a food but a log, which has the numbers and the
+    food is only its name: every other field is the same."""
     first = short[0]
     sentences: list[str] = []
     for one in short:
@@ -7135,7 +7140,7 @@ def needs_macros_error(
         sentences.append(f"{one.label} needs its {one.words} before it can be used.")
     return ApiError(
         Code.needs_macros,
-        " ".join(sentences),
+        " ".join(sentences) if detail is None else detail,
         next_step=next_step,
         missing=list(first.missing),
         food_id=first.food_id,

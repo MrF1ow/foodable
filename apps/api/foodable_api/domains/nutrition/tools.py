@@ -106,6 +106,7 @@ async def log_meal(args: LogMealArgs) -> object:
                 args.on_similar or "ask",
                 through=args.through,
                 check_numbers=True,
+                unsent=args.null_nutrients,
             )
         except foods.SimilarFoodsError as error:
             progress = await service.meal_progress(
@@ -135,7 +136,7 @@ async def log_meal(args: LogMealArgs) -> object:
         text = (
             f"{header}\n{service.format_meal(meal, display.alcohol)}{progress.section}"
             f"{_alcohol_note(meal, display.alcohol)}"
-            f"{service.missing_nutrient_note(meal)}{note}{extra}"
+            f"{service.missing_nutrient_note(meal, logged.strict)}{note}{extra}"
             f"{service.range_note(logged)}"
         )
         return _text(text, progress.structured)
@@ -169,9 +170,10 @@ async def update_meal(args: UpdateMealArgs) -> object:
             user_id,
             args.id,
             given,
-            _specs(args.items) if args.items else None,
+            _specs(args.items) if args.items is not None else None,
             ctx.caller_household_id,
             check_numbers=True,
+            unsent=args.null_nutrients,
         )
         meal = logged.meal
         extra = "".join(logged.notes)
@@ -181,7 +183,7 @@ async def update_meal(args: UpdateMealArgs) -> object:
         text = (
             f"Meal updated:\n{service.format_meal(meal, display.alcohol)}"
             f"{progress.section}{_alcohol_note(meal, display.alcohol)}"
-            f"{service.missing_nutrient_note(meal)}{note}{extra}"
+            f"{service.missing_nutrient_note(meal, logged.strict)}{note}{extra}"
         )
         return _text(text, progress.structured)
 

@@ -582,6 +582,9 @@
                     "lookup_failed",
                     "needs_macros",
                     "quick_logged_food",
+                    "meal_totals_from_items",
+                    "meal_locked",
+                    "meal_needs_item",
                     "last_product_numbers",
                     "last_numbers",
                     "foods_without_numbers",
@@ -6746,7 +6749,7 @@
                 "type": "object"
             },
             "MealAgain": {
-                "description": "Again on the Today page: ``date`` is the page's day (as its ``?date``\nreads), ``submit_key`` names the rendered form so a second tap logs nothing.",
+                "description": "Again on the Today page: ``date`` is the page's day (as its ``?date``\nreads), ``submit_key`` names the rendered form so a second tap logs nothing. A\nmeal with no items is refused (``meal_locked``) while ``strict-macros`` is on.",
                 "properties": {
                     "date": {
                         "anyOf": [
@@ -6773,7 +6776,7 @@
                 "type": "object"
             },
             "MealCreate": {
-                "description": "A meal to log: free text with its figures, or ``items`` (foods and recipe\nportions) whose snapshot totals replace any figures sent. A meal of items may\nleave out its description: it is then written from the items (\"2 each Eggs\").",
+                "description": "A meal to log: free text with its figures, or ``items`` (foods and recipe\nportions) whose snapshot totals replace any figures sent. A meal of items may\nleave out its description: it is then written from the items (\"2 each Eggs\").\nWhile ``strict-macros`` is on, totals sent with items are refused\n(``meal_totals_from_items``).",
                 "properties": {
                     "alcohol_g": {
                         "anyOf": [
@@ -7778,6 +7781,11 @@
                         "title": "Later In Batch",
                         "type": "integer"
                     },
+                    "locked": {
+                        "default": false,
+                        "title": "Locked",
+                        "type": "boolean"
+                    },
                     "log_batch_id": {
                         "anyOf": [
                             {
@@ -7875,7 +7883,7 @@
                 "type": "object"
             },
             "MealSheetEdit": {
-                "description": "The Today edit sheet as typed: the slot, the time on the meal's own day, and\nthe amounts. It has no day: a meal moves to another day through ``PATCH\n/meals/{id}``. Numbers may come as the form's text: a blank\nor missing one reads 0 and junk NaN (``Number``), which the sheet refuses in its\nown words.",
+                "description": "The Today edit sheet as typed: the slot, the time on the meal's own day, and\nthe amounts. It has no day: a meal moves to another day through ``PATCH\n/meals/{id}``. Numbers may come as the form's text: a blank\nor missing one reads 0 and junk NaN (``Number``), which the sheet refuses in its\nown words. While ``strict-macros`` is on, a meal with no items keeps its servings\n(``meal_locked``).",
                 "properties": {
                     "item_amounts": {
                         "additionalProperties": {
@@ -7900,7 +7908,7 @@
                 "type": "object"
             },
             "MealUpdate": {
-                "description": "The meal's fields to change: a field left out is kept, ``null`` clears one\nthat may be unknown (a nutrient, the notes). A meal always keeps a description\nand a meal type, so neither may be ``null``.",
+                "description": "The meal's fields to change: a field left out is kept, ``null`` clears one\nthat may be unknown (a nutrient, the notes). A meal always keeps a description\nand a meal type, so neither may be ``null``. While ``strict-macros`` is on a\nmeal's totals are the sum of its items: a nutrient sent with a value (zero\nincluded) is refused (``meal_totals_from_items``), whether or not ``items``\ncome with it, and ``null`` leaves it as it is. A meal with no items is locked\n(``meal_locked``) and an item meal keeps at least one item\n(``meal_needs_item``).",
                 "properties": {
                     "alcohol_g": {
                         "anyOf": [
@@ -22272,7 +22280,7 @@
                                 }
                             }
                         },
-                        "description": "The food needs its calories and macros"
+                        "description": "A meal's totals are the sum of its items"
                     },
                     "401": {
                         "content": {
@@ -22506,7 +22514,7 @@
                                 }
                             }
                         },
-                        "description": "The food needs its calories and macros"
+                        "description": "A meal needs at least one item"
                     },
                     "401": {
                         "content": {
@@ -22608,6 +22616,16 @@
                         },
                         "description": "Successful Response"
                     },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "That meal has no items, so it is locked"
+                    },
                     "401": {
                         "content": {
                             "application/problem+json": {
@@ -22687,6 +22705,16 @@
                             }
                         },
                         "description": "Successful Response"
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "That meal has no items, so it is locked"
                     },
                     "401": {
                         "content": {

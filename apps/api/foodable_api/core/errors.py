@@ -75,6 +75,12 @@ class Code(StrEnum):
     # A food a quick log made is filed as a product or made a usual product: its
     # numbers are for one serving, so the plain food would read them as 100 g.
     quick_logged_food = "quick_logged_food"
+    # A meal's totals are the sum of its items (``meal_totals_from_items``), a meal
+    # with no items is locked (``meal_locked``) and an item meal keeps at least one
+    # item (``meal_needs_item``). All three wait for ``strict-macros``.
+    meal_totals_from_items = "meal_totals_from_items"
+    meal_locked = "meal_locked"
+    meal_needs_item = "meal_needs_item"
     last_product_numbers = "last_product_numbers"
     last_numbers = "last_numbers"
     # Switching ``strict-macros`` on while foods are missing calories, protein, carbs
@@ -124,6 +130,11 @@ CODES: dict[Code, ErrorSpec] = {
     Code.lookup_failed: ErrorSpec(502, "The food lookup failed, retry shortly"),
     Code.needs_macros: ErrorSpec(400, "The food needs its calories and macros"),
     Code.quick_logged_food: ErrorSpec(400, "That food came from a quick log"),
+    Code.meal_totals_from_items: ErrorSpec(
+        400, "A meal's totals are the sum of its items"
+    ),
+    Code.meal_locked: ErrorSpec(400, "That meal has no items, so it is locked"),
+    Code.meal_needs_item: ErrorSpec(400, "A meal needs at least one item"),
     Code.last_product_numbers: ErrorSpec(
         409, "That is the last product with numbers for the food"
     ),

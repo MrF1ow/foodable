@@ -13,6 +13,7 @@ from foodable_api.core.auth import viewer as viewer_module
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.domains.foods import service as foods
+from foodable_api.domains.nutrition import service as nutrition
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
@@ -1393,3 +1394,146 @@ async def test_the_flag_that_made_a_row_never_leaves_the_api(catalog: RealDb) ->
         paths.index("/api/v1/foods/food-rows")
     ].text.replace(" ", "")
     assert "ai_made" not in json.dumps(auth_app(catalog).openapi())
+
+
+# ---------------------------------------------------------------------------
+# Locked rows: A meal row on the log pages says whether it is locked: it has no items and
+# ``strict-macros`` is on. No page draws it yet, so the flag off answers with ``false``
+# on every row, whatever its items.
+
+LK_WEEK = "2026-12-02"
+
+
+def _lk_meal(
+    real: RealDb, n: int, with_items: bool, user_id: str = OWNER_ID, day: str = LK_WEEK
+) -> str:
+    meal_id = f"00000000-0000-4000-8000-0e2000000{n:03d}"
+    real.execute(
+        "insert into public.meals (id, user_id, description, meal_type, calories, "
+        "logged_at) values (%s, %s, %s, 'lunch', 100, %s)",
+        (meal_id, user_id, f"Meal {n}", f"{day}T12:00:00Z"),
+    )
+    if with_items:
+        real.execute(
+            "insert into public.meal_items (meal_id, user_id, household_id, label, "
+            "amount, unit) values (%s, %s, %s, 'Eggs', 2, 'each')",
+            (meal_id, user_id, HOUSEHOLD_ID),
+        )
+    return meal_id
+
+
+async def _lk_rows(
+    real: RealDb, path: str, key: str, user_id: str = OWNER_ID
+) -> dict[str, Any]:
+    """The page's meal rows at ``key``, by id."""
+    ((res),) = await get_all(real, user_id, path)
+    assert res.status_code == 200, res.text
+    return {row["id"]: row for row in res.json()["page"][key]}
+
+
+# Where a row is read: Today's day and week, Trends' window and the recent log.
+LK_READS = [
+    (f"{TODAY}?date={LK_WEEK}", "meals"),
+    (f"{TODAY}?date={LK_WEEK}", "week_meals"),
+    (TRENDS, "meals"),
+    (RECENT, "history"),
+    (f"{RECENT}?q=Meal", "history"),
+]
+LK_IDS = ["today", "week", "trends", "recent", "search"]
+
+
+@pytest.mark.parametrize(("path", "key"), LK_READS, ids=LK_IDS)
+async def test_locked_rows_with_the_flag_off_none_is_locked(
+    seeded: RealDb, at_now: None, path: str, key: str
+) -> None:
+    bare = _lk_meal(seeded, 1, with_items=False)
+    items = _lk_meal(seeded, 2, with_items=True)
+    rows = await _lk_rows(seeded, path, key)
+    assert {bare, items} <= set(rows)
+    assert [rows[bare]["locked"], rows[items]["locked"]] == [False, False]
+
+
+@pytest.mark.parametrize(("path", "key"), LK_READS, ids=LK_IDS)
+async def test_locked_rows_with_the_flag_on_a_meal_with_no_items_is_locked(
+    seeded: RealDb, at_now: None, path: str, key: str
+) -> None:
+    set_strict_macros(seeded, True)
+    bare = _lk_meal(seeded, 1, with_items=False)
+    items = _lk_meal(seeded, 2, with_items=True)
+    rows = await _lk_rows(seeded, path, key)
+    assert {bare, items} <= set(rows)
+    assert [rows[bare]["locked"], rows[items]["locked"]] == [True, False]
+
+
+@pytest.mark.parametrize(("path", "key"), LK_READS, ids=LK_IDS)
+async def test_locked_rows_a_meal_with_many_items_is_not_locked(
+    seeded: RealDb, at_now: None, path: str, key: str
+) -> None:
+    set_strict_macros(seeded, True)
+    meal_id = _lk_meal(seeded, 1, with_items=True)
+    seeded.execute(
+        "insert into public.meal_items (meal_id, user_id, household_id, label, "
+        "sort_order) values (%s, %s, %s, 'Toast', 1), (%s, %s, %s, 'Jam', 2)",
+        (meal_id, OWNER_ID, HOUSEHOLD_ID) * 2,
+    )
+    rows = await _lk_rows(seeded, path, key)
+    assert rows[meal_id]["locked"] is False
+
+
+async def test_locked_rows_a_peer_s_rows_follow_the_same_rule(
+    seeded: RealDb, at_now: None
+) -> None:
+    set_strict_macros(seeded, True)
+    bare = _lk_meal(seeded, 1, with_items=False, user_id=MEMBER_ID)
+    items = _lk_meal(seeded, 2, with_items=True, user_id=MEMBER_ID)
+    for key in ("meals", "week_meals"):
+        rows = await _lk_rows(seeded, f"{TODAY}?member={MEMBER_ID}&date={LK_WEEK}", key)
+        assert [rows[bare]["locked"], rows[items]["locked"]] == [True, False]
+
+
+async def test_locked_rows_a_quick_log_is_not_locked(
+    seeded: RealDb, at_now: None
+) -> None:
+    """A quick log made a food and has one item of it."""
+    set_strict_macros(seeded, True)
+    quick = _lk_meal(seeded, 1, with_items=True)
+    seeded.execute("update public.meal_items set typed_totals = true")
+    rows = await _lk_rows(seeded, f"{TODAY}?date={LK_WEEK}", "meals")
+    assert rows[quick]["locked"] is False
+
+
+def _lk_one_item_is_locked(count: int) -> bool:
+    return count == 1
+
+
+async def test_locked_rows_the_view_asks_the_nutrition_rule(
+    seeded: RealDb, at_now: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Flip ``is_locked_meal`` and every row follows: the view holds no rule of its own."""
+    set_strict_macros(seeded, True)
+    bare = _lk_meal(seeded, 1, with_items=False)
+    items = _lk_meal(seeded, 2, with_items=True)
+    monkeypatch.setattr(nutrition, "is_locked_meal", _lk_one_item_is_locked)
+    for path, key in LK_READS:
+        rows = await _lk_rows(seeded, path, key)
+        assert [rows[bare]["locked"], rows[items]["locked"]] == [False, True], path
+
+
+async def test_locked_rows_a_flag_off_page_counts_no_items(
+    seeded: RealDb, at_now: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The count of a row's items is a read only a flag that is on needs."""
+    counted: list[Any] = []
+    real_count = nutrition.item_counts
+
+    async def spy(*args: Any) -> dict[str, int]:
+        counted.append(args)
+        return await real_count(*args)
+
+    monkeypatch.setattr(nutrition, "item_counts", spy)
+    _lk_meal(seeded, 1, with_items=False)
+    await _lk_rows(seeded, TRENDS, "meals")
+    assert counted == []
+    set_strict_macros(seeded, True)
+    await _lk_rows(seeded, TRENDS, "meals")
+    assert len(counted) == 1
