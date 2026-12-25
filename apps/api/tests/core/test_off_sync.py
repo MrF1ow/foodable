@@ -38,6 +38,9 @@ from tests.core.conftest import (
     seed_household,
     served,
 )
+from tests.domains.nutrition.conftest import (
+    no_failed_food_follow,  # noqa: F401  # pyright: ignore[reportUnusedImport]  # autouse: a failed food follow fails the test
+)
 from tests.support.app import make_settings, serving
 from tests.support.off_fixtures import copy_locked, seed_off_products
 
@@ -2432,6 +2435,73 @@ async def test_a_followed_food_moves_the_recipe_meals_planned_from_today(
     await _delta([_offered(CODE_ONE, 25, raised)])
     # an egg portion is 100 g: 60 kcal more, from tomorrow's meal and not yesterday's
     assert _kcal(real_db, OWNER_ID) == [170, 230]
+
+
+async def test_a_followed_food_moves_the_food_items_planned_from_today(
+    real_db: RealDb,
+) -> None:
+    """The real follower, as the system: eggs that came from OFF, logged in four
+    amounts (and once beside milk) for yesterday, today and the days after, then OFF
+    raises the eggs' calories. The amounts differ so the follow changes whole and
+    fractional figures in one batch."""
+    from tests.domains.kitchen.conftest import EGGS, MILK, seed_kitchen
+    from tests.domains.recipes.conftest import plan_day
+    from tests.domains.recipes.test_routes import (
+        _kcal,  # pyright: ignore[reportPrivateUsage]
+        _seed,  # pyright: ignore[reportPrivateUsage]
+        call,
+    )
+
+    seed_household(real_db)
+    seed_kitchen(real_db)
+    _seed(real_db)
+    meals = [  # (day, items: food, amount, unit)
+        (plan_day(-1), [(EGGS, 100, "g")]),
+        (plan_day(0), [(EGGS, 100, "g")]),
+        (plan_day(2), [(EGGS, 25, "g")]),
+        (plan_day(3), [(EGGS, 60, "g"), (MILK, 120, "ml")]),
+    ]
+    for day, items in meals:
+        made = await call(
+            real_db,
+            OWNER_ID,
+            "POST",
+            "/api/v1/nutrition/meals",
+            {
+                "meal_type": "dinner",
+                "logged_at": day,
+                "items": [
+                    {"food_id": food, "amount": amount, "unit": unit}
+                    for food, amount, unit in items
+                ],
+            },
+        )
+        assert made.status_code == 201, made.text
+    # 100 g of eggs is 140 kcal, 25 g is 35, 60 g is 84 and 120 ml of milk 72.
+    assert _kcal(real_db, OWNER_ID) == [140, 140, 35, 156]
+    real_db.execute(
+        "update public.foods set nutrition_source = 'openfoodfacts', "
+        "off_source_id = %s where id = %s",
+        (CODE_ONE, EGGS),
+    )
+    _follow_on(real_db)
+    _ready_copy(real_db, [_offered(CODE_ONE, 10)])
+    off_sync.configure("us", AGENT)
+    raised = {
+        "energy-kcal_100g": 200,
+        "proteins_100g": 12,
+        "carbohydrates_100g": 1,
+        "fat_100g": 10,
+    }
+    await _delta([_offered(CODE_ONE, 25, raised)])
+    # Each item from today takes the new number (and its meal moves by it);
+    # yesterday's stays as logged.
+    assert _kcal(real_db, OWNER_ID) == [140, 200, 50, 192]
+    assert real_db.rows(
+        "select i.calories::float8 from public.meal_items i join public.meals m "
+        "on m.id = i.meal_id where i.food_id = %s order by m.logged_at",
+        (EGGS,),
+    ) == [(140.0,), (200.0,), (50.0,), (120.0,)]
 
 
 def _realistic_product(

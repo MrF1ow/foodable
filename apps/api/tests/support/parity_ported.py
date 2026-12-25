@@ -15,11 +15,23 @@ one, so any other drift in that tool's goldens still fails.
 ``PARTLY_UNREPLAYED`` names recorded calls whose answer partly reads rows that
 calls the replay skips wrote: only that part is masked, everything else is held to
 the golden strictly.
+
+``DELIBERATE_CHANGES`` names recorded calls whose answer the api now changes on
+purpose (a later change of the api moves rows or figures the TS server left alone,
+and the recording cannot show it), each with why and the exact ``Edit``s that turn
+the recorded answer into the one the api gives: the replay applies them to the
+recording in memory, then compares everything strictly, so a figure other than the
+declared one is red like any other drift. An edit names the value the recording
+holds where it applies (a substring of a recorded text, or ``MISSING`` for a key it
+does not have) and fails the run when it holds anything else. The golden files are
+never edited. An entry whose edits no longer match what the api answers goes red,
+and is removed.
 """
 
-from collections.abc import Callable
+import copy
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 # Tools the api added after the TS recording: they have no golden, and the recorded
 # tool-list checks (the five viewers' lists, the legacy ``tools/list``, the web's
@@ -168,3 +180,154 @@ class Unreplayed:
 
 # The recipes port cleared get_meals#6 and log_meal#9: log_recipe_portion now replays.
 PARTLY_UNREPLAYED: dict[str, Unreplayed] = {}
+
+
+class _Missing:
+    def __repr__(self) -> str:
+        return "MISSING"
+
+
+MISSING: Any = _Missing()
+"""The ``old`` of an ``Edit`` that adds a key the recording does not have."""
+
+
+@dataclass(frozen=True, slots=True)
+class Edit:
+    """One change to a recorded call's ``{"outcome": ..., "rows": ...}``.
+
+    ``where`` is the path to the value (dict keys and list indexes). ``old`` is what
+    the recording holds there: the whole value, or for a recorded text a substring
+    of it that occurs exactly once (``new`` replaces it), or ``MISSING`` when the key
+    is not there (``new`` is added under it)."""
+
+    where: tuple[str | int, ...]
+    old: Any
+    new: Any
+
+
+@dataclass(frozen=True, slots=True)
+class DeliberateChange:
+    """A recorded call whose answer the api changes on purpose: ``reason`` says why,
+    ``edits`` are everything that differs from the recording, in order."""
+
+    reason: str
+    edits: tuple[Edit, ...]
+
+
+# The usual product a food is given changes what the food reads, so the food items of
+# meals dated today or later follow it (the TS server never rewrote a meal): the
+# replay's meal 0c..01 and its one item 0d..01 take the product's numbers.
+ITEM_OF_THE_MEAL = "00000000-0000-4000-8000-0d0000000001"
+MEAL_OF_THE_ITEM = "00000000-0000-4000-8000-0c0000000001"
+
+DELIBERATE_CHANGES: dict[str, DeliberateChange] = {
+    "set_usual_product#3": DeliberateChange(
+        "the usual product it sets changes what Eggs read, so the item of the meal "
+        "that holds Eggs (planned for today or later) follows it: 215 kcal and 1.1 g "
+        "of carbs become 214.5 and 1, and the meal's carbs 30 become 29.9",
+        (
+            Edit(
+                ("rows", "meal_items"),
+                MISSING,
+                {
+                    "updated": [
+                        {
+                            "changes": {
+                                "calories": [215, 214.5],
+                                "carbs_g": [1.1, 1],
+                            },
+                            "key": ITEM_OF_THE_MEAL,
+                        }
+                    ]
+                },
+            ),
+            Edit(
+                ("rows", "meals"),
+                MISSING,
+                {
+                    "updated": [
+                        {"changes": {"carbs_g": [30, 29.9]}, "key": MEAL_OF_THE_ITEM}
+                    ]
+                },
+            ),
+        ),
+    ),
+    "log_recipe_portion#8": DeliberateChange(
+        "the day it reports holds the meal that set_usual_product#3 moves (its item "
+        "follows the usual product): that meal's carbs 30 read 29.9, so the day's "
+        "carbs read 315.1 where the recording has 315.2 (the text's line, its "
+        "overshoot 65.2 g that follows from it, and the totals)",
+        (
+            Edit(
+                ("outcome", "result", "content", 0, "text"),
+                "Carbs: 315.2 / 250g (126%, 65.2g over)",
+                "Carbs: 315.1 / 250g (126%, 65.1g over)",
+            ),
+            Edit(
+                ("outcome", "result", "structuredContent", "meals", 1, "carbs_g"),
+                30,
+                29.9,
+            ),
+            Edit(
+                ("outcome", "result", "structuredContent", "totals", "carbs_g"),
+                315.2,
+                315.1,
+            ),
+        ),
+    ),
+}
+
+
+def apply_edits(
+    call_id: str,
+    recorded: Mapping[str, Any],
+    changes: Mapping[str, DeliberateChange] = DELIBERATE_CHANGES,
+) -> dict[str, Any]:
+    """A copy of a call's recording (``{"outcome": ..., "rows": ...}``) with its
+    deliberate change applied, or the recording as it is when it has none. An edit
+    whose ``old`` is not what the recording holds raises ``AssertionError``."""
+    out = copy.deepcopy(dict(recorded))
+    change = changes.get(call_id)
+    if change is None:
+        return out
+    for edit in change.edits:
+        _apply(call_id, out, edit)
+    return out
+
+
+def _apply(call_id: str, recorded: dict[str, Any], edit: Edit) -> None:
+    *parents, last = edit.where
+    holder: Any = recorded
+    for step in parents:
+        try:
+            holder = holder[step]
+        except KeyError, IndexError, TypeError:
+            raise AssertionError(
+                f"{call_id}: the recording has nothing at {edit.where}"
+            ) from None
+    if edit.old is MISSING:
+        if not isinstance(holder, dict) or last in cast("dict[Any, Any]", holder):
+            raise AssertionError(
+                f"{call_id}: the recording already has a value at {edit.where}"
+            )
+        holder[last] = copy.deepcopy(edit.new)
+        return
+    try:
+        held = holder[last]
+    except KeyError, IndexError, TypeError:
+        raise AssertionError(
+            f"{call_id}: the recording has nothing at {edit.where}"
+        ) from None
+    if isinstance(held, str) and isinstance(edit.old, str):
+        if held.count(edit.old) != 1:
+            raise AssertionError(
+                f"{call_id}: the recorded text at {edit.where} does not hold "
+                f"{edit.old!r} exactly once"
+            )
+        holder[last] = held.replace(edit.old, edit.new)
+    elif held != edit.old or type(held) is not type(edit.old):
+        raise AssertionError(
+            f"{call_id}: the recording holds {held!r} at {edit.where}, not {edit.old!r}"
+        )
+    else:
+        holder[last] = copy.deepcopy(edit.new)

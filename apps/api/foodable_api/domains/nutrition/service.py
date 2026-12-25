@@ -15,6 +15,7 @@ for one meal, ``resolve_logged_at`` for an import row).
 
 import hashlib
 import hmac
+import logging
 import math
 import re
 import struct
@@ -76,6 +77,8 @@ from foodable_api.domains.weight import service as weight
 type Row = dict[str, Any]
 type Alcohol = str | None
 """The viewer's drink unit when they track alcohol, else None (shown nowhere)."""
+
+logger = logging.getLogger(__name__)
 
 NUTRIENTS = repository.MEAL_TOTAL_FIELDS
 MAX_MEALS_PER_USER = 200_000
@@ -1446,28 +1449,35 @@ class FutureRecipeItem:
     figures: dict[str, float | None]
 
 
+async def _todays_by_owner(
+    tx: Tx, household_id: str, now: datetime
+) -> list[tuple[str, str]]:
+    """``(user_id, instant)`` for each current member: the start of their today, in
+    their own zone (``now`` read in it). A member who set no zone of their own has
+    their days counted by the household's clock (its stored zone, else its owner's,
+    else UTC), read in this transaction. A person who left the household has none, so
+    none of their meals is ever read or written by a follow."""
+    clock_zone = await household_service.clock_zone(tx, household_id)
+    zones = await member_zones(tx, household_id, clock_zone)
+    return [
+        (
+            uid,
+            profile.js_iso(
+                profile.zoned_day_start_utc(profile.date_in_tz(now, tz), tz)
+            ),
+        )
+        for uid, tz in zones.items()
+    ]
+
+
 async def future_recipe_items(
     tx: Tx, household_id: str, recipe_ids: Sequence[str], now: datetime
 ) -> list[FutureRecipeItem]:
     """The items of these recipes on current members' meals dated today or later in
-    each member's own zone (``now`` read in it). A member who set no zone of their
-    own has their days counted by the household's clock (its stored zone, else its
-    owner's, else UTC), read in this transaction. Their meals are locked ``for
-    update`` in id order first, so a hand edit of one is waited for and then read."""
-    clock_zone = await household_service.clock_zone(tx, household_id)
-    zones = await member_zones(tx, household_id, clock_zone)
+    each member's own zone (``now`` read in it). Their meals are locked ``for update``
+    in id order first, so a hand edit of one is waited for and then read."""
     meal_ids = await repository.lock_future_recipe_meals(
-        tx,
-        recipe_ids,
-        [
-            (
-                uid,
-                profile.js_iso(
-                    profile.zoned_day_start_utc(profile.date_in_tz(now, tz), tz)
-                ),
-            )
-            for uid, tz in zones.items()
-        ],
+        tx, recipe_ids, await _todays_by_owner(tx, household_id, now)
     )
     return [
         FutureRecipeItem(
@@ -1480,6 +1490,46 @@ async def future_recipe_items(
             {k: _num(r.get(k)) for k in NUTRIENTS},
         )
         for r in await repository.recipe_items_of_meals(tx, meal_ids, recipe_ids)
+    ]
+
+
+@dataclass(frozen=True, slots=True)
+class MealItemRef:
+    """A food item on a meal dated today or later, as stored: the item, its meal, its
+    food and the member whose meal it is. ``item`` is the stored row, read with the
+    meal locked for the re-snapshot."""
+
+    item_id: str
+    meal_id: str
+    food_id: str
+    user_id: str
+    item: Mapping[str, Any] = field(compare=False, hash=False)
+
+
+async def future_food_items(
+    tx: Tx, household_id: str, food_ids: Sequence[str], now: datetime | None = None
+) -> list[MealItemRef]:
+    """The twin of ``future_recipe_items`` for food items: the items of these foods,
+    and of the plain food each one is a product of (it reads through them), on current
+    members' meals dated today or later in each member's own zone. An item whose totals
+    a person typed (``repository.AUTOMATIC_ITEM``) is never one. Their meals are locked
+    ``for update`` in id order first, so a hand edit of one is waited for and then read;
+    an item read here is read with its meal held."""
+    readers = await repository.foods_with_readers(tx, household_id, food_ids)
+    if not readers:
+        return []
+    meal_ids = await repository.lock_future_food_meals(
+        tx,
+        readers,
+        await _todays_by_owner(tx, household_id, clock.now() if now is None else now),
+    )
+    named = set(readers)
+    return [
+        MealItemRef(
+            str(r["id"]), str(r["meal_id"]), str(r["food_id"]), str(r["user_id"]), r
+        )
+        for r in await repository.items_with_rule(tx, meal_ids)
+        if r["follows"] and r["food_id"] is not None and str(r["food_id"]) in named
     ]
 
 
@@ -1497,61 +1547,356 @@ def figures_differ(
     return False
 
 
-async def restate_recipe_item(
-    tx: Tx, item: FutureRecipeItem, figures: Mapping[str, float | None]
-) -> bool:
-    """Give a stored recipe item its recomputed figures and move its meal's totals
-    by that change only, so the meal's other items and a hand edit of it
-    stay. A calorie total moves by the rounded new item minus the rounded old one,
-    so it stays within 1 of a fresh sum per recipe item and never drifts further.
-    A figure the item no longer knows is the exception: null means unknown, never
-    zero, so that total is what the meal's items now sum to (``sum_item_nutrients``:
-    null when none of them knows it), as a fresh log writes it. False when nothing
-    differed."""
-    if not figures_differ(item.figures, figures):
-        return False
-    meal = await repository.by_id(tx, item.owner_id, item.meal_id)
-    if meal is None:  # pragma: no cover - the meal is locked
-        return False
-    await repository.update_item_figures(
-        tx,
-        item.item_id,
-        item.owner_id,
-        {k: figures.get(k) for k in NUTRIENTS},
-    )
+def moved_totals(
+    meal: Mapping[str, Any],
+    old: Mapping[str, float | None],
+    new: Mapping[str, float | None],
+    sums: Mapping[str, float | None] | None,
+) -> dict[str, Any]:
+    """The patch that moves a meal's totals by one item's change only, so the meal's
+    other items and a hand edit of it stay. A calorie total moves by the rounded new
+    item minus the rounded old one. A figure the item no longer knows is the
+    exception: null means unknown, never zero, so that total is what the meal's items
+    now sum to (``sums``, null when none of them knows it), as a fresh log writes it.
+    The rule for a total a person set; ``restated_totals`` decides when it applies."""
     patch: dict[str, Any] = {}
-    sums: dict[str, float | None] | None = None
     for key in NUTRIENTS:
-        old, new = item.figures.get(key), figures.get(key)
-        if old == new or (
-            old is not None and new is not None and abs(old - new) < 1e-9
+        was, now = old.get(key), new.get(key)
+        if was == now or (
+            was is not None and now is not None and abs(was - now) < 1e-9
         ):
             continue
         total = _num(meal.get(key))
-        if new is None:
-            if sums is None:
-                sums = sum_item_nutrients(
-                    {k: _num(row.get(k)) for k in NUTRIENTS}
-                    for row in await repository.items_of(
-                        tx, item.owner_id, [item.meal_id]
-                    )
-                )
-            known = sums[key]
+        if now is None:
+            known = (sums or {}).get(key)
             if key == "calories":
                 stored = _stored_integer(known)
                 patch[key] = None if stored is None else max(0, int(stored))
             else:
                 patch[key] = known
         elif key == "calories":
-            moved = (_stored_integer(new) or 0) - (_stored_integer(old) or 0)
+            moved = (_stored_integer(now) or 0) - (_stored_integer(was) or 0)
             stored = _stored_integer((total or 0) + moved)
             patch[key] = None if stored is None else max(0, int(stored))
         else:
-            moved = new - (old or 0.0)
+            moved = now - (was or 0.0)
             patch[key] = max(0.0, r1((total or 0.0) + moved))
+    return patch
+
+
+def fresh_totals(items: Iterable[Mapping[str, Any]]) -> dict[str, float | None]:
+    """The totals a fresh log of these items stores for their meal: each nutrient's
+    sum (``sum_item_nutrients``), calories rounded to the whole number the column
+    holds."""
+    return {
+        k: _stored_integer(v) if k == "calories" else v
+        for k, v in sum_item_nutrients(items).items()
+    }
+
+
+def _same_total(a: float | None, b: float | None) -> bool:
+    if a is None or b is None:
+        return a is b
+    return abs(a - b) < 1e-9
+
+
+def restated_totals(
+    meal: Mapping[str, Any],
+    before: Sequence[Mapping[str, float | None]],
+    after: Sequence[Mapping[str, float | None]],
+    steps: Sequence[tuple[Mapping[str, float | None], Mapping[str, float | None]]],
+) -> dict[str, Any]:
+    """The patch for a meal's totals once some of its items took new figures: the one
+    rule of a recipe item's change and a food item's. ``before`` and ``after`` are the
+    nutrients of every item of the meal as stored and as restated, in line order;
+    ``steps`` are the changed items' ``(old, new)``. A nutrient whose total was what a
+    fresh log of the items would store is what a fresh log of them stores now, so a
+    meal nobody edited never drifts from its items however many follows it takes; a
+    total a person set moves by the change alone (``moved_totals``), unless an item
+    stops knowing the nutrient: then it is what the items that still know it add up to,
+    whichever other items changed beside it and in whatever order. One no item changed
+    keeps its value: the patch holds only the totals that moved, though the
+    bulk write of a food item follow (``_restate_food_items``) stores all of a changed
+    meal's totals again, each as the 15 significant digits a float written to a numeric
+    column keeps (``numeric_column``), so a total with more digits loses the rest."""
+    summed_before, summed_after = fresh_totals(before), fresh_totals(after)
+    state = dict(meal)
+    moved: dict[str, Any] = {}
+    for old, new in steps:
+        patch = moved_totals(state, old, new, summed_after)
+        state.update(patch)
+        moved.update(patch)
+    lost = {
+        key
+        for old, new in steps
+        for key in NUTRIENTS
+        if old.get(key) is not None and new.get(key) is None
+    }
+    return {
+        key: summed_after[key]
+        if key in lost or _same_total(_num(meal.get(key)), summed_before[key])
+        else value
+        for key, value in moved.items()
+    }
+
+
+async def restate_recipe_item(
+    tx: Tx, item: FutureRecipeItem, figures: Mapping[str, float | None]
+) -> bool:
+    """Give a stored recipe item its recomputed figures and move its meal's totals
+    with that change (``restated_totals``). False when nothing differed."""
+    if not figures_differ(item.figures, figures):
+        return False
+    meal = await repository.by_id(tx, item.owner_id, item.meal_id)
+    if meal is None:  # pragma: no cover - the meal is locked
+        return False
+    rows = await repository.items_of(tx, item.owner_id, [item.meal_id])
+    before = [{k: _num(row.get(k)) for k in NUTRIENTS} for row in rows]
+    new = {k: figures.get(k) for k in NUTRIENTS}
+    after = [
+        new if str(row["id"]) == item.item_id else figs
+        for row, figs in zip(rows, before, strict=True)
+    ]
+    await repository.update_item_figures(tx, item.item_id, item.owner_id, new)
+    patch = restated_totals(meal, before, after, [(item.figures, figures)])
     if patch:
         await repository.update(tx, item.owner_id, item.meal_id, patch)
     return True
+
+
+@dataclass(frozen=True, slots=True)
+class FoodItemChange:
+    """A food item whose figures differ from what its food gives now: what it holds
+    and what it is to hold, nutrients and gram weight."""
+
+    ref: MealItemRef
+    old: dict[str, float | None]
+    new: dict[str, float | None]
+    old_grams: float | None
+    new_grams: float | None
+
+
+def _grams_differ(old: float | None, new: float | None) -> bool:
+    if old is None or new is None:
+        return old is not new
+    return abs(old - new) > 1e-9
+
+
+def food_item_change(
+    ref: MealItemRef, effective: foods.EffectiveFood | None
+) -> FoodItemChange | None:
+    """What a food item holds against what logging its food in its amount and unit
+    would write now, through ``snapshot_food_item`` (the one formula a fresh log, an
+    amount edit and Again use): None when nothing differs, and for an item the food
+    cannot give numbers to (a food archived or gone, an item with no amount or unit).
+    An item whose unit the food cannot convert keeps its own snapshot, as an amount
+    edit does."""
+    food = None if effective is None else effective.food
+    item = ref.item
+    amount = _num(item.get("amount"))
+    if food is None or food.archived_at or amount is None or amount <= 0:
+        return None
+    if not js_trim(item.get("unit") or ""):
+        return None
+    snap = snapshot_food_item(
+        _to_recompute(_spec_for_changed(item, amount), item),
+        food,
+        int(item.get("sort_order") or 0),
+    )
+    new = {k: _num(snap[k]) for k in NUTRIENTS}
+    old = {k: _num(item.get(k)) for k in NUTRIENTS}
+    old_grams, new_grams = _num(item.get("grams")), _num(snap["grams"])
+    if not figures_differ(old, new) and not _grams_differ(old_grams, new_grams):
+        return None
+    return FoodItemChange(ref, old, new, old_grams, new_grams)
+
+
+async def _restate_food_items(tx: Tx, changes: Sequence[FoodItemChange]) -> None:
+    """Write the changed figures of food items and move each meal's totals with them
+    (``restated_totals``), in one statement for the items and one for the meals, after
+    one that reads every item of those meals: the meals are held, so what is read here
+    is what is written over."""
+    meal_ids = sorted({c.ref.meal_id for c in changes})
+    meals = {str(r["id"]): dict(r) for r in await repository.meals_by_ids(tx, meal_ids)}
+    stored: dict[str, list[tuple[str, dict[str, float | None]]]] = {}
+    for row in await repository.items_with_rule(tx, meal_ids):
+        stored.setdefault(str(row["meal_id"]), []).append(
+            (str(row["id"]), {k: _num(row.get(k)) for k in NUTRIENTS})
+        )
+    for meal_id in meal_ids:
+        meal = meals.get(meal_id)
+        if meal is None:  # pragma: no cover - the meal is locked
+            continue
+        mine = {c.ref.item_id: c for c in changes if c.ref.meal_id == meal_id}
+        before = [figures for _, figures in stored[meal_id]]
+        after = [
+            dict(mine[item_id].new) if item_id in mine else figures
+            for item_id, figures in stored[meal_id]
+        ]
+        steps = [
+            (mine[item_id].old, mine[item_id].new)
+            for item_id, _ in stored[meal_id]
+            if item_id in mine
+        ]
+        meal.update(restated_totals(meal, before, after, steps))
+    await repository.update_items_figures(
+        tx, [(c.ref.item_id, {**c.new, "grams": c.new_grams}) for c in changes]
+    )
+    await repository.update_meals_totals(
+        tx,
+        [(i, {k: meals[i].get(k) for k in NUTRIENTS}) for i in meal_ids if i in meals],
+    )
+
+
+async def resnapshot_food_meals(
+    tx: Tx, household_id: str, food_ids: Sequence[str]
+) -> int:
+    """The twin of ``recipes.resnapshot_recipe_meals`` for food items: give the food
+    items of meals dated today or later (each in its owner's zone) the numbers their
+    food gives now, and move each meal's totals by that change alone, so earlier meals,
+    other items, a typed item and a hand edit of a meal stay. It reads ``tx`` as the
+    recipe twin does (the caller's one transaction), takes the meals ``for update`` in
+    id order and nothing else, and writes only the items whose figures differ, so a
+    second run writes nothing. Returns how many items changed."""
+    refs = await future_food_items(tx, household_id, food_ids)
+    if not refs:
+        return 0
+    effective = await foods.effective_foods_by_ids(
+        foods.store_of(tx), household_id, [r.food_id for r in refs]
+    )
+    changes = [
+        change
+        for ref in refs
+        if (change := food_item_change(ref, effective.get(ref.food_id))) is not None
+    ]
+    if not changes:
+        return 0
+    await _restate_food_items(tx, changes)
+    return len(changes)
+
+
+FOLLOW_FOODS_PER_TRANSACTION = 100
+"""How many foods' items one transaction re-snapshots: it holds the meals of those
+foods until it commits, so an Open Food Facts update that changes hundreds of foods
+takes a handful of short ones, not one that makes a person's edit wait."""
+
+FAILED_FOLLOW = "re-snapshot of the meal items of foods %s failed"
+"""The line that says a follow failed, and names the foods whose items stay as they
+were (``tests/domains/nutrition/conftest.py`` fails a test that logs it)."""
+
+_ONE_FOODS_FAULT = frozenset({"22", "23", "40"})
+"""The SQLSTATE classes ``retry_foods_one_by_one`` retries."""
+
+
+def _driver_error(error: BaseException) -> pg_errors.Error | None:
+    """The driver's error under ``error``: a failed statement arrives as a
+    ``DatabaseError`` that keeps it as its cause."""
+    current: BaseException | None = error
+    for _ in range(4):
+        if current is None:
+            return None
+        if isinstance(current, pg_errors.Error):
+            return current
+        current = current.__cause__
+    return None
+
+
+def retry_foods_one_by_one(error: BaseException) -> bool:
+    """Whether a follow of several foods that failed with ``error`` is worth following
+    again one food at a time, each in its own transaction. Decided from the driver's
+    error, by its SQLSTATE class (a deadlock and a serialisation failure are not
+    subclasses of one type, so the class is what tells them):
+
+    - **Retried.** Class 22, a data exception (a figure a column cannot hold: the
+      integer ``meals.calories`` out of range is 22003), and class 23, an integrity
+      violation (a check a figure breaks): one food's numbers failed the whole
+      transaction, so the others follow once it is out of the way. Class 40, a
+      deadlock Postgres broke (40P01) or a serialisation failure (40001): the
+      transaction was rolled back for a concurrent write, and smaller ones hold fewer
+      locks at once, so one try one by one is worth it (the pass is not tried again).
+    - **Not retried, logged once for the chunk.** What would repeat for each food, each
+      waiting first: a statement or lock timeout and a cancelled statement (57014 and
+      55P03), a lost or unavailable connection (class 08, class 57, and an
+      ``OperationalError`` or ``InterfaceError`` with no SQLSTATE), a pool with no
+      connection to give (``PoolTimeout``), and an error that is no driver error at
+      all (a bug here, which fails every food the same way)."""
+    found = _driver_error(error)
+    return found is not None and (found.sqlstate or "")[:2] in _ONE_FOODS_FAULT
+
+
+async def _follow_foods_in_one_transaction(
+    actor: Actor, household_id: str, food_ids: Sequence[str]
+) -> int:
+    async with run(actor) as tx:
+        return await resnapshot_food_meals(tx, household_id, food_ids)
+
+
+async def _follow_each_food(
+    actor: Actor, household_id: str, food_ids: Sequence[str]
+) -> int:
+    """A chunk that failed, followed again with each food in a transaction of its own,
+    so that only a food that fails stays stale and the log names it. A failure that
+    would repeat for the next food (``retry_foods_one_by_one`` says no) ends the pass,
+    and is logged once for the foods it leaves."""
+    changed = 0
+    for at, food_id in enumerate(food_ids):
+        try:
+            changed += await _follow_foods_in_one_transaction(
+                actor, household_id, [food_id]
+            )
+        except Exception as err:
+            if retry_foods_one_by_one(err):
+                logger.exception(FAILED_FOLLOW, [food_id])
+                continue
+            logger.exception(FAILED_FOLLOW, list(food_ids[at:]))
+            break
+    return changed
+
+
+async def resnapshot_food_items(
+    actor: Actor, household_id: str, food_ids: Sequence[str]
+) -> int:
+    """Re-snapshot the food items of each owner's today and later after a change to
+    these foods (an edit, a usual, a filed product, a merge, an undo, an Open Food
+    Facts update, a stored fallback), one transaction per
+    ``FOLLOW_FOODS_PER_TRANSACTION`` foods, all the items of those foods in it. A
+    failure is logged and never raised: those items keep their last snapshot until the
+    food's next write, as a recipe's meals do. When a transaction of several foods
+    fails for a reason one food can have (``retry_foods_one_by_one``), its foods are
+    followed again one at a time, so only the food that fails stays stale and the log
+    names it; a failure that would repeat for each is logged once for the transaction.
+    Returns how many items changed."""
+    ids = [f for f in dict.fromkeys(food_ids) if f]
+    ids = [f for f in ids if is_pg_uuid(f)]  # one that is no uuid fails its whole chunk
+    changed = 0
+    for start in range(0, len(ids), FOLLOW_FOODS_PER_TRANSACTION):
+        chunk = ids[start : start + FOLLOW_FOODS_PER_TRANSACTION]
+        try:
+            changed += await _follow_foods_in_one_transaction(
+                actor, household_id, chunk
+            )
+        except Exception as err:
+            if len(chunk) == 1 or not retry_foods_one_by_one(err):
+                logger.exception(FAILED_FOLLOW, chunk)
+                continue
+            logger.warning(
+                "one transaction for %d foods ended in %s: following each food in "
+                "its own transaction",
+                len(chunk),
+                type(_driver_error(err)).__name__,
+            )
+            changed += await _follow_each_food(actor, household_id, chunk)
+    return changed
+
+
+async def resnapshot_food_items_after_write(
+    actor: Actor, household_id: str, food_ids: Sequence[str]
+) -> None:
+    """``resnapshot_food_items`` once a write that changes the numbers foods give has
+    committed. The recipes domain installs it into ``core/recipe_follow.py``
+    (``install_seams``), where ``after_food_write`` calls it beside the recipes'
+    follow."""
+    await resnapshot_food_items(actor, household_id, food_ids)
 
 
 @dataclass(frozen=True, slots=True)

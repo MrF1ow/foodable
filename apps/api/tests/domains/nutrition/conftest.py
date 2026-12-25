@@ -2,6 +2,8 @@
 household's foods the meal tests log: eggs (per 100 g, 50 g each, fiber unknown),
 milk (per 100 ml) and a food with no nutrition at all."""
 
+import logging
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +27,27 @@ __all__ = [
     "real_db",
     "real_db_name",
 ]
+
+# What ``resnapshot_food_items`` logs when a follow of food items fails: the food's
+# own write is answered as done, so the log is the only place the failure shows.
+FAILED_FOOD_FOLLOW = "re-snapshot of the meal items of foods"
+
+
+def assert_no_failed_food_follow(records: Iterable[logging.LogRecord]) -> None:
+    """Fails when one of these log records says a follow of food items failed."""
+    failed = [m for r in records if FAILED_FOOD_FOLLOW in (m := r.getMessage())]
+    assert not failed, f"a follow of food items failed and was only logged: {failed}"
+
+
+@pytest.fixture(autouse=True)
+def no_failed_food_follow(caplog: pytest.LogCaptureFixture) -> Iterator[None]:
+    """A test ends red when a food follow failed during it: the person's edit is
+    answered 200 and the meals keep their old numbers, so only the log tells. A test
+    about that failure asserts it with ``assert_no_failed_food_follow`` and then
+    ``caplog.clear()``s the record."""
+    yield
+    assert_no_failed_food_follow(caplog.get_records("call"))
+
 
 EGGS = "00000000-0000-4000-8000-0f0000000001"
 MILK = "00000000-0000-4000-8000-0f0000000002"

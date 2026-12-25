@@ -2708,7 +2708,7 @@ LINK_PRODUCT_SPEC = tool_spec(
 SET_USUAL_PRODUCT_SPEC = tool_spec(
     "set_usual_product",
     title="Set Usual Product",
-    description="Set which product the household usually buys for a plain food, or pass product_food_id null to clear it. Optional store_id, amount, and unit are saved on that product (or on the plain food when product_food_id is null). Recipes, grocery lines and new meal logs read the plain food's nutrition and unit factors through its usual product; already-logged meals never change. Links the product to the food first if it is standalone. Never pick a brand for the household on your own: ask, then call this.",
+    description="Set which product the household usually buys for a plain food, or pass product_food_id null to clear it. Optional store_id, amount, and unit are saved on that product (or on the plain food when product_food_id is null). Recipes, grocery lines and meals from today on read the plain food's nutrition and unit factors through its usual product; earlier meals never change. Links the product to the food first if it is standalone. Never pick a brand for the household on your own: ask, then call this.",
     annotations={
         "readOnlyHint": False,
         "destructiveHint": False,
