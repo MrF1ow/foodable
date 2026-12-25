@@ -524,10 +524,45 @@ def _without_estimate(tool: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_RECORDED_LOG_MEAL_ITEMS = (
+    "Foods and recipe portions that make up this meal. When present, the server "
+    "computes calories and macros from catalog snapshots and ignores any totals you "
+    "send (a warning is returned). Omit for a free-text / estimated meal — that path "
+    "is unchanged."
+)
+# What ``log_meal`` says of ``items`` now: typed totals with no items log one serving
+# of a food of that name.
+_QUICK_LOG_ITEMS = (
+    "Foods and recipe portions that make up this meal. Calories and macros come from "
+    "catalog snapshots; totals sent with items are ignored (a warning is returned). "
+    "To log typed totals, omit items and send calories, protein_g, carbs_g and "
+    "fat_g: one serving of a food of that name is logged, made if new. With fewer "
+    "it logs only the totals, or is refused if macros are required."
+)
+
+
+def _with_the_quick_log_items(tool: dict[str, Any]) -> dict[str, Any]:
+    """``log_meal``'s entry with the ``items`` text the api says now."""
+    schema = cast("dict[str, Any]", tool["inputSchema"])
+    items = cast("dict[str, Any]", schema["properties"]["items"])
+    assert items["description"] == _RECORDED_LOG_MEAL_ITEMS, "the recording differs"
+    return {
+        **tool,
+        "inputSchema": {
+            **schema,
+            "properties": {
+                **schema["properties"],
+                "items": {**items, "description": _QUICK_LOG_ITEMS},
+            },
+        },
+    }
+
+
 def _with_get_food_score(messages: list[Any]) -> list[Any]:
     """A recorded ``tools/list`` with the score ``get_food``'s output now carries
-    (``_GET_FOOD_SCORE``, last in its properties and in ``required``), and without
-    the ``estimate`` source ``upsert_food`` took."""
+    (``_GET_FOOD_SCORE``, last in its properties and in ``required``), without the
+    ``estimate`` source ``upsert_food`` took, and with ``log_meal``'s new ``items``
+    text."""
     changed: list[Any] = []
     for message in messages:
         if not isinstance(message, dict):
@@ -555,6 +590,8 @@ def _with_get_food_score(messages: list[Any]) -> list[Any]:
                     }
                 if tool.get("name") == "upsert_food":
                     tool = _without_estimate(tool)
+                if tool.get("name") == "log_meal":
+                    tool = _with_the_quick_log_items(tool)
                 listed.append(tool)
             entry = {
                 **entry,

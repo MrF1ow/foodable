@@ -29,7 +29,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal logged:\n[id: {{id:log_meal#1/0}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 180\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nNotes: parity\n\nDaily progress ({{date:+0}}):\nCalories: 600 / 2300 kcal (26%, 1700 kcal to go)\nProtein: 43 / 160g (27%, 117g to go)\nCarbs: 54 / 250g (22%, 196g to go)\nFat: 26 / 70g (37%, 44g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23 / 50g limit (46%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
+              "text": "Meal logged:\n[id: {{id:log_meal#1/1}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 180\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nItem: Greek yogurt with honey (1 each) — 180 kcal\nNotes: parity\n\nDaily progress ({{date:+0}}):\nCalories: 600 / 2300 kcal (26%, 1700 kcal to go)\nProtein: 43 / 160g (27%, 117g to go)\nCarbs: 54 / 250g (22%, 196g to go)\nFat: 26 / 70g (37%, 44g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23 / 50g limit (46%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
               "type": "text"
             }
           ],
@@ -110,6 +110,91 @@
         }
       },
       "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": 180,
+              "carbs_g": 24,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000001",
+              "default_unit": "each",
+              "ecoscore_grade": null,
+              "fat_g": 4,
+              "fiber_g": 0,
+              "generic_food_id": null,
+              "grams_per_each": 100,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_meal#1/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Greek yogurt with honey",
+              "normalized_name": "greek yogurt with honey",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": "100g",
+              "nutrition_source": "manual",
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": 15,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": 20,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": 1,
+              "caffeine_mg": null,
+              "calories": 180,
+              "carbs_g": 24,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 4,
+              "fiber_g": 0,
+              "food_id": "{{id:log_meal#1/0}}",
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_meal#1/2}}",
+              "label": "Greek yogurt with honey",
+              "meal_id": "{{id:log_meal#1/1}}",
+              "portions": null,
+              "protein_g": 15,
+              "recipe_id": null,
+              "recipe_version": null,
+              "sort_order": 0,
+              "sugar_g": 20,
+              "unit": "each",
+              "user_id": "00000000-0000-4000-8000-010000000001"
+            }
+          ]
+        },
         "meals": {
           "inserted": [
             {
@@ -120,7 +205,7 @@
               "description": "Greek yogurt with honey",
               "fat_g": 4,
               "fiber_g": 0,
-              "id": "{{id:log_meal#1/0}}",
+              "id": "{{id:log_meal#1/1}}",
               "idempotency_key": "parity-meal-1",
               "log_batch_id": null,
               "logged_at": "{{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
@@ -1115,7 +1200,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal logged:\n[id: {{id:log_meal#10/0}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 140\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\n\nNo nutrition goals set — use the set_nutrition_goals tool to track progress against daily targets.\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:log_meal#10/0}}.)",
+              "text": "Meal logged:\n[id: {{id:log_meal#10/1}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 140\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\nItem: Black coffee and toast (1 each) — 140 kcal\n\nNo nutrition goals set — use the set_nutrition_goals tool to track progress against daily targets.\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:log_meal#10/1}}.)",
               "type": "text"
             }
           ],
@@ -1172,6 +1257,91 @@
         }
       },
       "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": 80,
+              "calories": 140,
+              "carbs_g": 22,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000002",
+              "default_unit": "each",
+              "ecoscore_grade": null,
+              "fat_g": 3,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": 100,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_meal#10/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Black coffee and toast",
+              "normalized_name": "black coffee and toast",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": "100g",
+              "nutrition_source": "manual",
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": 4,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": 1,
+              "caffeine_mg": 80,
+              "calories": 140,
+              "carbs_g": 22,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 3,
+              "fiber_g": null,
+              "food_id": "{{id:log_meal#10/0}}",
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_meal#10/2}}",
+              "label": "Black coffee and toast",
+              "meal_id": "{{id:log_meal#10/1}}",
+              "portions": null,
+              "protein_g": 4,
+              "recipe_id": null,
+              "recipe_version": null,
+              "sort_order": 0,
+              "sugar_g": null,
+              "unit": "each",
+              "user_id": "00000000-0000-4000-8000-010000000002"
+            }
+          ]
+        },
         "meals": {
           "inserted": [
             {
@@ -1182,7 +1352,7 @@
               "description": "Black coffee and toast",
               "fat_g": 3,
               "fiber_g": null,
-              "id": "{{id:log_meal#10/0}}",
+              "id": "{{id:log_meal#10/1}}",
               "idempotency_key": "auto:19263fa94f2d0661a1ba6045d0376582f1532f81e6c90b098de1d2868218ffc2",
               "log_batch_id": null,
               "logged_at": "{{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
@@ -1253,7 +1423,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal logged:\n[id: {{id:log_meal#11/0}}]\nTime: {{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Mia's cereal\nCalories: 220\nProtein: 6g\nCarbs: 40g\nFat: 4g\n\nDaily progress ({{date:+0}}):\nCalories: 570 / 1800 kcal (32%, 1230 kcal to go)\nProtein: 18 / 90g (20%, 72g to go)\nCarbs: 98 / 200g (49%, 102g to go)\nFat: 12 / 60g (20%, 48g to go)\nFiber: 8 / 25g (32%, 17g to go)\nSugar: 12 / 40g limit (30%, under)\nWater: 0 / 2000 ml (0%, 2000 ml to go)\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:log_meal#11/0}}.)",
+              "text": "Meal logged:\n[id: {{id:log_meal#11/1}}]\nTime: {{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Mia's cereal\nCalories: 220\nProtein: 6g\nCarbs: 40g\nFat: 4g\nItem: Mia's cereal (1 each) — 220 kcal\n\nDaily progress ({{date:+0}}):\nCalories: 570 / 1800 kcal (32%, 1230 kcal to go)\nProtein: 18 / 90g (20%, 72g to go)\nCarbs: 98 / 200g (49%, 102g to go)\nFat: 12 / 60g (20%, 48g to go)\nFiber: 8 / 25g (32%, 17g to go)\nSugar: 12 / 40g limit (30%, under)\nWater: 0 / 2000 ml (0%, 2000 ml to go)\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:log_meal#11/1}}.)",
               "type": "text"
             }
           ],
@@ -1334,6 +1504,91 @@
         }
       },
       "rows": {
+        "foods": {
+          "inserted": [
+            {
+              "additives_tags": null,
+              "alcohol_g": null,
+              "allergens": [],
+              "allergens_tags": null,
+              "archived_at": null,
+              "brand": null,
+              "caffeine_mg": null,
+              "calories": 220,
+              "carbs_g": 40,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "created_by": "00000000-0000-4000-8000-010000000003",
+              "default_unit": "each",
+              "ecoscore_grade": null,
+              "fat_g": 4,
+              "fiber_g": null,
+              "generic_food_id": null,
+              "grams_per_each": 100,
+              "grams_per_ml": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_meal#11/0}}",
+              "ingredients_analysis_tags": null,
+              "kind": "food",
+              "labels_tags": null,
+              "last_restocked_on": null,
+              "name": "Mia's cereal",
+              "normalized_name": "mia's cereal",
+              "nova_group": null,
+              "nutriscore_grade": null,
+              "nutrition_basis": "100g",
+              "nutrition_source": "manual",
+              "off_nutrient_levels": null,
+              "off_quality_fetched_at": null,
+              "off_source_id": null,
+              "protein_g": 6,
+              "restock_every_weeks": null,
+              "restock_low_level": null,
+              "restock_paused": false,
+              "restock_schedule": null,
+              "restock_when_low": false,
+              "saturated_fat_g": null,
+              "serving_amount": null,
+              "serving_label": null,
+              "serving_unit": null,
+              "sugar_g": null,
+              "traces_tags": null,
+              "updated_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "usual_added_at": null,
+              "usual_amount": null,
+              "usual_product_id": null,
+              "usual_store_id": null,
+              "usual_unit": null
+            }
+          ]
+        },
+        "meal_items": {
+          "inserted": [
+            {
+              "alcohol_g": null,
+              "amount": 1,
+              "caffeine_mg": null,
+              "calories": 220,
+              "carbs_g": 40,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 4,
+              "fiber_g": null,
+              "food_id": "{{id:log_meal#11/0}}",
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_meal#11/2}}",
+              "label": "Mia's cereal",
+              "meal_id": "{{id:log_meal#11/1}}",
+              "portions": null,
+              "protein_g": 6,
+              "recipe_id": null,
+              "recipe_version": null,
+              "sort_order": 0,
+              "sugar_g": null,
+              "unit": "each",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
         "meals": {
           "inserted": [
             {
@@ -1344,7 +1599,7 @@
               "description": "Mia's cereal",
               "fat_g": 4,
               "fiber_g": null,
-              "id": "{{id:log_meal#11/0}}",
+              "id": "{{id:log_meal#11/1}}",
               "idempotency_key": "auto:5683f46ea4c3639f340057303e303949e9fb94d4b29a8bcbb1a4d0309b8399f8",
               "log_batch_id": null,
               "logged_at": "{{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
@@ -1476,7 +1731,7 @@
             "maxLength": 255
           },
           "items": {
-            "description": "Foods and recipe portions that make up this meal. When present, the server computes calories and macros from catalog snapshots and ignores any totals you send (a warning is returned). Omit for a free-text / estimated meal — that path is unchanged.",
+            "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored (a warning is returned). To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
             "type": "array",
             "items": {
               "type": "object",
@@ -2042,7 +2297,7 @@
             "maxLength": 255
           },
           "items": {
-            "description": "Foods and recipe portions that make up this meal. When present, the server computes calories and macros from catalog snapshots and ignores any totals you send (a warning is returned). Omit for a free-text / estimated meal — that path is unchanged.",
+            "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored (a warning is returned). To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
             "type": "array",
             "items": {
               "type": "object",
@@ -2614,7 +2869,7 @@
             "maxLength": 255
           },
           "items": {
-            "description": "Foods and recipe portions that make up this meal. When present, the server computes calories and macros from catalog snapshots and ignores any totals you send (a warning is returned). Omit for a free-text / estimated meal — that path is unchanged.",
+            "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored (a warning is returned). To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
             "type": "array",
             "items": {
               "type": "object",
@@ -3187,7 +3442,7 @@
             "maxLength": 255
           },
           "items": {
-            "description": "Foods and recipe portions that make up this meal. When present, the server computes calories and macros from catalog snapshots and ignores any totals you send (a warning is returned). Omit for a free-text / estimated meal — that path is unchanged.",
+            "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored (a warning is returned). To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
             "type": "array",
             "items": {
               "type": "object",
@@ -3753,7 +4008,7 @@
             "maxLength": 255
           },
           "items": {
-            "description": "Foods and recipe portions that make up this meal. When present, the server computes calories and macros from catalog snapshots and ignores any totals you send (a warning is returned). Omit for a free-text / estimated meal — that path is unchanged.",
+            "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored (a warning is returned). To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
             "type": "array",
             "items": {
               "type": "object",

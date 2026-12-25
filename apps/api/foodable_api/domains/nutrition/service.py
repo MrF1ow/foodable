@@ -24,6 +24,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import cmp_to_key
 from typing import Any, Literal
+from uuid import UUID
 
 from fastmcp.tools.base import ToolResult
 from psycopg import errors as pg_errors
@@ -61,6 +62,7 @@ from foodable_api.core.quantity import (
     nutrition_scale_amount,
     to_grams,
 )
+from foodable_api.core.tool_context import NOT_A_MEMBER
 from foodable_api.core.tz import today_date_param, validate_tz, wall_fields
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.goals import service as goals
@@ -646,22 +648,46 @@ def _rescale_logged(
     return {k: scale(logged.get(k)) for k in NUTRIENTS}, scale(logged.get("grams"))
 
 
+def _typed_rescale(
+    spec: MealItemSpec, food: foods.Food | None, amount: float | None, unit: str
+) -> tuple[dict[str, float | None], float | None] | None:
+    """The totals a person typed (a quick log's item, ``typed_totals``) at a new
+    amount: the item's own figures scaled by the amount, never the food's, and no
+    gram weight but the item's own. None unless the line is that item's food in the
+    unit it was typed in: another unit or another food is no longer what was typed."""
+    logged = spec.logged
+    if (
+        logged is None
+        or not logged.get("typed_totals")
+        or food is None
+        or amount is None
+        or logged.get("food_id") != food.id
+    ):
+        return None
+    return _rescale_logged(logged, amount, unit)
+
+
 def snapshot_food_item(
     spec: MealItemSpec, food: foods.Food | None, sort_order: int
 ) -> dict[str, Any]:
-    """``snapshotFoodItem``: one food line's figures now."""
+    """``snapshotFoodItem``: one food line's figures now. A line that re-creates an
+    item whose totals were typed keeps them (``_typed_rescale``)."""
     amount = parse_positive(spec.amount, "amount")
     unit = (js_trim(spec.unit) if spec.unit else "") or _default_unit(food)
+    typed = _typed_rescale(spec, food, amount, unit)
     grams = None if amount is None else to_grams(amount, unit, _factors(food))
     scale = (
         None if amount is None else nutrition_scale_amount(amount, unit, _factors(food))
     )
     # A unit the food cannot scale falls back to what the line was logged with.
     kept = (
-        _rescale_logged(spec.logged, amount, unit)
+        typed
+        if typed is not None
+        else _rescale_logged(spec.logged, amount, unit)
         if food is not None and amount is not None and scale is None
         else None
     )
+    kept_grams = kept[1] if kept is not None else None
     nutrients = (
         kept[0]
         if kept is not None
@@ -681,11 +707,12 @@ def snapshot_food_item(
         "label": label,
         "amount": amount,
         "unit": unit,
-        "grams": grams if grams is not None else (kept[1] if kept else None),
+        "grams": kept_grams if typed is not None or grams is None else grams,
         "portions": None,
         "recipe_version": None,
         **nutrients,
         "sort_order": sort_order,
+        "typed_totals": typed is not None,
         "unknown": unknown,
     }
 
@@ -712,6 +739,7 @@ def snapshot_recipe_item(
         "recipe_version": "base" if base else None,
         **nutrients,
         "sort_order": sort_order,
+        "typed_totals": False,
         "unknown": source.incomplete or _all_null(nutrients),
     }
 
@@ -788,6 +816,48 @@ class ResolvedItems:
     food_ids: list[str]
 
 
+def _same_uuid(a: str | None, b: str | None) -> bool:
+    """Whether two texts are one uuid, in any letter case or spelling Postgres reads."""
+    try:
+        return a is not None and b is not None and UUID(js_trim(a)) == UUID(js_trim(b))
+    except ValueError:
+        return False
+
+
+def _keeps_typed_totals(spec: MealItemSpec) -> bool:
+    """Whether a line only changes the amount of a quick log's item: it re-creates an
+    item whose totals were typed (``logged``), names that item's food, and sends an
+    amount in the unit it was typed in and no numbers of its own. Such a line reads none
+    of its food's figures (``_typed_rescale``), so it never needs the food to be live."""
+    logged = spec.logged
+    return (
+        logged is not None
+        and logged.get("typed_totals") is True
+        and not spec.recipe_id
+        and not spec.new_food
+        and spec.macros is None
+        and spec.amount is not None
+        and bool(spec.unit and js_trim(spec.unit))
+        and js_trim(spec.unit or "").lower()
+        == (js_trim(logged.get("unit") or "") or "g").lower()
+        and _same_uuid(spec.food_id, logged.get("food_id"))
+    )
+
+
+async def _food_of_item(
+    store: foods.FoodsStore, household_id: str, food_id: str, spec: MealItemSpec
+) -> foods.Food:
+    """The food a line names. A line that only changes a quick log's amount reads none
+    of the food's figures, so a food archived or merged away since still names it;
+    every other line needs a live food."""
+    if _keeps_typed_totals(spec):
+        kept = await foods.get_food(store, household_id, food_id)
+        if kept is None:
+            raise foods.FoodsInputError("Unknown food.")
+        return kept
+    return await foods.find_food_by_id(store, household_id, food_id)
+
+
 async def resolve_meal_items(
     actor: Actor,
     household_id: str,
@@ -831,13 +901,22 @@ async def resolve_meal_items(
         if food_id:
             try:
                 async with run(actor) as tx:
-                    food = await foods.find_food_by_id(
-                        foods.store_of(tx), household_id, food_id
+                    food = await _food_of_item(
+                        foods.store_of(tx), household_id, food_id, spec
                     )
             except foods.FoodsInputError as error:
                 raise MealItemsError(error.detail or "") from error
             food_ids.append(food.id)
-            resolved.append(_with(spec, food_id=food.id, name=spec.name or food.name))
+            # A quick log's line keeps its label through a merge, which moves its item
+            # to the kept food.
+            kept_label = (
+                str((spec.logged or {}).get("label") or "")
+                if _keeps_typed_totals(spec)
+                else ""
+            )
+            resolved.append(
+                _with(spec, food_id=food.id, name=spec.name or kept_label or food.name)
+            )
             continue
         name = js_trim(spec.name or "")
         if not name:
@@ -933,22 +1012,21 @@ async def require_item_numbers(
     require_numbers_all``), in one run over all of them: the ones with ``macros`` sent
     take them, and while ``strict-macros`` is on one that is short is refused naming
     every short food. The caller holds the transaction the meal is written in and has
-    taken its recipes' shares first (lock order: recipes, then foods)."""
+    taken its recipes' shares first (lock order: recipes, then foods). A line that only
+    changes a quick log's amount reads no number of its food, so it is not checked."""
     store = foods.store_of(tx)
-    named = {
-        spec.food_id: spec
+    lines = [
+        (spec.food_id, spec.macros)
         for spec in resolved.specs
-        if spec.food_id and not spec.recipe_id
-    }
-    catalog = await foods.foods_by_ids(store, household_id, list(named))
+        if spec.food_id and not spec.recipe_id and not _keeps_typed_totals(spec)
+    ]
+    catalog = await foods.foods_by_ids(
+        store, household_id, list(dict.fromkeys(food_id for food_id, _ in lines))
+    )
     await foods.require_numbers_all(
         store,
         household_id,
-        [
-            (catalog[spec.food_id], spec.macros)
-            for spec in resolved.specs
-            if spec.food_id and not spec.recipe_id and spec.food_id in catalog
-        ],
+        [(catalog[food_id], macros) for food_id, macros in lines if food_id in catalog],
     )
 
 
@@ -1022,6 +1100,7 @@ ITEM_FIELDS = (
     "recipe_version",
     *NUTRIENTS,
     "sort_order",
+    "typed_totals",
 )
 
 
@@ -1176,6 +1255,15 @@ async def _write_meal(
     return Inserted(saved, False)
 
 
+def _day_key(user_id: str, meal: MealWrite, logged_at: str) -> str:
+    """The idempotency key of a one-day meal: the caller's, else the content's."""
+    return (
+        meal.idempotency_key
+        if meal.idempotency_key is not None
+        else meal_idempotency_key(user_id, meal, logged_at)
+    )
+
+
 async def insert_meal_in(tx: Tx, user_id: str, write: MealWrite) -> Inserted:
     """``insertMeal`` in the caller's transaction: the cook sheet's meals share the
     cook's, so a refused cook logs nothing. Write the meal (and its items) unless
@@ -1185,11 +1273,7 @@ async def insert_meal_in(tx: Tx, user_id: str, write: MealWrite) -> Inserted:
     logged_at = (
         meal.logged_at if meal.logged_at is not None else profile.js_iso(clock.now())
     )
-    key = (
-        meal.idempotency_key
-        if meal.idempotency_key is not None
-        else meal_idempotency_key(user_id, meal, logged_at)
-    )
+    key = _day_key(user_id, meal, logged_at)
     return await _write_meal(tx, user_id, write, meal, logged_at, key, None)
 
 
@@ -1475,6 +1559,22 @@ async def _stored_batch(tx: Tx, user_id: str, first_key: str) -> InsertedRange:
     return InsertedRange(await repository.attach_items(tx, user_id, meals), True)
 
 
+def _range_keys(
+    user_id: str, meal: MealWrite, days: Sequence[profile.RangeDay], through: str
+) -> list[str]:
+    """The idempotency key of each day of a range: ``<idempotency_key>:<day>`` when
+    the caller sent one, else the content's key carrying ``through`` and the first
+    day."""
+    return [
+        f"{meal.idempotency_key}:{d.day}"
+        if meal.idempotency_key is not None
+        else meal_idempotency_key(
+            user_id, meal, d.logged_at, through, first_day=days[0].day
+        )
+        for d in days
+    ]
+
+
 async def insert_meal_range(
     actor: Actor,
     user_id: str,
@@ -1492,14 +1592,7 @@ async def insert_meal_range(
     whose plain key is taken get a key salted with the new batch id, so the whole
     range is written as fresh meals (identical meals are allowed)."""
     meal = replace(write, calories=_stored_integer(write.calories))
-    keys = [
-        f"{write.idempotency_key}:{d.day}"
-        if write.idempotency_key is not None
-        else meal_idempotency_key(
-            user_id, meal, d.logged_at, through, first_day=days[0].day
-        )
-        for d in days
-    ]
+    keys = _range_keys(user_id, meal, days, through)
     batch_id = new_id()
     async with run(actor) as tx:
         found = await repository.existing_keys(tx, user_id, keys)
@@ -1609,6 +1702,11 @@ def _updated_key(user_id: str, existing: Row, patch: MealPatch) -> str | None:
     return meal_idempotency_key(user_id, merged, logged_at)
 
 
+def is_quick_log(items: Sequence[Mapping[str, Any]]) -> bool:
+    """Whether a meal's items are a quick log's: one item, whose totals were typed."""
+    return len(items) == 1 and bool(items[0].get("typed_totals"))
+
+
 async def update_meal(
     actor: Actor, user_id: str, meal_id: str, patch: MealPatch
 ) -> Row:
@@ -1653,12 +1751,24 @@ async def update_meal(
             if update
             else existing
         )
-        if patch.get("items") is not None:
-            saved["items"] = await repository.replace_items(
+        saved["items"] = (
+            await repository.replace_items(
                 tx, user_id, saved["id"], patch.items, new_id
             )
-        else:
-            saved["items"] = await repository.items_of(tx, user_id, [saved["id"]])
+            if patch.get("items") is not None
+            else await repository.items_of(tx, user_id, [saved["id"]])
+        )
+        typed = {k: getattr(patch, k) for k in NUTRIENTS if patch.given(k)}
+        if typed and is_quick_log(saved["items"]):
+            # The one item of a quick log holds the numbers typed for the meal, so a
+            # number given for the meal is the item's too: Again and an amount change
+            # read it. Next to new items it fills only what they do not know.
+            item = saved["items"][0]
+            if patch.get("items") is not None:
+                typed = {k: v for k, v in typed.items() if item[k] is None}
+            if typed:
+                await repository.update_item_figures(tx, item["id"], user_id, typed)
+                item.update(typed)
         return saved
 
 
@@ -1683,6 +1793,192 @@ def _item_notes(fields: Mapping[str, Any], computed: ItemsWrite) -> list[str]:
     if computed.unknown_note:
         notes.append(computed.unknown_note)
     return notes
+
+
+# ---------------------------------------------------------------------------
+# A quick log: typed totals and no items
+
+
+QUICK_LOG_NEXT_STEP = (
+    " Ask the person for what is missing, then send the log again with all four "
+    "macros: calories, protein_g, carbs_g and fat_g."
+)
+"""What an agent does about a quick log that is short of macros. It is not to save a
+food with ``upsert_food``: one meal's numbers are for a serving, not per 100 g."""
+
+QUICK_LOG_NAME_UNITS = 100
+"""The longest name a quick log's food takes, in UTF-16 units: the longest a shared
+recipe's food name may be, and far under the name index's size limit in any script."""
+
+
+@dataclass(frozen=True, slots=True)
+class MealTotals:
+    """The eight nutrition fields of a ``log_meal`` with no items. None is unknown,
+    and a typed zero is a number."""
+
+    calories: float | None = None
+    protein_g: float | None = None
+    carbs_g: float | None = None
+    fat_g: float | None = None
+    fiber_g: float | None = None
+    sugar_g: float | None = None
+    alcohol_g: float | None = None
+    caffeine_mg: float | None = None
+
+    @classmethod
+    def of(cls, write: MealWrite) -> MealTotals:
+        return cls(**{k: getattr(write, k) for k in NUTRIENTS})
+
+    def values(self) -> dict[str, float | None]:
+        return {k: getattr(self, k) for k in NUTRIENTS}
+
+    @property
+    def missing(self) -> tuple[str, ...]:
+        """The macros not typed, in the order a refusal names them."""
+        return tuple(k for k in foods.MACRO_KEYS if getattr(self, k) is None)
+
+
+def quick_log_name(description: str) -> str:
+    """The name a quick log's food takes from its description: the text as the meal
+    keeps it, trimmed, and when it is longer than ``QUICK_LOG_NAME_UNITS`` UTF-16
+    units its first ones, cut at the last space within them (or at the limit when
+    there is none). A character is never split: a pair of units stays whole, and a
+    joiner is not left dangling. The cut looks only at those first units, so two
+    descriptions that start the same name one food. Refused when nothing is left."""
+    text = js_trim(weight.decode_escape_sequences(description))
+    if not text:
+        raise foods.FoodsInputError("Enter a food name.")
+    if js_length(text) <= QUICK_LOG_NAME_UNITS:
+        return text
+    used = end = 0
+    for char in text:
+        used += 2 if ord(char) > 0xFFFF else 1
+        if used > QUICK_LOG_NAME_UNITS:
+            break
+        end += 1
+    head = text[:end]
+    spaces = list(JS_SPACE_RUN.finditer(head))
+    name = js_trim(head[: spaces[-1].start()] if spaces else head)
+    return name.rstrip("\u200d") or head
+
+
+async def quick_log_food(
+    store: foods.FoodsStore,
+    household_id: str,
+    actor: Actor,
+    description: str,
+    totals: MealTotals,
+) -> foods.Food:
+    """The food a quick log is of: the household's live food with the name the
+    description makes (found as ``find_or_create_manual_food`` finds one, and then
+    never changed), else a new plain food holding the typed numbers for one serving
+    (``grams_per_each`` 100 under a per 100 g basis, so one "each" reads them as
+    typed), marked ``quick_logged``. Losing the name to a log made at once reuses
+    that log's food."""
+    return await foods.find_or_create_manual_food(
+        store,
+        household_id,
+        "food",
+        quick_log_name(description),
+        fields={
+            **totals.values(),
+            "nutrition_basis": "100g",
+            "nutrition_source": "manual",
+            "grams_per_each": 100.0,
+            "default_unit": "each",
+            "quick_logged": True,
+            "created_by": getattr(actor, "user_id", None),
+        },
+    )
+
+
+def _quick_item(
+    household_id: str, food: foods.Food, totals: MealTotals
+) -> dict[str, Any]:
+    """The one item of a quick log's meal: one "each" of its food, with the typed
+    numbers as its own snapshot and no gram weight."""
+    return {
+        "household_id": household_id,
+        "food_id": food.id,
+        "recipe_id": None,
+        "label": food.name,
+        "amount": 1.0,
+        "unit": "each",
+        "grams": None,
+        "portions": None,
+        "recipe_version": None,
+        **totals.values(),
+        "sort_order": 0,
+        "typed_totals": True,
+    }
+
+
+async def _quick_log(
+    actor: Actor,
+    user_id: str,
+    write: MealWrite,
+    days: list[profile.RangeDay] | None,
+    through: str | None,
+    household_id: str,
+) -> Logged:
+    """A ``log_meal`` with typed totals and no items. With all four macros it is one
+    transaction: the food (found by name or made), the meal and its item. With fewer
+    it is the totals-only meal it always was, or, with ``strict-macros`` on, refused
+    before anything is written."""
+    totals = MealTotals.of(write)
+    if totals.missing:
+        if await foods.strict_macros_on(household_id):
+            raise foods.needs_macros_error(
+                [foods.ShortFood(quick_log_name(write.description), totals.missing)],
+                next_step=QUICK_LOG_NEXT_STEP,
+            )
+        return await _write_logged(actor, user_id, write, days, through, [])
+    if days is None and write.logged_at is None:
+        write = replace(write, logged_at=profile.js_iso(clock.now()))
+    async with run(actor) as tx:
+        if await _already_written(tx, user_id, write, days, through):
+            # A retry, also of a meal an earlier version wrote with no item: the
+            # stored meal answers, and no food is made for it.
+            return await _write_logged(actor, user_id, write, days, through, [])
+        food = await quick_log_food(
+            foods.store_of(tx), household_id, actor, write.description, totals
+        )
+        item = _quick_item(household_id, food, totals)
+        with_item = replace(write, items=[item], item_digest=None)
+        return await _write_logged(actor, user_id, with_item, days, through, [])
+
+
+async def _already_written(
+    tx: Tx,
+    user_id: str,
+    write: MealWrite,
+    days: list[profile.RangeDay] | None,
+    through: str | None,
+) -> bool:
+    """Whether the key this write would be stored under already wrote a meal (the
+    first day's, for a range). The key is the content's, so it does not change with
+    the item a quick log adds."""
+    meal = replace(write, calories=_stored_integer(write.calories))
+    if days is not None and through is not None:
+        (first, *_) = _range_keys(user_id, meal, days, js_trim(through))
+        return bool(await repository.existing_keys(tx, user_id, [first]))
+    logged_at = meal.logged_at if meal.logged_at is not None else ""
+    key = _day_key(user_id, meal, logged_at)
+    return await repository.by_key(tx, user_id, key) is not None
+
+
+async def _household_to_keep_food(
+    household_id_of: Callable[[], Awaitable[str]],
+) -> str | None:
+    """The household a quick log keeps its food in, or ``None`` for a signed-in
+    person who has none. Only that refusal is swallowed: any other failure of the
+    lookup is the caller's."""
+    try:
+        return await household_id_of()
+    except ApiError as error:
+        if error.code == Code.forbidden and error.detail == NOT_A_MEMBER:
+            return None
+        raise
 
 
 async def log_meal(
@@ -1712,6 +2008,15 @@ async def log_meal(
     with all four macros or the meal is refused, all in one transaction
     (``_write_items_checked``)."""
     days = await _range_of(actor, user_id, write, through)
+    # A person with no household has nowhere to keep a food: their typed totals are
+    # the totals-only meal they always were.
+    quick_household = (
+        await _household_to_keep_food(household_id_of)
+        if not items and caller_sent_totals({k: getattr(write, k) for k in NUTRIENTS})
+        else None
+    )
+    if quick_household is not None:
+        return await _quick_log(actor, user_id, write, days, through, quick_household)
     household_id = await household_id_of() if items else ""
 
     async def snapshot_and_write(resolved: ResolvedItems | None) -> Logged:
@@ -1828,6 +2133,38 @@ async def _range_of(
     return days if len(days) > 1 else None
 
 
+async def _with_typed_items(
+    actor: Actor, user_id: str, meal_id: str, specs: Sequence[MealItemSpec]
+) -> list[MealItemSpec]:
+    """``specs`` with each line of a food the meal holds an item of whose totals were
+    typed (a quick log's) set to re-create that item (``logged``), so the same food
+    in the same unit keeps what was typed, scaled by the new amount. An item is
+    taken by one line only, and a line that has one keeps it: this runs before the
+    foods are looked up and again after, when a line that gave a name has its food."""
+    taken = {str(spec.logged["id"]) for spec in specs if spec.logged is not None}
+    async with run(actor) as tx:
+        held = [
+            i
+            for i in await repository.items_of(tx, user_id, [meal_id])
+            if i.get("typed_totals") and i.get("food_id") and str(i["id"]) not in taken
+        ]
+    if not held:
+        return list(specs)
+    out: list[MealItemSpec] = []
+    for spec in specs:
+        item = (
+            next((i for i in held if _same_uuid(i["food_id"], spec.food_id)), None)
+            if spec.logged is None
+            else None
+        )
+        if item is None:
+            out.append(spec)
+            continue
+        held.remove(item)
+        out.append(replace(spec, logged=item))
+    return out
+
+
 async def edit_meal(
     actor: Actor,
     user_id: str,
@@ -1842,18 +2179,33 @@ async def edit_meal(
     are rebuilt from them (``update_meal``'s path). ``check_numbers`` is as for
     ``log_meal``."""
     household_id = await household_id_of() if items else ""
+    if items:
+        # Before the foods are looked up: a line that only changes a quick log's
+        # amount may name a food archived or merged away since.
+        items = await _with_typed_items(actor, user_id, meal_id, items)
+
+    async def was_quick_log() -> bool:
+        """A quick log that is still one keeps the text typed for it, as its edit sheet
+        does: its item is named by its food, which may hold less of that text."""
+        async with run(actor) as tx:
+            return is_quick_log(await repository.items_of(tx, user_id, [meal_id]))
 
     async def snapshot_and_write(resolved: ResolvedItems | None) -> Logged:
         patch = dict(given)
         notes: list[str] = []
         if resolved is not None:
+            resolved = ResolvedItems(
+                await _with_typed_items(actor, user_id, meal_id, resolved.specs),
+                resolved.food_ids,
+            )
             computed = await snapshot_meal_items(actor, household_id, resolved, user_id)
             notes = _item_notes(given, computed)
+            if patch.get("description") is None:
+                patch.pop("description", None)
+                if not (is_quick_log(computed.items) and await was_quick_log()):
+                    patch["description"] = computed.description
             patch = {
                 **patch,
-                "description": given["description"]
-                if given.get("description") is not None
-                else computed.description,
                 **computed.totals,
                 "items": computed.items,
                 "item_digest": computed.item_digest,
@@ -4495,6 +4847,7 @@ _FIELDS = (
     "grams",
     "portions",
     "recipe_version",
+    "typed_totals",
 )
 
 
@@ -4640,11 +4993,13 @@ async def relog_meal(
             None,
         )
     merged = await _relive(actor, household_id, items, owner_id)
+    quick = is_quick_log(items)
     return Relogged(
         _relog_meal_type(meal.get("meal_type")),
-        description_from_items(merged),
+        # A quick log's meal is its text and the numbers typed, not one item summed.
+        str(meal["description"]) if quick else description_from_items(merged),
         notes,
-        sum_item_nutrients(merged),
+        _nutrients_of(merged[0]) if quick else sum_item_nutrients(merged),
         [
             {"household_id": household_id, **{k: s[k] for k in ITEM_FIELDS}}
             for s in merged

@@ -1426,34 +1426,36 @@ describeDb(
             });
         });
 
-        describe("Today › a quick meal's servings", () => {
-            async function quickMeal(): Promise<MealRow> {
-                return (
-                    await logMeal(owner, {
-                        meal_type: "dinner",
-                        logged_at: "2026-03-01T18:00:00.000Z",
-                        description: "Pasta plate",
-                        calories: 300,
-                        protein_g: 20,
-                        carbs_g: 40,
-                        fat_g: 10,
-                        fiber_g: 4,
-                    })
-                ).meal;
+        /** The sheet's save for a meal, as the edit form posts it. */
+        function saveSheet(id: string, fields: Record<string, string>) {
+            return post(owner, `/meals/${id}/edit`, {
+                meal_type: "dinner",
+                logged_time: "18:00",
+                date: "2026-03-01",
+                return_to: "/?date=2026-03-01",
+                ...fields,
+            });
+        }
+
+        describe("Today › a meal with no items: its servings", () => {
+            /** Calories and two macros typed: fewer than four, so it makes no food and keeps no item. */
+            async function totalsOnlyMeal(): Promise<MealRow> {
+                const { meal } = await logMeal(owner, {
+                    meal_type: "dinner",
+                    logged_at: "2026-03-01T18:00:00.000Z",
+                    description: "Pasta plate",
+                    calories: 300,
+                    protein_g: 20,
+                    fiber_g: 4,
+                });
+                expect(meal.items ?? []).toEqual([]);
+                return meal;
             }
 
-            function save(id: string, fields: Record<string, string>) {
-                return post(owner, `/meals/${id}/edit`, {
-                    meal_type: "dinner",
-                    logged_time: "18:00",
-                    date: "2026-03-01",
-                    return_to: "/?date=2026-03-01",
-                    ...fields,
-                });
-            }
+            const save = saveSheet;
 
             test("saved at 2 servings it is twice one serving, and 3 is three times one", async () => {
-                const meal = await quickMeal();
+                const meal = await totalsOnlyMeal();
                 expect((await save(meal.id, { servings: "2" })).status).toBe(
                     303,
                 );
@@ -1468,13 +1470,11 @@ describeDb(
                 expect(three.servings).toBe(3);
                 expect(three.calories).toBe(900);
                 expect(three.protein_g).toBe(60);
-                expect(three.carbs_g).toBe(120);
-                expect(three.fat_g).toBe(30);
                 expect(three.fiber_g).toBe(12);
             });
 
             test("saving again at the servings it opened with changes nothing, and 1 goes back", async () => {
-                const meal = await quickMeal();
+                const meal = await totalsOnlyMeal();
                 await save(meal.id, { servings: "2" });
                 await save(meal.id, { servings: "2", meal_type: "lunch" });
                 const after = (await mealOf(owner, meal.id))!;
@@ -1483,6 +1483,8 @@ describeDb(
                 await save(meal.id, { servings: "1" });
                 const one = (await mealOf(owner, meal.id))!;
                 expect(one.calories).toBe(300);
+                expect(one.protein_g).toBe(20);
+                expect(one.fiber_g).toBe(4);
                 expect(one.servings).toBe(1);
             });
 
@@ -1504,10 +1506,147 @@ describeDb(
             });
 
             test("servings past the limit are refused on the sheet", async () => {
-                const meal = await quickMeal();
+                const meal = await totalsOnlyMeal();
                 const res = await save(meal.id, { servings: "1000" });
                 expect(res.status).toBe(400);
                 expect((await mealOf(owner, meal.id))!.calories).toBe(300);
+            });
+        });
+
+        describe("Today › a quick log's amount", () => {
+            /** All four macros typed with a description: a quick log, one "each" of its own food. */
+            async function quickLog(): Promise<MealRow> {
+                const { meal } = await logMeal(owner, {
+                    meal_type: "dinner",
+                    logged_at: "2026-03-01T18:00:00.000Z",
+                    description: "Pasta plate",
+                    calories: 300,
+                    protein_g: 20,
+                    carbs_g: 40,
+                    fat_g: 10,
+                    fiber_g: 4,
+                });
+                return meal;
+            }
+
+            /** Save the sheet at an amount; a save rebuilds the item, so its id is read afresh. */
+            async function saveAmount(
+                id: string,
+                amount: string,
+                fields: Record<string, string> = {},
+            ) {
+                const now = (await mealOf(owner, id))!;
+                return saveSheet(id, {
+                    [`item_amount_${now.items[0]!.id}`]: amount,
+                    ...fields,
+                });
+            }
+
+            /** The food a quick log made, as the catalog holds it. */
+            async function foodOf(name: string) {
+                const rows = (await getCtx().sql`
+                    select calories::float8 as calories, protein_g::float8 as protein_g,
+                        carbs_g::float8 as carbs_g, fat_g::float8 as fat_g,
+                        fiber_g::float8 as fiber_g, grams_per_each::float8 as grams_per_each,
+                        default_unit, quick_logged
+                    from public.foods
+                    where household_id = ${householdId} and name = ${name}
+                `) as Record<string, unknown>[];
+                expect(rows).toHaveLength(1);
+                return rows[0]!;
+            }
+
+            test("it has one item of 1 each, and no servings", async () => {
+                const meal = await quickLog();
+                expect(meal.items).toHaveLength(1);
+                expect(meal.items[0]).toMatchObject({
+                    label: "Pasta plate",
+                    amount: 1,
+                    unit: "each",
+                    calories: 300,
+                });
+                expect((await mealOf(owner, meal.id))!.servings).toBeNull();
+            });
+
+            test("saved at an amount of 2 it is twice one, and 3 is three times one", async () => {
+                const meal = await quickLog();
+                expect((await saveAmount(meal.id, "2")).status).toBe(303);
+                const two = (await mealOf(owner, meal.id))!;
+                expect(two.items[0]!.amount).toBe(2);
+                expect(two.calories).toBe(600);
+                expect(two.protein_g).toBe(40);
+                expect(two.carbs_g).toBe(80);
+                expect(two.fat_g).toBe(20);
+                expect(two.fiber_g).toBe(8);
+                expect((await saveAmount(meal.id, "3")).status).toBe(303);
+                const three = (await mealOf(owner, meal.id))!;
+                expect(three.items[0]!.amount).toBe(3);
+                expect(three.calories).toBe(900);
+                expect(three.protein_g).toBe(60);
+                expect(three.carbs_g).toBe(120);
+                expect(three.fat_g).toBe(30);
+                expect(three.fiber_g).toBe(12);
+            });
+
+            test("saving again at the amount it opened with changes nothing, and 1 goes back to the typed totals exactly", async () => {
+                const meal = await quickLog();
+                await saveAmount(meal.id, "2");
+                const opened = (await mealOf(owner, meal.id))!;
+                expect(
+                    (
+                        await saveAmount(meal.id, "2", {
+                            meal_type: "lunch",
+                        })
+                    ).status,
+                ).toBe(303);
+                const after = (await mealOf(owner, meal.id))!;
+                expect(after.calories).toBe(600);
+                expect(after.meal_type).toBe("lunch");
+                expect(after.items[0]!.amount).toBe(2);
+                expect(after.protein_g).toBe(opened.protein_g);
+                await saveAmount(meal.id, "1", { meal_type: "lunch" });
+                const one = (await mealOf(owner, meal.id))!;
+                expect(one.items[0]!.amount).toBe(1);
+                expect(one.calories).toBe(300);
+                expect(one.protein_g).toBe(20);
+                expect(one.carbs_g).toBe(40);
+                expect(one.fat_g).toBe(10);
+                expect(one.fiber_g).toBe(4);
+            });
+
+            test("scaling it leaves its food's own numbers alone and the item marked as typed", async () => {
+                const meal = await quickLog();
+                const before = await foodOf("Pasta plate");
+                expect(before).toMatchObject({
+                    calories: 300,
+                    protein_g: 20,
+                    carbs_g: 40,
+                    fat_g: 10,
+                    fiber_g: 4,
+                    grams_per_each: 100,
+                    default_unit: "each",
+                    quick_logged: true,
+                });
+                await saveAmount(meal.id, "2");
+                await saveAmount(meal.id, "3");
+                expect(await foodOf("Pasta plate")).toEqual(before);
+                const [item] = await getCtx().sql`
+                    select typed_totals, calories::float8 as calories
+                    from public.meal_items where meal_id = ${meal.id}::uuid
+                `;
+                expect({ ...item }).toEqual({
+                    typed_totals: true,
+                    calories: 900,
+                });
+            });
+
+            test("a sheet that sends servings for it, and no amount, is refused and writes nothing", async () => {
+                const meal = await quickLog();
+                const res = await saveSheet(meal.id, { servings: "2" });
+                expect(res.status).toBe(400);
+                const after = (await mealOf(owner, meal.id))!;
+                expect(after.calories).toBe(300);
+                expect(after.items[0]!.amount).toBe(1);
             });
         });
 
@@ -1654,6 +1793,69 @@ describeDb(
                 expect(mine.html).toContain(egg);
                 const theirs = await get(member, `/api/log/meal/${meal.id}`);
                 expect(theirs.status).toBe(404);
+            });
+
+            test("two quick logs of one name: Recent offers the latest as that meal, and logging it again repeats its 200 kcal", async () => {
+                const quick = (hour: number, totals: Record<string, number>) =>
+                    logMeal(owner, {
+                        meal_type: "snack",
+                        logged_at: daysAgo(1, hour),
+                        description: "Quick calories",
+                        ...totals,
+                    });
+                await quick(10, {
+                    calories: 300,
+                    protein_g: 20,
+                    carbs_g: 25,
+                    fat_g: 10,
+                });
+                const { meal: latest } = await quick(11, {
+                    calories: 200,
+                    protein_g: 10,
+                    carbs_g: 20,
+                    fat_g: 8,
+                });
+
+                const recent = await get(owner, "/api/log/search?q=");
+                expect(recent.status).toBe(200);
+                const groups = JSON.parse(recent.html).groups as {
+                    kind: string;
+                    items: Record<string, unknown>[];
+                }[];
+                // One Recent item for the two logs: the latest, as a meal to
+                // log again. It names no food, so a tap does not read the
+                // shared food's numbers (the first log's 300 kcal).
+                expect(groups.map((g) => g.kind)).toEqual(["history"]);
+                const [item, ...rest] = groups[0]!.items;
+                expect(rest).toEqual([]);
+                expect(item).toMatchObject({
+                    meal_id: latest.id,
+                    name: "Quick calories",
+                    meal_kcal: 200,
+                });
+                expect(item).not.toHaveProperty("food_id");
+
+                // What the chip does without a food: log the meal again.
+                const again = await post(
+                    owner,
+                    `/meals/${item!.meal_id}/again`,
+                    {
+                        return_to: "/",
+                        submit_key: "recent-quick-1",
+                    },
+                );
+                expect(again.status).toBe(303);
+                const [newest] = await mealsOf(owner);
+                const copy = (await mealOf(owner, newest!.id))!;
+                expect(copy.id).not.toBe(latest.id);
+                expect(copy).toMatchObject({
+                    description: "Quick calories",
+                    calories: 200,
+                    protein_g: 10,
+                    carbs_g: 20,
+                    fat_g: 8,
+                });
+                expect(await mealCount(owner)).toBe(3);
             });
 
             test("food search answers the household's foods and refuses no words", async () => {

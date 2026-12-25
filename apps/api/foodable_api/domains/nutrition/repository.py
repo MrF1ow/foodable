@@ -34,6 +34,7 @@ MEAL_ITEM_COLS = (
     "alcohol_g",
     "caffeine_mg",
     "sort_order",
+    "typed_totals",
     "created_at",
 )
 _ITEM_SELECT = sql.SQL(", ").join(sql.Identifier(c) for c in MEAL_ITEM_COLS)
@@ -173,6 +174,7 @@ async def replace_items(
             "id": new_id(),
             "meal_id": meal_id,
             "user_id": user_id,
+            "typed_totals": bool(item.get("typed_totals")),
             "sort_order": item.get("sort_order")
             if item.get("sort_order") is not None
             else index,

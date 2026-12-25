@@ -64,6 +64,7 @@ from foodable_api.domains.foods.service import (
     usual_product_rows,
 )
 from foodable_api.domains.kitchen import service as kitchen_service
+from foodable_api.domains.nutrition import service as nutrition
 from foodable_api.domains.recipes import service as recipes_service
 from tests.core.conftest import (
     HOUSEHOLD_ID,
@@ -94,6 +95,7 @@ from tests.domains.foods.conftest import (
     table_state,
     text,
 )
+from tests.domains.foods.test_routes import call
 from tests.domains.kitchen.conftest import FRIDGE, kitchen
 from tests.domains.kitchen.conftest import STORE as KITCHEN_STORE
 from tests.support.bun_eval import bun_eval
@@ -12593,3 +12595,362 @@ async def test_it_reads_a_household_in_the_same_number_of_statements_whatever_it
     # Each product (half the size) is short, and so is each plain food with no usual
     # (the upper half) whose number is a multiple of four: 10 + 3 and 200 + 50.
     assert (len(few), len(many)) == (13, 250)
+
+
+OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
+SAID = "Mum's lasagne came from a quick log. Edit its numbers first."
+
+
+async def _quick_food(name: str = "Mum's lasagne") -> service.Food:
+    """The food a quick log of these numbers makes, through the real path."""
+    async with run(OWNER) as tx:
+        return await nutrition.quick_log_food(
+            service.store_of(tx),
+            HOUSEHOLD_ID,
+            OWNER,
+            name,
+            nutrition.MealTotals(calories=612.4, protein_g=31.25, carbs_g=60, fat_g=24),
+        )
+
+
+# ---------------------------------------------------------------------------
+# A food a quick log made cannot be filed as a product or made a usual product, with
+# ``strict-macros`` on or off: its numbers are for one serving, and the plain food it
+# went under would read them as 100 g. Adding it to Usuals by itself stays allowed.
+
+
+async def _quick_in[T](fn: Callable[[FoodsStore], Awaitable[T]]) -> T:
+    async with run(OWNER) as tx:
+        return await fn(FoodsStore(tx))
+
+
+FILINGS: list[tuple[str, Callable[[str], Awaitable[Any]]]] = [
+    (
+        "link_product",
+        lambda quick: _quick_in(
+            lambda s: service.link_product(s, HOUSEHOLD_ID, quick, MILK)
+        ),
+    ),
+    (
+        "set_usual_product",
+        lambda quick: _quick_in(
+            lambda s: service.set_usual_product(s, HOUSEHOLD_ID, MILK, quick)
+        ),
+    ),
+    (
+        "add_product",
+        lambda quick: _quick_in(
+            lambda s: service.add_product(s, HOUSEHOLD_ID, MILK, quick, None)
+        ),
+    ),
+    (
+        "add_usual_from_product",
+        lambda quick: _quick_in(
+            lambda s: service.add_usual_from_product(
+                s,
+                HOUSEHOLD_ID,
+                product_id=quick,
+                food_id=MILK,
+                new_food_name=None,
+                new_food=False,
+                purchase=None,
+                created_by=OWNER_ID,
+                notify=None,
+            )
+        ),
+    ),
+]
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(("path", "file"), FILINGS, ids=[f[0] for f in FILINGS])
+async def test_a_quick_logged_food_is_not_filed_as_a_product_or_made_a_usual_product(
+    seeded: RealDb,
+    strict: bool,
+    path: str,
+    file: Callable[[str], Awaitable[Any]],
+) -> None:
+    set_strict_macros(seeded, strict)
+    quick = await _quick_food()
+    before = table_state(seeded)
+
+    with pytest.raises(ApiError) as refused:
+        await file(quick.id)
+
+    assert refused.value.code == Code.quick_logged_food, path
+    assert refused.value.detail == SAID
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_quick_logged_product_already_filed_under_a_food_cannot_be_made_its_usual(
+    seeded: RealDb, strict: bool
+) -> None:
+    """A quick log that older data left under a plain food as a product is still no
+    usual product, since the plain food would read its one serving as 100 g."""
+    set_strict_macros(seeded, strict)
+    quick = await _quick_food()
+    seeded.execute(
+        "update public.foods set generic_food_id = %s where id = %s",
+        (MILK, quick.id),
+    )
+    before = table_state(seeded)
+
+    with pytest.raises(ApiError) as refused:
+        await _quick_in(
+            lambda s: service.set_usual_product(s, HOUSEHOLD_ID, MILK, quick.id)
+        )
+
+    assert refused.value.code == Code.quick_logged_food
+    assert refused.value.detail == SAID
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_the_mcp_tools_refuse_a_quick_logged_food_by_name(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    quick = await _quick_food()
+    before = table_state(seeded)
+
+    linked = await call_tool(
+        OWNER, "link_product", {"product_food_id": quick.id, "food_id": MILK}
+    )
+    usual = await call_tool(
+        OWNER, "set_usual_product", {"food_id": MILK, "product_food_id": quick.id}
+    )
+
+    for answered in (linked, usual):
+        assert answered["isError"] is True
+        assert text(answered) == f"Error: {SAID}"
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("PATCH", "/api/v1/foods/foods/{quick}", {"generic_food_id": MILK}),
+        (
+            "PUT",
+            "/api/v1/foods/foods/" + MILK + "/usual-product",
+            {"product_id": "{quick}"},
+        ),
+        (
+            "POST",
+            "/api/v1/foods/foods/" + MILK + "/products",
+            {"product_id": "{quick}"},
+        ),
+        (
+            "POST",
+            "/api/v1/foods/usuals",
+            {"from_product": {"product_id": "{quick}", "food_id": MILK}},
+        ),
+    ],
+    ids=["patch-filing", "put-usual-product", "post-product", "post-usual"],
+)
+async def test_the_routes_answer_a_quick_logged_food_with_a_400_and_its_code(
+    seeded: RealDb, strict: bool, method: str, path: str, body: dict[str, Any]
+) -> None:
+    set_strict_macros(seeded, strict)
+    quick = await _quick_food()
+    before = table_state(seeded)
+
+    def fill(value: Any) -> Any:
+        return value.replace("{quick}", quick.id) if isinstance(value, str) else value
+
+    sent = {k: fill(v) for k, v in body.items()}
+    if "from_product" in sent:
+        sent = {"from_product": {k: fill(v) for k, v in sent["from_product"].items()}}
+    res = await call(seeded, MEMBER_ID, method, fill(path), sent)
+
+    assert res.status_code == 400, res.text
+    assert res.json()["code"] == "quick_logged_food"
+    assert res.json()["detail"] == SAID
+    assert table_state(seeded) == before
+
+
+async def test_a_quick_logged_food_can_still_be_a_usual_by_itself_and_keeps_its_mark(
+    seeded: RealDb,
+) -> None:
+    quick = await _quick_food()
+    assert quick.quick_logged is True
+
+    saved = await _quick_in(
+        lambda s: service.add_usual_from_product(
+            s,
+            HOUSEHOLD_ID,
+            product_id=quick.id,
+            food_id=None,
+            new_food_name=None,
+            new_food=False,
+            purchase=None,
+            created_by=OWNER_ID,
+            notify=None,
+        )
+    )
+
+    assert saved.id == quick.id
+    assert saved.usual_added_at is not None
+    assert saved.quick_logged is True
+
+
+async def test_editing_a_number_ends_the_mark_and_the_food_can_be_filed(
+    seeded: RealDb,
+) -> None:
+    quick = await _quick_food()
+    assert quick.quick_logged is True
+    await _quick_in(
+        lambda s: service.update_food(
+            s, HOUSEHOLD_ID, quick.id, service.FoodPatch(calories=400)
+        )
+    )
+
+    filed = await _quick_in(
+        lambda s: service.link_product(s, HOUSEHOLD_ID, quick.id, LARGE_EGGS)
+    )
+
+    assert filed.generic_food_id == LARGE_EGGS
+    assert filed.quick_logged is False
+
+
+# ---------------------------------------------------------------------------
+# A merge cannot file a quick-logged food either: kept over a product that is filed
+# under a plain food, it would end filed there with its mark, as ``link_product``
+# refuses. A merge that ends on the other food's numbers (a person picked them) has
+# no mark left, and one that files nothing is as it always was.
+
+
+async def _filed_product(name: str = "Acme lasagne") -> service.Food:
+    """An Open Food Facts product filed under the plain food Milk."""
+    return await _quick_in(
+        lambda s: service.insert_food(
+            s,
+            new_food(
+                HOUSEHOLD_ID,
+                "food",
+                name,
+                brand="Acme",
+                generic_food_id=MILK,
+                calories=150,
+                protein_g=8,
+                carbs_g=15,
+                fat_g=6,
+                nutrition_source="openfoodfacts",
+                nutrition_basis="100g",
+            ),
+        )
+    )
+
+
+async def _merge_refused(how: str, real: RealDb, keep: str, drop: str) -> str:
+    """The text a merge of ``drop`` into ``keep`` is refused with, by each way a
+    person or an agent can ask for one."""
+    if how == "tool":
+        answered = await call_tool(
+            OWNER, "merge_foods", {"keep_id": keep, "drop_id": drop}
+        )
+        assert answered["isError"] is True
+        return text(answered).removeprefix("Error: ")
+    if how in ("route", "pair route"):
+        path = "/api/v1/foods/" + ("merges" if how == "route" else "pair-merges")
+        res = await call(
+            real, MEMBER_ID, "POST", path, {"keep_id": keep, "drop_id": drop}
+        )
+        assert res.status_code == 400, res.text
+        assert res.json()["code"] == "quick_logged_food"
+        return str(res.json()["detail"])
+    with pytest.raises(ApiError) as refused:
+        await _quick_in(
+            lambda s: (
+                service.merge_foods(s, HOUSEHOLD_ID, keep, drop)
+                if how == "service"
+                else service.merge_food_pair(s, HOUSEHOLD_ID, keep, drop, {})
+            )
+        )
+    assert refused.value.code == Code.quick_logged_food
+    return str(refused.value.detail)
+
+
+@pytest.mark.parametrize("how", ["service", "pair", "tool", "route", "pair route"])
+async def test_a_merge_that_would_file_a_quick_logged_food_is_refused_and_writes_nothing(
+    seeded: RealDb, how: str
+) -> None:
+    seeded.execute("update public.household_members set agents_can_delete = true")
+    quick = await _quick_food()
+    product = await _filed_product()
+    before = table_state(seeded)
+
+    said = await _merge_refused(how, seeded, quick.id, product.id)
+
+    assert said == SAID
+    # No row changed and no guard record was made: the product is still live and
+    # filed, and the quick log is still no one's product.
+    assert table_state(seeded) == before
+    assert seeded.scalar("select count(*) from public.agent_actions") == 0
+
+
+@pytest.mark.parametrize(
+    ("kept", "usual_of", "refused"),
+    [
+        pytest.param(
+            {"generic_food_id": MILK}, [], True, id="filed under a plain food"
+        ),
+        pytest.param(
+            {}, ["dropped"], True, id="made a usual by taking the dropped one's place"
+        ),
+        pytest.param({}, ["kept"], True, id="already a food's usual product"),
+        pytest.param({}, [], False, id="files nothing"),
+        pytest.param(
+            {"quick_logged": False, "generic_food_id": MILK},
+            [],
+            False,
+            id="no mark left",
+        ),
+        pytest.param(
+            {"quick_logged": False}, ["dropped"], False, id="no mark left, a usual"
+        ),
+    ],
+)
+def test_a_merge_is_refused_only_when_it_ends_with_a_mark_and_files_the_food(
+    kept: dict[str, Any], usual_of: list[str], refused: bool
+) -> None:
+    food = new_food(
+        HOUSEHOLD_ID, "food", "Mum's lasagne", quick_logged=True, calories=612
+    )
+    kept_next = replace(food, **kept)
+    dropped = new_food(HOUSEHOLD_ID, "food", "Acme lasagne")
+    others = [
+        new_food(
+            HOUSEHOLD_ID,
+            "food",
+            f"Plain {who}",
+            usual_product_id=kept_next.id if who == "kept" else dropped.id,
+        )
+        for who in usual_of
+    ]
+
+    if not refused:
+        service.refuse_merge_that_files_a_quick_log(kept_next, dropped.id, others)
+        return
+    with pytest.raises(ApiError) as refusal:
+        service.refuse_merge_that_files_a_quick_log(kept_next, dropped.id, others)
+    assert refusal.value.code == Code.quick_logged_food
+    assert refusal.value.detail == SAID
+
+
+async def test_a_pair_merge_that_ends_on_the_products_numbers_files_the_food_without_its_mark(
+    seeded: RealDb,
+) -> None:
+    quick = await _quick_food()
+    product = await _filed_product()
+    picks = {key: product.id for key in MACROS}
+
+    merged = await _quick_in(
+        lambda s: service.merge_food_pair(s, HOUSEHOLD_ID, quick.id, product.id, picks)
+    )
+
+    assert merged.id == quick.id
+    assert merged.generic_food_id == MILK
+    assert (merged.quick_logged, merged.calories) == (False, 150)

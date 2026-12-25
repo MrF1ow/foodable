@@ -725,7 +725,7 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
     });
 
     describe("quick calories, water and weight", () => {
-        test("quick calories with no time, and a free-text meal with macros and no items", async () => {
+        test("quick calories with no time stay a totals-only meal, and a described meal with all four macros makes a food and one item of it", async () => {
             expect(
                 (
                     await s.post("/log/quick", {
@@ -747,13 +747,54 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
             expect(res.status).toBe(303);
             const meals = await s.meals();
             expect(meals).toHaveLength(2);
-            expect(meals.find((m) => m.description === "Coffee")).toMatchObject(
+            const coffee = meals.find((m) => m.description === "Coffee")!;
+            expect(coffee).toMatchObject({
+                calories: 350,
+                protein_g: 12,
+                carbs_g: 40,
+                fat_g: 14,
+            });
+            // Calories alone is no quick log: one meal, no food and no item. The
+            // four macros are: a food named by the text, and one "each" of it.
+            const foods = (await s.sql()`
+                select id::text as id, calories::float8 as calories,
+                    protein_g::float8 as protein_g, carbs_g::float8 as carbs_g,
+                    fat_g::float8 as fat_g, quick_logged, grams_per_each::float8 as grams_per_each
+                from public.foods
+                where household_id = ${s.householdId} and name = 'Coffee'
+            `) as {
+                id: string;
+                calories: number;
+                protein_g: number;
+                carbs_g: number;
+                fat_g: number;
+                quick_logged: boolean;
+                grams_per_each: number;
+            }[];
+            expect(foods).toHaveLength(1);
+            expect(foods[0]).toMatchObject({
+                calories: 350,
+                protein_g: 12,
+                carbs_g: 40,
+                fat_g: 14,
+                quick_logged: true,
+                grams_per_each: 100,
+            });
+            expect(await s.items()).toEqual([
                 {
+                    food_id: foods[0]!.id,
+                    recipe_id: null,
+                    amount: 1,
+                    unit: "each",
+                    grams: null,
                     calories: 350,
-                    protein_g: 12,
                 },
-            );
-            expect(await s.items()).toEqual([]);
+            ]);
+            const counted = (await s.sql()`
+                select count(*)::int as n from public.meal_items
+                where meal_id = ${coffee.id}::uuid
+            `) as { n: number }[];
+            expect(counted[0]?.n).toBe(1);
         });
 
         test("quick calories at a local time stay on that local day", async () => {

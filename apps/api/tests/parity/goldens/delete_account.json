@@ -163,6 +163,19 @@
             }
           ]
         },
+        "foods": {
+          "updated": [
+            {
+              "changes": {
+                "created_by": [
+                  "00000000-0000-4000-8000-010000000003",
+                  null
+                ]
+              },
+              "key": "{{id:log_meal#11/0}}"
+            }
+          ]
+        },
         "household_members": {
           "deleted": [
             {
@@ -170,6 +183,34 @@
               "display_name": "Mia Member",
               "household_id": "00000000-0000-4000-8000-020000000001",
               "role": "member",
+              "user_id": "00000000-0000-4000-8000-010000000003"
+            }
+          ]
+        },
+        "meal_items": {
+          "deleted": [
+            {
+              "alcohol_g": null,
+              "amount": 1,
+              "caffeine_mg": null,
+              "calories": 220,
+              "carbs_g": 40,
+              "created_at": "{{ts:+0d 09:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}",
+              "fat_g": 4,
+              "fiber_g": null,
+              "food_id": "{{id:log_meal#11/0}}",
+              "grams": null,
+              "household_id": "00000000-0000-4000-8000-020000000001",
+              "id": "{{id:log_meal#11/2}}",
+              "label": "Mia's cereal",
+              "meal_id": "{{id:log_meal#11/1}}",
+              "portions": null,
+              "protein_g": 6,
+              "recipe_id": null,
+              "recipe_version": null,
+              "sort_order": 0,
+              "sugar_g": null,
+              "unit": "each",
               "user_id": "00000000-0000-4000-8000-010000000003"
             }
           ]
@@ -184,7 +225,7 @@
               "description": "Mia's cereal",
               "fat_g": 4,
               "fiber_g": null,
-              "id": "{{id:log_meal#11/0}}",
+              "id": "{{id:log_meal#11/1}}",
               "idempotency_key": "auto:5683f46ea4c3639f340057303e303949e9fb94d4b29a8bcbb1a4d0309b8399f8",
               "log_batch_id": null,
               "logged_at": "{{ts:+0d 08:50:00|YYYY-MM-DDTHH:MM:SS+00:00}}",

@@ -182,6 +182,14 @@ class MealItemOut(BaseModel):
     alcohol_g: float | None
     caffeine_mg: float | None
     sort_order: int
+    typed_totals: bool = Field(
+        default=False,
+        description=(
+            "True when the item's figures were typed by a person (a quick log) "
+            "and are not its food's: the item keeps them, and the food's own "
+            "numbers are not what it was logged with."
+        ),
+    )
 
 
 class MealOut(BaseModel):
@@ -471,7 +479,7 @@ LOG_MEAL_SPEC = tool_spec(
                     "maxLength": 255,
                 },
                 "items": {
-                    "description": "Foods and recipe portions that make up this meal. When present, the server computes calories and macros from catalog snapshots and ignores any totals you send (a warning is returned). Omit for a free-text / estimated meal — that path is unchanged.",
+                    "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored (a warning is returned). To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
                     "type": "array",
                     "items": {
                         "type": "object",
@@ -794,7 +802,7 @@ LOG_MEAL_SPEC = tool_spec(
                     "maxLength": 255,
                 },
                 "items": {
-                    "description": "Foods and recipe portions that make up this meal. When present, the server computes calories and macros from catalog snapshots and ignores any totals you send (a warning is returned). Omit for a free-text / estimated meal — that path is unchanged.",
+                    "description": "Foods and recipe portions that make up this meal. Calories and macros come from catalog snapshots; totals sent with items are ignored (a warning is returned). To log typed totals, omit items and send calories, protein_g, carbs_g and fat_g: one serving of a food of that name is logged, made if new. With fewer it logs only the totals, or is refused if macros are required.",
                     "type": "array",
                     "items": {
                         "type": "object",
