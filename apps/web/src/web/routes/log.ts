@@ -25,6 +25,7 @@ import {
 } from "../../view/lib/log-search.js";
 import {
     MealItemsError,
+    isTypedTotalsMeal,
     recentLogDistinctKey,
     type MealItemSpec,
 } from "../../view/lib/meals.js";
@@ -131,6 +132,11 @@ function historyItemFromMeal(
         meal_kcal: meal.calories,
     };
     if (items.length !== 1) {
+        return base;
+    }
+    // A quick log's one item names a food, but its figures are the ones typed
+    // for this meal: it is the meal, not the food, as a totals-only meal is.
+    if (isTypedTotalsMeal(items)) {
         return base;
     }
     const line = items[0]!;

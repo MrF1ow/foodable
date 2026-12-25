@@ -469,6 +469,7 @@ _EDIT_PATCH_KEYS = (
         *_ERRORS,
         Code.not_found,
         Code.invalid_input,
+        Code.quick_logged_food,
         Code.needs_macros,
         Code.last_product_numbers,
         Code.last_numbers,
@@ -592,7 +593,7 @@ def _linked_id(given: set[str], key: str, raw: str | None) -> str | None:
     "/merges",
     operation_id="foods_create_merge",
     summary="Merge one saved food into another, which keeps everything",
-    responses=problem_responses(*_ERRORS, Code.invalid_input),
+    responses=problem_responses(*_ERRORS, Code.invalid_input, Code.quick_logged_food),
 )
 async def create_merge(
     body: FoodMergeCreate,
@@ -624,6 +625,7 @@ async def create_merge(
         Code.not_found,
         Code.invalid_input,
         Code.forbidden,
+        Code.quick_logged_food,
         Code.needs_macros,
         Code.last_product_numbers,
         Code.last_numbers,
@@ -726,6 +728,7 @@ async def set_restock_schedule(
         Code.invalid_input,
         Code.lookup_failed,
         Code.forbidden,
+        Code.quick_logged_food,
         Code.needs_macros,
         Code.last_product_numbers,
         Code.last_numbers,
@@ -876,6 +879,7 @@ async def create_scan(
         *_ERRORS,
         Code.invalid_input,
         Code.forbidden,
+        Code.quick_logged_food,
         Code.needs_macros,
         Code.last_numbers,
     ),
@@ -1187,7 +1191,7 @@ async def list_possible_duplicates(
     "/pair-merges",
     operation_id="foods_create_pair_merge",
     summary="Merge a possible-duplicate pair, keeping the picked value of each field",
-    responses=problem_responses(*_ERRORS, Code.invalid_input),
+    responses=problem_responses(*_ERRORS, Code.invalid_input, Code.quick_logged_food),
 )
 async def create_pair_merge(
     body: FoodPairMergeCreate,

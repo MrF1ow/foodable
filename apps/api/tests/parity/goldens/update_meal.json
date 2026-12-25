@@ -3,7 +3,7 @@
     {
       "args": {
         "calories": 200,
-        "id": "{{id:log_meal#1/0}}",
+        "id": "{{id:log_meal#1/1}}",
         "notes": "with extra honey"
       },
       "as": "owner",
@@ -21,7 +21,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal updated:\n[id: {{id:log_meal#1/0}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 200\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nNotes: with extra honey\n\nDaily progress ({{date:+0}}):\nCalories: 906 / 2300 kcal (39%, 1394 kcal to go)\nProtein: 68.2 / 160g (43%, 91.8g to go)\nCarbs: 55.4 / 250g (22%, 194.6g to go)\nFat: 45 / 70g (64%, 25g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23.8 / 50g limit (48%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
+              "text": "Meal updated:\n[id: {{id:log_meal#1/1}}]\nTime: {{ts:+0d 08:00:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: snack\nDescription: Greek yogurt with honey\nCalories: 200\nProtein: 15g\nCarbs: 24g\nFat: 4g\nFiber: 0g\nSugar: 20g\nItem: Greek yogurt with honey (1 each) — 200 kcal\nNotes: with extra honey\n\nDaily progress ({{date:+0}}):\nCalories: 906 / 2300 kcal (39%, 1394 kcal to go)\nProtein: 68.2 / 160g (43%, 91.8g to go)\nCarbs: 55.4 / 250g (22%, 194.6g to go)\nFat: 45 / 70g (64%, 25g to go)\nFiber: 2 / 30g (7%, 28g to go)\nSugar: 23.8 / 50g limit (48%, under)\nAlcohol: 0 g (0.0 US drinks) / 28g limit (0%, under)\nCaffeine: 0 / 400 mg limit (0%, under)\nWater: 750 / 2500 ml (30%, 1750 ml to go)",
               "type": "text"
             }
           ],
@@ -128,6 +128,19 @@
         }
       },
       "rows": {
+        "meal_items": {
+          "updated": [
+            {
+              "changes": {
+                "calories": [
+                  180,
+                  200
+                ]
+              },
+              "key": "{{id:log_meal#1/2}}"
+            }
+          ]
+        },
         "meals": {
           "updated": [
             {
@@ -141,7 +154,7 @@
                   "with extra honey"
                 ]
               },
-              "key": "{{id:log_meal#1/0}}"
+              "key": "{{id:log_meal#1/1}}"
             }
           ]
         },
@@ -471,7 +484,7 @@
     {
       "args": {
         "calories": 150,
-        "id": "{{id:log_meal#10/0}}",
+        "id": "{{id:log_meal#10/1}}",
         "notes": "with butter"
       },
       "as": "admin",
@@ -489,7 +502,7 @@
         "result": {
           "content": [
             {
-              "text": "Meal updated:\n[id: {{id:log_meal#10/0}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 150\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\nNotes: with butter\n\nNo nutrition goals set — use the set_nutrition_goals tool to track progress against daily targets.\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:log_meal#10/0}}.)",
+              "text": "Meal updated:\n[id: {{id:log_meal#10/1}}]\nTime: {{ts:+0d 08:45:00|YYYY-MM-DDTHH:MM:SS+00:00}}\nType: breakfast\nDescription: Black coffee and toast\nCalories: 150\nProtein: 4g\nCarbs: 22g\nFat: 3g\nCaffeine: 80 mg\nItem: Black coffee and toast (1 each) — 150 kcal\nNotes: with butter\n\nNo nutrition goals set — use the set_nutrition_goals tool to track progress against daily targets.\n\n(Not recorded on this meal: fiber_g, sugar_g. A missing value is not a zero — it leaves the whole day out of that nutrient's totals, averages and goal line. Estimate the value from the ingredients (0 where the food genuinely has none) and fill it in with update_meal, id {{id:log_meal#10/1}}.)",
               "type": "text"
             }
           ],
@@ -546,6 +559,19 @@
         }
       },
       "rows": {
+        "meal_items": {
+          "updated": [
+            {
+              "changes": {
+                "calories": [
+                  140,
+                  150
+                ]
+              },
+              "key": "{{id:log_meal#10/2}}"
+            }
+          ]
+        },
         "meals": {
           "updated": [
             {
@@ -563,7 +589,7 @@
                   "with butter"
                 ]
               },
-              "key": "{{id:log_meal#10/0}}"
+              "key": "{{id:log_meal#10/1}}"
             }
           ]
         },
