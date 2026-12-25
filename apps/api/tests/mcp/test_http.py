@@ -5,6 +5,7 @@ resolver, which builds it without the gate, so a request with no token is the
 anonymous viewer, as a gated one is once it gets through (``test_gate.py``)."""
 
 import asyncio
+import json
 import threading
 from collections.abc import AsyncGenerator
 from typing import Any
@@ -609,3 +610,46 @@ async def test_a_numeric_get_food_score_meets_the_tool_s_output_schema_over_http
     assert structured["score"] == 96
     assert structured["score_label"] == "good"
     jsonschema.validate(structured, tool["outputSchema"])
+
+
+@pytest.mark.parametrize("era", ERAS)
+@pytest.mark.parametrize("user_id", [None, OWNER_ID], ids=["household token", "person"])
+async def test_a_food_and_a_recipe_made_over_mcp_are_marked_and_their_answers_do_not_say_so(
+    kitchen: RealDb, era: str, user_id: str | None
+) -> None:
+    async def caller(_: Request) -> McpViewer:
+        if user_id is None:
+            return McpViewer(kind="household", actor=HouseholdActor(HOUSEHOLD_ID))
+        return McpViewer(kind="user", actor=UserActor(user_id, HOUSEHOLD_ID))
+
+    app = create_app(_settings(kitchen), viewer_resolver=caller)
+    who: dict[str, Any] = {} if user_id else {"user_id": OWNER_ID}
+    async with served(app, kitchen) as client:
+        food = await _tool(
+            client,
+            era,
+            "upsert_food",
+            {"name": "Over Mcp Saffron", "new_food": True, **who},
+        )
+        recipe = await _tool(
+            client,
+            era,
+            "create_recipe",
+            {"name": "Over Mcp Stew", "yield_portions": 2, **who},
+        )
+        # A tool that only reads makes nothing, and a tool call that ended leaves
+        # nothing marked for the next write.
+        await _tool(client, era, "list_recipes", who)
+    assert "ai_made" not in json.dumps([food, recipe])
+    assert kitchen.rows(
+        "select name, ai_made from public.foods where name = 'Over Mcp Saffron'"
+    ) == [("Over Mcp Saffron", True)]
+    assert kitchen.rows("select name, ai_made from public.recipes") == [
+        ("Over Mcp Stew", True)
+    ]
+    assert (
+        kitchen.scalar(
+            "select count(*) from public.foods where ai_made and name <> 'Over Mcp Saffron'"
+        )
+        == 0
+    )

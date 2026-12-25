@@ -20,6 +20,7 @@ from mcp_types import TextContent
 from pydantic import BaseModel, ConfigDict
 from starlette.requests import Request
 
+from foodable_api.core import mcp as core_mcp
 from foodable_api.core.actor import HouseholdActor, UserActor
 from foodable_api.core.auth.bearer import bearer_viewer
 from foodable_api.core.errors import ApiError, Code, problem_body, validation_text
@@ -591,6 +592,97 @@ async def test_a_call_with_no_caller_is_refused_as_an_unknown_bearer() -> None:
         )
     assert called["isError"] is True
     assert called["content"][0]["text"] == "Error: Sign in required"
+
+
+async def _in_tool_call_app(handler: Any) -> Any:
+    app = create_app(
+        make_settings(),
+        domains=[get_water_domain(handler)],
+        viewer_resolver=header_viewer,
+    )
+
+    async def probe() -> dict[str, bool]:
+        return {"in_tool_call": core_mcp.in_tool_call()}
+
+    app.add_api_route("/probe", probe)
+    return app
+
+
+@pytest.mark.parametrize("era", ERAS)
+@pytest.mark.parametrize("kind", ["user", "household"])
+async def test_in_tool_call_is_true_while_a_handler_runs_for_either_token_kind_and_false_around_it(
+    era: str, kind: str
+) -> None:
+    seen: list[bool] = []
+
+    async def handler(args: GetWaterArgs) -> str:
+        seen.append(core_mcp.in_tool_call())
+        if getattr(args, "date", None) == "2026-01-01":
+            raise ApiError(Code.invalid_input, "refused")
+        return "ok"
+
+    app = await _in_tool_call_app(handler)
+    arguments = {"user_id": "u1"} if kind == "household" else {}
+    assert core_mcp.in_tool_call() is False
+    async with serving(app) as client:
+        await call_tool(client, era, "get_water", arguments, kind=kind)
+        assert core_mcp.in_tool_call() is False
+        await call_tool(
+            client, era, "get_water", {**arguments, "date": "2026-01-01"}, kind=kind
+        )
+        assert (await client.get("/probe")).json() == {"in_tool_call": False}
+    assert seen == [True, True]
+    assert core_mcp.in_tool_call() is False
+
+
+async def test_in_tool_call_is_false_in_a_rest_request_served_while_a_handler_runs() -> (
+    None
+):
+    inside = asyncio.Event()
+    release = asyncio.Event()
+    seen: list[bool] = []
+
+    async def handler(_: GetWaterArgs) -> str:
+        seen.append(core_mcp.in_tool_call())
+        inside.set()
+        await release.wait()
+        return "ok"
+
+    app = await _in_tool_call_app(handler)
+    async with serving(app) as client:
+        calling = asyncio.create_task(call_tool(client, ERAS[0], "get_water", {}))
+        await inside.wait()
+        rest = (await client.get("/probe")).json()
+        release.set()
+        await calling
+    assert rest == {"in_tool_call": False}
+    assert seen == [True]
+
+
+async def test_in_tool_call_is_false_in_work_a_call_starts_that_outlives_it() -> None:
+    release = asyncio.Event()
+    started: list[asyncio.Task[bool]] = []
+    during: list[bool] = []
+
+    async def late() -> bool:
+        await release.wait()
+        return core_mcp.in_tool_call()
+
+    async def early() -> bool:
+        return core_mcp.in_tool_call()
+
+    async def handler(_: GetWaterArgs) -> str:
+        # The task copies the call's context, as every task does.
+        started.append(asyncio.create_task(late()))
+        during.append(await asyncio.create_task(early()))
+        return "ok"
+
+    app = await _in_tool_call_app(handler)
+    async with serving(app) as client:
+        await call_tool(client, ERAS[0], "get_water", {})
+    release.set()
+    (after_call,) = await asyncio.gather(*started)
+    assert (during, after_call) == ([True], False)
 
 
 @pytest.mark.parametrize("era", ERAS)

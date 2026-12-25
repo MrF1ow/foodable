@@ -136,6 +136,33 @@ _call_viewer: ContextVar[McpViewer] = ContextVar(
 )
 
 
+class _ToolCall:
+    """One tool call's handler run: ``open`` while the handler runs and no longer."""
+
+    __slots__ = ("open",)
+
+    def __init__(self) -> None:
+        self.open = True
+
+
+# The handler run being served, set by ``RecordedTool._answer`` around the handler
+# alone, so a resource read, the middleware's own work and a REST request never see
+# it. A task a handler starts copies this context and so holds the run too: the run
+# is closed when the handler returns, and ``in_tool_call`` reads that, so work that
+# outlives the call is not part of it.
+_tool_call: ContextVar[_ToolCall | None] = ContextVar(
+    "foodable_mcp_tool_call", default=None
+)
+
+
+def in_tool_call() -> bool:
+    """Whether an MCP tool's handler is running now, for a person's token and the
+    household's alike. A row a handler writes is the agent's work: this is how an
+    insert knows to mark it (``ai_made``)."""
+    run = _tool_call.get()
+    return run is not None and run.open
+
+
 def current_caller() -> ToolCaller:
     """Who called the tool being run: the bearer's actor and OAuth app.
 
@@ -381,9 +408,13 @@ class RecordedTool(Tool):
             return tool_error(validation_text(self.name, issues))
         try:
             kept = _KEEP_NON_FINITE.set(True)
+            call = _ToolCall()
+            running = _tool_call.set(call)
             try:
                 answer = await self._handler(parsed)
             finally:
+                call.open = False
+                _tool_call.reset(running)
                 _KEEP_NON_FINITE.reset(kept)
             if (unfit := self._unfit_output(answer)) is not None:
                 return unfit

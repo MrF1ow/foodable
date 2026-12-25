@@ -15,6 +15,7 @@ COLUMNS = (
     "preferred_drink_unit",
     "hidden_nutrients",
     "theme",
+    "show_ai",
 )
 
 
@@ -72,3 +73,14 @@ async def set_nutrient_hidden(
             (user_id, hidden, nutrient, updated_at),
             "save profile",
         )
+
+
+async def get_show_ai(tx: Tx, user_id: str) -> bool | None:
+    """The person's Show AI switch alone, or ``None`` when they have no profile row."""
+    with failing_as("get profile"):
+        row = await tx.maybe_one(
+            "select show_ai from public.profiles where user_id = %s::uuid",
+            (user_id,),
+            "get profile",
+        )
+        return None if row is None else bool(row["show_ai"])

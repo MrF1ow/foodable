@@ -215,6 +215,10 @@ class Food:
     # so a merge never passes them or its ``grams_per_each`` on, and typing any
     # nutrient (an edit, Add a usual filling in a macro) ends the mark.
     quick_logged: bool = False
+    # Made while an MCP tool's handler ran (set on insert by ``insert_food`` alone;
+    # never written by ``food_to_row``, so no edit, merge or whole-row write changes
+    # it). Never sent: a view sends ``ai_icon`` for it.
+    ai_made: bool = False
     created_by: str | None = None
     archived_at: str | None = None
     created_at: str = ""
@@ -652,6 +656,7 @@ def food_from_row(row: Mapping[str, Any]) -> Food:
         fallback_document=document,
         concept=_text_or_none(row.get("concept")),
         quick_logged=row.get("quick_logged") is True,
+        ai_made=row.get("ai_made") is True,
         created_by=_text_or_none(row.get("created_by")),
         archived_at=_text_or_none(row.get("archived_at")),
         created_at=str(row.get("created_at") or ""),
@@ -6027,10 +6032,15 @@ def effective_row(eff: EffectiveFood) -> EffectiveFoodRow:
     )
 
 
-def food_row(food: Food, effective: EffectiveFood | None = None) -> FoodRow:
+def food_row(
+    food: Food, effective: EffectiveFood | None = None, *, shows_ai: bool = False
+) -> FoodRow:
     """A catalog food as ``FoodRow`` carries it, with its effective numbers and
-    ``needs_macros`` when ``effective`` is given."""
+    ``needs_macros`` when ``effective`` is given. ``ai_icon`` is true for a food an
+    agent made when the viewer shows AI. The caller reads the viewer's switch
+    (``profile.shows_ai``) and passes it, so no row reads it."""
     row = FoodRow.model_validate(food, from_attributes=True)
+    row = row.model_copy(update={"ai_icon": food.ai_made and shows_ai})
     if effective is None:
         return row
     return row.model_copy(
@@ -6041,10 +6051,12 @@ def food_row(food: Food, effective: EffectiveFood | None = None) -> FoodRow:
     )
 
 
-async def food_row_by_id(tx: Tx, household_id: str, food_id: str) -> FoodRow | None:
+async def food_row_by_id(
+    tx: Tx, household_id: str, food_id: str, *, shows_ai: bool = False
+) -> FoodRow | None:
     """One food as a ``FoodRow``, archived or not; ``None`` when there is none."""
     food = await get_food(FoodsStore(tx), household_id, food_id)
-    return None if food is None else food_row(food)
+    return None if food is None else food_row(food, shows_ai=shows_ai)
 
 
 def scored_foods(
@@ -6068,12 +6080,15 @@ async def scored_product_rows(
     food: Food,
     plain: FoodRow | None,
     weights: Mapping[str, float],
+    *,
+    shows_ai: bool = False,
 ) -> tuple[FoodRow, FoodRow | None]:
     """A product page's food and the plain food it is filed under, scored for the
     viewer. A plain food reads the row ``badge_source`` names, its usual product or
     its fallback product: the row the page already read when it is there, else one
     read here."""
-    rows = [food_row(food)] if plain is None else [food_row(food), plain]
+    own = food_row(food, shows_ai=shows_ai)
+    rows = [own] if plain is None else [own, plain]
     by_id = {row.id: row for row in rows}
     asked = {
         row.usual_product_id
@@ -6087,7 +6102,7 @@ async def scored_product_rows(
     }
     asked -= by_id.keys()
     for food_id in sorted(asked):
-        usual = await food_row_by_id(tx, household_id, food_id)
+        usual = await food_row_by_id(tx, household_id, food_id, shows_ai=shows_ai)
         if usual is not None:
             by_id[usual.id] = usual
     scored = scored_foods(rows, by_id, weights)

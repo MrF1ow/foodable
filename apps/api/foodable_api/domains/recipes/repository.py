@@ -23,6 +23,7 @@ from foodable_api.core.db import (
 )
 from foodable_api.core.dismissals import cleanup_for_recipe, cleanup_for_subject
 from foodable_api.core.js_text import js_trim
+from foodable_api.core.mcp import in_tool_call
 
 type Row = dict[str, Any]
 
@@ -35,7 +36,7 @@ RECIPE_COLS = (
     "id::text as id, household_id::text as household_id, "
     "creator_id::text as creator_id, name, yield_portions, instructions, "
     "source_url, tags, notes, prep_minutes, cook_minutes, verification, "
-    "draft_expires_at, updated_at"
+    "draft_expires_at, updated_at, ai_made"
 )
 INGREDIENT_COLS = (
     "id::text as id, household_id::text as household_id, "
@@ -131,6 +132,10 @@ async def insert_recipe(tx: Tx, row: Row) -> Row:
     if row.get("updated_at") is not None:
         cols.append("updated_at")
         values.append(row["updated_at"])
+    # Every recipe row is made here. One made while an MCP tool's handler runs is the
+    # agent's, and is marked so; no caller passes the mark, and no update sets it.
+    cols.append("ai_made")
+    values.append(in_tool_call())
     marks = ", ".join("%s::text[]" if c == "tags" else "%s" for c in cols)
     with failing_as("add recipe"):
         return await tx.one(

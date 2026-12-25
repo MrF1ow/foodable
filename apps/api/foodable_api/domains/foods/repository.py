@@ -21,6 +21,7 @@ from foodable_api.core import product_score as ps
 from foodable_api.core.db import Tx, failing_as
 from foodable_api.core.ids import is_pg_uuid
 from foodable_api.core.js_number import js_json, math_round
+from foodable_api.core.mcp import in_tool_call
 from foodable_api.core.quantity import (
     convert_quantity,
     dimension_of,
@@ -41,7 +42,7 @@ FOOD_COLS = (
     "additives_tags, allergens_tags, traces_tags, ingredients_analysis_tags, "
     "labels_tags, off_quality_fetched_at, "
     "fallback_product_id, fallback_off_code, fallback_off::text as fallback_off, "
-    "concept, quick_logged, "
+    "concept, quick_logged, ai_made, "
     "created_by, archived_at, created_at, updated_at"
 )
 
@@ -549,6 +550,10 @@ class FoodsStore:
             )
 
     async def insert_food(self, row: Mapping[str, Any]) -> dict[str, Any]:
+        """Every food row is made here. A food made while an MCP tool's handler runs
+        is the agent's, and is marked so; no caller passes the mark, and no other
+        write sets it."""
+        row = {**row, "ai_made": in_tool_call()}
         columns = list(row)
         query = sql.SQL(
             "insert into public.foods ({cols}) values ({vals}) returning {ret}"

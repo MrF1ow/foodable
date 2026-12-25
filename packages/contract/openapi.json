@@ -2675,6 +2675,11 @@
             "FoodRow": {
                 "description": "A catalog row with every column the web's Kitchen pages read: the stored\nfood as the TypeScript catalog type has it, field for field (snake_case).",
                 "properties": {
+                    "ai_icon": {
+                        "default": false,
+                        "title": "Ai Icon",
+                        "type": "boolean"
+                    },
                     "alcohol_g": {
                         "anyOf": [
                             {
@@ -10509,6 +10514,11 @@
                         ],
                         "title": "Preferred Weight Unit"
                     },
+                    "show_ai": {
+                        "default": false,
+                        "title": "Show Ai",
+                        "type": "boolean"
+                    },
                     "theme": {
                         "anyOf": [
                             {
@@ -10605,6 +10615,16 @@
                             }
                         ],
                         "title": "Preferred Weight Unit"
+                    },
+                    "show_ai": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "theme": {
                         "anyOf": [
@@ -11606,6 +11626,11 @@
             "RecipeRow": {
                 "description": "A recipe row as stored, every column the pages read.",
                 "properties": {
+                    "ai_icon": {
+                        "default": false,
+                        "title": "Ai Icon",
+                        "type": "boolean"
+                    },
                     "cook_minutes": {
                         "anyOf": [
                             {
