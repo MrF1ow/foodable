@@ -6145,6 +6145,7 @@ def install_seams() -> None:
     kitchen.install_use_soon(use_soon_for_kitchen)
     recipe_follow.register(resnapshot_for_foods)
     recipe_follow.register_recipes(resnapshot_after_write)
+    recipe_follow.register_items(nutrition.resnapshot_food_items_after_write)
 
 
 # ======== what the fridge covers (``domain/linking.ts``) and the recipe list

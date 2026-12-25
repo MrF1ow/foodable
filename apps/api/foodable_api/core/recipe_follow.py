@@ -13,6 +13,12 @@ foods adapters call ``after_food_write`` once their write has committed:
   and the next write touching the recipe runs the re-snapshot again;
 - with nothing installed (a domain loaded alone) it does nothing.
 
+The same call carries the food items of meals (``register_items``): a food item on a
+meal dated today or later in its owner's zone takes the numbers its food gives now,
+the way a recipe's item takes its recipe's, in transactions of their own once the food
+write has committed, with a failure logged and never raised. Each of the two follows
+runs on its own, so one failing leaves the other done.
+
 A write that changes what recipes make without naming a food (a person's version
 put back, a line put back) tells the recipes by their ids (``after_recipe_write``);
 the guard's undo uses both once its transaction has committed.
@@ -59,12 +65,17 @@ type FollowRecipes = Callable[[Actor, str, Sequence[str]], Awaitable[None]]
 """The installed work for writes that name recipes: the actor, the household and
 the recipes whose rows changed."""
 
+type FollowItems = Callable[[Actor, str, Sequence[str]], Awaitable[None]]
+"""The installed work for the food items of meals: the actor, the household and the
+foods that changed."""
+
 type RefreshFallbacks = Callable[[Actor, str, Sequence[str]], Awaitable[list[str]]]
 """The installed work that chooses fallbacks again: the actor, the household and the
 foods a write changed. It returns the ids of the plain foods whose fallback changed."""
 
 _follow: Follow | None = None
 _follow_recipes: FollowRecipes | None = None
+_follow_items: FollowItems | None = None
 _refresh: RefreshFallbacks | None = None
 
 # The plain foods whose stored fallback the request changed, by household, until the
@@ -91,6 +102,13 @@ def register_recipes(follow: FollowRecipes | None) -> None:
     """Install the function a write that names recipes calls after it commits."""
     global _follow_recipes
     _follow_recipes = follow
+
+
+def register_items(follow: FollowItems | None) -> None:
+    """Install the function that re-snapshots the food items of meals once a food
+    write has committed (``None`` removes it)."""
+    global _follow_items
+    _follow_items = follow
 
 
 def register_fallbacks(refresh: RefreshFallbacks | None) -> None:
@@ -165,12 +183,18 @@ async def after_food_write(
         except Exception:
             logger.exception("fallbacks were not chosen again after foods %s", again)
     ids = list(dict.fromkeys(f for f in (*named, *_take_noted(household_id)) if f))
-    if not ids or _follow is None:
+    if not ids:
         return
-    try:
-        await _follow(actor, household_id, ids)
-    except Exception:
-        logger.exception("recipes did not follow the write of foods %s", ids)
+    if _follow is not None:
+        try:
+            await _follow(actor, household_id, ids)
+        except Exception:
+            logger.exception("recipes did not follow the write of foods %s", ids)
+    if _follow_items is not None:
+        try:
+            await _follow_items(actor, household_id, ids)
+        except Exception:
+            logger.exception("food items did not follow the write of foods %s", ids)
 
 
 async def after_recipe_write(

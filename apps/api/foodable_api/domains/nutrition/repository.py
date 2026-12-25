@@ -5,7 +5,8 @@ Rows come back in ``json_agg``'s shape (``Tx.rows``): timestamps as ISO text,
 numerics as JSON numbers, as the Bun adapter reads them.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from decimal import Decimal
 from typing import Any
 
 from psycopg import sql
@@ -562,6 +563,13 @@ async def meal_holds_recipe(
     return bool(found)
 
 
+# The one rule for which items an automatic follow may rewrite (a recipe's change, a
+# food's change): an item whose totals a person typed (``typed_totals``, a quick log's
+# item) is never one. Every query below that picks the items of a follow takes it from
+# here, so a later decision about quick logs is a change to this line.
+AUTOMATIC_ITEM = sql.SQL("not typed_totals")
+
+
 async def lock_future_recipe_meals(
     tx: Tx, recipe_ids: Sequence[str], since: Sequence[tuple[str, str]]
 ) -> list[str]:
@@ -573,14 +581,16 @@ async def lock_future_recipe_meals(
         return []
     with failing_as("lock recipe meals"):
         found = await tx.rows(
-            "select m.id::text as id "
-            "from unnest(%s::uuid[], %s::timestamptz[]) as w(user_id, since) "
-            "join public.meals m on m.user_id = w.user_id and m.logged_at >= w.since "
-            "where exists (select 1 from public.meal_items mi "
-            "where mi.meal_id = m.id and mi.user_id = m.user_id "
-            "and mi.recipe_id = any(%s::uuid[]) and mi.portions is not null "
-            "and not mi.typed_totals "
-            ") order by m.id asc for update of m",
+            sql.SQL(
+                "select m.id::text as id "
+                "from unnest(%s::uuid[], %s::timestamptz[]) as w(user_id, since) "
+                "join public.meals m on m.user_id = w.user_id "
+                "and m.logged_at >= w.since "
+                "where exists (select 1 from public.meal_items mi "
+                "where mi.meal_id = m.id and mi.user_id = m.user_id "
+                "and mi.recipe_id = any(%s::uuid[]) and mi.portions is not null "
+                "and {automatic}) order by m.id asc for update of m"
+            ).format(automatic=AUTOMATIC_ITEM),
             ([w[0] for w in since], [w[1] for w in since], list(recipe_ids)),
         )
     return [str(r["id"]) for r in found]
@@ -599,11 +609,161 @@ async def recipe_items_of_meals(
             sql.SQL(
                 "select {cols} from public.meal_items where meal_id = any(%s::uuid[]) "
                 "and recipe_id = any(%s::uuid[]) and portions is not null "
-                "and not typed_totals "
+                "and {automatic} "
                 "order by meal_id asc, sort_order asc, id asc"
-            ).format(cols=_ITEM_SELECT),
+            ).format(cols=_ITEM_SELECT, automatic=AUTOMATIC_ITEM),
             (list(meal_ids), list(recipe_ids)),
         )
+
+
+async def foods_with_readers(
+    tx: Tx, household_id: str, food_ids: Sequence[str]
+) -> list[str]:
+    """These foods and the plain food each one is a product of, in id order: a
+    product's change reaches the items of the plain food that reads through it, and
+    the items of the product itself."""
+    ids = [f for f in food_ids if f]
+    if not ids:
+        return []
+    with failing_as("list foods whose items follow"):
+        found = await tx.rows(
+            "select id::text as id from public.foods "
+            "where household_id = %s::uuid and (id = any(%s::uuid[]) "
+            "or id in (select generic_food_id from public.foods "
+            "where household_id = %s::uuid and id = any(%s::uuid[]))) order by id",
+            (household_id, ids, household_id, ids),
+        )
+    return [str(r["id"]) for r in found]
+
+
+async def lock_future_food_meals(
+    tx: Tx, food_ids: Sequence[str], since: Sequence[tuple[str, str]]
+) -> list[str]:
+    """The ids of meals that hold an item of one of these foods (one whose totals
+    nobody typed) and were logged at or after their owner's ``since`` (as
+    ``lock_future_recipe_meals``), locked ``for update`` in id order."""
+    if not food_ids or not since:
+        return []
+    with failing_as("lock food meals"):
+        found = await tx.rows(
+            sql.SQL(
+                "select m.id::text as id "
+                "from unnest(%s::uuid[], %s::timestamptz[]) as w(user_id, since) "
+                "join public.meals m on m.user_id = w.user_id "
+                "and m.logged_at >= w.since "
+                "where exists (select 1 from public.meal_items mi "
+                "where mi.meal_id = m.id and mi.user_id = m.user_id "
+                "and mi.food_id = any(%s::uuid[]) and {automatic}) "
+                "order by m.id asc for update of m"
+            ).format(automatic=AUTOMATIC_ITEM),
+            ([w[0] for w in since], [w[1] for w in since], list(food_ids)),
+        )
+    return [str(r["id"]) for r in found]
+
+
+async def items_with_rule(tx: Tx, meal_ids: Sequence[str]) -> list[dict[str, Any]]:
+    """Every item of these meals, in meal id then line order, each with ``follows``:
+    whether an automatic follow may rewrite it (``AUTOMATIC_ITEM``)."""
+    if not meal_ids:
+        return []
+    with failing_as("list meal items"):
+        return await tx.rows(
+            sql.SQL(
+                "select {cols}, ({automatic}) as follows from public.meal_items "
+                "where meal_id = any(%s::uuid[]) "
+                "order by meal_id asc, sort_order asc, id asc"
+            ).format(cols=_ITEM_SELECT, automatic=AUTOMATIC_ITEM),
+            (list(meal_ids),),
+        )
+
+
+async def meals_by_ids(tx: Tx, meal_ids: Sequence[str]) -> list[dict[str, Any]]:
+    """These meals, as they are now (the caller holds their locks)."""
+    if not meal_ids:
+        return []
+    with failing_as("get meals"):
+        return await tx.rows(
+            "select * from public.meals where id = any(%s::uuid[]) order by id",
+            (list(meal_ids),),
+        )
+
+
+def numeric_column(values: Iterable[Any]) -> list[Decimal | None]:
+    """One column of figures as the list a ``%s::numeric[]`` parameter takes.
+
+    ``Tx.rows`` reads a numeric as a JSON number, so a stored 3 loads as ``int`` and a
+    stored 2.7 as ``float``, and a patch holds floats and ints too. psycopg refuses a
+    list of mixed types ("cannot dump lists of mixed types"), so every value is a
+    ``Decimal`` and a null stays null. A float is read the way Postgres reads a float
+    written to a numeric column (its 15 significant digits), so the row holds what a
+    fresh log of the same figure writes; an int is kept whole, however large."""
+    return [
+        None
+        if value is None
+        else Decimal(f"{value:.15g}")
+        if isinstance(value, float)
+        else Decimal(value)
+        for value in values
+    ]
+
+
+def _update_from_columns(
+    table: sql.Identifier, keys: Sequence[str], rows: Sequence[dict[str, Any]]
+) -> tuple[sql.Composed, tuple[Any, ...]]:
+    """``update <table> t set <col> = v.<col>, ... from unnest(ids, one numeric list
+    per column)``: the statement and its parameters for rows that all name the same
+    columns, whatever types their values were loaded as (``numeric_column``)."""
+    columns = list(rows[0])
+    statement = sql.SQL(
+        "update {table} t set {sets} "
+        "from unnest(%s::uuid[], {arrays}) as v(id, {names}) "
+        "where t.id = v.id and t.id = any(%s::uuid[])"
+    ).format(
+        table=table,
+        sets=sql.SQL(", ").join(
+            sql.SQL("{} = v.{}").format(sql.Identifier(c), sql.Identifier(c))
+            for c in columns
+        ),
+        arrays=sql.SQL(", ").join(sql.SQL("%s::numeric[]") for _ in columns),
+        names=sql.SQL(", ").join(sql.Identifier(c) for c in columns),
+    )
+    return statement, (
+        list(keys),
+        *(numeric_column(row[c] for row in rows) for c in columns),
+        list(keys),  # the key the update is found by
+    )
+
+
+async def update_items_figures(
+    tx: Tx, figures: Sequence[tuple[str, dict[str, Any]]]
+) -> None:
+    """Rewrite the nutrient columns and the gram weight of many stored items in one
+    statement: ``(item id, {column: value})``, every row naming the same columns."""
+    if not figures:
+        return
+    statement, params = _update_from_columns(
+        sql.Identifier("public", "meal_items"),
+        [i for i, _ in figures],
+        [row for _, row in figures],
+    )
+    with failing_as("update meal items"):
+        await tx.execute(statement, params)
+
+
+async def update_meals_totals(
+    tx: Tx, totals: Sequence[tuple[str, dict[str, Any]]]
+) -> None:
+    """Rewrite the nutrient totals of many meals in one statement: ``(meal id,
+    {column: value})``, every row naming the same columns."""
+    if not totals:
+        return
+    statement, params = _update_from_columns(
+        sql.Identifier("public", "meals"),
+        [i for i, _ in totals],
+        [row for _, row in totals],
+    )
+    with failing_as("update meals"):
+        await tx.execute(statement, params)
 
 
 async def update_item_figures(

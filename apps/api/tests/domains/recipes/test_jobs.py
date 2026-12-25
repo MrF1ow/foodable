@@ -27,11 +27,15 @@ from tests.core.conftest import (
 )
 from tests.domains.kitchen.conftest import EGGS, FRIDGE, MILK
 from tests.domains.kitchen.conftest import STORE as KITCHEN_STORE
+from tests.domains.nutrition.conftest import (
+    no_failed_food_follow,  # noqa: F401  # pyright: ignore[reportUnusedImport]  # autouse: a failed food follow fails the test
+)
 from tests.domains.recipes.conftest import OWNER_ID, api_step, plan_day
 from tests.domains.recipes.test_routes import (
     _eat,  # pyright: ignore[reportPrivateUsage]
     _set_eggs,  # pyright: ignore[reportPrivateUsage]
     _totals,  # pyright: ignore[reportPrivateUsage]
+    call,
     omelette,
 )
 from tests.support.pg import TempPostgres
@@ -573,3 +577,73 @@ async def test_the_job_runs_beside_edits_of_the_food_the_meal_and_a_put_away(
     await jobs.resnapshot_stored_fallbacks()
     assert recipe
     assert _written(kitchen) == settled
+
+
+# ---- the food items planned before the backfill that stores fallbacks -------------
+
+
+async def test_the_job_gives_a_planned_food_item_the_pick_the_backfill_stored(
+    kitchen: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The plain food EGGS (no numbers of its own) logged for yesterday and, in other
+    amounts, for the days after (once beside milk, which has numbers); the pick the
+    backfill stores (a product, 140 per 100 g) comes after, by SQL, as the migration
+    writes it: no event follows. The job gives each planned eggs item the pick, leaves
+    yesterday's and the milk's, and a second run writes nothing. The amounts differ so
+    the job changes whole and fractional figures in one batch."""
+    kitchen.execute(
+        "update public.foods set nutrition_basis = '100ml', calories = 60, "
+        "protein_g = 3, carbs_g = 5, fat_g = 3, fiber_g = 2 where id = %s",
+        (MILK,),
+    )
+    made: list[str] = []
+    for day, items in (
+        (plan_day(-1), [(EGGS, 100, "g")]),
+        (plan_day(1), [(EGGS, 100, "g"), (MILK, 100, "ml")]),
+        (plan_day(2), [(EGGS, 25, "g")]),
+        (plan_day(3), [(EGGS, 60, "g"), (MILK, 120, "ml")]),
+    ):
+        logged = await call(
+            kitchen,
+            OWNER_ID,
+            "POST",
+            "/api/v1/nutrition/meals",
+            {
+                "meal_type": "dinner",
+                "logged_at": day,
+                "items": [
+                    {"food_id": food, "amount": amount, "unit": unit}
+                    for food, amount, unit in items
+                ],
+            },
+        )
+        assert logged.status_code == 201, logged.text
+        body = logged.json()
+        made.append(body["id"] if "id" in body else body["meal_ids"][0])
+    product = kitchen.scalar(
+        "insert into public.foods (household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_basis, "
+        "nutrition_source) values (%s, 'food', 'Farm eggs', 'farm eggs', %s, 140, "
+        "12, 1, 10, '100g', 'manual') returning id::text",
+        (HOUSEHOLD_ID, EGGS),
+    )
+    kitchen.execute(
+        "update public.foods set fallback_product_id = %s where id = %s",
+        (product, EGGS),
+    )
+    assert [_totals(kitchen, m)[0] for m in made] == [None, 60, None, 72]
+
+    with caplog.at_level(logging.WARNING, logger="foodable.recipes"):
+        assert await jobs.resnapshot_stored_fallbacks() == 1  # one food
+
+    # 100 g, 25 g and 60 g of the pick, and the milk beside two of them (60 and 72 kcal,
+    # fibre 2 and 2.4 g: the totals the job leaves alone load as an int and a float).
+    assert [_totals(kitchen, m)[0] for m in made] == [None, 200, 35, 156]
+    said = [r.getMessage() for r in caplog.records if r.name == "foodable.recipes"]
+    assert said == ["[fallback-resnapshot] changed 3 food items"]
+    settled = _written(kitchen)
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="foodable.recipes"):
+        await jobs.resnapshot_stored_fallbacks()
+    assert _written(kitchen) == settled
+    assert [r for r in caplog.records if r.name == "foodable.recipes"] == []

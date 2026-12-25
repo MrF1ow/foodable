@@ -9,9 +9,11 @@ import inspect
 import io
 import itertools
 import json
+import logging
+import random
 import time
 import zipfile
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -19,14 +21,22 @@ from pathlib import Path
 from typing import Any, LiteralString, cast
 from urllib.parse import quote
 
+import httpx
 import psycopg
+import psycopg_pool
 import pytest
 from fastmcp import FastMCP
+from psycopg import errors as pg_errors
+from psycopg import sql
 
-from foodable_api.core.actor import HouseholdActor, UserActor
+from foodable_api.cli import merge_duplicate_foods as merge_job
+from foodable_api.core import clock as ff_clock
+from foodable_api.core import db as ff_db
+from foodable_api.core import recipe_follow
+from foodable_api.core.actor import Actor, HouseholdActor, SystemActor, UserActor
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.clock import PARITY_NOW_ENV
-from foodable_api.core.db import run
+from foodable_api.core.db import db_failed, run
 from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.guard import undo_agent_action
 from foodable_api.core.ids import new_id
@@ -51,12 +61,42 @@ from tests.core.conftest import (
     SECRET,
     RealDb,
     auth_app,
+    seed_household,
     served,
 )
 from tests.domains.foods.conftest import set_strict_macros, table_state
-from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]
-from tests.domains.nutrition.conftest import EGGS, MILK, MYSTERY, ts
+from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]  # pyright: ignore[reportPrivateUsage]
+from tests.domains.kitchen.conftest import (
+    EGGS as FF_EGGS,
+)
+from tests.domains.kitchen.conftest import (
+    FLOUR as FF_FLOUR,
+)
+from tests.domains.kitchen.conftest import (
+    FOREIGN_FOOD as FF_FOREIGN_FOOD,
+)
+from tests.domains.kitchen.conftest import (
+    FRIDGE as FF_FRIDGE,
+)
+from tests.domains.kitchen.conftest import (
+    MILK as FF_MILK,
+)
+from tests.domains.kitchen.conftest import (
+    STORE as FF_STORE,
+)
+from tests.domains.kitchen.conftest import (
+    seed_kitchen,
+)
+from tests.domains.nutrition.conftest import (
+    EGGS,
+    FAILED_FOOD_FOLLOW,
+    MILK,
+    MYSTERY,
+    assert_no_failed_food_follow,
+    ts,
+)
 from tests.domains.nutrition.test_tools import call_tool, text
+from tests.domains.recipes.test_routes import omelette
 from tests.support.bun_eval import bun_eval, bun_live
 
 OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
@@ -6065,3 +6105,2862 @@ async def test_locked_two_item_swaps_at_once_leave_one_of_them_and_its_totals(
         "select calories from public.meals where id = %s", (meal_id,)
     )
     assert float(calories) == pytest.approx(items[0][1], abs=1)
+
+
+# ============================================================================
+# A food item on a meal dated today or later follows its food, on real Postgres.
+#
+# A planned or already logged food item takes the numbers its food reads now when
+# something changes them (an edit, a usual set or taken off, a product filed, a merge,
+# an undo), on each owner's own today and later and never before. A quick log's item,
+# whose totals a person typed, keeps its own. The figures are what a fresh log of that
+# food in that amount and unit would write, and a meal's totals move by the item's
+# change alone.
+#
+# Every helper here carries the prefix ``ff_``: ``tests/conftest.py`` links test
+# functions by bare name across files, and a common name would pin another file's clock.
+# ============================================================================
+
+
+FF_NOW = "2026-12-12T15:00:00.000Z"
+FF_FOODS = "/api/v1/foods"
+FF_MEALS = "/api/v1/nutrition/meals"
+
+# Three zones for three people: the owner is on the far side of the date line from
+# the member, and the admin set none, so counts days by the household's clock (the
+# owner's zone).
+FF_OWNER_ZONE = "Pacific/Kiritimati"  # UTC+14: it is already 13 December there
+FF_MEMBER_ZONE = "Pacific/Pago_Pago"  # UTC-11: it is still 12 December there
+
+FF_LONG_AGO = "2026-12-10T12:00:00.000Z"  # before everyone's today
+FF_OWNER_ONLY = "2026-12-12T10:30:00.000Z"  # the owner's today, the member's yesterday
+FF_ALL_TODAY = "2026-12-12T11:30:00.000Z"  # everyone's today
+FF_PLANNED = "2026-12-14T12:00:00.000Z"  # a meal planned ahead
+FF_PLANNED_LATER = "2026-12-14T18:00:00.000Z"  # another, as a log of the same food
+# at the same time would be the same meal
+
+
+FF_BROWN = "00000000-0000-4000-8000-0a0000000b01"  # a plain food filed as a product
+
+
+@pytest.fixture
+def ff_world(real_db: RealDb, monkeypatch: pytest.MonkeyPatch) -> RealDb:
+    """The kitchen's household on a pinned clock, three people in three zones, and
+    numbers on its foods: eggs 140 kcal per 100 g (an egg is 50 g), milk 60 per
+    100 ml, flour 100 per 100 g (half a gram a millilitre)."""
+    monkeypatch.setenv(PARITY_NOW_ENV, FF_NOW)
+    assert ff_clock.now().isoformat().startswith("2026-12-12T15:00")
+    seed_household(real_db)
+    seed_kitchen(real_db)
+    for user_id, zone in ((OWNER_ID, FF_OWNER_ZONE), (MEMBER_ID, FF_MEMBER_ZONE)):
+        real_db.execute(
+            "insert into public.profiles (user_id, timezone) values (%s, %s)",
+            (user_id, zone),
+        )
+    real_db.execute(
+        "update public.foods set calories = 140, protein_g = 12, carbs_g = 1, "
+        "fat_g = 10 where id = %s",
+        (FF_EGGS,),
+    )
+    real_db.execute(
+        "update public.foods set nutrition_basis = '100ml', calories = 60, "
+        "protein_g = 3, carbs_g = 5, fat_g = 3 where id = %s",
+        (FF_MILK,),
+    )
+    real_db.execute(
+        "update public.foods set calories = 100, protein_g = 10, carbs_g = 70, "
+        "fat_g = 1, grams_per_ml = 0.5 where id = %s",
+        (FF_FLOUR,),
+    )
+    return real_db
+
+
+async def ff_household() -> str:
+    return HOUSEHOLD_ID
+
+
+async def ff_other_household() -> str:
+    return OTHER_HOUSEHOLD_ID
+
+
+async def ff_log(
+    user_id: str,
+    at: str,
+    *,
+    food: str = FF_EGGS,
+    amount: float = 100,
+    unit: str = "g",
+) -> str:
+    """A meal of one food item, written as a person's log writes it."""
+    logged = await service.log_meal(
+        UserActor(user_id, HOUSEHOLD_ID),
+        user_id,
+        service.MealWrite(description="Eggs", meal_type="dinner", logged_at=at),
+        [service.MealItemSpec(food_id=food, amount=amount, unit=unit)],
+        ff_household,
+        "create",
+    )
+    return str(logged.meal["id"])
+
+
+async def ff_call(
+    real: RealDb, user_id: str, method: str, path: str, body: Any = None
+) -> httpx.Response:
+    token = await create_session(user_id, None, None)
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.request(method, path, json=body)
+
+
+async def ff_edit(real: RealDb, food_id: str, **fields: Any) -> None:
+    """A person's edit of a saved food (Settings > Saved)."""
+    done = await ff_call(real, OWNER_ID, "PATCH", f"{FF_FOODS}/foods/{food_id}", fields)
+    assert done.status_code == 200, done.text
+
+
+async def ff_product(
+    real: RealDb, name: str, calories: float, food: str = FF_EGGS
+) -> tuple[str, bool]:
+    """A product typed under a plain food: its id, and whether it became the usual
+    (the first one does)."""
+    added = await call_ok(
+        real,
+        "POST",
+        f"{FF_FOODS}/foods/{food}/products",
+        {
+            "new_product": {
+                "name": name,
+                "calories": calories,
+                "protein_g": 12,
+                "carbs_g": 1,
+                "fat_g": 14,
+            }
+        },
+        201,
+    )
+    return str(added["product_id"]), bool(added["made_usual"])
+
+
+async def call_ok(
+    real: RealDb,
+    method: str,
+    path: str,
+    body: Any = None,
+    status: int = 200,
+    user_id: str = OWNER_ID,
+) -> Any:
+    done = await ff_call(real, user_id, method, path, body)
+    assert done.status_code == status, done.text
+    return done.json() if done.content else None
+
+
+def ff_pairs(real: RealDb, meal_ids: list[str]) -> list[tuple[float | None, ...]]:
+    """``(item calories, meal calories)`` of each meal's first item, in order."""
+    return [
+        (
+            real.scalar(
+                "select calories::float8 from public.meal_items where meal_id = %s "
+                "order by sort_order limit 1",
+                (meal_id,),
+            ),
+            real.scalar(
+                "select calories::float8 from public.meals where id = %s", (meal_id,)
+            ),
+        )
+        for meal_id in meal_ids
+    ]
+
+
+def ff_items(real: RealDb, meal_ids: list[str]) -> list[float | None]:
+    """The first item's calories of each meal."""
+    return [pair[0] for pair in ff_pairs(real, meal_ids)]
+
+
+def ff_totals(real: RealDb, meal_ids: list[str]) -> list[float | None]:
+    """The calories total of each meal."""
+    return [pair[1] for pair in ff_pairs(real, meal_ids)]
+
+
+async def ff_before_and_after(real: RealDb) -> list[str]:
+    """A past meal and a planned one, each of 100 g of eggs, for the owner."""
+    return [await ff_log(OWNER_ID, FF_LONG_AGO), await ff_log(OWNER_ID, FF_PLANNED)]
+
+
+async def ff_follow(food_ids: list[str]) -> None:
+    """What a food write does once it has committed, with the recipes' seams in."""
+    recipes_service.install_seams()
+    await recipe_follow.after_food_write(
+        UserActor(OWNER_ID, HOUSEHOLD_ID), HOUSEHOLD_ID, food_ids
+    )
+
+
+# ---- every event that changes a food's numbers
+
+
+# One meal for each of four moments, no two in the same amount and none of the same
+# lines: whole and fractional figures, and a figure one meal knows and another does not
+# (flour has fibre, eggs do not), meet in the batch one edit makes.
+FF_PERSON_MEALS: list[tuple[str, list[tuple[str, float, str]]]] = [
+    (FF_LONG_AGO, [(FF_EGGS, 100, "g")]),
+    (FF_OWNER_ONLY, [(FF_EGGS, 25, "g"), (FF_FLOUR, 30, "g")]),
+    (FF_ALL_TODAY, [(FF_EGGS, 60, "g")]),
+    (FF_PLANNED, [(FF_EGGS, 33, "g"), (FF_FLOUR, 30, "g"), (FF_MILK, 120, "ml")]),
+]
+
+
+async def test_a_plain_food_edit_moves_each_persons_meals_from_their_own_today_on(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute("update public.foods set fiber_g = 3 where id = %s", (FF_FLOUR,))
+    # The owner's today began at 10:00Z, the member's at 11:00Z, and the admin counts
+    # the household's days (the owner's zone).
+    first_today = {OWNER_ID: 1, ADMIN_ID: 1, MEMBER_ID: 2}
+    meals = {
+        who: [await ff_log_items(who, at, lines) for at, lines in FF_PERSON_MEALS]
+        for who in first_today
+    }
+    kept = {
+        meal: ff_snapshot(ff_world, [meal]) for ids in meals.values() for meal in ids
+    }
+
+    await ff_edit(ff_world, FF_EGGS, calories=200, carbs_g=0.4)
+
+    for who, first in first_today.items():
+        for index, ((_, lines), meal) in enumerate(
+            zip(FF_PERSON_MEALS, meals[who], strict=True)
+        ):
+            if index < first:  # before their today: not one column written
+                assert ff_snapshot(ff_world, [meal]) == kept[meal], (who, index)
+            else:  # a fresh log of the same lines, in every column
+                fresh = await ff_fresh_figures(ff_world, lines)
+                assert ff_meal_figures(ff_world, meal) == fresh, (who, index)
+    # 60 g of eggs at 200 per 100 g, and the meal's total moved with its item.
+    assert ff_pairs(ff_world, [meals[OWNER_ID][2]]) == [(120, 120)]
+
+
+async def test_a_weight_per_piece_edit_moves_an_item_logged_by_the_piece(
+    ff_world: RealDb,
+) -> None:
+    past = await ff_log(OWNER_ID, FF_LONG_AGO, amount=2, unit="each")
+    planned = await ff_log(OWNER_ID, FF_PLANNED, amount=2, unit="each")
+    assert ff_items(ff_world, [past, planned]) == [140, 140]  # 2 x 50 g
+
+    await ff_edit(ff_world, FF_EGGS, grams_per_each=60)
+
+    assert ff_items(ff_world, [past, planned]) == [140, 168]  # 2 x 60 g
+    assert ff_totals(ff_world, [past, planned]) == [140, 168]
+    assert [
+        ff_world.scalar(
+            "select grams::float8 from public.meal_items where meal_id = %s", (m,)
+        )
+        for m in (past, planned)
+    ] == [100, 120]
+
+
+async def test_a_density_edit_moves_an_item_logged_by_volume(ff_world: RealDb) -> None:
+    past = await ff_log(OWNER_ID, FF_LONG_AGO, food=FF_FLOUR, amount=100, unit="ml")
+    planned = await ff_log(OWNER_ID, FF_PLANNED, food=FF_FLOUR, amount=100, unit="ml")
+    assert ff_items(ff_world, [past, planned]) == [50, 50]  # 100 ml is 50 g
+
+    await ff_edit(ff_world, FF_FLOUR, grams_per_ml=1)
+
+    assert ff_items(ff_world, [past, planned]) == [50, 100]
+    assert ff_totals(ff_world, [past, planned]) == [50, 100]
+
+
+async def test_a_usual_set_changed_and_taken_off_moves_a_plain_foods_item(
+    ff_world: RealDb,
+) -> None:
+    meals = await ff_before_and_after(ff_world)
+    assert ff_items(ff_world, meals) == [140, 140]
+
+    farm, made_usual = await ff_product(ff_world, "Farm eggs", 200)
+    assert made_usual
+    assert ff_items(ff_world, meals) == [140, 200]  # the usual it reads through now
+
+    brown, made_usual = await ff_product(ff_world, "Brown eggs", 300)
+    assert not made_usual
+    assert ff_items(ff_world, meals) == [140, 200]  # filed, not the usual
+    await call_ok(
+        ff_world,
+        "PUT",
+        f"{FF_FOODS}/foods/{FF_EGGS}/usual-product",
+        {"product_id": brown},
+    )
+    assert ff_items(ff_world, meals) == [140, 300]  # a different usual
+
+    await call_ok(ff_world, "DELETE", f"{FF_FOODS}/usuals/{FF_EGGS}", None, 204)
+    assert ff_items(ff_world, meals) == [140, 140]  # the food's own numbers again
+    assert ff_totals(ff_world, meals) == [140, 140]
+    assert farm != brown
+
+
+async def test_an_edit_of_the_usual_product_moves_the_plain_foods_item(
+    ff_world: RealDb,
+) -> None:
+    meals = await ff_before_and_after(ff_world)
+    farm, _ = await ff_product(ff_world, "Farm eggs", 200)
+    assert ff_items(ff_world, meals) == [140, 200]
+
+    await ff_edit(ff_world, farm, calories=250)  # the product, not the plain food
+
+    assert ff_items(ff_world, meals) == [140, 250]
+    assert ff_totals(ff_world, meals) == [140, 250]
+
+
+async def test_an_item_logged_as_a_product_stays_that_products_own(
+    ff_world: RealDb,
+) -> None:
+    farm, _ = await ff_product(ff_world, "Farm eggs", 200)
+    brown, _ = await ff_product(ff_world, "Brown eggs", 300)
+    plain = await ff_log(OWNER_ID, FF_PLANNED)  # reads the usual: Farm eggs
+    as_farm = await ff_log(OWNER_ID, FF_PLANNED, food=farm)
+    assert ff_items(ff_world, [plain, as_farm]) == [200, 200]
+
+    # Another usual changes what the plain food reads, not what Farm eggs is.
+    await call_ok(
+        ff_world,
+        "PUT",
+        f"{FF_FOODS}/foods/{FF_EGGS}/usual-product",
+        {"product_id": brown},
+    )
+    assert ff_items(ff_world, [plain, as_farm]) == [300, 200]
+
+    # An edit of Farm eggs itself moves the item logged as it, and the plain food's
+    # item reads Brown eggs still.
+    await ff_edit(ff_world, farm, calories=250)
+    assert ff_items(ff_world, [plain, as_farm]) == [300, 250]
+    assert ff_totals(ff_world, [plain, as_farm]) == [300, 250]
+
+
+async def test_filing_and_taking_off_a_product_moves_the_plain_foods_item(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, default_unit) values "
+        "(%s, %s, 'food', 'Barn eggs', 'barn eggs', 260, 12, 1, 15, 'g')",
+        (FF_BROWN, HOUSEHOLD_ID),
+    )
+    meals = await ff_before_and_after(ff_world)
+
+    filed = await call_ok(
+        ff_world,
+        "POST",
+        f"{FF_FOODS}/foods/{FF_EGGS}/products",
+        {"product_id": FF_BROWN},
+        201,
+    )
+    assert filed["made_usual"] is True
+    assert ff_items(ff_world, meals) == [140, 260]
+
+    await call_ok(
+        ff_world, "DELETE", f"{FF_FOODS}/foods/{FF_EGGS}/products/{FF_BROWN}", None, 204
+    )
+    assert ff_items(ff_world, meals) == [140, 140]
+    assert ff_totals(ff_world, meals) == [140, 140]
+
+
+# ---- which numbers an item takes, and when it keeps what it has
+
+
+async def ff_log_items(
+    user_id: str, at: str, items: Sequence[tuple[str, float, str]]
+) -> str:
+    """A meal of several food items, written as a person's log writes it."""
+    logged = await service.log_meal(
+        UserActor(user_id, HOUSEHOLD_ID),
+        user_id,
+        service.MealWrite(description="Plate", meal_type="dinner", logged_at=at),
+        [service.MealItemSpec(food_id=f, amount=a, unit=u) for f, a, u in items],
+        ff_household,
+        "create",
+    )
+    return str(logged.meal["id"])
+
+
+def ff_row(real: RealDb, table: str, key: str, value: str) -> dict[str, Any]:
+    """One row of ``meals`` or ``meal_items`` as JSON."""
+    found = real.scalar(
+        f"select to_jsonb(t) from public.{table} t where {key} = %s",  # noqa: S608 - fixed names
+        (value,),
+    )
+    assert isinstance(found, dict)
+    return dict(found)  # pyright: ignore[reportUnknownArgumentType]
+
+
+def ff_figures(real: RealDb, meal_id: str) -> list[dict[str, Any]]:
+    """Each item of a meal, in line order, as stored."""
+    found = real.scalar(
+        "select coalesce(jsonb_agg(to_jsonb(i) order by i.sort_order), '[]') "
+        "from public.meal_items i where meal_id = %s",
+        (meal_id,),
+    )
+    assert isinstance(found, list)
+    return [dict(i) for i in found]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+
+
+def ff_snapshot(real: RealDb, meal_ids: list[str]) -> list[Any]:
+    """Every column of the meals and their items, to see that nothing was written."""
+    return real.rows(
+        "select to_jsonb(m)::text, (select coalesce(string_agg(to_jsonb(i)::text, ',' "
+        "order by i.sort_order), '') from public.meal_items i where i.meal_id = m.id), "
+        "m.xmin::text, (select coalesce(string_agg(i.xmin::text, ',' order by "
+        "i.sort_order), '') from public.meal_items i where i.meal_id = m.id) "
+        "from public.meals m where m.id = any(%s::uuid[]) order by m.id",
+        (meal_ids,),
+    )
+
+
+FF_ITEM_FIGURES = (
+    "calories",
+    "protein_g",
+    "carbs_g",
+    "fat_g",
+    "fiber_g",
+    "sugar_g",
+    "alcohol_g",
+    "caffeine_mg",
+    "grams",
+)
+FF_FRESH_MINUTES = itertools.count()
+
+
+def ff_meal_figures(
+    real: RealDb, meal_id: str
+) -> tuple[list[dict[str, float | None]], dict[str, float | None]]:
+    """What a meal stores: each item's nutrients and grams in line order, and the
+    meal's totals, to six places (null stays null)."""
+
+    def seen(row: dict[str, Any], columns: Sequence[str]) -> dict[str, float | None]:
+        return {k: None if row[k] is None else round(float(row[k]), 6) for k in columns}
+
+    return (
+        [seen(i, FF_ITEM_FIGURES) for i in ff_figures(real, meal_id)],
+        seen(ff_row(real, "meals", "id", meal_id), FF_ITEM_FIGURES[:-1]),
+    )
+
+
+async def ff_fresh_figures(
+    real: RealDb, lines: Sequence[tuple[str, float, str]]
+) -> tuple[list[dict[str, float | None]], dict[str, float | None]]:
+    """What a fresh log of these lines stores now (``ff_meal_figures``): it is made,
+    read back and taken away, so nothing else sees it."""
+    minute = next(FF_FRESH_MINUTES)
+    at = f"2027-02-{1 + minute // 1440:02d}T{minute // 60 % 24:02d}:{minute % 60:02d}:00.000Z"
+    meal = await ff_log_items(OWNER_ID, at, lines)
+    figures = ff_meal_figures(real, meal)
+    real.execute("delete from public.meals where id = %s", (meal,))  # its items go too
+    return figures
+
+
+async def test_a_figure_the_food_does_not_know_stays_unknown_on_the_item(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "protein_g, default_unit) values (%s, %s, 'food', 'Powder', 'powder', 10, 'g')",
+        (FF_BROWN, HOUSEHOLD_ID),
+    )
+    meal = await ff_log(OWNER_ID, FF_PLANNED, food=FF_BROWN)
+    item, whole = ff_figures(ff_world, meal)[0], ff_row(ff_world, "meals", "id", meal)
+    assert (item["calories"], item["protein_g"]) == (None, 10)
+    assert (whole["calories"], whole["protein_g"]) == (None, 10)
+
+    await ff_edit(ff_world, FF_BROWN, protein_g=15)
+
+    item, whole = ff_figures(ff_world, meal)[0], ff_row(ff_world, "meals", "id", meal)
+    assert (item["calories"], item["protein_g"]) == (None, 15)
+    assert (whole["calories"], whole["protein_g"]) == (None, 15)
+
+
+@pytest.mark.parametrize("strict", [False, True], ids=["strict-off", "strict-on"])
+async def test_a_food_that_gains_one_number_gives_its_item_that_one(
+    ff_world: RealDb, strict: bool
+) -> None:
+    set_strict_macros(ff_world, strict)
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit) values (%s, %s, 'food', 'Stew', 'stew', 'g')",
+        (FF_BROWN, HOUSEHOLD_ID),
+    )
+    meal = await ff_log(OWNER_ID, FF_PLANNED, food=FF_BROWN, amount=200)
+    assert ff_row(ff_world, "meals", "id", meal)["calories"] is None
+
+    ff_world.execute("update public.foods set calories = 80 where id = %s", (FF_BROWN,))
+    await ff_follow([FF_BROWN])
+
+    item, whole = ff_figures(ff_world, meal)[0], ff_row(ff_world, "meals", "id", meal)
+    # Two hundred grams at 80 per 100 g; the three numbers it still lacks stay unknown.
+    assert (item["calories"], item["protein_g"], item["carbs_g"]) == (160, None, None)
+    assert (whole["calories"], whole["protein_g"], whole["carbs_g"]) == (
+        160,
+        None,
+        None,
+    )
+
+
+@pytest.mark.parametrize("strict", [False, True], ids=["strict-off", "strict-on"])
+async def test_a_food_that_loses_a_number_makes_it_unknown_and_resums_the_meal(
+    ff_world: RealDb, strict: bool
+) -> None:
+    set_strict_macros(ff_world, strict)
+    meal = await ff_log_items(
+        OWNER_ID, FF_PLANNED, [(FF_EGGS, 100, "g"), (FF_MILK, 100, "ml")]
+    )
+    assert ff_row(ff_world, "meals", "id", meal)["protein_g"] == 15  # 12 and 3
+
+    ff_world.execute(
+        "update public.foods set protein_g = null where id = %s", (FF_EGGS,)
+    )
+    await ff_follow([FF_EGGS])
+
+    eggs, milk = ff_figures(ff_world, meal)
+    assert (eggs["protein_g"], milk["protein_g"]) == (None, 3)
+    # Unknown is not zero: the meal holds what its items that know it add up to.
+    assert ff_row(ff_world, "meals", "id", meal)["protein_g"] == 3
+    assert ff_row(ff_world, "meals", "id", meal)["calories"] == 200  # 140 and 60
+
+
+async def test_an_archived_food_leaves_its_items_as_logged(ff_world: RealDb) -> None:
+    meals = await ff_before_and_after(ff_world)
+
+    await ff_edit(ff_world, FF_EGGS, calories=200, archived=True)
+
+    assert ff_items(ff_world, meals) == [140, 140]
+    assert ff_totals(ff_world, meals) == [140, 140]
+
+
+async def test_an_item_whose_food_is_gone_is_left_alone(ff_world: RealDb) -> None:
+    meal = await ff_log_items(
+        OWNER_ID, FF_PLANNED, [(FF_EGGS, 100, "g"), (FF_MILK, 100, "ml")]
+    )
+    # The eggs were deleted: their item keeps what it was logged with and names no food.
+    ff_world.execute(
+        "update public.meal_items set food_id = null where meal_id = %s "
+        "and food_id = %s",
+        (meal, FF_EGGS),
+    )
+    ff_world.execute("update public.foods set calories = 200 where id = %s", (FF_EGGS,))
+    ff_world.execute("update public.foods set calories = 90 where id = %s", (FF_MILK,))
+
+    await ff_follow([FF_EGGS, FF_MILK])
+
+    eggs, milk = ff_figures(ff_world, meal)
+    assert (eggs["calories"], milk["calories"]) == (140, 90)
+    assert ff_row(ff_world, "meals", "id", meal)["calories"] == 230
+
+
+async def test_a_food_the_follow_cannot_find_gives_its_item_no_new_numbers(
+    ff_world: RealDb,
+) -> None:
+    meal = await ff_log(OWNER_ID, FF_PLANNED)
+    row = ff_figures(ff_world, meal)[0]
+    item = service.MealItemRef(str(row["id"]), meal, FF_EGGS, OWNER_ID, row)
+
+    # The food was deleted after the meal was locked: nothing to give the item.
+    assert service.food_item_change(item, None) is None
+
+
+async def test_a_unit_the_food_cannot_convert_keeps_the_items_snapshot(
+    ff_world: RealDb,
+) -> None:
+    meal = await ff_log_items(
+        OWNER_ID, FF_PLANNED, [(FF_EGGS, 2, "each"), (FF_MILK, 100, "ml")]
+    )
+    assert ff_items(ff_world, [meal]) == [140]
+    # The food no longer says how much an egg weighs: two "each" is not a weight.
+    ff_world.execute(
+        "update public.foods set grams_per_each = null, calories = 200 where id = %s",
+        (FF_EGGS,),
+    )
+    ff_world.execute("update public.foods set calories = 90 where id = %s", (FF_MILK,))
+
+    await ff_follow([FF_EGGS, FF_MILK])
+
+    eggs, milk = ff_figures(ff_world, meal)
+    # Never null, never a guess: what the item was logged with.
+    assert (eggs["calories"], eggs["grams"], eggs["amount"], eggs["unit"]) == (
+        140,
+        100,
+        2,
+        "each",
+    )
+    # The item beside it still follows its food.
+    assert milk["calories"] == 90
+    assert ff_totals(ff_world, [meal]) == [230]
+
+
+# ---- what a person set stays: typed totals, a hand-corrected meal, an amount
+
+
+async def test_an_item_whose_totals_a_person_typed_never_follows_its_food(
+    ff_world: RealDb,
+) -> None:
+    plain = await ff_log(OWNER_ID, FF_PLANNED)
+    typed = await ff_log(OWNER_ID, FF_PLANNED_LATER)
+    ff_world.execute(
+        "update public.meal_items set typed_totals = true where meal_id = %s", (typed,)
+    )
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)  # a person's edit
+    assert ff_items(ff_world, [plain, typed]) == [200, 140]
+    await ff_product(ff_world, "Farm eggs", 300)  # a usual set
+    assert ff_items(ff_world, [plain, typed]) == [300, 140]
+    ff_world.execute("update public.foods set calories = 400 where id = %s", (FF_EGGS,))
+    await ff_follow([FF_EGGS])  # any other event of the food
+    assert ff_items(ff_world, [plain, typed]) == [300, 140]
+    assert ff_totals(ff_world, [plain, typed]) == [300, 140]
+    assert ff_figures(ff_world, typed)[0]["typed_totals"] is True
+
+
+async def test_a_quick_logs_item_keeps_the_numbers_that_were_typed(
+    ff_world: RealDb,
+) -> None:
+    logged = await service.log_meal(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        OWNER_ID,
+        service.MealWrite(
+            description="Leftover curry",
+            meal_type="dinner",
+            logged_at=FF_PLANNED,
+            calories=500,
+            protein_g=20,
+            carbs_g=50,
+            fat_g=10,
+        ),
+        None,
+        ff_household,
+        "create",
+    )
+    meal = str(logged.meal["id"])
+    item = ff_figures(ff_world, meal)[0]
+    assert item["typed_totals"] is True
+    food = str(item["food_id"])
+
+    plain = await ff_log(OWNER_ID, FF_PLANNED_LATER)
+    ff_world.execute(
+        "update public.foods set calories = 999, protein_g = 99 where id = %s", (food,)
+    )
+    ff_world.execute("update public.foods set calories = 200 where id = %s", (FF_EGGS,))
+    await ff_follow([food, FF_EGGS])
+
+    kept = ff_figures(ff_world, meal)[0]
+    assert (kept["calories"], kept["protein_g"]) == (500, 20)
+    assert ff_row(ff_world, "meals", "id", meal)["calories"] == 500
+    # A plain item named in the same write does follow.
+    assert ff_items(ff_world, [plain]) == [200]
+
+
+async def test_a_hand_corrected_meal_total_moves_only_by_the_items_change(
+    ff_world: RealDb,
+) -> None:
+    meal = await ff_log_items(
+        OWNER_ID, FF_PLANNED, [(FF_EGGS, 100, "g"), (FF_MILK, 100, "ml")]
+    )
+    # The person corrected the meal's total by hand: it is not the sum of its items.
+    ff_world.execute(
+        "update public.meals set calories = 500, protein_g = 20 where id = %s", (meal,)
+    )
+
+    await ff_edit(ff_world, FF_EGGS, calories=200, protein_g=14)
+
+    whole = ff_row(ff_world, "meals", "id", meal)
+    # Eggs went from 140 to 200 and from 12 to 14: the total moved by that, no more.
+    assert (whole["calories"], whole["protein_g"]) == (560, 22)
+    eggs, milk = ff_figures(ff_world, meal)
+    assert (eggs["calories"], milk["calories"]) == (200, 60)
+
+
+async def test_a_hand_corrected_total_a_food_stops_knowing_is_what_the_items_know(
+    ff_world: RealDb,
+) -> None:
+    meal = await ff_log_items(
+        OWNER_ID, FF_PLANNED, [(FF_EGGS, 100, "g"), (FF_MILK, 100, "ml")]
+    )
+    ff_world.execute(
+        "update public.meals set calories = 500, protein_g = 20 where id = %s", (meal,)
+    )
+
+    ff_world.execute(
+        "update public.foods set protein_g = null where id = %s", (FF_EGGS,)
+    )
+    await ff_follow([FF_EGGS])
+    whole = ff_row(ff_world, "meals", "id", meal)
+    # Unknown is not zero and the correction cannot say what the eggs held: the
+    # protein is what the milk adds up to, and the calories nobody touched stay.
+    assert (whole["protein_g"], whole["calories"]) == (3, 500)
+
+    ff_world.execute(
+        "update public.foods set protein_g = null where id = %s", (FF_MILK,)
+    )
+    await ff_follow([FF_MILK])
+    # No item knows it any more.
+    assert ff_row(ff_world, "meals", "id", meal)["protein_g"] is None
+
+
+@pytest.mark.parametrize("eggs_first", [True, False])
+@pytest.mark.parametrize(("flour_before", "flour_after"), [(2, 4), (None, 3), (4, 2)])
+async def test_a_lost_figure_beside_a_changed_one_is_what_the_items_know(
+    ff_world: RealDb,
+    eggs_first: bool,
+    flour_before: float | None,
+    flour_after: float,
+) -> None:
+    """Eggs stop knowing their fiber in the same follow that changes the flour's, on a
+    meal whose fiber a person set: the flour's change is counted once."""
+    fiber = "update public.foods set fiber_g = %s where id = %s"
+    ff_world.execute(fiber, (5, FF_EGGS))
+    ff_world.execute(fiber, (flour_before, FF_FLOUR))
+    lines = [(FF_EGGS, 100.0, "g"), (FF_FLOUR, 100.0, "g")]
+    meal = await ff_log_items(
+        OWNER_ID, FF_PLANNED, lines if eggs_first else lines[::-1]
+    )
+    ff_world.execute("update public.meals set fiber_g = 20 where id = %s", (meal,))
+
+    ff_world.execute(fiber, (None, FF_EGGS))
+    ff_world.execute(fiber, (flour_after, FF_FLOUR))
+    await ff_follow([FF_EGGS, FF_FLOUR])
+
+    assert ff_row(ff_world, "meals", "id", meal)["fiber_g"] == flour_after
+
+
+async def ff_edit_sequence(
+    real: RealDb, meal: str, edits: list[dict[str, Any]]
+) -> list[tuple[float, float]]:
+    """The meal's ``(calories, protein_g)`` totals after each edit of the eggs in turn."""
+    seen: list[tuple[float, float]] = []
+    for fields in edits:
+        await ff_edit(real, FF_EGGS, **fields)
+        whole = ff_row(real, "meals", "id", meal)
+        seen.append((whole["calories"], whole["protein_g"]))
+    return seen
+
+
+# Eggs by the hundred grams (calories, protein) one edit after another; 100 g of flour
+# beside them is 100.4 kcal and 10 g, so the items' calories add to 200.9, 200.8, 201.0,
+# 200.0 and 200.9 (a meal logged afresh stores 201, 201, 201, 200 and 201), and the
+# proteins to 22.3, 21.9, 22.4, 22.0 and 22.3.
+FF_EGG_EDITS: list[dict[str, Any]] = [
+    {"calories": 100.4, "protein_g": 12.3},
+    {"calories": 100.6, "protein_g": 11.9},
+    {"calories": 99.6, "protein_g": 12.4},
+    {"calories": 100.5, "protein_g": 12},
+]
+FF_EGG_AND_FLOUR = "update public.foods set calories = %s, protein_g = %s where id = %s"
+
+
+async def test_a_meal_that_added_up_to_its_items_still_does_after_several_follows(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute(FF_EGG_AND_FLOUR, (100.5, 12, FF_EGGS))
+    ff_world.execute(FF_EGG_AND_FLOUR, (100.4, 10, FF_FLOUR))
+    meal = await ff_log_items(
+        OWNER_ID, FF_PLANNED, [(FF_EGGS, 100, "g"), (FF_FLOUR, 100, "g")]
+    )
+    assert [
+        ff_row(ff_world, "meals", "id", meal)[k] for k in ("calories", "protein_g")
+    ] == [
+        201,
+        22,
+    ]
+
+    seen = await ff_edit_sequence(ff_world, meal, FF_EGG_EDITS)
+
+    # What a fresh log of the items stores each time, not the first total moved by the
+    # rounded change (that gave 200 after the first edit).
+    assert seen == [(201, 22.3), (201, 21.9), (200, 22.4), (201, 22)]
+    summed = ff_world.rows(
+        "select round(sum(calories)), sum(protein_g) from public.meal_items "
+        "where meal_id = %s",
+        (meal,),
+    )
+    assert summed == [(201, 22)]
+
+
+async def test_a_total_a_person_set_moves_by_the_change_while_the_others_add_up(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute(FF_EGG_AND_FLOUR, (100.5, 12, FF_EGGS))
+    ff_world.execute(FF_EGG_AND_FLOUR, (100.4, 10, FF_FLOUR))
+    meal = await ff_log_items(
+        OWNER_ID, FF_PLANNED, [(FF_EGGS, 100, "g"), (FF_FLOUR, 100, "g")]
+    )
+    # The person corrected the calories by hand and left the proteins alone.
+    ff_world.execute("update public.meals set calories = 500 where id = %s", (meal,))
+
+    seen = await ff_edit_sequence(ff_world, meal, FF_EGG_EDITS)
+
+    # The calories moved by each edit's change only (101 to 100, 100 to 101, ...); the
+    # proteins, still the items' sum, are what a fresh log stores.
+    assert seen == [(499, 22.3), (500, 21.9), (499, 22.4), (500, 22)]
+
+
+async def test_a_recipe_items_meal_that_added_up_still_does_after_several_follows(
+    ff_world: RealDb,
+) -> None:
+    rid = (await omelette(ff_world))["id"]  # a portion: 100 g of eggs and 50 ml of milk
+    ff_world.execute(FF_EGG_AND_FLOUR, (100.5, 12, FF_EGGS))
+    ff_world.execute(FF_EGG_AND_FLOUR, (100.4, 10, FF_FLOUR))
+    made = await call_ok(
+        ff_world,
+        "POST",
+        FF_MEALS,
+        {
+            "meal_type": "dinner",
+            "logged_at": FF_PLANNED,
+            "items": [
+                {"recipe_id": rid, "portions": 1},
+                {"food_id": FF_FLOUR, "amount": 100, "unit": "g"},
+            ],
+            "recipe_version": "viewer",
+        },
+        201,
+    )
+    meal = ff_meal_id(made)
+    # The portion is 130.5 (the eggs at 100.5 and 30 of milk) beside 100.4 of flour.
+    assert ff_row(ff_world, "meals", "id", meal)["calories"] == 231
+
+    seen = [
+        s[0]
+        for s in await ff_edit_sequence(
+            ff_world, meal, [{"calories": e["calories"]} for e in FF_EGG_EDITS]
+        )
+    ]
+
+    # Portions of 130.4, 130.6, 129.6 and 130.5 beside the flour: 231, 231, 230, 231.
+    assert seen == [231, 231, 230, 231]
+
+
+async def test_an_item_given_another_amount_takes_the_numbers_for_that_amount(
+    ff_world: RealDb,
+) -> None:
+    meal = await ff_log(OWNER_ID, FF_PLANNED)
+
+    async def sheet(amount: float) -> None:
+        item = str(ff_figures(ff_world, meal)[0]["id"])  # a changed line is rebuilt
+        await call_ok(
+            ff_world,
+            "POST",
+            f"{FF_MEALS}/{meal}/sheet-edit",
+            {
+                "meal_type": "dinner",
+                "logged_time": "02:00",  # 12:00 UTC, in the owner's zone
+                "item_amounts": {item: amount},
+            },
+        )
+
+    await sheet(200)
+    assert ff_pairs(ff_world, [meal]) == [(280, 280)]  # 200 g at 140 per 100 g
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+    assert ff_pairs(ff_world, [meal]) == [(400, 400)]  # the amount it was given stays
+
+    await sheet(50)  # the edit sheet still works on an item the food moved
+    assert ff_pairs(ff_world, [meal]) == [(100, 100)]
+    assert ff_figures(ff_world, meal)[0]["grams"] == 50
+
+
+# ---- today is each owner's own
+
+
+async def ff_zone_meals(real: RealDb, who: str, before: str, at: str) -> list[str]:
+    return [await ff_log(who, before), await ff_log(who, at)]
+
+
+async def test_a_meal_at_a_members_local_midnight_is_their_today(
+    ff_world: RealDb,
+) -> None:
+    # The owner's day began at 10:00Z (UTC+14), the member's at 11:00Z (UTC-11).
+    owner = await ff_zone_meals(
+        ff_world, OWNER_ID, "2026-12-12T09:59:59.999Z", "2026-12-12T10:00:00.000Z"
+    )
+    member = await ff_zone_meals(
+        ff_world, MEMBER_ID, "2026-12-12T10:59:59.999Z", "2026-12-12T11:00:00.000Z"
+    )
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+
+    assert ff_items(ff_world, owner) == [140, 200]
+    assert ff_items(ff_world, member) == [140, 200]
+
+
+async def test_a_day_that_is_23_hours_long_starts_at_its_own_local_midnight(
+    ff_world: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """New York on the day the clocks go forward (14 March 2027): its day began at
+    midnight standard time, 05:00Z, and at 04:00Z the next day it ends."""
+    monkeypatch.setenv(PARITY_NOW_ENV, "2027-03-14T12:00:00.000Z")
+    ff_world.execute(
+        "update public.profiles set timezone = 'America/New_York' where user_id = %s",
+        (OWNER_ID,),
+    )
+    before = await ff_zone_meals(
+        ff_world, OWNER_ID, "2027-03-14T04:30:00.000Z", "2027-03-14T05:00:00.000Z"
+    )
+    next_day = await ff_log(OWNER_ID, "2027-03-15T04:00:00.000Z")
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+
+    # 04:30Z is 23:30 on the 13th by New York's clock then: not today.
+    assert ff_items(ff_world, [*before, next_day]) == [140, 200, 200]
+
+
+async def test_a_day_that_begins_after_a_skipped_hour_starts_when_the_clock_does(
+    ff_world: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Havana on 14 March 2027: its clocks skip from 00:00 to 01:00, so that day
+    has no midnight and begins at 01:00 summer time, 05:00Z."""
+    monkeypatch.setenv(PARITY_NOW_ENV, "2027-03-14T12:00:00.000Z")
+    ff_world.execute(
+        "update public.profiles set timezone = 'America/Havana' where user_id = %s",
+        (OWNER_ID,),
+    )
+    meals = await ff_zone_meals(
+        ff_world, OWNER_ID, "2027-03-14T04:59:00.000Z", "2027-03-14T05:00:00.000Z"
+    )
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+
+    assert ff_items(ff_world, meals) == [140, 200]
+
+
+async def test_a_member_with_no_zone_counts_days_by_the_households_own(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute(
+        "update public.households set household_preferences = "
+        '\'{"timezone": "Pacific/Pago_Pago"}\'::jsonb where id = %s',
+        (HOUSEHOLD_ID,),
+    )
+    # The admin set no zone: the household's (UTC-11, a day begins at 11:00Z), not the
+    # owner's (UTC+14, 10:00Z).
+    meals = [await ff_log(ADMIN_ID, at) for at in (FF_OWNER_ONLY, FF_ALL_TODAY)]
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+
+    assert ff_items(ff_world, meals) == [140, 200]
+
+
+async def test_a_household_with_no_zone_at_all_counts_days_in_utc(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute("delete from public.profiles")
+    meals = [
+        await ff_log(ADMIN_ID, at)
+        for at in ("2026-12-11T23:59:59.999Z", "2026-12-12T00:00:00.000Z")
+    ]
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+
+    assert ff_items(ff_world, meals) == [140, 200]
+
+
+async def test_a_person_who_left_has_their_meals_left_alone(ff_world: RealDb) -> None:
+    stays = await ff_log(OWNER_ID, FF_PLANNED)
+    left = await ff_log(MEMBER_ID, FF_PLANNED)
+    ff_world.execute(
+        "delete from public.household_members where user_id = %s", (MEMBER_ID,)
+    )
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+
+    assert ff_items(ff_world, [stays, left]) == [200, 140]
+
+
+async def test_another_households_meals_are_never_read_or_written(
+    ff_world: RealDb,
+) -> None:
+    theirs = await service.log_meal(
+        UserActor(OTHER_OWNER_ID, OTHER_HOUSEHOLD_ID),
+        OTHER_OWNER_ID,
+        service.MealWrite(description="Eggs", meal_type="dinner", logged_at=FF_PLANNED),
+        [service.MealItemSpec(food_id=FF_FOREIGN_FOOD, amount=100, unit="g")],
+        ff_other_household,
+        "create",
+    )
+    their_meal = str(theirs.meal["id"])
+    ff_world.execute(
+        "update public.foods set calories = 100 where id = %s", (FF_FOREIGN_FOOD,)
+    )
+    assert ff_items(ff_world, [their_meal]) == [None]  # logged before it had numbers
+    ours = await ff_log(OWNER_ID, FF_PLANNED)
+    before = ff_snapshot(ff_world, [their_meal])
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+    # Their food, named by our household: not ours to follow.
+    await ff_follow([FF_FOREIGN_FOOD])
+
+    assert ff_items(ff_world, [ours]) == [200]
+    assert ff_snapshot(ff_world, [their_meal]) == before
+    # Even a row of theirs that names our food is theirs: the system's follow, which
+    # no row level security narrows, reads only our members' meals.
+    ff_world.execute(
+        "update public.meal_items set food_id = %s where meal_id = %s",
+        (FF_EGGS, their_meal),
+    )
+    ff_world.execute("update public.foods set calories = 300 where id = %s", (FF_EGGS,))
+    before = ff_snapshot(ff_world, [their_meal])
+    await recipe_follow.after_food_write(SystemActor(), HOUSEHOLD_ID, [FF_EGGS])
+    assert ff_items(ff_world, [ours]) == [300]
+    assert ff_snapshot(ff_world, [their_meal]) == before
+
+
+# ---- a merge, and what undoes one
+
+
+FF_DUP = "00000000-0000-4000-8000-0a0000000a01"  # a second plain food of eggs
+FF_KEEP = "00000000-0000-4000-8000-0a0000000c01"  # "Oat milk": no numbers of its own
+FF_DROP = "00000000-0000-4000-8000-0a0000000c02"  # "Oat-milk": reads Oatly's
+FF_OATLY = "00000000-0000-4000-8000-0a0000000c03"  # 46 kcal per 100 ml, under FF_DROP
+FF_THIRD = "00000000-0000-4000-8000-0a0000000c04"  # "Soy milk": reads Soya Barista
+FF_SOYA = "00000000-0000-4000-8000-0a0000000c05"  # 40 kcal per 100 ml, under FF_THIRD
+FF_BARISTA = "00000000-0000-4000-8000-0a0000000c06"  # 80 kcal per 100 ml, alone
+FF_SWITCH = "update public.household_members set agents_can_delete = true"
+
+
+def ff_oat_milks(real: RealDb) -> None:
+    """Two plain foods of one name: "Oat milk" (older, kept) holds no numbers, and
+    "Oat-milk" reads 46 kcal through the product it holds, Oatly, the pick stored on
+    it as the backfill stores one."""
+    for food_id, name, created in (
+        (FF_KEEP, "Oat milk", "2026-01-01T00:00:00Z"),
+        (FF_DROP, "Oat-milk", "2026-01-02T00:00:00Z"),
+    ):
+        real.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "default_unit, created_at) values (%s, %s, 'food', %s, lower(%s), 'ml', %s)",
+            (food_id, HOUSEHOLD_ID, name, name, created),
+        )
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_basis, "
+        "nutrition_source) values (%s, %s, 'food', 'Oatly', 'oatly', %s, 46, 1, 6.6, "
+        "1.5, '100ml', 'manual')",
+        (FF_OATLY, HOUSEHOLD_ID, FF_DROP),
+    )
+    real.execute(
+        "update public.foods set fallback_product_id = %s where id = %s",
+        (FF_OATLY, FF_DROP),
+    )
+
+
+async def ff_oat_meals(real: RealDb) -> list[str]:
+    """Planned meals of the kept food (no numbers: unknown) in 200 ml, in 125 ml beside
+    100 ml of milk and in 75 ml beside 120 ml of milk, of the dropped one (92 kcal for
+    200 ml, 23 for 50 ml), and 200 ml of the dropped one in the past (92 kcal). The
+    milk is a second food the merge does not touch, with fibre (2 g per 100 ml): the
+    merge changes whole and fractional figures in one batch, and the meals' fibre
+    totals, which it leaves alone, load as 2 and as 2.4."""
+    ff_oat_milks(real)
+    real.execute("update public.foods set fiber_g = 2 where id = %s", (FF_MILK,))
+    return [
+        await ff_log(OWNER_ID, FF_PLANNED, food=FF_KEEP, amount=200, unit="ml"),
+        await ff_log(OWNER_ID, FF_PLANNED, food=FF_DROP, amount=200, unit="ml"),
+        await ff_log(OWNER_ID, FF_LONG_AGO, food=FF_DROP, amount=200, unit="ml"),
+        await ff_log_items(
+            OWNER_ID, FF_PLANNED_LATER, [(FF_KEEP, 125, "ml"), (FF_MILK, 100, "ml")]
+        ),
+        await ff_log(OWNER_ID, FF_PLANNED_LATER, food=FF_DROP, amount=50, unit="ml"),
+        await ff_log_items(
+            OWNER_ID,
+            "2026-12-15T12:00:00.000Z",
+            [(FF_KEEP, 75, "ml"), (FF_MILK, 120, "ml")],
+        ),
+    ]
+
+
+async def test_a_merge_moves_both_foods_items_onto_what_the_kept_food_reads(
+    ff_world: RealDb,
+) -> None:
+    meals = await ff_oat_meals(ff_world)
+    assert ff_items(ff_world, meals) == [None, 92, 92, None, 23, None]
+    assert ff_totals(ff_world, meals) == [None, 92, 92, 60, 23, 72]
+
+    await call_ok(
+        ff_world, "POST", f"{FF_FOODS}/merges", {"keep_id": FF_KEEP, "drop_id": FF_DROP}
+    )
+
+    # The kept food took Oatly in, so it reads 46 per 100 ml once the merge has
+    # committed (its fallback chosen again): the planned meals say what 200, 200, 125,
+    # 50 and 75 ml of it is, the milk beside it as it was; the past one is what it
+    # was logged as.
+    assert ff_items(ff_world, meals) == [92, 92, 92, 57.5, 23, 34.5]
+    assert ff_totals(ff_world, meals) == [92, 92, 92, 118, 23, 107]
+    for meal, lines in (
+        (meals[3], [(FF_KEEP, 125, "ml"), (FF_MILK, 100, "ml")]),
+        (meals[5], [(FF_KEEP, 75, "ml"), (FF_MILK, 120, "ml")]),
+    ):
+        assert ff_meal_figures(ff_world, meal) == await ff_fresh_figures(
+            ff_world, lines
+        )
+
+
+async def test_a_pair_merge_moves_both_foods_items_the_same_way(
+    ff_world: RealDb,
+) -> None:
+    meals = await ff_oat_meals(ff_world)
+
+    await call_ok(
+        ff_world,
+        "POST",
+        f"{FF_FOODS}/pair-merges",
+        {"keep_id": FF_KEEP, "drop_id": FF_DROP, "picks": {}},
+    )
+
+    assert ff_items(ff_world, meals) == [92, 92, 92, 57.5, 23, 34.5]
+    assert ff_totals(ff_world, meals) == [92, 92, 92, 118, 23, 107]
+
+
+async def test_the_merge_job_moves_both_foods_items_the_same_way(
+    ff_world: RealDb,
+) -> None:
+    meals = await ff_oat_meals(ff_world)
+
+    report = await merge_job.run_job(apply=True)
+
+    assert report.merged_count == 1
+    followed = meals[:2] + meals[3:]  # the past meal stays as it was
+    assert ff_items(ff_world, followed) == [92, 92, 57.5, 23, 34.5]
+    assert ff_totals(ff_world, followed) == [92, 92, 118, 23, 107]
+
+
+async def test_a_third_foods_fallback_that_was_the_dropped_product_is_chosen_again(
+    ff_world: RealDb,
+) -> None:
+    """Soy milk read Soya (40 per 100 ml, its fallback). Soya is merged into Barista
+    (80, a product of nothing): Soya is gone, Barista took its place under Soy milk
+    and Soy milk's pick is chosen again, so its items follow."""
+    for food_id, name, generic, calories in (
+        (FF_THIRD, "Soy milk", None, None),
+        (FF_SOYA, "Soya", FF_THIRD, 40),
+        (FF_BARISTA, "Soya Barista", None, 80),
+    ):
+        ff_world.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "generic_food_id, calories, protein_g, carbs_g, fat_g, default_unit, "
+            "nutrition_basis) values (%s, %s, 'food', %s, lower(%s), %s, %s, "
+            "case when %s::int is null then null else 3 end, "
+            "case when %s::int is null then null else 4 end, "
+            "case when %s::int is null then null else 2 end, 'ml', "
+            "case when %s::int is null then null else '100ml' end)",
+            (food_id, HOUSEHOLD_ID, name, name, generic, calories) + (calories,) * 4,
+        )
+    ff_world.execute(
+        "update public.foods set fallback_product_id = %s where id = %s",
+        (FF_SOYA, FF_THIRD),
+    )
+    planned = await ff_log(OWNER_ID, FF_PLANNED, food=FF_THIRD, amount=200, unit="ml")
+    past = await ff_log(OWNER_ID, FF_LONG_AGO, food=FF_THIRD, amount=200, unit="ml")
+    assert ff_items(ff_world, [planned, past]) == [80, 80]
+
+    await call_ok(
+        ff_world,
+        "POST",
+        f"{FF_FOODS}/merges",
+        {"keep_id": FF_BARISTA, "drop_id": FF_SOYA},
+    )
+
+    assert ff_items(ff_world, [planned, past]) == [160, 80]
+    assert ff_totals(ff_world, [planned, past]) == [160, 80]
+
+
+async def ff_tool(
+    actor: UserActor | HouseholdActor, name: str, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    """The tool's ``tools/call`` result, as an agent acting for ``actor`` calls it."""
+    mcp = FastMCP("foods")
+    foods_tools.register(mcp)
+    nutrition_tools.register(mcp)
+    found = await mcp.get_tool(name)
+    assert isinstance(found, RecordedTool)
+    with _as(actor):
+        answered = await found.run(arguments)
+    return (
+        cast("SentAsRecorded", answered)
+        .to_mcp_result()
+        .model_dump(mode="json", by_alias=True, exclude_none=True)
+    )
+
+
+def ff_said(result: dict[str, Any]) -> str:
+    assert result.get("isError") is not True, result["content"][0]["text"]
+    return str(result["content"][0]["text"])
+
+
+async def ff_undo(real: RealDb, tool: str) -> None:
+    action = str(
+        real.scalar(
+            "select id::text from public.agent_actions where tool = %s", (tool,)
+        )
+    )
+    undone = await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, action)
+    assert undone.status == "undone", undone.message
+
+
+async def ff_undo_next(real: RealDb, tool: str) -> None:
+    """Undo the oldest action of ``tool`` that is still to undo."""
+    action = str(
+        real.scalar(
+            "select id::text from public.agent_actions where tool = %s "
+            "and undone_at is null order by created_at, id limit 1",
+            (tool,),
+        )
+    )
+    undone = await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, action)
+    assert undone.status == "undone", undone.message
+
+
+async def test_undoing_a_merge_shows_a_meal_of_today_with_its_old_totals(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute(FF_SWITCH)
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, grams_per_each, calories, protein_g, carbs_g, fat_g) values "
+        "(%s, %s, 'food', 'Large eggs', 'large eggs', 'each', 50, 200, 12, 1, 10)",
+        (FF_DUP, HOUSEHOLD_ID),
+    )
+    plain = await ff_log(OWNER_ID, FF_PLANNED, food=FF_DUP)
+    past = await ff_log(OWNER_ID, FF_LONG_AGO, food=FF_DUP)
+    typed = await ff_log(OWNER_ID, FF_PLANNED_LATER, food=FF_DUP)
+    ff_world.execute(
+        "update public.meal_items set typed_totals = true where meal_id = %s", (typed,)
+    )
+    # A meal with a second item whose total a person corrected by hand (it adds up
+    # to 260).
+    hand = await ff_log_items(
+        OWNER_ID, "2026-12-14T15:00:00.000Z", [(FF_DUP, 100, "g"), (FF_MILK, 100, "ml")]
+    )
+    ff_world.execute("update public.meals set calories = 450 where id = %s", (hand,))
+    # And a smaller helping on another day: its figures are fractional where the
+    # others are whole, so the undo rewrites both kinds at once.
+    small = await ff_log(
+        OWNER_ID, "2026-12-15T12:00:00.000Z", food=FF_DUP, amount=25, unit="g"
+    )
+    meals = [plain, past, typed, hand, small]
+    assert ff_totals(ff_world, meals) == [200, 200, 200, 450, 50]
+
+    ff_said(
+        await ff_tool(OWNER, "merge_foods", {"keep_id": FF_EGGS, "drop_id": FF_DUP})
+    )
+
+    # Eggs read 140 per 100 g: the planned meal follows, the hand-corrected one moves
+    # by what its item moved (60), the past meal and the typed item stay.
+    assert ff_totals(ff_world, meals) == [140, 200, 200, 390, 35]
+    assert ff_items(ff_world, meals) == [140, 200, 200, 140, 35]
+
+    await ff_undo(ff_world, "merge_foods")
+
+    assert ff_totals(ff_world, meals) == [200, 200, 200, 450, 50]
+    assert ff_items(ff_world, meals) == [200, 200, 200, 200, 50]
+    assert ff_row(ff_world, "meal_items", "meal_id", plain)["food_id"] == FF_DUP
+
+
+async def test_undoing_remove_usual_moves_a_plain_foods_item_back(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute(FF_SWITCH)
+    meals = await ff_before_and_after(ff_world)
+    farm, _ = await ff_product(ff_world, "Farm eggs", 200)
+    assert ff_items(ff_world, meals) == [140, 200]
+
+    ff_said(await ff_tool(OWNER, "remove_usual", {"food_id": FF_EGGS}))
+    assert ff_items(ff_world, meals) == [140, 140]
+
+    await ff_undo(ff_world, "remove_usual")
+    assert ff_items(ff_world, meals) == [140, 200]
+    assert ff_totals(ff_world, meals) == [140, 200]
+    assert farm
+
+
+async def test_undoing_a_deleted_meal_brings_it_back_following_its_food(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute(FF_SWITCH)
+    past, planned = await ff_before_and_after(ff_world)
+    for meal in (past, planned):
+        ff_said(await ff_tool(OWNER, "delete_meal", {"id": meal}))
+    assert ff_world.scalar("select count(*) from public.meals") == 0
+    await ff_edit(ff_world, FF_EGGS, calories=200)  # while they are gone
+
+    for _ in range(2):
+        await ff_undo_next(ff_world, "delete_meal")
+
+    # The meal that was planned is back following the food as it is now, the one in
+    # the past as it was logged.
+    assert ff_pairs(ff_world, [past, planned]) == [(140, 140), (200, 200)]
+
+
+# ---- the agent's tools and the rest of the usual's routes
+
+
+async def test_an_agents_food_edit_moves_each_persons_future_item(
+    ff_world: RealDb,
+) -> None:
+    meals = await ff_before_and_after(ff_world)
+
+    ff_said(await ff_tool(OWNER, "upsert_food", {"food_id": FF_EGGS, "calories": 200}))
+
+    assert ff_items(ff_world, meals) == [140, 200]
+    assert ff_totals(ff_world, meals) == [140, 200]
+
+
+async def test_an_agent_setting_a_usual_moves_a_plain_foods_item(
+    ff_world: RealDb,
+) -> None:
+    meals = await ff_before_and_after(ff_world)
+    farm, _ = await ff_product(ff_world, "Farm eggs", 200)
+    brown, _ = await ff_product(ff_world, "Brown eggs", 300)
+    assert ff_items(ff_world, meals) == [140, 200]
+
+    ff_said(
+        await ff_tool(
+            OWNER, "set_usual_product", {"food_id": FF_EGGS, "product_food_id": brown}
+        )
+    )
+
+    assert ff_items(ff_world, meals) == [140, 300]
+    assert farm
+
+
+async def test_an_agent_filing_a_product_moves_a_plain_foods_item(
+    ff_world: RealDb,
+) -> None:
+    """Tea has no numbers of its own: filing a product with four macros under it is
+    what gives it some (its stored pick), and its items read them from then on."""
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit) values (%s, %s, 'food', 'Tea', 'tea', 'g')",
+        (FF_TEA, HOUSEHOLD_ID),
+    )
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, default_unit) values "
+        "(%s, %s, 'food', 'Barn tea', 'barn tea', 260, 12, 1, 15, 'g')",
+        (FF_BROWN, HOUSEHOLD_ID),
+    )
+    meals = [
+        await ff_log(OWNER_ID, at, food=FF_TEA) for at in (FF_LONG_AGO, FF_PLANNED)
+    ]
+    assert ff_items(ff_world, meals) == [None, None]
+
+    ff_said(
+        await ff_tool(
+            OWNER, "link_product", {"product_food_id": FF_BROWN, "food_id": FF_TEA}
+        )
+    )
+
+    assert ff_items(ff_world, meals) == [None, 260]
+    assert ff_totals(ff_world, meals) == [None, 260]
+
+
+async def test_adding_a_usual_from_a_product_moves_a_plain_foods_item(
+    ff_world: RealDb,
+) -> None:
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, default_unit) values "
+        "(%s, %s, 'food', 'Barn eggs', 'barn eggs', 260, 12, 1, 15, 'g')",
+        (FF_BROWN, HOUSEHOLD_ID),
+    )
+    meals = await ff_before_and_after(ff_world)
+
+    await call_ok(
+        ff_world,
+        "POST",
+        f"{FF_FOODS}/usuals",
+        {"from_product": {"product_id": FF_BROWN, "food_id": FF_EGGS}},
+        201,
+    )
+
+    assert ff_items(ff_world, meals) == [140, 260]
+
+
+@pytest.mark.parametrize("how", ["patch", "saved", "saved-with-recipes"])
+async def test_archiving_the_usual_product_moves_a_plain_foods_item_back(
+    ff_world: RealDb, how: str
+) -> None:
+    meals = await ff_before_and_after(ff_world)
+    farm, _ = await ff_product(ff_world, "Farm eggs", 200)
+    assert ff_items(ff_world, meals) == [140, 200]
+
+    if how == "patch":
+        await ff_edit(ff_world, farm, archived=True)
+    else:
+        body: dict[str, Any] = {"food_ids": [farm]}
+        if how == "saved-with-recipes":
+            made = await call_ok(
+                ff_world,
+                "POST",
+                "/api/v1/recipes/recipes",
+                {"name": "Scramble", "yield_portions": 1},
+                201,
+            )
+            body["recipe_ids"] = [made["id"]]
+        done = await call_ok(ff_world, "POST", f"{FF_FOODS}/saved-archives", body)
+        assert done["status"] == "applied"
+
+    assert ff_items(ff_world, meals) == [140, 140]
+    assert ff_totals(ff_world, meals) == [140, 140]
+
+
+FF_COLA = "00000000-0000-4000-8000-0600000000d1"
+FF_OFF_COLA = "5449000000996"  # the Open Food Facts fixture: 42 kcal per 100 g
+
+
+@pytest.mark.parametrize(
+    ("how", "filed"),
+    [
+        ("resolution", True),
+        ("scan", False),
+        ("open", True),
+        ("fridge", False),
+        ("grocery", True),
+        ("lookup", True),
+    ],
+)
+async def test_filling_a_food_from_a_barcode_moves_its_future_item(
+    ff_world: RealDb, how: str, filed: bool
+) -> None:
+    """A food Open Food Facts made but never filled, logged by 100 g for the past and
+    for the future: the fill reaches the future item whichever way the barcode came."""
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, nutrition_source, off_source_id) values "
+        "(%s, %s, 'food', 'Cola', 'cola', 'g', 'openfoodfacts', %s)",
+        (FF_COLA, HOUSEHOLD_ID, FF_OFF_COLA),
+    )
+    if filed:
+        ff_world.execute(
+            "insert into public.food_barcodes (household_id, barcode, food_id) "
+            "values (%s, %s, %s)",
+            (HOUSEHOLD_ID, FF_OFF_COLA, FF_COLA),
+        )
+    meals = [
+        await ff_log(OWNER_ID, at, food=FF_COLA) for at in (FF_LONG_AGO, FF_PLANNED)
+    ]
+    assert ff_items(ff_world, meals) == [None, None]
+    code = {"barcode": FF_OFF_COLA}
+
+    if how == "resolution":
+        await call_ok(ff_world, "POST", f"{FF_FOODS}/barcode-resolutions", code)
+    elif how == "scan":
+        await call_ok(ff_world, "POST", f"{FF_FOODS}/scans", code)
+    elif how == "open":
+        await call_ok(ff_world, "POST", f"{FF_FOODS}/barcode-opens", code)
+    elif how == "fridge":
+        await call_ok(
+            ff_world,
+            "POST",
+            "/api/v1/kitchen/fridge-items",
+            {"location_id": FF_FRIDGE, "amount": 330, "unit": "g", **code},
+            201,
+        )
+    elif how == "grocery":
+        await call_ok(
+            ff_world,
+            "POST",
+            "/api/v1/kitchen/grocery-lines",
+            {"store_id": FF_STORE, "amount": 330, "unit": "g", **code},
+            201,
+        )
+    else:
+        ff_said(await ff_tool(OWNER, "lookup_barcode", code))
+
+    # Open Food Facts filled the numbers (42 per 100 g): the future item follows, the
+    # past one is what it was logged as.
+    assert ff_items(ff_world, meals) == [None, 42]
+    assert ff_totals(ff_world, meals) == [None, 42]
+
+
+FF_TEA = "00000000-0000-4000-8000-0a0000000d01"  # a plain food: no numbers of its own
+FF_OLD_TEA = "00000000-0000-4000-8000-0a0000000d02"  # a product of it: 100 kcal
+FF_NEW_TEA = "00000000-0000-4000-8000-0a0000000d03"  # a product of it: 250 kcal
+
+
+async def test_putting_away_a_new_product_changes_what_its_plain_food_reads(
+    ff_world: RealDb,
+) -> None:
+    """Tea has no numbers and no usual; it reads the product it holds as its stored
+    pick (Old tea, 100 kcal). Buying New tea (250) makes that the product bought last,
+    so Tea reads New tea's numbers from the put-away on."""
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit) values (%s, %s, 'food', 'Tea', 'tea', 'g')",
+        (FF_TEA, HOUSEHOLD_ID),
+    )
+    for food_id, name, calories, created in (
+        (FF_OLD_TEA, "Old tea", 100, "2026-11-01T00:00:00Z"),
+        (FF_NEW_TEA, "New tea", 250, "2026-11-02T00:00:00Z"),
+    ):
+        ff_world.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "generic_food_id, default_unit, calories, protein_g, carbs_g, fat_g, "
+            "created_at) values (%s, %s, 'food', %s, lower(%s), %s, 'g', %s, 1, 2, 3, "
+            "%s)",
+            (food_id, HOUSEHOLD_ID, name, name, FF_TEA, calories, created),
+        )
+    ff_world.execute(
+        "insert into public.stock_movements (household_id, food_id, delta, unit, "
+        "reason, created_at) values (%s, %s, 1, 'g', 'purchase', '2026-11-05T00:00:00Z')",
+        (HOUSEHOLD_ID, FF_OLD_TEA),
+    )
+    ff_world.execute(
+        "update public.foods set fallback_product_id = %s where id = %s",
+        (FF_OLD_TEA, FF_TEA),
+    )
+    meals = [
+        await ff_log(OWNER_ID, at, food=FF_TEA) for at in (FF_LONG_AGO, FF_PLANNED)
+    ]
+    assert ff_items(ff_world, meals) == [100, 100]
+    line = await call_ok(
+        ff_world,
+        "POST",
+        "/api/v1/kitchen/grocery-lines",
+        {"food_id": FF_NEW_TEA, "amount": 100, "unit": "g"},
+        201,
+    )
+
+    await call_ok(
+        ff_world,
+        "POST",
+        "/api/v1/kitchen/grocery-lines/put-away",
+        {"line_ids": [line["id"]], "location_id": FF_FRIDGE},
+    )
+
+    assert ff_items(ff_world, meals) == [100, 250]
+    assert ff_totals(ff_world, meals) == [100, 250]
+
+
+# ---- nothing is written twice, and a failure stays the follow's own
+
+
+def ff_eggs_line(real: RealDb, recipe_id: str) -> str:
+    """The recipe's line of eggs."""
+    return str(
+        real.scalar(
+            "select id::text from public.recipe_ingredients "
+            "where recipe_id = %s and food_id = %s",
+            (recipe_id, FF_EGGS),
+        )
+    )
+
+
+def ff_meal_id(answer: dict[str, Any]) -> str:
+    """The meal a log answered with (one, or the first of a range)."""
+    return str(answer["id"] if "id" in answer else answer["meal_ids"][0])
+
+
+async def ff_resnapshot(food_ids: list[str]) -> int:
+    """The food twin run once in a transaction of its own, as the follow runs it."""
+    async with run(OWNER) as tx:
+        return await service.resnapshot_food_meals(tx, HOUSEHOLD_ID, food_ids)
+
+
+async def test_a_second_run_changes_nothing_and_a_food_that_did_not_change_writes_nothing(
+    ff_world: RealDb,
+) -> None:
+    meals = await ff_before_and_after(ff_world)
+    milk = await ff_log(OWNER_ID, FF_PLANNED_LATER, food=FF_MILK, amount=100, unit="ml")
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+    held = ff_snapshot(ff_world, [*meals, milk])
+    assert ff_items(ff_world, meals) == [140, 200]
+
+    assert (
+        await ff_resnapshot([FF_EGGS]) == 0
+    )  # the first run's figures are what it gives
+    assert await ff_resnapshot([FF_EGGS, FF_MILK]) == 0  # a food nothing changed for
+    assert await ff_resnapshot([]) == 0
+
+    # Not a row written: every column and every row version is as it was.
+    assert ff_snapshot(ff_world, [*meals, milk]) == held
+
+
+@pytest.mark.parametrize(
+    "recipe_first", [True, False], ids=["recipe-first", "food-first"]
+)
+async def test_a_recipe_item_and_a_food_item_of_one_food_in_one_meal_both_follow(
+    ff_world: RealDb, recipe_first: bool
+) -> None:
+    rid = (await omelette(ff_world))["id"]  # a portion: 100 g of eggs and 50 ml of milk
+    items: list[dict[str, Any]] = [{"recipe_id": rid, "portions": 1}]
+    food: dict[str, Any] = {"food_id": FF_EGGS, "amount": 100, "unit": "g"}
+    items = [*items, food] if recipe_first else [food, *items]
+    made = await call_ok(
+        ff_world,
+        "POST",
+        FF_MEALS,
+        {
+            "meal_type": "dinner",
+            "logged_at": FF_PLANNED,
+            "items": items,
+            "recipe_version": "viewer",
+        },
+        201,
+    )
+    meal = ff_meal_id(made)
+    assert ff_row(ff_world, "meals", "id", meal)["calories"] == 310  # 170 and 140
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+
+    # The recipe's portion is 230 now (100 g of eggs at 200, 50 ml of milk at 60) and
+    # the eggs 200: the meal is both, in either order of its lines.
+    kcal = {i["label"]: i["calories"] for i in ff_figures(ff_world, meal)}
+    assert sorted(kcal.values()) == [200, 230]
+    assert ff_row(ff_world, "meals", "id", meal)["calories"] == 430
+
+
+async def test_a_failing_food_follow_keeps_the_food_write_and_the_recipes_follow(
+    ff_world: RealDb, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    rid = (await omelette(ff_world))["id"]
+    recipe_meal = ff_meal_id(
+        await call_ok(
+            ff_world,
+            "POST",
+            FF_MEALS,
+            {
+                "meal_type": "dinner",
+                "logged_at": FF_PLANNED,
+                "items": [{"recipe_id": rid, "portions": 1}],
+                "recipe_version": "viewer",
+            },
+            201,
+        )
+    )
+    meals = await ff_before_and_after(ff_world)
+    real = service.resnapshot_food_meals
+
+    async def fails(*_a: Any, **_k: Any) -> int:
+        raise RuntimeError("could not re-snapshot")
+
+    monkeypatch.setattr(service, "resnapshot_food_meals", fails)
+    await ff_edit(ff_world, FF_EGGS, calories=200)  # the person's edit is answered 200
+
+    assert (
+        ff_world.scalar(
+            "select calories::float8 from public.foods where id = %s", (FF_EGGS,)
+        )
+        == 200
+    )
+    assert "re-snapshot of the meal items of foods" in caplog.text
+    with pytest.raises(AssertionError, match="only logged"):  # what the guard sees
+        assert_no_failed_food_follow(caplog.get_records("call"))
+    caplog.clear()  # expected: the guard of every test would fail on it
+    assert ff_items(ff_world, meals) == [140, 140]  # as logged, until the next write
+    # The recipes' follow ran on its own: its portion is 230 now.
+    assert ff_row(ff_world, "meals", "id", recipe_meal)["calories"] == 230
+    monkeypatch.setattr(service, "resnapshot_food_meals", real)
+    await ff_edit(ff_world, FF_EGGS, calories=210)
+    assert ff_items(ff_world, meals) == [140, 210]
+
+
+async def test_a_failing_recipes_follow_leaves_the_food_items_done(
+    ff_world: RealDb, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    rid = (await omelette(ff_world))["id"]
+    recipe_meal = ff_meal_id(
+        await call_ok(
+            ff_world,
+            "POST",
+            FF_MEALS,
+            {
+                "meal_type": "dinner",
+                "logged_at": FF_PLANNED,
+                "items": [{"recipe_id": rid, "portions": 1}],
+                "recipe_version": "viewer",
+            },
+            201,
+        )
+    )
+    meals = await ff_before_and_after(ff_world)
+
+    async def fails(*_a: Any, **_k: Any) -> None:
+        raise RuntimeError("the recipes are down")
+
+    monkeypatch.setattr(recipe_follow, "_follow", fails)
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+
+    assert "recipes did not follow the write of foods" in caplog.text
+    assert ff_row(ff_world, "meals", "id", recipe_meal)["calories"] == 170  # as logged
+    assert ff_items(ff_world, meals) == [140, 200]
+
+
+# ---- at the same moment
+
+
+async def ff_race(
+    real: RealDb, requests: list[tuple[str, str, str, Any]]
+) -> list[httpx.Response]:
+    """These requests (person, method, path, body) sent at once, each as its person,
+    through one app. None may take longer than a minute: a deadlock would."""
+    tokens = {who: await create_session(who, None, None) for who, *_ in requests}
+    async with served(auth_app(real), real) as client:
+        async with asyncio.timeout(60):
+            return list(
+                await asyncio.gather(
+                    *(
+                        client.request(
+                            method,
+                            path,
+                            json=body,
+                            headers={"cookie": f"nm_session={tokens[who]}"},
+                        )
+                        for who, method, path, body in requests
+                    )
+                )
+            )
+
+
+async def test_two_foods_written_at_once_both_reach_the_meal_that_holds_them(
+    ff_world: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    past = await ff_log_items(
+        OWNER_ID, FF_LONG_AGO, [(FF_EGGS, 100, "g"), (FF_FLOUR, 100, "g")]
+    )
+    planned = [
+        await ff_log_items(OWNER_ID, at, [(FF_EGGS, 100, "g"), (FF_FLOUR, 100, "g")])
+        for at in (FF_PLANNED, FF_PLANNED_LATER, "2026-12-15T12:00:00.000Z")
+    ]
+    for eggs, flour in ((200, 100), (210, 110), (220, 120), (230, 130)):
+        answers = await ff_race(
+            ff_world,
+            [
+                (OWNER_ID, "PATCH", f"{FF_FOODS}/foods/{FF_EGGS}", {"calories": eggs}),
+                (
+                    MEMBER_ID,
+                    "PATCH",
+                    f"{FF_FOODS}/foods/{FF_FLOUR}",
+                    {"calories": flour},
+                ),
+            ],
+        )
+        assert [a.status_code for a in answers] == [200, 200], [a.text for a in answers]
+        # Each meal holds both foods as they are now, and its total is their sum.
+        for meal in planned:
+            assert [i["calories"] for i in ff_figures(ff_world, meal)] == [eggs, flour]
+            assert ff_row(ff_world, "meals", "id", meal)["calories"] == eggs + flour
+    assert [i["calories"] for i in ff_figures(ff_world, past)] == [140, 100]
+    assert "failed" not in caplog.text
+    assert "did not follow" not in caplog.text
+
+
+async def test_a_food_edit_a_recipe_edit_a_sheet_edit_and_a_merge_at_once_all_finish(
+    ff_world: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, grams_per_each, calories, protein_g, carbs_g, fat_g) values "
+        "(%s, %s, 'food', 'Large eggs', 'large eggs', 'each', 50, 200, 12, 1, 10)",
+        (FF_DUP, HOUSEHOLD_ID),
+    )
+    rid = (await omelette(ff_world))["id"]
+    line = ff_eggs_line(ff_world, rid)
+    meals: list[str] = []
+    for at in (FF_PLANNED, FF_PLANNED_LATER, "2026-12-15T12:00:00.000Z"):
+        made = await call_ok(
+            ff_world,
+            "POST",
+            FF_MEALS,
+            {
+                "meal_type": "dinner",
+                "logged_at": at,
+                "items": [
+                    {"recipe_id": rid, "portions": 1},
+                    {"food_id": FF_EGGS, "amount": 100, "unit": "g"},
+                    {"food_id": FF_DUP, "amount": 100, "unit": "g"},
+                ],
+                "recipe_version": "viewer",
+            },
+            201,
+        )
+        meals.append(ff_meal_id(made))
+    sheeted = ff_figures(ff_world, meals[0])
+    amounts = {str(i["id"]): 2 for i in sheeted if i["recipe_id"] is None}
+    amounts[str(sheeted[0]["id"])] = 1
+
+    answers = await ff_race(
+        ff_world,
+        [
+            (OWNER_ID, "PATCH", f"{FF_FOODS}/foods/{FF_EGGS}", {"calories": 200}),
+            (
+                MEMBER_ID,
+                "PATCH",
+                f"/api/v1/recipes/recipes/{rid}/ingredients/{line}",
+                {"amount": 6},
+            ),
+            (
+                OWNER_ID,
+                "POST",
+                f"{FF_MEALS}/{meals[0]}/sheet-edit",
+                {
+                    "meal_type": "dinner",
+                    "logged_time": "02:00",
+                    "item_amounts": amounts,
+                },
+            ),
+            (
+                ADMIN_ID,
+                "POST",
+                f"{FF_FOODS}/merges",
+                {"keep_id": FF_EGGS, "drop_id": FF_DUP},
+            ),
+        ],
+    )
+
+    assert [a.status_code < 500 for a in answers] == [True] * 4, [
+        a.text for a in answers
+    ]
+    assert "deadlock" not in caplog.text
+    assert "did not follow" not in caplog.text
+    assert "failed" not in caplog.text
+    # Whatever the order, each meal's total is what its items add up to.
+    for meal in meals:
+        items = ff_figures(ff_world, meal)
+        assert ff_row(ff_world, "meals", "id", meal)["calories"] == sum(
+            float(i["calories"]) for i in items
+        )
+
+
+async def ff_waiting_for_a_lock(watch: psycopg.AsyncConnection[Any]) -> int:
+    cursor = await watch.execute(
+        "select count(*) from pg_stat_activity "
+        "where datname = current_database() and wait_event_type = 'Lock'"
+    )
+    row = await cursor.fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+async def test_the_follow_waits_for_a_meal_being_edited_and_then_reads_the_edit(
+    ff_world: RealDb,
+) -> None:
+    """A person holds a meal (a hand edit not yet saved): the follow of a food edit
+    waits for it, then reads the meal as saved, so the hand-corrected total is
+    moved by the item's change and not written over."""
+    meal = await ff_log_items(
+        OWNER_ID, FF_PLANNED, [(FF_EGGS, 100, "g"), (FF_MILK, 100, "ml")]
+    )
+    async with (
+        await psycopg.AsyncConnection.connect(ff_world.owner_url) as holder,
+        await psycopg.AsyncConnection.connect(
+            ff_world.owner_url, autocommit=True
+        ) as watch,
+    ):
+        await holder.execute(
+            "update public.meals set calories = 500 where id = %s", (meal,)
+        )
+        edit = asyncio.ensure_future(ff_edit(ff_world, FF_EGGS, calories=200))
+        async with asyncio.timeout(30):
+            while not edit.done() and await ff_waiting_for_a_lock(watch) == 0:  # noqa: ASYNC110 - Postgres has no event to wait for
+                await asyncio.sleep(0.01)
+        assert not edit.done()  # the follow is held: the meal's row is the person's
+        await holder.commit()
+        await edit
+
+    assert ff_row(ff_world, "meals", "id", meal)["calories"] == 560  # 500 and 60
+    assert [i["calories"] for i in ff_figures(ff_world, meal)] == [200, 60]
+
+
+async def test_a_meal_whose_item_was_typed_is_not_even_waited_for(
+    ff_world: RealDb,
+) -> None:
+    """The rule that keeps an item a person typed out of a follow is the one in the
+    query that picks the meals: a meal held by someone else is not waited for when
+    only its typed item names the food (the formula would give the item its own
+    numbers back, but the follow must not lock or read the meal at all)."""
+    plain = await ff_log(OWNER_ID, FF_PLANNED)
+    typed = await ff_log(OWNER_ID, FF_PLANNED_LATER)
+    ff_world.execute(
+        "update public.meal_items set typed_totals = true where meal_id = %s", (typed,)
+    )
+    async with await psycopg.AsyncConnection.connect(ff_world.owner_url) as holder:
+        await holder.execute(
+            "update public.meals set calories = 150 where id = %s", (typed,)
+        )
+        async with asyncio.timeout(20):
+            await ff_edit(
+                ff_world, FF_EGGS, calories=200
+            )  # would wait for the typed meal
+        await holder.commit()
+
+    assert ff_items(ff_world, [plain, typed]) == [200, 140]
+    assert ff_totals(ff_world, [plain, typed]) == [200, 150]
+
+
+async def test_the_follow_takes_its_meals_in_id_order_so_it_cannot_deadlock(
+    ff_world: RealDb,
+) -> None:
+    """The recipes' follow, a person's edit and this follow all take the meals they
+    hold in id order. A person holds the later of two meals: the follow, waiting for
+    it, already holds the earlier one (it would hold nothing if it went the other
+    way round, and two followers going opposite ways would deadlock)."""
+    first = await ff_log(OWNER_ID, FF_PLANNED)
+    second = await ff_log(OWNER_ID, FF_PLANNED_LATER)
+    earlier, later = sorted([first, second])
+    async with (
+        await psycopg.AsyncConnection.connect(ff_world.owner_url) as holder,
+        await psycopg.AsyncConnection.connect(
+            ff_world.owner_url, autocommit=True
+        ) as watch,
+    ):
+        await holder.execute(
+            "update public.meals set calories = 150 where id = %s", (later,)
+        )
+        edit = asyncio.ensure_future(ff_edit(ff_world, FF_EGGS, calories=200))
+        async with asyncio.timeout(30):
+            while not edit.done() and await ff_waiting_for_a_lock(watch) == 0:  # noqa: ASYNC110 - Postgres has no event to wait for
+                await asyncio.sleep(0.01)
+        assert not edit.done()
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            await watch.execute(
+                "select id from public.meals where id = %s for update nowait",
+                (earlier,),
+            )
+        # It took its meals before it wrote anything: no item is held yet.
+        await watch.execute(
+            "select id from public.meal_items where meal_id = %s for update nowait",
+            (earlier,),
+        )
+        await holder.commit()
+        await edit
+
+    assert ff_items(ff_world, [earlier, later]) == [200, 200]
+
+
+# ---- size: statements, time and the indexes the reads use
+
+
+def ff_bulk_meals(
+    real: RealDb, base: int, count: int, first: str, every: str, food_sql: str
+) -> list[str]:
+    """``count`` meals of one item (100 g, 140 kcal) each, the owner's and the member's
+    by turns, from ``first`` and ``every`` apart, numbered from ``base``; the item's food
+    is ``food_sql``, an expression of ``i``, the meal's number. Returns the meal ids."""
+    ids = "('00000000-0000-4000-9000-' || lpad(to_hex(%(base)s + i), 12, '0'))::uuid"
+    who = "(array[%(owner)s, %(member)s]::uuid[])[1 + mod(i, 2)]"
+    given = {
+        "base": base,
+        "owner": OWNER_ID,
+        "member": MEMBER_ID,
+        "first": first,
+        "every": every,
+        "last": count - 1,
+        "h": HOUSEHOLD_ID,
+    }
+    real.execute(
+        "insert into public.meals (id, user_id, description, meal_type, logged_at, "  # noqa: S608 - fixed fragments
+        f"calories, protein_g, carbs_g, fat_g) select {ids}, {who}, 'Plate', 'dinner', "
+        "%(first)s::timestamptz + i * %(every)s::interval, 140, 12, 1, 10 "
+        "from generate_series(0, %(last)s) i",
+        given,
+    )
+    real.execute(
+        "insert into public.meal_items (meal_id, user_id, household_id, food_id, "  # noqa: S608 - fixed fragments
+        "label, amount, unit, grams, calories, protein_g, carbs_g, fat_g, sort_order) "
+        f"select {ids}, {who}, %(h)s, {food_sql}, 'Item', 100, 'g', 100, 140, 12, 1, "
+        "10, 0 from generate_series(0, %(last)s) i",
+        given,
+    )
+    return [f"00000000-0000-4000-9000-{base + i:012x}" for i in range(count)]
+
+
+class FfStatements:
+    """The statements the connections of this process run while it is installed."""
+
+    def __init__(self) -> None:
+        self.seen: list[tuple[Any, Any]] = []
+
+    def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        original = psycopg.AsyncConnection.execute
+        seen = self.seen
+
+        async def recorded(
+            this: Any, query: Any, params: Any = None, **kwargs: Any
+        ) -> Any:
+            seen.append((query, params))
+            return await original(this, query, params, **kwargs)
+
+        monkeypatch.setattr(psycopg.AsyncConnection, "execute", recorded)
+
+    def of_the_follow(self) -> list[tuple[Any, Any]]:
+        """What it ran, less the setting up of a connection a pool opens."""
+        return [
+            (q, p)
+            for q, p in self.seen
+            if not ff_text(q).startswith("select set_config(%s")
+        ]
+
+    def of_meals(self) -> list[tuple[Any, Any]]:
+        return [(q, p) for q, p in self.seen if "meal" in ff_text(q)]
+
+
+def ff_text(query: Any) -> str:
+    return query if isinstance(query, str) else repr(query)
+
+
+def ff_scans(plan: Any, found: list[tuple[str, str]]) -> None:
+    """Every ``(node type, relation)`` of an EXPLAIN (FORMAT JSON) plan."""
+    if isinstance(plan, dict):
+        node = cast("dict[str, Any]", plan)
+        if "Node Type" in node:
+            found.append((str(node["Node Type"]), str(node.get("Relation Name", ""))))
+        for value in node.values():
+            ff_scans(value, found)
+    elif isinstance(plan, list):
+        for value in cast("list[Any]", plan):
+            ff_scans(value, found)
+
+
+async def ff_plans(
+    real: RealDb, seen: list[tuple[Any, Any]]
+) -> list[list[tuple[str, str]]]:
+    """The plan of each statement, replayed with its values on a connection of its own
+    (nothing runs: EXPLAIN plans it)."""
+    plans: list[list[tuple[str, str]]] = []
+    async with await psycopg.AsyncConnection.connect(
+        real.owner_url, autocommit=True
+    ) as conn:
+        for query, params in seen:
+            planned = sql.SQL("explain (format json) ") + (
+                sql.SQL(cast("LiteralString", query))
+                if isinstance(query, str)
+                else query
+            )
+            cursor = await conn.execute(planned, params)
+            row = await cursor.fetchone()
+            assert row is not None
+            found: list[tuple[str, str]] = []
+            ff_scans(row[0], found)
+            plans.append(found)
+    return plans
+
+
+async def test_a_food_on_sixty_two_meals_costs_the_statements_of_one_and_uses_indexes(
+    ff_world: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A household of 5,000 meals of two people (40 foods), and Eggs on 62 meals of
+    theirs planned ahead: the follow runs the same statements as for one meal, and
+    the ones that read or write meals plan with an index, never a scan of a table."""
+    for n in range(40):
+        ff_world.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "calories, protein_g, carbs_g, fat_g, default_unit) values "
+            "(%s, %s, 'food', %s, %s, 100, 1, 2, 3, 'g')",
+            (
+                f"00000000-0000-4000-8000-0b00000000{n:02d}",
+                HOUSEHOLD_ID,
+                f"F{n}",
+                f"f{n}",
+            ),
+        )
+    ff_bulk_meals(
+        ff_world,
+        0,
+        5000,
+        "2026-06-01T00:00:00Z",
+        "50 minutes",
+        "('00000000-0000-4000-8000-0b00000000' || lpad(mod(i, 40)::text, 2, '0'))::uuid",
+    )
+    eggs_meals = ff_bulk_meals(
+        ff_world, 10_000, 62, "2026-12-13T12:00:00Z", "6 hours", f"'{FF_EGGS}'::uuid"
+    )
+    ff_world.execute("analyze")
+    ff_world.execute("update public.foods set calories = 200 where id = %s", (FF_EGGS,))
+    statements = FfStatements()
+    statements.install(monkeypatch)
+
+    started = time.perf_counter()
+    changed = await ff_resnapshot([FF_EGGS])
+    assert time.perf_counter() - started < 10  # a handful of statements: ms, not s
+
+    assert changed == 62
+    assert set(ff_totals(ff_world, eggs_meals)) == {200.0}
+    many = len(statements.of_the_follow())
+    plans = await ff_plans(ff_world, statements.of_meals())
+    for scans in plans:
+        assert not [
+            s for s in scans if s[0] == "Seq Scan" and s[1] in {"meals", "meal_items"}
+        ], scans
+    # One more meal of another food costs the same statements.
+    ff_world.execute(
+        "update public.foods set calories = 101 where id = %s", (FF_FLOUR,)
+    )
+    ff_bulk_meals(
+        ff_world, 20_000, 1, "2026-12-14T12:00:00Z", "1 hour", f"'{FF_FLOUR}'::uuid"
+    )
+    statements.seen.clear()
+    assert await ff_resnapshot([FF_FLOUR]) == 1
+    assert len(statements.of_the_follow()) == many
+
+
+async def test_three_hundred_foods_changing_at_once_take_a_few_short_transactions(
+    ff_world: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An Open Food Facts update that changes 300 foods, each on one planned meal:
+    the follow takes them 100 foods to a transaction, a dozen statements each."""
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, default_unit) select "
+        "('00000000-0000-4000-8000-0c0000000' || lpad(i::text, 3, '0'))::uuid, %s, "
+        "'food', 'G' || i, 'g' || i, 100, 1, 2, 3, 'g' from generate_series(0, 299) i",
+        (HOUSEHOLD_ID,),
+    )
+    meals = ff_bulk_meals(
+        ff_world,
+        30_000,
+        300,
+        "2026-12-13T12:00:00Z",
+        "1 hour",
+        "('00000000-0000-4000-8000-0c0000000' || lpad(i::text, 3, '0'))::uuid",
+    )
+    ff_world.execute("analyze")
+    ff_world.execute("update public.foods set calories = 150 where name like 'G%'")
+    ids = [f"00000000-0000-4000-8000-0c0000000{n:03d}" for n in range(300)]
+    statements = FfStatements()
+    statements.install(monkeypatch)
+    chunks: list[int] = []
+    real = service.resnapshot_food_meals
+
+    async def counted(tx: Any, household_id: str, food_ids: Sequence[str]) -> int:
+        chunks.append(len(food_ids))  # one call, one transaction
+        return await real(tx, household_id, food_ids)
+
+    monkeypatch.setattr(service, "resnapshot_food_meals", counted)
+
+    started = time.perf_counter()
+    await service.resnapshot_food_items_after_write(OWNER, HOUSEHOLD_ID, ids)
+    assert time.perf_counter() - started < 10  # a handful of statements: ms, not s
+
+    assert chunks == [100, 100, 100]
+    assert set(ff_totals(ff_world, meals)) == {150.0}
+    ran = len(statements.of_the_follow())
+    assert ran <= 3 * 13  # three transactions of a dozen statements, not one per item
+
+
+# ---- one food that cannot be followed does not stop the others
+
+
+FF_SUET = "00000000-0000-4000-8000-0a0000000b02"  # a food whose edit overflows a meal
+
+
+async def ff_suet_on_a_meal_that_overflows(real: RealDb, at: str) -> str:
+    """Suet (100 kcal per 100 g) on a meal of two million grams, then 200,000 kcal per
+    100 g: that item's 4 billion kcal is more than the integer ``meals.calories`` holds,
+    so a follow that writes it fails, whatever else is in its transaction."""
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, default_unit) values "
+        "(%s, %s, 'food', 'Suet', 'suet', 100, 1, 2, 3, 'g')",
+        (FF_SUET, HOUSEHOLD_ID),
+    )
+    meal = await ff_log(OWNER_ID, at, food=FF_SUET, amount=2_000_000)
+    real.execute("update public.foods set calories = 200000 where id = %s", (FF_SUET,))
+    return meal
+
+
+def ff_failed_follow_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """What the follow logged as failed: the lines the tests' guard looks for."""
+    return [
+        r.getMessage()
+        for r in caplog.get_records("call")
+        if FAILED_FOOD_FOLLOW in r.getMessage()
+    ]
+
+
+async def test_one_food_that_cannot_be_followed_leaves_the_others_followed_and_is_the_only_one_named(
+    ff_world: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    flour = await ff_log(OWNER_ID, FF_PLANNED, food=FF_FLOUR)
+    suet = await ff_suet_on_a_meal_that_overflows(ff_world, FF_PLANNED_LATER)
+    eggs = await ff_log(OWNER_ID, "2026-12-15T12:00:00.000Z", food=FF_EGGS)
+    milk = await ff_log(
+        OWNER_ID, "2026-12-15T18:00:00.000Z", food=FF_MILK, amount=100, unit="ml"
+    )
+    for food, calories in ((FF_FLOUR, 300), (FF_EGGS, 200), (FF_MILK, 90)):
+        ff_world.execute(
+            "update public.foods set calories = %s where id = %s", (calories, food)
+        )
+
+    # The bad food is neither first nor last: the foods before and after it follow.
+    changed = await service.resnapshot_food_items(
+        OWNER, HOUSEHOLD_ID, [FF_FLOUR, FF_SUET, FF_EGGS, FF_MILK]
+    )
+
+    assert changed == 3
+    assert ff_pairs(ff_world, [flour, eggs, milk, suet]) == [
+        (300, 300),
+        (200, 200),
+        (90, 90),
+        (2_000_000, 2_000_000),  # the bad food's item keeps its last snapshot
+    ]
+    failed = ff_failed_follow_lines(caplog)
+    assert len(failed) == 1  # one line, and it names the food that failed
+    assert FF_SUET in failed[0]
+    assert not {FF_FLOUR, FF_EGGS, FF_MILK} & set(failed[0].split("'"))
+    assert [r.levelno for r in caplog.get_records("call")] == [
+        logging.WARNING,  # the chunk being followed again, one food at a time
+        logging.ERROR,  # and the food that cannot be followed
+    ]
+    split = caplog.get_records("call")[0].getMessage()
+    assert_no_failed_food_follow(caplog.get_records("call")[:1])  # reads as no failure
+    assert "4 foods" in split
+    assert FF_SUET not in split
+    with pytest.raises(AssertionError, match="only logged"):  # the guard sees the food
+        assert_no_failed_food_follow(caplog.get_records("call"))
+    caplog.clear()  # expected: the guard of every test would fail on it
+
+
+class FfFollowedBy:
+    """What ``resnapshot_food_meals`` was asked for, by a follow with no database: the
+    foods of each transaction, and what each is to answer."""
+
+    def __init__(
+        self, monkeypatch: pytest.MonkeyPatch, answer: Callable[[list[str]], int]
+    ) -> None:
+        self.calls: list[list[str]] = []
+
+        @asynccontextmanager
+        async def no_transaction(_actor: Actor) -> AsyncGenerator[None]:
+            yield None
+
+        async def followed(_tx: Any, _household: str, food_ids: Sequence[str]) -> int:
+            self.calls.append(list(food_ids))
+            return answer(list(food_ids))
+
+        monkeypatch.setattr(service, "run", no_transaction)
+        monkeypatch.setattr(service, "resnapshot_food_meals", followed)
+
+
+FF_CHUNK = [f"00000000-0000-4000-8000-0d0000000{n:03d}" for n in range(3)]
+
+
+def ff_failure(error: BaseException) -> Callable[[list[str]], int]:
+    """A follow that fails with this driver error, worded as a statement of the
+    repository words it (``DatabaseError`` with the driver's error as its cause)."""
+
+    def fails(_food_ids: list[str]) -> int:
+        raise db_failed("update meals", error)
+
+    return fails
+
+
+# Failures one food can have, and a rolled back lock race: the foods are followed again.
+FF_RETRIED: list[BaseException] = [
+    pg_errors.NumericValueOutOfRange("integer out of range"),
+    pg_errors.CheckViolation("new row violates a check constraint"),
+    pg_errors.DeadlockDetected("deadlock detected"),
+    pg_errors.SerializationFailure("could not serialize access"),
+]
+# Failures that would repeat for each food, each after waiting: logged once.
+FF_NOT_RETRIED: list[BaseException] = [
+    pg_errors.QueryCanceled("canceling statement due to statement timeout"),
+    pg_errors.LockNotAvailable("canceling statement due to lock timeout"),
+    pg_errors.AdminShutdown("terminating connection due to administrator command"),
+    pg_errors.ConnectionFailure("connection to server was lost"),
+    pg_errors.TooManyConnections("sorry, too many clients already"),
+    pg_errors.InFailedSqlTransaction("current transaction is aborted"),
+    psycopg.OperationalError("consuming input failed: server closed the connection"),
+    psycopg.InterfaceError("the connection is closed"),
+    psycopg_pool.PoolTimeout("couldn't get a connection after 15.00 sec"),
+    RuntimeError("a bug in the follow"),
+]
+
+
+@pytest.mark.parametrize("error", FF_RETRIED, ids=lambda e: type(e).__name__)
+async def test_a_chunk_that_failed_for_a_reason_one_food_can_have_is_followed_one_food_at_a_time(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: BaseException,
+) -> None:
+    def answer(food_ids: list[str]) -> int:
+        if len(food_ids) > 1:
+            raise db_failed("update meals", error)
+        return 2
+
+    followed = FfFollowedBy(monkeypatch, answer)
+
+    changed = await service.resnapshot_food_items(OWNER, HOUSEHOLD_ID, FF_CHUNK)
+
+    assert followed.calls == [
+        FF_CHUNK,
+        *([f] for f in FF_CHUNK),
+    ]  # the chunk, each once
+    assert changed == 6
+    assert [r.levelno for r in caplog.get_records("call")] == [logging.WARNING]
+    assert type(error).__name__ in caplog.text  # a person can tell what split it
+    assert_no_failed_food_follow(caplog.get_records("call"))  # and it is no failure
+
+
+@pytest.mark.parametrize("error", FF_RETRIED[2:], ids=lambda e: type(e).__name__)
+async def test_foods_followed_one_at_a_time_after_a_lock_race_are_not_followed_a_third_time(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: BaseException,
+) -> None:
+    followed = FfFollowedBy(monkeypatch, ff_failure(error))
+
+    assert await service.resnapshot_food_items(OWNER, HOUSEHOLD_ID, FF_CHUNK) == 0
+
+    # The chunk, then each food once: the lines name each food by itself.
+    assert followed.calls == [FF_CHUNK, *([f] for f in FF_CHUNK)]
+    lines = ff_failed_follow_lines(caplog)
+    assert [[f for f in FF_CHUNK if f in line] for line in lines] == [
+        [f] for f in FF_CHUNK
+    ]
+    caplog.clear()  # expected: the guard of every test would fail on it
+
+
+@pytest.mark.parametrize("error", FF_NOT_RETRIED, ids=lambda e: type(e).__name__)
+async def test_a_chunk_that_failed_for_a_reason_every_food_would_meet_is_tried_once_and_logged_once(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: BaseException,
+) -> None:
+    followed = FfFollowedBy(monkeypatch, ff_failure(error))
+
+    assert await service.resnapshot_food_items(OWNER, HOUSEHOLD_ID, FF_CHUNK) == 0
+
+    assert followed.calls == [FF_CHUNK]  # one try, no food on its own
+    lines = ff_failed_follow_lines(caplog)
+    assert len(lines) == 1
+    assert all(f in lines[0] for f in FF_CHUNK)
+    assert [r.levelno for r in caplog.get_records("call")] == [logging.ERROR]
+    caplog.clear()  # expected: the guard of every test would fail on it
+
+
+def test_the_follow_reads_the_driver_error_bare_or_as_a_statement_wraps_it() -> None:
+    assert service.retry_foods_one_by_one(pg_errors.NumericValueOutOfRange("range"))
+    assert service.retry_foods_one_by_one(
+        db_failed("update meals", pg_errors.SerializationFailure("race"))
+    )
+    assert not service.retry_foods_one_by_one(pg_errors.QueryCanceled("timeout"))
+    assert not service.retry_foods_one_by_one(ValueError("no driver error"))
+    assert not service.retry_foods_one_by_one(
+        db_failed("update meals", RuntimeError("not the driver's"))
+    )
+
+
+async def test_a_food_alone_that_fails_is_logged_and_not_followed_again(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    followed = FfFollowedBy(
+        monkeypatch,
+        ff_failure(pg_errors.NumericValueOutOfRange("integer out of range")),
+    )
+
+    await service.resnapshot_food_items(OWNER, HOUSEHOLD_ID, FF_CHUNK[:1])
+
+    assert followed.calls == [FF_CHUNK[:1]]
+    assert len(ff_failed_follow_lines(caplog)) == 1
+    caplog.clear()  # expected: the guard of every test would fail on it
+
+
+async def test_a_failure_that_every_next_food_would_meet_ends_the_pass_and_is_logged_once(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def answer(food_ids: list[str]) -> int:
+        if len(food_ids) > 1:
+            raise db_failed("update meals", pg_errors.NumericValueOutOfRange("range"))
+        if food_ids == FF_CHUNK[1:2]:
+            raise db_failed("update meals", pg_errors.QueryCanceled("timeout"))
+        return 1
+
+    followed = FfFollowedBy(monkeypatch, answer)
+
+    assert await service.resnapshot_food_items(OWNER, HOUSEHOLD_ID, FF_CHUNK) == 1
+
+    assert followed.calls == [FF_CHUNK, FF_CHUNK[:1], FF_CHUNK[1:2]]  # not the third
+    lines = ff_failed_follow_lines(caplog)
+    assert len(lines) == 1  # one line, for the food that timed out and the one it left
+    assert FF_CHUNK[0] not in lines[0]
+    assert all(f in lines[0] for f in FF_CHUNK[1:])
+    caplog.clear()  # expected: the guard of every test would fail on it
+
+
+@pytest.mark.parametrize(
+    ("error", "followed_alone"),
+    [
+        (pg_errors.NumericValueOutOfRange("integer out of range"), True),
+        (
+            pg_errors.QueryCanceled("canceling statement due to statement timeout"),
+            False,
+        ),
+    ],
+    ids=["followed_again", "logged_once"],
+)
+async def test_a_chunk_that_fails_does_not_stop_the_next_chunk(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: BaseException,
+    followed_alone: bool,
+) -> None:
+    foods_of_two_chunks = [
+        f"00000000-0000-4000-8000-0e000000{n:04d}"
+        for n in range(service.FOLLOW_FOODS_PER_TRANSACTION + 2)
+    ]
+    first, second = (
+        foods_of_two_chunks[: service.FOLLOW_FOODS_PER_TRANSACTION],
+        foods_of_two_chunks[service.FOLLOW_FOODS_PER_TRANSACTION :],
+    )
+
+    def answer(food_ids: list[str]) -> int:
+        if food_ids == first:
+            raise db_failed("update meals", error)
+        return 1
+
+    followed = FfFollowedBy(monkeypatch, answer)
+
+    changed = await service.resnapshot_food_items(
+        OWNER, HOUSEHOLD_ID, foods_of_two_chunks
+    )
+
+    alone = [[f] for f in first] if followed_alone else []
+    assert followed.calls == [first, *alone, second]  # the second chunk follows
+    assert changed == len(alone) + 1
+    caplog.clear()  # expected: the first chunk's line is a failed follow
+
+
+async def test_a_follow_that_times_out_for_a_meal_someone_holds_is_tried_once(
+    ff_world: RealDb, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The real thing, through the real driver: a person holds a meal, the follow
+    waits for it past its statement timeout, and the foods are not each made to wait
+    that long again."""
+    held = await ff_log(OWNER_ID, FF_PLANNED)
+    flour = await ff_log(OWNER_ID, FF_PLANNED_LATER, food=FF_FLOUR)
+    ff_world.execute("update public.foods set calories = 200 where id = %s", (FF_EGGS,))
+    ff_world.execute(
+        "update public.foods set calories = 300 where id = %s", (FF_FLOUR,)
+    )
+    monkeypatch.setattr(ff_db, "DEFAULT_TIMEOUT_MS", 300)
+    calls: list[list[str]] = []
+    real = service.resnapshot_food_meals
+
+    async def counted(tx: Any, household_id: str, food_ids: Sequence[str]) -> int:
+        calls.append(list(food_ids))
+        return await real(tx, household_id, food_ids)
+
+    monkeypatch.setattr(service, "resnapshot_food_meals", counted)
+    async with await psycopg.AsyncConnection.connect(ff_world.owner_url) as holder:
+        await holder.execute(
+            "update public.meals set calories = calories where id = %s", (held,)
+        )
+        changed = await service.resnapshot_food_items(
+            OWNER, HOUSEHOLD_ID, [FF_EGGS, FF_FLOUR]
+        )
+        await holder.rollback()
+
+    assert changed == 0
+    assert calls == [[FF_EGGS, FF_FLOUR]]  # one try for both foods, none on its own
+    assert ff_pairs(ff_world, [held, flour]) == [(140, 140), (100, 100)]
+    failed = caplog.get_records("call")
+    assert [r.levelno for r in failed] == [logging.ERROR]
+    assert FF_EGGS in failed[0].getMessage()
+    assert FF_FLOUR in failed[0].getMessage()
+    assert failed[0].exc_info is not None
+    error = failed[0].exc_info[1]
+    assert error is not None
+    assert isinstance(error.__cause__, pg_errors.QueryCanceled)  # the real error
+    assert not service.retry_foods_one_by_one(error)  # classified as it arrives
+    caplog.clear()  # expected: the guard of every test would fail on it
+
+
+def ff_put_back(
+    real: RealDb,
+    meal_id: str,
+    items: list[dict[str, Any]],
+    meal: dict[str, Any],
+) -> None:
+    """The rows of a meal and its items as they were (``ff_figures``, ``ff_row``)."""
+    for item in items:
+        sets = ", ".join(f"{c} = %({c})s" for c in FF_ITEM_FIGURES)
+        real.execute(
+            f"update public.meal_items set {sets} where id = %(id)s",  # noqa: S608 - fixed names
+            {c: item[c] for c in (*FF_ITEM_FIGURES, "id")},
+        )
+    sets = ", ".join(f"{c} = %({c})s" for c in FF_ITEM_FIGURES[:-1])
+    real.execute(
+        f"update public.meals set {sets} where id = %(id)s",  # noqa: S608 - fixed names
+        {**{c: meal[c] for c in FF_ITEM_FIGURES[:-1]}, "id": meal_id},
+    )
+
+
+@pytest.mark.parametrize("corrected", [False, True], ids=["untouched", "corrected"])
+async def test_two_foods_of_one_meal_followed_one_at_a_time_end_with_the_rows_they_end_with_together(
+    ff_world: RealDb, caplog: pytest.LogCaptureFixture, corrected: bool
+) -> None:
+    """Eggs on two lines and flour on one, and a food that cannot be followed in the
+    same chunk, so the chunk is followed again food by food: the meal ends exactly as
+    when its two foods are followed in one transaction. A hand-corrected total moves
+    by the change alone either way (the amounts are chosen so that each move is a
+    whole tenth, which rounding cannot order differently)."""
+    await ff_suet_on_a_meal_that_overflows(ff_world, FF_PLANNED_LATER)
+    shared = await ff_log_items(
+        OWNER_ID,
+        FF_PLANNED,
+        [(FF_EGGS, 50, "g"), (FF_FLOUR, 20, "g"), (FF_EGGS, 100, "g")],
+    )
+    ff_world.execute(
+        "update public.foods set calories = 200, protein_g = 15, carbs_g = 2, "
+        "fat_g = 12 where id = %s",
+        (FF_EGGS,),
+    )
+    ff_world.execute(
+        "update public.foods set calories = 150, protein_g = 12, carbs_g = 80 "
+        "where id = %s",
+        (FF_FLOUR,),
+    )
+    if corrected:
+        ff_world.execute(
+            "update public.meals set calories = calories + 40, "
+            "protein_g = protein_g + 5 where id = %s",
+            (shared,),
+        )
+    stale_items = ff_figures(ff_world, shared)
+    stale_meal = ff_row(ff_world, "meals", "id", shared)
+
+    await service.resnapshot_food_items(
+        OWNER, HOUSEHOLD_ID, [FF_EGGS, FF_SUET, FF_FLOUR]
+    )
+    assert "following each food in its own" in caplog.text  # it was followed apart
+    apart = (ff_figures(ff_world, shared), ff_row(ff_world, "meals", "id", shared))
+    assert apart[0] != stale_items  # and it moved
+    caplog.clear()  # expected: the suet's line is a failed follow
+
+    ff_put_back(ff_world, shared, stale_items, stale_meal)
+    assert ff_figures(ff_world, shared) == stale_items
+    await service.resnapshot_food_items(OWNER, HOUSEHOLD_ID, [FF_EGGS, FF_FLOUR])
+    together = (ff_figures(ff_world, shared), ff_row(ff_world, "meals", "id", shared))
+
+    assert apart == together
+    assert not caplog.records
+
+
+# ---- an item that cannot be followed, and a list of foods that is not all foods
+
+
+@pytest.mark.parametrize("unit", [None, "", "   "], ids=["null", "empty", "blank"])
+async def test_an_item_with_an_amount_and_no_unit_is_left_as_it_is(
+    ff_world: RealDb, unit: str | None
+) -> None:
+    """2 eggs whose unit is gone would be 2 g if it were read as a weight: 140 kcal
+    would become 2.8. The follow does not guess a unit, so the item and the meal's
+    totals stay, and the meal's other item follows."""
+    plain = await ff_log(OWNER_ID, FF_PLANNED)
+    two_eggs = await ff_log(OWNER_ID, FF_PLANNED_LATER, amount=2, unit="each")
+    assert ff_items(ff_world, [two_eggs]) == [140]  # 2 x 50 g
+    ff_world.execute(
+        "update public.meal_items set unit = %s where meal_id = %s", (unit, two_eggs)
+    )
+    held = ff_snapshot(ff_world, [two_eggs])
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+
+    assert ff_items(ff_world, [plain, two_eggs]) == [200, 140]
+    assert ff_totals(ff_world, [plain, two_eggs]) == [200, 140]
+    assert ff_snapshot(ff_world, [two_eggs]) == held  # nothing was written to it
+
+
+async def test_an_id_that_is_not_a_uuid_does_not_stop_the_other_foods_follow(
+    ff_world: RealDb, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    meals = await ff_before_and_after(ff_world)
+    ff_world.execute("update public.foods set calories = 200 where id = %s", (FF_EGGS,))
+    asked: list[list[str]] = []
+    real = service.resnapshot_food_meals
+
+    async def watched(tx: Any, household_id: str, food_ids: Sequence[str]) -> int:
+        asked.append(list(food_ids))
+        return await real(tx, household_id, food_ids)
+
+    monkeypatch.setattr(service, "resnapshot_food_meals", watched)
+
+    changed = await service.resnapshot_food_items(
+        OWNER, HOUSEHOLD_ID, ["not-a-uuid", FF_EGGS, "", "12345"]
+    )
+
+    assert changed == 1
+    assert ff_items(ff_world, meals) == [140, 200]
+    assert asked == [[FF_EGGS]]  # the others never reached the database
+    assert caplog.records == []  # nothing failed, and nothing was followed again
+
+
+# ---- figures that load as whole numbers and as fractions in one batch
+
+
+async def test_two_meals_of_one_food_in_different_amounts_both_follow(
+    ff_world: RealDb,
+) -> None:
+    big = await ff_log(OWNER_ID, FF_PLANNED, amount=100)  # 140 kcal, carbs 1 (whole)
+    small = await ff_log(OWNER_ID, FF_PLANNED_LATER, amount=25)  # 35 kcal, carbs 0.25
+    assert ff_pairs(ff_world, [big, small]) == [(140, 140), (35, 35)]
+
+    await ff_edit(ff_world, FF_EGGS, calories=200)
+
+    assert ff_pairs(ff_world, [big, small]) == [(200, 200), (50, 50)]
+
+
+def test_a_column_of_figures_is_one_type_whatever_it_was_loaded_as() -> None:
+    column = repository.numeric_column([3, 2.7, None, 0, 1.0, 12345678901234567])
+
+    # A whole number loads as an int and a fraction as a float; a list that holds
+    # both is refused by the driver, so each is a Decimal and a null stays null.
+    assert [type(v) for v in column] == [Decimal, Decimal, type(None)] + [Decimal] * 3
+    assert column == [
+        Decimal("3"),
+        Decimal("2.7"),
+        None,
+        Decimal("0"),
+        Decimal("1"),
+        Decimal("12345678901234567"),  # an int is kept whole, however large
+    ]
+    # A float is what Postgres makes of a float8 written to a numeric: 15 digits.
+    assert repository.numeric_column([0.1 + 0.2, 1.0049999999999999]) == [
+        Decimal("0.3"),
+        Decimal("1.00500000000000"),
+    ]
+    assert repository.numeric_column([]) == []
+    assert repository.numeric_column([None, None]) == [None, None]
+
+
+async def test_the_bulk_updates_store_whole_and_fractional_figures_as_a_plain_write_does(
+    ff_world: RealDb,
+) -> None:
+    meals = [
+        await ff_log(OWNER_ID, at, amount=amount)
+        for at, amount in (
+            (FF_PLANNED, 100),
+            (FF_PLANNED_LATER, 25),
+            ("2026-12-15T12:00:00.000Z", 10),
+        )
+    ]
+    items = [str(ff_figures(ff_world, m)[0]["id"]) for m in meals]
+    # Whole, fractional, null, floats that need 16 and 17 digits and an int past 2**53
+    # in one batch; the third row gets the same figures through a plain parameter.
+    figures: list[dict[str, Any]] = [
+        {"calories": 3, "protein_g": 12345678901234567, "carbs_g": None, "grams": 100},
+        {
+            "calories": 2.7,
+            "protein_g": 0.1 + 0.2,
+            "carbs_g": 1.0049999999999999,
+            "grams": 25.5,
+        },
+        {
+            "calories": 2.7,
+            "protein_g": 0.1 + 0.2,
+            "carbs_g": 1.0049999999999999,
+            "grams": 25.5,
+        },
+    ]
+    async with run(OWNER) as tx:
+        await repository.update_items_figures(
+            tx, list(zip(items[:2], figures[:2], strict=True))
+        )
+    ff_world.execute(
+        "update public.meal_items set calories = %s, protein_g = %s, carbs_g = %s, "
+        "grams = %s where id = %s",
+        (*figures[2].values(), items[2]),
+    )
+    totals = [
+        {"calories": 3, "protein_g": 12345678901234567, "carbs_g": None},
+        {"calories": 3, "protein_g": 0.1 + 0.2, "carbs_g": 1.0049999999999999},
+        {"calories": 3, "protein_g": 0.1 + 0.2, "carbs_g": 1.0049999999999999},
+    ]
+    async with run(OWNER) as tx:
+        await repository.update_meals_totals(
+            tx, list(zip(meals[:2], totals[:2], strict=True))
+        )
+    ff_world.execute(
+        "update public.meals set calories = %s, protein_g = %s, carbs_g = %s "
+        "where id = %s",
+        (*totals[2].values(), meals[2]),
+    )
+
+    stored = ff_world.rows(
+        "select i.calories::text, i.protein_g::text, i.carbs_g::text, i.grams::text, "
+        "m.calories::text, m.protein_g::text, m.carbs_g::text "
+        "from public.meal_items i join public.meals m on m.id = i.meal_id "
+        "where i.id = any(%s::uuid[]) order by m.logged_at",
+        (items,),
+    )
+    assert stored == [
+        ("3", "12345678901234567", None, "100", "3", "12345678901234567", None),
+        ("2.7", "0.3", "1.005", "25.5", "3", "0.3", "1.005"),
+        ("2.7", "0.3", "1.005", "25.5", "3", "0.3", "1.005"),  # the plain write
+    ]
+
+
+# ---- a total nobody edited, and one a person corrected, over many follows
+
+
+async def test_twenty_edits_keep_an_unedited_meal_and_a_hand_corrected_one_exact(
+    ff_world: RealDb,
+) -> None:
+    """The same eggs on two lines of two meals, then twenty edits of the foods: the
+    meal nobody edited is what a fresh log of its items writes after every one, and
+    the meal a person corrected by hand (+5 g protein, +40 kcal) stays that far off
+    it, however many of its items an edit changes at once."""
+    rnd = random.Random(7)  # noqa: S311 - a fixed seed, not a secret
+    lines: list[tuple[str, float, str]] = [
+        (FF_EGGS, 33, "g"),
+        (FF_EGGS, 67, "g"),
+        (FF_FLOUR, 13, "g"),
+        (FF_MILK, 77, "ml"),
+    ]
+    plain = await ff_log_items(OWNER_ID, FF_PLANNED, lines)
+    hand = await ff_log_items(OWNER_ID, FF_PLANNED_LATER, lines)
+    ff_world.execute(
+        "update public.meals set protein_g = protein_g + 5, calories = calories + 40 "
+        "where id = %s",
+        (hand,),
+    )
+    for step in range(20):
+        await ff_edit(
+            ff_world,
+            rnd.choice([FF_EGGS, FF_FLOUR, FF_MILK]),
+            calories=round(rnd.uniform(10, 400), 1),
+            protein_g=round(rnd.uniform(0, 40), 2),
+        )
+        _, fresh = await ff_fresh_figures(ff_world, lines)
+        assert ff_meal_figures(ff_world, plain)[1] == fresh, step
+        corrected = ff_meal_figures(ff_world, hand)[1]
+        assert corrected["protein_g"] is not None
+        assert fresh["protein_g"] is not None
+        assert abs(corrected["protein_g"] - fresh["protein_g"] - 5) < 0.051, step
+        assert corrected["calories"] is not None
+        assert fresh["calories"] is not None
+        assert abs(corrected["calories"] - fresh["calories"] - 40) <= 2, step
+        assert corrected["carbs_g"] == fresh["carbs_g"], step  # nobody touched it
+
+
+FF_RANDOM_LINES = [
+    (food, amount, unit)
+    for food, units in {
+        FF_EGGS: [(100, "g"), (2, "each"), (1.5, "each"), (3, "oz"), (10, "ml")],
+        FF_MILK: [(250, "ml"), (100, "g"), (1, "cup"), (2, "tbsp")],
+        FF_FLOUR: [(30, "g"), (0.5, "cup"), (10, "ml"), (1, "each")],
+    }.items()
+    for amount, unit in units
+]
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2, 3])
+async def test_after_random_events_every_future_item_is_what_a_fresh_log_writes(
+    ff_world: RealDb, seed: int
+) -> None:
+    """Fourteen random events on three foods (numbers, a number gone, a weight per
+    piece or per millilitre, a product, a usual set or taken off, a product
+    archived) with six future meals of random lines (the same food twice among
+    them): after each, every future item and meal equals a fresh log of its lines,
+    column by column, and the meals before today were not written."""
+    rnd = random.Random(seed)  # noqa: S311 - a fixed seed, not a secret
+    foods = (FF_EGGS, FF_MILK, FF_FLOUR)
+    planned: list[tuple[str, list[tuple[str, float, str]]]] = []
+    past: list[str] = []
+    for i in range(6):
+        lines = rnd.sample(FF_RANDOM_LINES, rnd.randint(1, 3))
+        if rnd.random() < 0.3:
+            lines = [lines[0], lines[0]]
+        at = f"2026-12-1{3 + i % 5}T0{i}:00:00.000Z"
+        planned.append((await ff_log_items(OWNER_ID, at, lines), lines))
+        past.append(
+            await ff_log_items(MEMBER_ID, f"2026-12-0{1 + i}T12:00:00.000Z", lines)
+        )
+    kept = ff_snapshot(ff_world, past)
+    products: list[str] = []
+    for step in range(14):
+        kind = rnd.choice(
+            [
+                "numbers",
+                "numbers",
+                "null",
+                "each",
+                "ml",
+                "product",
+                "usual",
+                "unusual",
+                "archive",
+            ]
+        )
+        food = rnd.choice(foods)
+        if kind == "numbers":
+            body = {
+                k: round(rnd.uniform(0, 300), rnd.choice([0, 1, 2]))
+                for k in ("calories", "protein_g", "carbs_g", "fat_g", "fiber_g")
+                if rnd.random() < 0.7
+            }
+            await ff_edit(ff_world, food, **body)
+        elif kind == "null":
+            await ff_edit(
+                ff_world,
+                food,
+                **{rnd.choice(["carbs_g", "protein_g", "fiber_g"]): None},
+            )
+        elif kind == "each":
+            await ff_edit(
+                ff_world, food, grams_per_each=rnd.choice([None, 33.3, 50, 61])
+            )
+        elif kind == "ml":
+            await ff_edit(
+                ff_world, food, grams_per_ml=rnd.choice([None, 0.5, 1.03, 0.91])
+            )
+        elif kind == "product":
+            products.append(
+                (
+                    await ff_product(
+                        ff_world, f"P{step}", round(rnd.uniform(50, 300), 1)
+                    )
+                )[0]
+            )
+        elif kind == "usual" and products:
+            await call_ok(
+                ff_world,
+                "PUT",
+                f"{FF_FOODS}/foods/{FF_EGGS}/usual-product",
+                {"product_id": rnd.choice(products)},
+            )
+        elif kind == "unusual":
+            await ff_call(ff_world, OWNER_ID, "DELETE", f"{FF_FOODS}/usuals/{FF_EGGS}")
+        elif kind == "archive" and products:
+            await ff_edit(
+                ff_world, products.pop(rnd.randrange(len(products))), archived=True
+            )
+        for meal, lines in planned:
+            fresh_items, fresh_totals = await ff_fresh_figures(ff_world, lines)
+            if any(
+                all(v is None for k, v in i.items() if k != "grams")
+                for i in fresh_items
+            ):
+                continue  # a unit the food cannot convert now: the item keeps its own
+            assert ff_meal_figures(ff_world, meal) == (fresh_items, fresh_totals), (
+                seed,
+                step,
+                kind,
+                lines,
+            )
+    assert ff_snapshot(ff_world, past) == kept
+
+
+async def test_a_weight_per_piece_changing_alone_is_written_to_the_item(
+    ff_world: RealDb,
+) -> None:
+    """A food that has no numbers has nothing else to change: its item's gram weight
+    is all a fresh log would write differently."""
+    ff_world.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, grams_per_each) values (%s, %s, 'food', 'Stew', 'stew', "
+        "'each', 40)",
+        (FF_BROWN, HOUSEHOLD_ID),
+    )
+    meal = await ff_log(OWNER_ID, FF_PLANNED, food=FF_BROWN, amount=2, unit="each")
+    assert ff_figures(ff_world, meal)[0]["grams"] == 80
+    assert ff_row(ff_world, "meals", "id", meal)["calories"] is None
+
+    await ff_edit(ff_world, FF_BROWN, grams_per_each=50)
+
+    assert ff_figures(ff_world, meal)[0]["grams"] == 100
+    assert ff_meal_figures(ff_world, meal) == await ff_fresh_figures(
+        ff_world, [(FF_BROWN, 2, "each")]
+    )

@@ -27,8 +27,11 @@ that pass returns before any refresh when a download fails or waits for its retr
 and it never looks at a food whose pick is a bought product, which is the pick the
 backfill stores.
 
-A run that writes anything logs one warning line with the number of meal items and
-recipes it changed, and no names; a run that writes nothing logs nothing. The first
+The same pass gives the food items of those plain foods on meals dated today or later
+the numbers their food reads now (``nutrition.resnapshot_food_items``), the way a food
+write does. A run that writes anything logs one warning line with the number of meal
+items and recipes it changed, and one with the number of food items, and no names; a
+run that writes nothing logs nothing. The first
 run after the backfill is expected to write. A later run that writes points to a
 write that changed what a recipe makes and did not re-snapshot its meals: it hides
 nothing, so look for that write.
@@ -46,6 +49,7 @@ from foodable_api.core.actor import HouseholdActor, SystemActor
 from foodable_api.core.db import run
 from foodable_api.core.jobs import Job
 from foodable_api.core.js_date import iso_string
+from foodable_api.domains.nutrition import service as nutrition
 from foodable_api.domains.recipes import repository as repo
 from foodable_api.domains.recipes import service
 
@@ -116,6 +120,7 @@ async def resnapshot_stored_fallbacks() -> int:
         households = await repo.household_ids(tx)
     named = 0
     counts: dict[str, int] = {}
+    foods_moved = 0
     for household_id in households:
         try:
             async with run(SystemActor()) as tx:
@@ -123,6 +128,9 @@ async def resnapshot_stored_fallbacks() -> int:
             if food_ids:
                 await service.resnapshot_for_foods(
                     SystemActor(), household_id, food_ids, counts
+                )
+                foods_moved += await nutrition.resnapshot_food_items(
+                    SystemActor(), household_id, food_ids
                 )
             named += len(food_ids)
         except Exception:
@@ -136,6 +144,8 @@ async def resnapshot_stored_fallbacks() -> int:
             items,
             sum(1 for n in counts.values() if n),
         )
+    if foods_moved:
+        logger.warning("[fallback-resnapshot] changed %d food items", foods_moved)
     return named
 
 

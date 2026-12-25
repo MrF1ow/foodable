@@ -11,6 +11,7 @@ import pytest
 
 from foodable_api.core import recipe_follow
 from foodable_api.core.actor import HouseholdActor
+from foodable_api.domains.nutrition import service as nutrition_service
 from foodable_api.domains.recipes import service
 
 ACTOR = HouseholdActor("00000000-0000-4000-8000-000000000001")
@@ -21,11 +22,14 @@ HOUSEHOLD = "00000000-0000-4000-8000-000000000001"
 def _keep_installed() -> Iterator[None]:  # pyright: ignore[reportUnusedFunction]
     kept = recipe_follow._follow  # pyright: ignore[reportPrivateUsage]
     kept_recipes = recipe_follow._follow_recipes  # pyright: ignore[reportPrivateUsage]
+    kept_items = getattr(recipe_follow, "_follow_items", None)
     kept_refresh = recipe_follow._refresh  # pyright: ignore[reportPrivateUsage]
     recipe_follow._noted.set(None)  # pyright: ignore[reportPrivateUsage]
     yield
     recipe_follow.register(kept)
     recipe_follow.register_recipes(kept_recipes)
+    if hasattr(recipe_follow, "register_items"):
+        recipe_follow.register_items(kept_items)
     recipe_follow.register_fallbacks(kept_refresh)
     recipe_follow._noted.set(None)  # pyright: ignore[reportPrivateUsage]
 
@@ -100,6 +104,88 @@ async def test_a_failure_following_recipes_is_logged_and_never_reaches_the_write
 
 def test_the_recipes_domain_installs_its_recipe_follow_at_import() -> None:
     assert recipe_follow._follow_recipes is service.resnapshot_after_write  # pyright: ignore[reportPrivateUsage]
+
+
+# ---- the food items of meals ----------------------------------------------------
+
+
+async def test_the_food_items_are_told_the_same_foods_once_as_the_recipes() -> None:
+    seen = _record_follows()
+    items: list[tuple[str, list[str]]] = []
+
+    async def follow_items(
+        _actor: object, household_id: str, ids: Sequence[str]
+    ) -> None:
+        items.append((household_id, list(ids)))
+
+    recipe_follow.register_items(follow_items)
+    await recipe_follow.after_food_write(ACTOR, HOUSEHOLD, ["b", None, "a", "b", ""])
+    await recipe_follow.after_food_write(ACTOR, HOUSEHOLD, [None])
+    assert items == [(HOUSEHOLD, ["b", "a"])]
+    assert seen == [["b", "a"]]
+
+
+async def test_nothing_installed_for_the_food_items_leaves_the_recipes_following(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    seen = _record_follows()
+    recipe_follow.register_items(None)
+    with caplog.at_level(logging.ERROR):
+        await recipe_follow.after_food_write(ACTOR, HOUSEHOLD, ["a"])
+    assert (seen, caplog.records) == ([["a"]], [])
+
+
+async def test_the_food_items_follow_runs_when_no_recipes_follow_is_installed() -> None:
+    items: list[list[str]] = []
+
+    async def follow_items(_actor: object, _household: str, ids: Sequence[str]) -> None:
+        items.append(list(ids))
+
+    recipe_follow.register(None)
+    recipe_follow.register_items(follow_items)
+    await recipe_follow.after_food_write(ACTOR, HOUSEHOLD, ["a"])
+    assert items == [["a"]]
+
+
+async def test_a_failure_following_the_food_items_is_logged_and_the_recipes_still_follow(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    seen = _record_follows()
+
+    async def follow_items(
+        _actor: object, _household: str, _ids: Sequence[str]
+    ) -> None:
+        raise RuntimeError("the meals are down")
+
+    recipe_follow.register_items(follow_items)
+    with caplog.at_level(logging.ERROR):
+        await recipe_follow.after_food_write(ACTOR, HOUSEHOLD, ["a"])
+    assert "food items did not follow the write of foods ['a']" in caplog.text
+    assert seen == [["a"]]
+
+
+async def test_a_failure_following_the_recipes_is_logged_and_the_food_items_still_follow(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    items: list[list[str]] = []
+
+    async def follow(_actor: object, _household: str, _ids: Sequence[str]) -> None:
+        raise RuntimeError("the recipes are down")
+
+    async def follow_items(_actor: object, _household: str, ids: Sequence[str]) -> None:
+        items.append(list(ids))
+
+    recipe_follow.register(follow)
+    recipe_follow.register_items(follow_items)
+    with caplog.at_level(logging.ERROR):
+        await recipe_follow.after_food_write(ACTOR, HOUSEHOLD, ["a"])
+    assert "recipes did not follow the write of foods ['a']" in caplog.text
+    assert items == [["a"]]
+
+
+def test_the_recipes_domain_installs_the_food_item_follow_at_import() -> None:
+    installed = recipe_follow._follow_items  # pyright: ignore[reportPrivateUsage]
+    assert installed is nutrition_service.resnapshot_food_items_after_write
 
 
 # ---- the plain foods whose stored fallback a write changed ----------------------
