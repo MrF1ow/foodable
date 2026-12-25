@@ -164,6 +164,18 @@ async def _profiles(
     return viewer_profile, subject_profile, tz if tz and validate_tz(tz) else "UTC"
 
 
+def _subject_profile_out(
+    found: Viewer, subject_id: str, subject_profile: profile.Profile | None
+) -> dict[str, Any]:
+    """The subject's settings as the page sends them. Show AI is a person's own
+    choice, read only by them: the page of another member carries it off, whatever
+    that member chose."""
+    out = profile.profile_out(subject_id, subject_profile)
+    if subject_id != found.user_id:
+        out["show_ai"] = False
+    return out
+
+
 async def today(
     found: Viewer, household_id: str, member: str | None, raw_date: str | None
 ) -> dict[str, object]:
@@ -213,7 +225,7 @@ async def today(
     logged = sorted({ins.date_in_tz(at_, tz) for at_ in instants})
     return {
         "viewer_profile": profile.profile_out(found.user_id, viewer_profile),
-        "subject_profile": profile.profile_out(subject_id, subject_profile),
+        "subject_profile": _subject_profile_out(found, subject_id, subject_profile),
         "subject_id": subject_id,
         "subject_name": subject_name,
         "date": day,
@@ -251,7 +263,7 @@ async def trends(
         goal_days = await goals.day_override_rows(tx, subject_id, start, today_)
     return {
         "viewer_profile": profile.profile_out(found.user_id, viewer_profile),
-        "subject_profile": profile.profile_out(subject_id, subject_profile),
+        "subject_profile": _subject_profile_out(found, subject_id, subject_profile),
         "subject_id": subject_id,
         "subject_name": subject_name,
         "today": today_,

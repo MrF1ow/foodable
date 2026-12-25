@@ -282,7 +282,7 @@ async def get_kitchen_fridge(
     )
     # ``extra``: the archived foods a recipe still names, for "use soon".
     catalog = await foods.scored_food_catalog(
-        _named_foods(recipe_rows, None), found, score.weights
+        _named_foods(recipe_rows, None), found, score.weights, mine.show_ai
     )
     return KitchenFridgeView(
         viewer=who,
@@ -329,7 +329,7 @@ async def get_kitchen_groceries(
         for row in [*grocery.lines, *fridge.items]
         if row.food_id is not None
     ]
-    catalog = await foods.scored_food_catalog(named, found, score.weights)
+    catalog = await foods.scored_food_catalog(named, found, score.weights, mine.show_ai)
     return KitchenGroceriesView(
         viewer=who,
         page=KitchenGroceriesPage(

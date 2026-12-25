@@ -55,6 +55,8 @@ class ProfileOut(BaseModel):
     preferred_drink_unit: Literal["us", "uk"] | None
     hidden_nutrients: list[Literal["fiber", "sugar", "caffeine"]]
     theme: Literal["light", "dark"] | None
+    # Optional so a client built before it existed still reads the answer.
+    show_ai: bool = False
 
 
 class NutrientHidden(BaseModel):
@@ -74,6 +76,7 @@ class ProfileUpdate(BaseModel):
     preferred_drink_unit: Literal["us", "uk"] | None = None
     hidden_nutrients: list[Literal["fiber", "sugar", "caffeine"]] | None = None
     theme: Literal["light", "dark"] | None = None
+    show_ai: Boolean | None = None
 
 
 # ---- the recorded tool specs

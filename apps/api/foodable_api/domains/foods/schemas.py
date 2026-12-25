@@ -318,6 +318,13 @@ class FoodRow(BaseModel):
     archived_at: str | None
     created_at: str
     updated_at: str
+    # The agent icon: true for a food an agent made, for a viewer who turned Show AI
+    # on. The catalog and the pages set it (``food_row``); a row sent any other way
+    # leaves it false.
+    ai_icon: bool = False
+    # Whether an agent made the food. Never sent: only ``ai_icon`` is, and only for a
+    # viewer who asked to see it.
+    ai_made: bool = Field(default=False, exclude=True)
     # The badge for the viewer's score settings, set by the catalog (``/food-rows``
     # and the views) and the product page: the score 0 to 100 (null for a food with
     # no quality data or too little of it) and its label (``good``, ``middling``,

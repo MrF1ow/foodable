@@ -5301,6 +5301,10 @@ class RecipeRow(BaseModel):
     verification: Verification
     draft_expires_at: str | None
     updated_at: str | None
+    # The agent icon: true for a recipe an agent made, for a viewer who turned Show AI
+    # on. Whether an agent made it is never sent. Optional so a client built before it
+    # existed still reads the answer.
+    ai_icon: bool = False
 
 
 class IngredientRow(BaseModel):

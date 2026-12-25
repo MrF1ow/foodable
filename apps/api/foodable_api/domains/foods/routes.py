@@ -125,7 +125,7 @@ async def list_foods(
 
 
 async def read_catalog(
-    tx: Tx, household_id: str, also: Sequence[str] = ()
+    tx: Tx, household_id: str, also: Sequence[str] = (), *, shows_ai: bool = False
 ) -> FoodCatalog:
     store = FoodsStore(tx)
     listed = await service.list_foods(store, household_id)
@@ -155,10 +155,16 @@ async def read_catalog(
     # archived or not filed under the food counts as none, as everywhere).
     by_id = {f.id: f for f in [*listed, *extra]}
     return FoodCatalog(
-        foods=[service.food_row(f, service.effective_food(f, by_id)) for f in listed],
+        foods=[
+            service.food_row(f, service.effective_food(f, by_id), shows_ai=shows_ai)
+            for f in listed
+        ],
         aliases=aliases,
         barcoded_food_ids=sorted(barcoded),
-        extra=[service.food_row(f, service.effective_food(f, by_id)) for f in extra],
+        extra=[
+            service.food_row(f, service.effective_food(f, by_id), shows_ai=shows_ai)
+            for f in extra
+        ],
     )
 
 
@@ -181,12 +187,19 @@ async def scored_food_catalog(
     also: Sequence[UUID | str],
     found: Viewer,
     weights: Mapping[str, float] | None = None,
+    shows_ai: bool | None = None,
 ) -> FoodCatalog:
     """The catalog with each row scored for the viewer: by ``weights`` when the
-    caller has read them, else by the settings read here in the same transaction."""
+    caller has read them, else by the settings read here in the same transaction.
+    The agent icon follows the viewer's Show AI: ``shows_ai`` when the caller has it
+    (a view reads the viewer's profile anyway), else read here."""
     household_id = _household(found)
     async with run(found.actor) as tx:
-        catalog = await read_catalog(tx, household_id, [str(i) for i in also])
+        if shows_ai is None:
+            shows_ai = await profile.shows_ai(tx, found.user_id)
+        catalog = await read_catalog(
+            tx, household_id, [str(i) for i in also], shows_ai=shows_ai
+        )
         if weights is None:
             weights = (
                 await service.resolved_score_settings(tx, household_id, found.user_id)
@@ -1046,14 +1059,16 @@ async def get_product_page(
         settings = await service.resolved_score_settings(
             tx, household_id, found.user_id
         )
+        shows_ai = await profile.shows_ai(tx, found.user_id)
         shown, shown_plain = await service.scored_product_rows(
             tx,
             household_id,
             food,
-            service.food_row(plain)
+            service.food_row(plain, shows_ai=shows_ai)
             if plain is not None and not plain.archived_at
             else None,
             settings.weights,
+            shows_ai=shows_ai,
         )
     score = await service.product_page_score(
         found.actor,
@@ -1154,11 +1169,12 @@ async def list_possible_duplicates(
         pairs, refs = await service.duplicate_pairs(
             FoodsStore(tx), household_id, dismissed
         )
+        shows_ai = await profile.shows_ai(tx, found.user_id)
     return PossibleDuplicates(
         pairs=[
             DuplicatePairOut(
-                subject=service.food_row(p.subject),
-                related=service.food_row(p.related),
+                subject=service.food_row(p.subject, shows_ai=shows_ai),
+                related=service.food_row(p.related, shows_ai=shows_ai),
                 rule=p.rule,
             )
             for p in pairs

@@ -3818,6 +3818,11 @@ export interface components {
          *     food as the TypeScript catalog type has it, field for field (snake_case).
          */
         FoodRow: {
+            /**
+             * Ai Icon
+             * @default false
+             */
+            ai_icon: boolean;
             /** Alcohol G */
             alcohol_g: number | null;
             /** Allergens */
@@ -6255,6 +6260,11 @@ export interface components {
             preferred_drink_unit: ("us" | "uk") | null;
             /** Preferred Weight Unit */
             preferred_weight_unit: ("kg" | "lb") | null;
+            /**
+             * Show Ai
+             * @default false
+             */
+            show_ai: boolean;
             /** Theme */
             theme: ("light" | "dark") | null;
             /** Timezone */
@@ -6277,6 +6287,7 @@ export interface components {
             preferred_drink_unit?: ("us" | "uk") | null;
             /** Preferred Weight Unit */
             preferred_weight_unit?: ("kg" | "lb") | null;
+            show_ai?: components["schemas"]["Boolean"] | null;
             /** Theme */
             theme?: ("light" | "dark") | null;
             timezone?: components["schemas"]["PostgresText"] | null;
@@ -6606,6 +6617,11 @@ export interface components {
          * @description A recipe row as stored, every column the pages read.
          */
         RecipeRow: {
+            /**
+             * Ai Icon
+             * @default false
+             */
+            ai_icon: boolean;
             /** Cook Minutes */
             cook_minutes: number | null;
             /** Creator Id */

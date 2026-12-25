@@ -1285,7 +1285,7 @@ async def reset_version(
 # ---- the rows the web's recipe pages lay out, and the writes only the web makes
 
 
-def _row(recipe: service.Recipe) -> RecipeRow:
+def _row(recipe: service.Recipe, shows_ai: bool) -> RecipeRow:
     return RecipeRow(
         id=recipe.id,
         household_id=recipe.household_id,
@@ -1301,6 +1301,7 @@ def _row(recipe: service.Recipe) -> RecipeRow:
         verification=recipe.verification,
         draft_expires_at=recipe.draft_expires_at,
         updated_at=recipe.updated_at,
+        ai_icon=recipe.ai_made and shows_ai,
     )
 
 
@@ -1392,7 +1393,7 @@ async def list_recipe_rows(
         ingredients=ingredients,
     )
     return RecipeRows(
-        recipes=[_row(r) for r in rows.recipes],
+        recipes=[_row(r, rows.shows_ai) for r in rows.recipes],
         ingredients=[_ingredient_row(r) for r in rows.ingredients],
         overrides=[_override_row(r) for r in rows.overrides],
         portions=[_portion_row(r) for r in rows.portions],
