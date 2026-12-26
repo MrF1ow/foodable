@@ -25,7 +25,18 @@ when OFF gains a product for it. So is the plain food of each product the follow
 gave numbers. It runs in the same transaction too, and never waits for a food or a
 product a person's write holds: it leaves that plain food out, and once the file has
 committed the foods left out that the next file would not look at again are chosen
-again (``_tell_recipes``).
+again (``_tell_recipes``). A food with a concept and no pick costs a concept search each
+file, so the step searches ``SEARCH_BATCH`` of them and the others are searched once the file
+has committed, a batch at a time.
+
+A plain food gets its ingredient (a concept of the taxonomy) from its name when it is
+made, and from ``assign_concepts_and_fallbacks_all`` for every food that was there
+before: that pass runs at the end of the first tick whose copy is whole (the taxonomy
+loaded, the rewrite done), at the end of each tick that has loaded the taxonomy again,
+and again at the end of every tick after a full import until one pass has finished
+(``_pass_due``). It is not a step of the file's transaction: it has its own, one for each batch of
+``ASSIGN_BATCH`` foods, so a person's write never waits for more than one batch, and a
+food a person holds is left for the next try.
 """
 
 from __future__ import annotations
@@ -50,7 +61,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
-from typing import Any, Literal, LiteralString, cast
+from typing import Any, Literal, LiteralString, NamedTuple, cast
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -89,6 +100,20 @@ UPSERT_BATCH = 1000
 # one read and one product lookup cover.
 FOLLOW_FLAG = "off-follow"
 FOLLOW_BATCH = 500
+# Foods one transaction of the first match reads and writes, and the foods whose
+# fallback one transaction of it chooses; the recipes are told in pieces of
+# ``TELL_CHUNK``.
+ASSIGN_BATCH = 500
+# Foods one transaction searches the Open Food Facts copy for: a search of a concept
+# of 20,000 rows costs 5 ms a food when it finds no usable row and about 45 ms when it
+# does, so a transaction holds its foods for about half a second at most, and a
+# person's write waits no longer than that.
+SEARCH_BATCH = 10
+TELL_CHUNK = 100
+# A food a person holds while its batch runs is tried again this many times, this far
+# apart, before the pass stops and leaves it to the next tick.
+_HELD_TRIES = 2
+_HELD_PAUSE_S = 1.0
 DELETE_BATCH = 5000
 MAX_LINE_BYTES = 4 * 1024 * 1024
 QUEUE_BATCHES = 8
@@ -190,6 +215,8 @@ _region: Region = "us"
 _user_agent: str | None = None
 # The stage a run is in, for a failure that is not a ``SyncError`` of its own.
 _stage: ContextVar[OffSyncStage] = ContextVar("off_sync_stage", default="download")
+# Whether this tick has loaded the taxonomy again: its foods are matched again at the end.
+_reloaded: ContextVar[bool] = ContextVar("off_sync_reloaded", default=False)
 
 
 class SyncError(Exception):
@@ -254,6 +281,11 @@ class Followed:
     # it or one of its products, a food the next file would look at again or not: each
     # is chosen again once the step has committed (``_tell_recipes``).
     deferred: dict[str, list[str]] = field(default_factory=lambda: {})
+    # The plain foods that want a search (no pick, or one whose row went bad) and that
+    # ``refresh_off_fallbacks`` did not search in its transaction (it searches ``SEARCH_BATCH`` of them at most): each is
+    # searched once the file has committed, in transactions of their own
+    # (``_tell_recipes``).
+    unpicked: dict[str, list[str]] = field(default_factory=lambda: {})
 
     def add(self, other: Followed) -> None:
         self.followed += other.followed
@@ -266,6 +298,9 @@ class Followed:
         for household_id, food_ids in other.deferred.items():
             kept = self.deferred.setdefault(household_id, [])
             kept.extend(i for i in food_ids if i not in kept)
+        for household_id, food_ids in other.unpicked.items():
+            waiting = self.unpicked.setdefault(household_id, [])
+            waiting.extend(i for i in food_ids if i not in waiting)
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +329,7 @@ class _State:
     row_count: int | None
     retry_at: datetime | None
     kept_version: int
+    concepts_assigned_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -419,6 +455,21 @@ async def _recorded[T](body: Awaitable[T]) -> T:
 
 
 async def _tick(transport: httpx.BaseTransport | None) -> None:
+    """The step the clock calls for, then, outside every transaction of it, the first
+    match of the foods to the ingredients when it is due. A step that failed is raised
+    after the match has had its turn: it needs no file from OFF."""
+    _reloaded.set(False)
+    failure: SyncError | None = None
+    try:
+        await _step(transport)
+    except SyncError as err:
+        failure = err
+    await _assign_if_due()
+    if failure is not None:
+        raise failure
+
+
+async def _step(transport: httpx.BaseTransport | None) -> None:
     try:
         state = await _load_state()
     except Exception as err:
@@ -637,6 +688,16 @@ async def _apply_files(
     unknown = 0
     bad = 0
     followed = Followed()
+    # While the copy is not filled (a rewrite is owed, or an import is owed or failed
+    # half way) only some rows have their ingredient: a search would keep one of
+    # those for good. The import that fills it searches.
+    search_off = foods_service.off_copy_is_filled(
+        ready=state.ready,
+        kept_version=state.kept_version,
+        region=state.region,
+        expected_version=KEPT_VERSION,
+        expected_region=region,
+    )
     parents = await _stored_parents() if files else {}
     for item in files:
         _stage.set("download")
@@ -662,12 +723,12 @@ async def _apply_files(
         # the file again, its products write nothing, and the step catches up.
         async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
             found = await follow_off_changes(tx)
-            found.add(await refresh_off_fallbacks(tx, found))
+            found.add(await refresh_off_fallbacks(tx, found, search_off=search_off))
             await tx.execute(
                 "update public.off_sync_state set delta_cursor = %s where id = 1",
                 (item.end,),
             )
-        await _tell_recipes(found)
+        await _tell_recipes(found, search_off=search_off)
         followed.add(found)
         upserted += stats.saw
         unknown += stats.unknown_schema
@@ -982,8 +1043,11 @@ async def follow_off_changes(tx: Tx) -> Followed:
     return result
 
 
-_FALLBACK_CANDIDATES: LiteralString = (
-    "select household_id::text as household_id, id::text as id from public.foods "
+_FALLBACK_SELECT: LiteralString = (
+    "select household_id::text as household_id, id::text as id, "
+    # The one kind that costs a concept search every file until it finds a row.
+    "(concept is not null and fallback_off_code is null) as unpicked "
+    "from public.foods "
     "where kind = 'food' and generic_food_id is null and archived_at is null "
     # No custom numbers: all four macros typed on it, not from OFF.
     "and not (calories is not null and protein_g is not null "
@@ -1003,21 +1067,28 @@ _FALLBACK_CANDIDATES: LiteralString = (
     "and num_nonnulls(usual.calories, usual.protein_g, usual.carbs_g, usual.fat_g, "
     "usual.fiber_g, usual.sugar_g, usual.alcohol_g, usual.caffeine_mg) > 0)"
     ")) "
-    "order by household_id, id"
+)
+_FALLBACK_CANDIDATES: LiteralString = _FALLBACK_SELECT + "order by household_id, id"
+# The candidates that hold no pick yet: what the first match chooses for.
+_UNPICKED_CANDIDATES: LiteralString = (
+    _FALLBACK_SELECT + "and fallback_off_code is null order by household_id, id"
 )
 
 
-async def refresh_off_fallbacks(tx: Tx, followed: Followed | None = None) -> Followed:
+async def refresh_off_fallbacks(
+    tx: Tx, followed: Followed | None = None, *, search_off: bool = True
+) -> Followed:
     """Chooses again the stored fallback of every plain food that reads, or could
     read, a row of the Open Food Facts copy, from the rows as they are now (so a
     retried file catches up), with ``off-follow`` on or off:
 
-    - a food holding a pick whose row still qualifies has the row's kept fields
-      copied again where they differ;
-    - a food whose row is gone, obsolete or short of a macro looks for another in
-      its concept and takes the best one; with none it keeps its pick and the last
-      numbers it had (the foods rule: a held pick is never swapped for nothing), and
-      tries again after the next file;
+    - a food holding a pick whose row still qualifies and is possible has the row's
+      kept fields copied again where they differ;
+    - a food whose row is gone, obsolete, short of a macro or no longer possible
+      (``foods_service.off_row_is_possible``) looks for another in its concept, read as
+      ``foods_service.pick_from_ingredient`` reads it; with none it keeps its pick and
+      the last numbers it had (the foods rule: a held pick is never swapped for
+      nothing), and tries again after the next file;
     - a food with a code of its own or a concept, no usual that has any nutrient, no
       custom numbers and no stored pick searches its concept and its own row, so it gets numbers once OFF
       gains a product for it;
@@ -1025,32 +1096,56 @@ async def refresh_off_fallbacks(tx: Tx, followed: Followed | None = None) -> Fol
       a product that was short of a macro may now be the food's pick, and a pick
       whose numbers moved is a different set of figures.
 
-    It runs after ``follow_off_changes`` in the same transaction, and is the one
-    writer that searches a concept: it knows the copy is not half filled (the state
-    row is committed with it). It never waits (``refresh_fallback(wait=False)``): the
+    It runs after ``follow_off_changes`` in the same transaction, and asks the state of
+    the copy through its caller: a full import has just filled the copy and commits the
+    state row with it, and a delta file's caller passes ``search_off=False`` while the
+    copy is not filled (``foods_service.off_copy_is_filled``: not ready, a rewrite
+    owed, or another region). Every other search of the copy asks the same rule (a
+    person's write, ``refresh_fallback``; the first match, ``_assign_ready``), so a
+    half-filled copy is never searched: each food keeps the pick it holds, or none,
+    until the import that fills it. It never
+    waits (``refresh_fallback(wait=False)``): the
     follow step holds foods already, a lock taken below one it holds could wait on a
     person's write that holds the lower food and waits for the higher. It takes the
     plain foods ``no key update`` and each of their live products ``key share``, by
     id, nobody else holding them, and leaves a plain food out when it or one of its
     products is held. Every food it leaves out is in ``deferred``, whether or not the
     next file would look at it again, and ``_tell_recipes`` chooses it again once the
-    transaction has committed. A food whose concept search finds nothing is searched
-    again after every file: it is a candidate while it has a concept and no pick, so
-    each file costs the search (measured: 100 such foods on a concept of 20,000 rows,
-    none with a usable row, took 1.5 s a file, about 15 ms a food), and a food that
-    gets a pick costs nothing after.
+    transaction has committed. A food whose concept search gives no pick is searched
+    again after every file: one with none, and one whose held row went bad with nothing
+    to replace it. So each file costs the search, on a concept of 20,000 rows about 5 ms
+    a food when no row has four macros and about 45 ms when some do, picked or refused by
+    the rule, and a food that gets a pick costs nothing after. Searched in this transaction, 300 foods held every food of the step for 1.6 s
+    a file (5.4 s on the first, 100 of them finding a row), and a person's write of one
+    of them waited that long; so only ``SEARCH_BATCH`` of them are searched here and the
+    others are in ``unpicked``, searched after the commit, ``SEARCH_BATCH`` at a time,
+    each batch in a transaction of its own. A food with no pick past that number is not
+    even locked here; one whose held row went bad is known only once it is read
+    (``foods_service.SearchRoom``), and keeps its last numbers until it is searched.
     Returns what it changed, for the recipes to be told once the transaction has
     committed (``_tell_recipes``)."""
     result = Followed()
     store = foods_service.store_of(tx)
     by_household: dict[str, list[str]] = {}
+    # A food with a concept and no pick searches the concept every file until it finds
+    # a row, which holds it (and every food of the step) for as long as all of them
+    # take: at most ``SEARCH_BATCH`` of them are searched here, and the rest after the
+    # file has committed, a batch at a time (``_tell_recipes``).
+    room = SEARCH_BATCH
     for row in await tx.fetch(_FALLBACK_CANDIDATES):
-        by_household.setdefault(str(row["household_id"]), []).append(str(row["id"]))
+        household_id = str(row["household_id"])
+        if row["unpicked"]:
+            if room == 0:
+                result.unpicked.setdefault(household_id, []).append(str(row["id"]))
+                continue
+            room -= 1
+        by_household.setdefault(household_id, []).append(str(row["id"]))
     if followed is not None:
         for household_id, changed_ids in followed.changed.items():
             held = by_household.setdefault(household_id, [])
             known = set(held)
             held.extend(i for i in changed_ids if i not in known)
+    searches = foods_service.SearchRoom(SEARCH_BATCH)
     for household_id, food_ids in by_household.items():
         for start in range(0, len(food_ids), FOLLOW_BATCH):
             left: list[str] = []
@@ -1058,9 +1153,14 @@ async def refresh_off_fallbacks(tx: Tx, followed: Followed | None = None) -> Fol
                 store,
                 household_id,
                 food_ids[start : start + FOLLOW_BATCH],
+                search_off=search_off,
                 wait=False,
                 left=left,
+                room=searches,
             )
+            if searches.later:
+                result.unpicked.setdefault(household_id, []).extend(searches.later)
+                searches.later = []
             result.fallbacks += len(changed)
             result.changed.setdefault(household_id, []).extend(changed)
             if left:
@@ -1068,7 +1168,14 @@ async def refresh_off_fallbacks(tx: Tx, followed: Followed | None = None) -> Fol
     return result
 
 
-async def _choose_again(household_id: str, food_ids: Sequence[str]) -> list[str]:
+async def _choose_again(
+    household_id: str,
+    food_ids: Sequence[str],
+    failed: list[str] | None = None,
+    batch: int = FOLLOW_BATCH,
+    *,
+    search_off: bool = True,
+) -> list[str]:
     """Chooses again, once the file has committed, the plain foods it left out, in
     units so small that a food held for as long as a statement may wait costs only
     itself: the foods nobody holds now go in batches of ``FOLLOW_BATCH``, never
@@ -1076,51 +1183,418 @@ async def _choose_again(household_id: str, food_ids: Sequence[str]) -> list[str]
     and each food still held comes back and is chosen again alone, in a transaction
     of its own that waits for its holder as any write does. A transaction that fails
     is logged and loses only its own foods: the next write that touches a food, or
-    the next file, chooses again. Returns the foods whose pick changed."""
+    the next file, chooses again. Returns the foods whose pick changed; the foods of a
+    transaction that failed are added to ``failed`` when it is given. A lost job lock
+    stops the run."""
     changed: list[str] = []
     held: list[str] = []
-    for start in range(0, len(food_ids), FOLLOW_BATCH):
-        batch = food_ids[start : start + FOLLOW_BATCH]
+    for start in range(0, len(food_ids), batch):
+        piece = food_ids[start : start + batch]
         left: list[str] = []
         try:
             changed.extend(
                 await foods_service.refresh_after_commit(
                     SystemActor(),
                     household_id,
-                    batch,
-                    search_off=True,
+                    piece,
+                    search_off=search_off,
                     wait=False,
                     left=left,
                 )
             )
+        except JobLockLostError:
+            raise
         except Exception:
-            log.exception("off-sync: fallbacks were not chosen again for %s", batch)
+            log.exception("off-sync: fallbacks were not chosen again for %s", piece)
+            if failed is not None:
+                failed.extend(piece)
             continue
         held.extend(left)
     for food_id in held:
         try:
             changed.extend(
                 await foods_service.refresh_after_commit(
-                    SystemActor(), household_id, [food_id], search_off=True
+                    SystemActor(),
+                    household_id,
+                    [food_id],
+                    search_off=search_off,
                 )
             )
+        except JobLockLostError:
+            raise
         except Exception:
             log.exception("off-sync: fallbacks were not chosen again for %s", food_id)
+            if failed is not None:
+                failed.append(food_id)
     return changed
 
 
-async def _tell_recipes(followed: Followed) -> None:
+async def _tell_recipes(followed: Followed, *, search_off: bool = True) -> None:
     """Once the step has committed: the plain foods it left alone are chosen again, in
     a transaction of their own (a failure is logged, and the next run or the next
     write that touches the food chooses again), and the recipes that read a food
     whose numbers the step changed re-snapshot their future meals, as they do after
-    any food write: that takes the recipe's lock, which comes before a food's."""
+    any food write: that takes the recipe's lock, which comes before a food's.
+    ``search_off`` is the step's own (``refresh_off_fallbacks``)."""
     for household_id, food_ids in followed.deferred.items():
-        changed = await _choose_again(household_id, food_ids)
+        changed = await _choose_again(
+            household_id,
+            food_ids,
+            search_off=search_off,
+        )
         held = followed.changed.setdefault(household_id, [])
         held.extend(i for i in changed if i not in held)
+    for household_id, food_ids in followed.unpicked.items():
+        searched = await _choose_again(
+            household_id,
+            food_ids,
+            batch=SEARCH_BATCH,
+            search_off=search_off,
+        )
+        followed.fallbacks += len(searched)
+        held = followed.changed.setdefault(household_id, [])
+        held.extend(i for i in searched if i not in held)
     for household_id, food_ids in followed.changed.items():
-        await recipe_follow.after_food_write(SystemActor(), household_id, food_ids)
+        await _tell_in_pieces(household_id, food_ids)
+
+
+async def _tell_in_pieces(household_id: str, food_ids: Sequence[str]) -> None:
+    """Tells the recipes (and the meals from today on that follow a food) about foods
+    whose numbers changed, ``TELL_CHUNK`` foods at a time, each piece in its own
+    transactions: a first match can change hundreds, and a recipe's lock is held only
+    while that piece is followed."""
+    ids = list(dict.fromkeys(food_ids))
+    for start in range(0, max(len(ids), 1), TELL_CHUNK):
+        await recipe_follow.after_food_write(
+            SystemActor(), household_id, ids[start : start + TELL_CHUNK]
+        )
+
+
+# ---------------------------------------------------------------------------
+# The first match of the foods to the ingredients
+
+# The plain foods whose name is matched: the rule of ``concept_eligible`` (a plain food,
+# not a supply, a product, a branded or scanned food or a quick log), live, with no
+# ingredient and none chosen by a person. A person's none (a cleared food) is a
+# ``person`` source, so it stays none.
+_ASSIGN_ELIGIBLE: LiteralString = (
+    "kind = 'food' and generic_food_id is null and brand is null "
+    "and off_source_id is null and not quick_logged and archived_at is null "
+    "and concept is null and concept_source is distinct from 'person'"
+)
+# An ingredient the name match gave, or none was recorded for (never a person's), that
+# the loaded taxonomy does not have.
+_STALE_CONCEPT: LiteralString = (
+    "concept is not null and concept_source is distinct from 'person' "
+    "and not exists (select 1 from public.off_concepts k where k.id = foods.concept)"
+)
+_STALE_PAGE: LiteralString = (
+    "select id::text as id from public.foods where "  # noqa: S608 - fixed text
+    + _STALE_CONCEPT
+    + " order by id limit %s for no key update skip locked"
+)
+_STALE_COUNT: LiteralString = (
+    "select count(*)::bigint as n from public.foods where "  # noqa: S608 - fixed text
+    + _STALE_CONCEPT
+)
+_ASSIGN_PAGE: LiteralString = (
+    "select id::text as id from public.foods where "  # noqa: S608 - fixed text
+    + _ASSIGN_ELIGIBLE
+    + " and (%s::uuid is null or id > %s::uuid) order by id limit %s"
+)
+_ASSIGN_LOCK: LiteralString = (
+    "select id::text as id, name, ("  # noqa: S608 - fixed text
+    + _ASSIGN_ELIGIBLE
+    + ") as eligible from public.foods where id = any(%s::uuid[]) "
+    "order by id for no key update skip locked"
+)
+
+
+class _Batch(NamedTuple):
+    """One transaction of the first match: the foods it looked at, the last of them
+    (where the next one starts), those a person's write held (left for another try)
+    and how many it gave an ingredient."""
+
+    size: int
+    last: str | None
+    held: list[str]
+    matched: int
+
+
+def _pass_due(state: _State) -> bool:
+    """Whether a pass of the first match is owed: none has finished yet, this tick has
+    loaded the taxonomy again, or a full import has finished since the last pass did
+    (a pass that was cut short after the taxonomy was loaded again leaves the import's
+    time later than its own, so the next tick makes it again, as often as it takes)."""
+    assigned = state.concepts_assigned_at
+    if assigned is None or _reloaded.get():
+        return True
+    return state.last_full_at is not None and state.last_full_at > assigned
+
+
+async def _assign_if_due() -> None:
+    """The match when a pass is owed (``_pass_due``): one pass, so a first tick does not
+    do its work twice. A failure is logged and stops nothing: the pass needs no file,
+    and the next tick resumes."""
+    try:
+        if not _pass_due(await _load_state()):
+            return
+        await assign_concepts_and_fallbacks_all()
+    except JobLockLostError:
+        raise
+    except Exception as err:
+        log.warning("off-sync: ingredients were not matched: %s", err)
+
+
+async def assign_concepts_and_fallbacks_all() -> bool:
+    """Gives every plain food whose name is one ingredient of the taxonomy that
+    ingredient, and chooses the fallback of each plain food that has one and no pick,
+    so the foods that were there before the match read numbers as a food made now does.
+    Whether it finished: only then is ``concepts_assigned_at`` set to now, by the first
+    pass that finishes (which lets ``strict-macros`` be turned on, and every write
+    search the copy) and by each one after it (which is what tells a pass that was cut
+    short from one that was not: ``_pass_due``). A pass that did not finish leaves what
+    it wrote and is made again by the next tick.
+
+    It runs with ``off-follow`` on or off, after the file's transaction has committed
+    and never inside it: one transaction for each ``ASSIGN_BATCH`` foods, locking them
+    ``no key update`` by id and skipping a food a person's write holds, so a person never
+    waits for more than a batch and is never overwritten (each write repeats
+    ``concept_source is distinct from 'person'``). The pass is the one writer of an
+    ingredient that is not a person's or a food's own make: the sync's job lock
+    serializes it with the files."""
+    try:
+        if not await _assign_ready():
+            return False
+        started = time.monotonic()
+        cleared_all = await _clear_lost_concepts()
+        matched, left = await _match_names()
+        chosen = await _choose_unpicked()
+        found = chosen.found
+        done = cleared_all and not left and chosen.complete
+        if done:
+            async with _tx("write") as tx:
+                await tx.execute(
+                    "update public.off_sync_state set concepts_assigned_at = %s "
+                    "where id = 1",
+                    (clock.wall(),),
+                )
+            # A person's write that ran while the pass chose rows read the column as
+            # null: it searched nothing, and its food was not among those the pass
+            # read. Read the candidates once more, now that a write sees the copy as
+            # matched, and choose the ones that were not there before.
+            found += (await _choose_unpicked(chosen.seen)).found
+        log.info(
+            "off-sync: ingredients matched=%s held=%s fallbacks=%s "
+            "without_numbers=%s done=%s took=%s",
+            matched,
+            len(left),
+            found,
+            await _count_foods_without_numbers(),
+            done,
+            f"{time.monotonic() - started:.3f}",
+        )
+        return done
+    except JobLockLostError:
+        raise
+    except Exception as err:
+        log.warning("off-sync: ingredients were not matched: %s", err)
+        return False
+
+
+async def _assign_ready() -> bool:
+    """Whether the first match may search the copy: the taxonomy is loaded and the copy
+    is filled (``foods_service.off_copy_is_filled``: ready, of the version the code
+    keeps and of the region the sync is set to), as every other search of it asks. A
+    full import loads the taxonomy before it fills the copy, so an import that failed
+    half way leaves the taxonomy loaded and the copy half filled, and a pass that
+    searched it would keep the only row there so far for good."""
+    async with _tx("write") as tx:
+        state = await foods_service.off_copy_state(tx)
+        loaded = await tx.fetch("select 1 from public.off_concepts limit 1")
+    return (
+        state is not None
+        and bool(loaded)
+        and foods_service.off_copy_is_filled(
+            ready=state.ready,
+            kept_version=state.kept_version,
+            region=state.region,
+            expected_version=KEPT_VERSION,
+            expected_region=_region,
+        )
+    )
+
+
+async def _clear_lost_concepts() -> bool:
+    """Clears the ingredient the name match gave a food and the taxonomy no longer
+    has (a person's is shown by its slug and counts as none, and stays). The fallback
+    it chose is left as it is: the food keeps its numbers. Whether none is left."""
+    while True:
+        async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
+            stale = await tx.fetch(_STALE_PAGE, (ASSIGN_BATCH,))
+            await _clear_concepts(tx, [str(row["id"]) for row in stale])
+        if not stale:
+            break
+    async with _tx("write") as tx:
+        left = await tx.fetch(_STALE_COUNT)
+    return int(left[0]["n"]) == 0
+
+
+async def _match_names() -> tuple[int, list[str]]:
+    """Matches the names of the foods that have no ingredient, a batch at a time, and
+    tries again the foods a person's write held. Returns how many foods it gave an
+    ingredient and the foods still held after the tries."""
+    matched = 0
+    held: list[str] = []
+    after: str | None = None
+    while True:
+        batch = await _assign_batch(after)
+        matched += batch.matched
+        held.extend(batch.held)
+        after = batch.last
+        if batch.size < ASSIGN_BATCH:
+            break
+    for _ in range(_HELD_TRIES):
+        if not held:
+            break
+        await asyncio.sleep(_HELD_PAUSE_S)
+        async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
+            held, found = await _assign_ids(tx, held)
+        matched += found
+    return matched, held
+
+
+async def _assign_batch(after: str | None) -> _Batch:
+    """One transaction of the match: the next ``ASSIGN_BATCH`` foods after ``after``."""
+    async with _tx("write", _WRITE_TIMEOUT_MS) as tx:
+        page = await tx.fetch(_ASSIGN_PAGE, (after, after, ASSIGN_BATCH))
+        ids = [str(row["id"]) for row in page]
+        if not ids:
+            return _Batch(0, None, [], 0)
+        held, matched = await _assign_ids(tx, ids)
+    return _Batch(len(ids), ids[-1], held, matched)
+
+
+async def _assign_ids(tx: Tx, ids: Sequence[str]) -> tuple[list[str], int]:
+    """Matches these foods, in this transaction: locks the ones nobody holds, reads
+    each one's name and whether it still qualifies under the lock, and writes the
+    ingredient of each that folds to exactly one entry. Returns the foods it could not
+    lock and how many it wrote."""
+    locked = await tx.fetch(_ASSIGN_LOCK, (list(ids),))
+    taken = {str(row["id"]) for row in locked}
+    held = [i for i in ids if i not in taken]
+    keys: dict[str, str] = {}
+    for row in locked:
+        key = plural_free_food_key(str(row["name"]))
+        if row["eligible"] and key:
+            keys[str(row["id"])] = key
+    if not keys:
+        return held, 0
+    wanted = sorted(set(keys.values()))
+    entries = await tx.fetch(
+        "select id, folded, folded_slug from public.off_concepts "
+        "where folded = any(%s) or folded_slug = any(%s)",
+        (wanted, wanted),
+    )
+    by_key: dict[str, set[str]] = {}
+    for entry in entries:
+        for key in {str(entry["folded"]), str(entry["folded_slug"])}:
+            if key in wanted:
+                by_key.setdefault(key, set()).add(str(entry["id"]))
+    chosen: dict[str, str] = {}
+    for food_id, key in keys.items():
+        concept = foods_service.one_concept(sorted(by_key.get(key, ())))
+        if concept is not None:
+            chosen[food_id] = concept
+    await _write_concepts(tx, chosen)
+    return held, len(chosen)
+
+
+_WRITE_CONCEPTS: LiteralString = (
+    "update public.foods f set concept = m.concept, concept_source = 'name' "
+    "from unnest(%s::uuid[], %s::text[]) as m(id, concept) "
+    "where f.id = m.id and f.concept is null "
+    "and f.concept_source is distinct from 'person'"
+)
+_CLEAR_CONCEPTS: LiteralString = (
+    "update public.foods set concept = null, concept_source = null "
+    "where id = any(%s::uuid[]) "
+    "and concept_source is distinct from 'person'"
+)
+
+
+async def _write_concepts(tx: Tx, chosen: Mapping[str, str]) -> None:
+    """Gives each food its ingredient by name, where it has none and a person has not
+    chosen (or cleared) one: a person's choice wins whatever happened since the read."""
+    if not chosen:
+        return
+    await tx.execute(_WRITE_CONCEPTS, (list(chosen), list(chosen.values())))
+
+
+async def _clear_concepts(tx: Tx, ids: Sequence[str]) -> None:
+    """Takes the ingredient off each food whose source is not a person's. The pick it
+    chose stays, with its numbers."""
+    if not ids:
+        return
+    await tx.execute(_CLEAR_CONCEPTS, (list(ids),))
+
+
+class _Chosen(NamedTuple):
+    """What ``_choose_unpicked`` did: whether every food it tried was chosen for, how
+    many got a pick, and the foods it read (the next call can leave them out)."""
+
+    complete: bool
+    found: int
+    seen: frozenset[str]
+
+
+async def _choose_unpicked(already: frozenset[str] = frozenset()) -> _Chosen:
+    """Chooses the fallback of every plain food that has an ingredient (its own code
+    counts) and no pick yet and is not in ``already``, ``SEARCH_BATCH`` foods at a time
+    after the matches have committed, and tells the recipes of each piece that changed:
+    a food that could not be chosen for stops the pass from finishing."""
+    async with _tx("write") as tx:
+        candidates = await tx.fetch(_UNPICKED_CANDIDATES)
+    by_household: dict[str, list[str]] = {}
+    seen = {str(row["id"]) for row in candidates}
+    for row in candidates:
+        if str(row["id"]) not in already:
+            by_household.setdefault(str(row["household_id"]), []).append(str(row["id"]))
+    complete = True
+    found = 0
+    for household_id, food_ids in by_household.items():
+        for start in range(0, len(food_ids), SEARCH_BATCH):
+            failed: list[str] = []
+            changed = await _choose_again(
+                household_id, food_ids[start : start + SEARCH_BATCH], failed
+            )
+            complete = complete and not failed
+            found += len(changed)
+            if changed:
+                await _tell_in_pieces(household_id, changed)
+    return _Chosen(complete, found, frozenset(seen))
+
+
+async def _count_foods_without_numbers() -> int | None:
+    """How many live foods read fewer than the four macros in every household, by the
+    rule that lets ``strict-macros`` be switched on (``foods_without_numbers``): one
+    read of each household's foods, no lock, in a transaction of its own. ``None``
+    when it could not be read: a log line never stops the pass."""
+    try:
+        async with _tx("write") as tx:
+            households = await tx.fetch("select id::text as id from public.households")
+            store = foods_service.store_of(tx)
+            return sum(
+                [
+                    len(await foods_service.foods_without_numbers(store, str(h["id"])))
+                    for h in households
+                ]
+            )
+    except JobLockLostError:
+        raise
+    except Exception as err:
+        log.warning("off-sync: foods without numbers were not counted: %s", err)
+        return None
 
 
 async def _follow_household(
@@ -1447,6 +1921,7 @@ async def load_concepts(
             (rows,),
         )
     log.info("off-sync: concepts loaded=%s", len(concepts))
+    _reloaded.set(True)
     return {concept.id: concept.parents for concept in concepts}
 
 
@@ -1914,8 +2389,8 @@ async def _load_state() -> _State:
         )
         found = await tx.fetch(
             "select region, ready, delta_cursor, last_full_at, last_checked_at, "
-            "row_count, retry_at, kept_version from public.off_sync_state "
-            "where id = 1"
+            "row_count, retry_at, kept_version, concepts_assigned_at "
+            "from public.off_sync_state where id = 1"
         )
     if not found:
         return _State(None, False, None, None, None, None, None, 0)
@@ -1929,6 +2404,7 @@ async def _load_state() -> _State:
         row_count=None if row["row_count"] is None else int(row["row_count"]),
         retry_at=_at(row["retry_at"]),
         kept_version=int(row["kept_version"]),
+        concepts_assigned_at=_at(row["concepts_assigned_at"]),
     )
 
 

@@ -159,6 +159,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/foods/concepts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search OFF's ingredients (the entries a food can be matched to) by name
+         * @description The 20 closest entries of the ingredients taxonomy to ``q``, which is trimmed
+         *     and 2 to 100 characters long (else ``400``): each with its id and its English name
+         *     (or its slug where it has none).
+         */
+        get: operations["foods_search_concepts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/foods/food-rows": {
         parameters: {
             query?: never;
@@ -217,6 +239,29 @@ export interface paths {
          *     then the food is filed under its plain food, given its usual, and saved.
          */
         patch: operations["foods_update_food"];
+        trace?: never;
+    };
+    "/api/v1/foods/foods/{food_id}/concept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose a plain food's ingredient, or clear it
+         * @description The food's ingredient is the person's from now on, so a rename leaves it as it
+         *     is (a cleared one stays cleared). A different one lets go of what the old one
+         *     gave the food and reads the new one's numbers; with ``strict-macros`` on, a choice
+         *     that would leave the food no numbers is refused. Needs the right to edit foods.
+         */
+        put: operations["foods_set_concept"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/foods/foods/{food_id}/product-page": {
@@ -3200,7 +3245,37 @@ export interface components {
             | "last_product_numbers"
             | "last_numbers"
             | "foods_without_numbers"
-            | "numbers_not_ready";
+            | "numbers_not_ready"
+            | "unknown_concept"
+            | "not_a_plain_food";
+        /**
+         * ConceptList
+         * @description The entries a search names, the closest first, at most 20.
+         */
+        ConceptList: {
+            /** Concepts */
+            concepts: components["schemas"]["ConceptRef"][];
+        };
+        /**
+         * ConceptRef
+         * @description An entry of OFF's ingredients taxonomy as a person reads it: its id (``en:egg``)
+         *     and its English name, or the id without its language prefix with hyphens as spaces
+         *     where it has none (and for an entry a newer taxonomy no longer has).
+         */
+        ConceptRef: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ConceptSet
+         * @description A person's choice of a plain food's ingredient: an entry's id, or ``null`` for
+         *     none. The key is required: a body without it sets and clears nothing.
+         */
+        ConceptSet: {
+            concept: components["schemas"]["PostgresText"] | null;
+        };
         /**
          * CookCreate
          * @description The web's cook sheet: ``total_portions`` (up to 999), whose version comes off
@@ -3841,6 +3916,7 @@ export interface components {
             calories: number | null;
             /** Carbs G */
             carbs_g: number | null;
+            concept?: components["schemas"]["ConceptRef"] | null;
             /** Created At */
             created_at: string;
             /** Created By */
@@ -8466,6 +8542,64 @@ export interface operations {
             };
         };
     };
+    foods_search_concepts: {
+        parameters: {
+            query?: {
+                q?: components["schemas"]["PostgresText"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptList"];
+                };
+            };
+            /** @description The request could not be understood */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     foods_list_food_rows: {
         parameters: {
             query?: {
@@ -8666,6 +8800,86 @@ export interface operations {
                 };
             };
             /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Those are the last numbers for the food */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_set_concept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                food_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConceptSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodRow"];
+                };
+            };
+            /** @description Only a plain food has an ingredient */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not allowed */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -261,24 +261,25 @@ async def _seed_oat_milk_from_off(real: RealDb, shape: str) -> None:
     protein, 6.6 g of carbs and 1.5 g of fat through the pair it stores from the
     Open Food Facts copy: with its own code and the first three of them of its own
     (``typed``), or with none of its own, matched by its concept (``concept``)."""
-    real.execute(
-        "insert into public.off_products (code, product, last_modified_t, concept) "
-        "values (%s, %s::jsonb, 1, 'en:milk-substitute')",
-        (
-            OAT_CODE,
-            json.dumps(
-                {
-                    "product_name": "Oat milk",
-                    "nutriments": {
-                        "energy-kcal_100g": 46,
-                        "proteins_100g": 1,
-                        "carbohydrates_100g": 6.6,
-                        "fat_100g": 1.5,
-                    },
-                }
-            ),
-        ),
+    document = json.dumps(
+        {
+            "product_name": "Oat milk",
+            "nutriments": {
+                "energy-kcal_100g": 46,
+                "proteins_100g": 1,
+                "carbohydrates_100g": 6.6,
+                "fat_100g": 1.5,
+            },
+        }
     )
+    # An ingredient with fewer than three rows reads none: two older rows of the same
+    # numbers stand beside it and lose every tie to it.
+    for code, modified in ((OAT_CODE, 1), ("7394376616229", 0), ("7394376616230", 0)):
+        real.execute(
+            "insert into public.off_products (code, product, last_modified_t, concept) "
+            "values (%s, %s::jsonb, %s, 'en:milk-substitute')",
+            (code, document, modified),
+        )
     own: dict[str, Any] = {}
     if shape == "typed":
         own = {

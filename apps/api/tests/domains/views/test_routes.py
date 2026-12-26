@@ -1537,3 +1537,69 @@ async def test_locked_rows_a_flag_off_page_counts_no_items(
     set_strict_macros(seeded, True)
     await _lk_rows(seeded, TRENDS, "meals")
     assert len(counted) == 1
+
+
+SAVED_OATS = "00000000-0000-4000-8000-0000000c0001"
+SAVED_NO_NAME = "00000000-0000-4000-8000-0000000c0002"
+SAVED_STALE = "00000000-0000-4000-8000-0000000c0003"
+SAVED_PLAIN = "00000000-0000-4000-8000-0000000c0004"
+
+
+def _saved_foods_with_ingredients(real: RealDb) -> None:
+    real.execute(
+        "insert into public.off_concepts (id, name_en, folded, folded_slug, parents) "
+        "values ('en:oat', 'Oat', 'oat', 'oat', '{}'), "
+        "('en:no-english-name', null, 'no english name', 'no english name', '{}')"
+    )
+    for food_id, name, concept in (
+        (SAVED_OATS, "Oats", "en:oat"),
+        (SAVED_NO_NAME, "Mystery", "en:no-english-name"),
+        (SAVED_STALE, "Gone", "en:gone-from-the-file"),
+        (SAVED_PLAIN, "Plain", None),
+    ):
+        _food(real, food_id, name)
+        real.execute(
+            "update public.foods set concept = %s, concept_source = %s where id = %s",
+            (concept, None if concept is None else "name", food_id),
+        )
+
+
+async def test_each_food_of_the_saved_foods_view_carries_its_ingredient(
+    seeded: RealDb,
+) -> None:
+    _saved_foods_with_ingredients(seeded)
+
+    page = await _page(seeded, PAGES["saved"])
+
+    by_id = {row["id"]: row["concept"] for row in page["foods"]["foods"]}
+    assert by_id[SAVED_OATS] == {"id": "en:oat", "name": "Oat"}
+    # An entry with no English name, and one a newer taxonomy no longer has, show by
+    # their slug.
+    assert by_id[SAVED_NO_NAME] == {
+        "id": "en:no-english-name",
+        "name": "no english name",
+    }
+    assert by_id[SAVED_STALE] == {
+        "id": "en:gone-from-the-file",
+        "name": "gone from the file",
+    }
+    assert by_id[SAVED_PLAIN] is None
+
+
+async def test_the_names_of_the_ingredients_are_read_in_one_statement(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _saved_foods_with_ingredients(seeded)
+    asked: list[int] = []
+    original = foods.FoodsStore.concept_names
+
+    async def counting(self: Any, concepts: Any) -> Any:
+        asked.append(len(list(concepts)))
+        return await original(self, concepts)
+
+    monkeypatch.setattr(foods.FoodsStore, "concept_names", counting)
+
+    page = await _page(seeded, PAGES["saved"])
+
+    assert len(page["foods"]["foods"]) >= 4
+    assert asked == [3]

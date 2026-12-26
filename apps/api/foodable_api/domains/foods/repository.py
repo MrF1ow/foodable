@@ -42,7 +42,7 @@ FOOD_COLS = (
     "additives_tags, allergens_tags, traces_tags, ingredients_analysis_tags, "
     "labels_tags, off_quality_fetched_at, "
     "fallback_product_id, fallback_off_code, fallback_off::text as fallback_off, "
-    "concept, quick_logged, ai_made, "
+    "concept, concept_source, quick_logged, ai_made, "
     "created_by, archived_at, created_at, updated_at"
 )
 
@@ -141,6 +141,12 @@ def numeric(value: float | int | None) -> float | None:
     return float(value)
 
 
+def _escape_like(text: str) -> str:
+    """``text`` as the text of a ``like`` pattern: ``\\``, ``%`` and ``_`` stand for
+    themselves."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _param(column: str, value: Any) -> Any:
     if value is None:
         return None
@@ -158,7 +164,7 @@ def _placeholder(column: str) -> sql.Composable:
 
 
 # The most rows of one concept a search loads for a food: the closest names, which
-# the caller then scores.
+# the caller then judges (``service.pick_from_ingredient``).
 OFF_CANDIDATES = 200
 # What JavaScript's ``parseFloat`` skips before a number, as a Postgres bracket list
 # (``core.js_text.JS_WHITESPACE``).
@@ -259,8 +265,15 @@ _OFF_NOT_OBSOLETE: LiteralString = (
     "coalesce(lower(p.product->>'obsolete'), '') not in ('true', '1', 'on')"
 )
 _OFF_CONCEPT_QUERY: LiteralString = (
-    "select w.food_id::text as food_id, c.code, c.product, c.last_modified_t, "
-    "c.concept, c.similarity "
+    "select w.food_id::text as food_id, c.code, c.product, c.last_modified_t, "  # noqa: S608 - fixed text
+    "c.concept, c.similarity, "
+    # The second similarity: the product's name to the ingredient's own name (its id
+    # as words when it has no English name), for the 200 rows kept only.
+    "similarity(lower(coalesce(nullif(d.doc->>'product_name_en', ''), "
+    "nullif(d.doc->>'product_name', ''), '')), "
+    "lower(coalesce(nullif(n.name_en, ''), "
+    "replace(regexp_replace(w.concept, '^[^:]*:', ''), '-', ' ')))) "
+    "as ingredient_similarity "
     "from unnest(%s::uuid[], %s::text[], %s::text[]) as w(food_id, concept, name) "
     "cross join lateral (select p.code, p.product::text as product, "
     "p.last_modified_t, p.concept, "
@@ -272,11 +285,48 @@ _OFF_CONCEPT_QUERY: LiteralString = (
     + _OFF_HAS_FOUR_MACROS
     + " and "
     + _OFF_NOT_OBSOLETE
-    + " order by similarity desc, p.last_modified_t desc, p.code asc limit %s) c"
+    + " order by similarity desc, p.last_modified_t desc, p.code asc limit %s) c "
+    "cross join lateral (select c.product::jsonb as doc) d "
+    "left join public.off_concepts n on n.id = w.concept "
+    # A concept the taxonomy no longer has counts as none (once a taxonomy is loaded).
+    "where exists (select 1 from public.off_concepts k where k.id = w.concept) "
+    "or not exists (select 1 from public.off_concepts)"
 )
 _OFF_BY_CODE_QUERY: LiteralString = (
     "select p.code, p.product::text as product, p.last_modified_t, p.concept "
     "from public.off_products p where p.code = any(%s::text[])"
+)
+
+
+async def off_copy_state(tx: Tx) -> Mapping[str, Any] | None:
+    """What the sync's state row says of the copy of Open Food Facts: whether its first
+    match to ingredients has finished (``matched``, from ``concepts_assigned_at``),
+    whether the copy is ``ready``, the ``kept_version`` it was written in and the
+    ``region`` it holds. ``None`` where the state row does not exist. The sync's own
+    table, which the people's role cannot read, so this runs as the system, in a run of
+    its own."""
+    rows = await tx.fetch(
+        "select concepts_assigned_at is not null as matched, ready, kept_version, "
+        "region from public.off_sync_state where id = 1"
+    )
+    return rows[0] if rows else None
+
+
+_DROP_PICK: LiteralString = (
+    "update public.foods set fallback_off_code = null, fallback_off = null "
+    "where household_id = %s and id = %s and fallback_off_code is not null "
+    "and fallback_off_code is distinct from %s"
+)
+_SEARCH_CONCEPTS_NAME: LiteralString = (
+    "select id, name_en from public.off_concepts "
+    "where lower(coalesce(name_en, '')) like %s escape '\\' "
+    "order by similarity(folded, %s) desc, length(folded), id limit %s"
+)
+_SEARCH_CONCEPTS_FOLDED: LiteralString = (
+    "select id, name_en from public.off_concepts "
+    "where lower(coalesce(name_en, '')) like %s escape '\\' "
+    "or folded like %s escape '\\' or folded_slug like %s escape '\\' "
+    "order by similarity(folded, %s) desc, length(folded), id limit %s"
 )
 
 
@@ -481,11 +531,12 @@ class FoodsStore:
     ) -> list[dict[str, Any]]:
         """For each ``(food id, concept, name)``, the rows of its concept that have
         all four per-100 macros and are not obsolete, the 200 whose product name is
-        closest to the name by trigram similarity (ties: newest, then lowest code).
-        The search reads the indexed concept first, so only that concept's rows. A
-        necessary test only: the caller reads each row as a lookup does and drops
-        what it cannot use. Whatever the sync state says, and the document as text
-        (see ``off_rows_by_code``)."""
+        closest to the name by trigram similarity (ties: newest, then lowest code),
+        each with a second similarity, of its name to the ingredient's own
+        (``ingredient_similarity``), read for those 200 only. The search reads the
+        indexed concept first, so only that concept's rows. A necessary test only: the
+        caller reads each row as a lookup does and drops what it cannot use. Whatever
+        the sync state says, and the document as text (see ``off_rows_by_code``)."""
         if not searches:
             return []
         with failing_as("search Open Food Facts rows"):
@@ -697,11 +748,14 @@ class FoodsStore:
         self, household_id: str, food_id: str, updated_at: str
     ) -> None:
         """Takes every live product still filed under ``food_id`` out of it (TS's
-        ``updateFood`` unfiles the listed, live ones), writing only that link, so an
-        edit, re-filing or merge of a product made meanwhile is kept."""
+        ``updateFood`` unfiles the listed, live ones), writing only that link and
+        their ingredient (none, as a person's: a person just separated them, so the
+        name is not matched again), so an edit, re-filing or merge of a product made
+        meanwhile is kept."""
         with failing_as("update food"):
             await self.tx.execute(
-                "update public.foods set generic_food_id = null, "
+                "update public.foods set generic_food_id = null, concept = null, "
+                "concept_source = 'person', "
                 "updated_at = %s::timestamptz where household_id = %s "
                 "and generic_food_id = %s::uuid and archived_at is null",
                 (updated_at, household_id, food_id),
@@ -831,6 +885,113 @@ class FoodsStore:
         )
         with failing_as("set food off nutrition"):
             return await self.tx.maybe_one(query, params, "set food off nutrition")
+
+    async def concepts_folding_to(self, key: str) -> list[str]:
+        """The ids of the taxonomy entries whose English name or slug folds to ``key``
+        (``plural_free_food_key``, as the load folded them), the first two in id order:
+        the caller needs to know only whether there is one. ``foodable_app`` may read
+        the taxonomy."""
+        with failing_as("match an ingredient"):
+            rows = await self.tx.rows(
+                "select id from public.off_concepts "
+                "where folded = %s or folded_slug = %s order by id limit 2",
+                (key, key),
+            )
+        return [str(r["id"]) for r in rows]
+
+    async def concept_exists(self, concept: str) -> bool:
+        """Whether the taxonomy has this entry."""
+        with failing_as("read an ingredient"):
+            return (
+                await self.tx.maybe_one(
+                    "select 1 as found from public.off_concepts where id = %s",
+                    (concept,),
+                    "read an ingredient",
+                )
+                is not None
+            )
+
+    async def set_concept_by_person(
+        self, household_id: str, food_id: str, concept: str | None, updated_at: str
+    ) -> bool:
+        """A person's choice of the food's ingredient (or of none): the concept and
+        ``concept_source = 'person'`` with a fresh ``updated_at``, only where one of
+        them differs. Whether the row changed."""
+        with failing_as("set an ingredient"):
+            row = await self.tx.maybe_one(
+                "update public.foods set concept = %s, concept_source = 'person', "
+                "updated_at = %s::timestamptz where household_id = %s and id = %s "
+                "and (concept, concept_source) is distinct from (%s::text, 'person') "
+                "returning id",
+                (concept, updated_at, household_id, food_id, concept),
+                "set an ingredient",
+            )
+        return row is not None
+
+    async def set_concept_by_name(
+        self, household_id: str, food_id: str, concept: str | None
+    ) -> bool:
+        """The name match's choice of the food's ingredient (or of none, which also
+        empties the source), never over a person's: a food whose source is
+        ``person`` is left as it is, whatever happened meanwhile. Not
+        ``updated_at``: nothing a person edited changed. Whether the row changed."""
+        with failing_as("set an ingredient"):
+            row = await self.tx.maybe_one(
+                "update public.foods set concept = %s::text, "
+                "concept_source = case when %s::text is null then null "
+                "else 'name' end where household_id = %s and id = %s "
+                "and concept_source is distinct from 'person' "
+                "and (concept, concept_source) is distinct from "
+                "(%s::text, case when %s::text is null then null else 'name' end) "
+                "returning id",
+                (concept, concept, household_id, food_id, concept, concept),
+                "set an ingredient",
+            )
+        return row is not None
+
+    async def drop_concept_pick(
+        self, household_id: str, food_id: str, keep_code: str | None
+    ) -> None:
+        """Lets go of the Open Food Facts pick a food holds, except the one under
+        ``keep_code`` (the food's own code, which is no pick of an ingredient). A
+        product pick (``fallback_product_id``) is not touched. Not ``updated_at``."""
+        with failing_as("clear fallbacks"):
+            await self.tx.execute(_DROP_PICK, (household_id, food_id, keep_code))
+
+    async def concept_names(self, concepts: Sequence[str]) -> dict[str, str | None]:
+        """The English name of each of these taxonomy entries (``None`` for one with
+        none); an id the taxonomy does not have is left out. One statement."""
+        wanted = list(dict.fromkeys(concepts))
+        if not wanted:
+            return {}
+        with failing_as("read ingredient names"):
+            rows = await self.tx.rows(
+                "select id, name_en from public.off_concepts "
+                "where id = any(%s::text[])",
+                (wanted,),
+            )
+        return {str(r["id"]): r["name_en"] for r in rows}
+
+    async def search_concepts(
+        self, text: str, key: str, limit: int
+    ) -> list[dict[str, Any]]:
+        """The taxonomy entries whose English name holds ``text`` (lower case, as it
+        was typed) or whose folded name or folded slug holds ``key`` (the text folded
+        as a food's name is, which drops punctuation and plurals; used from two
+        characters, so a stray letter does not name every entry), the closest first by
+        trigram similarity of the folded name to ``key``, then the shorter name, then
+        the id, so the order is the same on every call. ``%``, ``_`` and the
+        backslash in either are text, never a pattern: they are escaped and bound."""
+        like_text = "%" + _escape_like(text) + "%"
+        folded = len(key) >= 2
+        like_key = "%" + _escape_like(key) + "%"
+        with failing_as("search ingredients"):
+            return await self.tx.rows(
+                _SEARCH_CONCEPTS_FOLDED if folded else _SEARCH_CONCEPTS_NAME,
+                (like_text, like_key, like_key, key, limit)
+                if folded
+                else (like_text, key, limit),
+            )
 
     async def plurals_same_food(self, household_id: str) -> bool:
         with failing_as("load plurals_same_food"):
