@@ -90,6 +90,12 @@ class Code(StrEnum):
     # its numbers.
     foods_without_numbers = "foods_without_numbers"
     numbers_not_ready = "numbers_not_ready"
+    # Setting a food's ingredient: the id is not an entry of the ingredient list the
+    # household has loaded, or the food is a supply or a product (filed under another
+    # food) and has no ingredient to set. A quick log's food, a branded one and a
+    # scanned one are plain foods here: only the match by name skips them.
+    unknown_concept = "unknown_concept"
+    not_a_plain_food = "not_a_plain_food"
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,6 +153,8 @@ CODES: dict[Code, ErrorSpec] = {
         "Some foods are missing calories, protein, carbs or fat, and foods are not "
         "matched to ingredients yet",
     ),
+    Code.unknown_concept: ErrorSpec(400, "That is not a known ingredient"),
+    Code.not_a_plain_food: ErrorSpec(400, "Only a plain food has an ingredient"),
 }
 
 

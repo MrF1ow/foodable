@@ -588,10 +588,62 @@
                     "last_product_numbers",
                     "last_numbers",
                     "foods_without_numbers",
-                    "numbers_not_ready"
+                    "numbers_not_ready",
+                    "unknown_concept",
+                    "not_a_plain_food"
                 ],
                 "title": "Code",
                 "type": "string"
+            },
+            "ConceptList": {
+                "description": "The entries a search names, the closest first, at most 20.",
+                "properties": {
+                    "concepts": {
+                        "items": {
+                            "$ref": "#/components/schemas/ConceptRef"
+                        },
+                        "title": "Concepts",
+                        "type": "array"
+                    }
+                },
+                "required": ["concepts"],
+                "title": "ConceptList",
+                "type": "object"
+            },
+            "ConceptRef": {
+                "description": "An entry of OFF's ingredients taxonomy as a person reads it: its id (``en:egg``)\nand its English name, or the id without its language prefix with hyphens as spaces\nwhere it has none (and for an entry a newer taxonomy no longer has).",
+                "properties": {
+                    "id": {
+                        "title": "Id",
+                        "type": "string"
+                    },
+                    "name": {
+                        "title": "Name",
+                        "type": "string"
+                    }
+                },
+                "required": ["id", "name"],
+                "title": "ConceptRef",
+                "type": "object"
+            },
+            "ConceptSet": {
+                "description": "A person's choice of a plain food's ingredient: an entry's id, or ``null`` for\nnone. The key is required: a body without it sets and clears nothing.",
+                "properties": {
+                    "concept": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PostgresText",
+                                "maxLength": 200
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": ["concept"],
+                "title": "ConceptSet",
+                "type": "object"
             },
             "CookCreate": {
                 "description": "The web's cook sheet: ``total_portions`` (up to 999), whose version comes off\nthe kitchen (``version``: a member of the household, else the base) and\n``submit_key``, one submit of the sheet, so a repeat takes nothing. With\n``log_meals`` (Ate it) each person in ``people`` is logged a meal now, at their\nportions of their own version, under ``meal_type`` (else the slot of the\nviewer's clock), in the same transaction as the cook; without it (Cooked it) the\nstock moves and nothing is logged. ``meal_id`` is the recipe meal a Cooked it\nstarted from (Today's ⋯, a meal on any day): it must be a meal of this household\nthat holds this recipe, and the cook counts as made for that meal. A cook from\nRecipes sends none, and Ate it logs its own meals.",
@@ -2756,6 +2808,16 @@
                             }
                         ],
                         "title": "Carbs G"
+                    },
+                    "concept": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ConceptRef"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "created_at": {
                         "title": "Created At",
@@ -16230,6 +16292,84 @@
                 "tags": ["foods"]
             }
         },
+        "/api/v1/foods/concepts": {
+            "get": {
+                "description": "The 20 closest entries of the ingredients taxonomy to ``q``, which is trimmed\nand 2 to 100 characters long (else ``400``): each with its id and its English name\n(or its slug where it has none).",
+                "operationId": "foods_search_concepts",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "$ref": "#/components/schemas/PostgresText"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Q"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ConceptList"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request could not be understood"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Search OFF's ingredients (the entries a food can be matched to) by name",
+                "tags": ["foods"]
+            }
+        },
         "/api/v1/foods/food-rows": {
             "get": {
                 "description": "``also`` names foods to return even when archived (in ``extra``). Each row\ncarries ``score`` and ``score_label`` for the viewer's score settings.",
@@ -16542,6 +16682,108 @@
                     }
                 },
                 "summary": "Edit a saved food: its name, nutrition, aliases, links, or archive it",
+                "tags": ["foods"]
+            }
+        },
+        "/api/v1/foods/foods/{food_id}/concept": {
+            "put": {
+                "description": "The food's ingredient is the person's from now on, so a rename leaves it as it\nis (a cleared one stays cleared). A different one lets go of what the old one\ngave the food and reads the new one's numbers; with ``strict-macros`` on, a choice\nthat would leave the food no numbers is refused. Needs the right to edit foods.",
+                "operationId": "foods_set_concept",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "food_id",
+                        "required": true,
+                        "schema": {
+                            "format": "uuid",
+                            "title": "Food Id",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConceptSet"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FoodRow"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Only a plain food has an ingredient"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not allowed"
+                    },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Those are the last numbers for the food"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Choose a plain food's ingredient, or clear it",
                 "tags": ["foods"]
             }
         },

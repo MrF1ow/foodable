@@ -233,7 +233,9 @@ async def _upsert(
     household_id: str,
     args: UpsertFoodArgs,
     notify: Notify,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], bool]:
+    """The saved food's answer, and whether a rename matched it to another ingredient
+    (a food found by its name is never renamed: ``food_id`` is how one is)."""
     if args.food_id and args.generic_food_id:
         raise service.FoodsInputError(
             "generic_food_id only applies when creating; use link_product to link an "
@@ -330,7 +332,8 @@ async def _upsert(
         await service.require_new_food_numbers(household_id, saved)
     if barcode:
         await store.set_barcode(household_id, barcode, saved.id)
-    return await service.food_payload_of(store, household_id, saved)
+    rematched = not made and saved.concept != food.concept
+    return await service.food_payload_of(store, household_id, saved), rematched
 
 
 def _on_similar(args: UpsertFoodArgs) -> str:
@@ -348,7 +351,7 @@ async def upsert_food(args: UpsertFoodArgs) -> object:
         queue = NotifyQueue(notifier_for(ctx.actor, household_id, person.user_id))
         try:
             async with run(ctx.actor) as tx:
-                payload = await _upsert(
+                payload, rematched = await _upsert(
                     FoodsStore(tx), household_id, args, queue.notify
                 )
         except service.SimilarFoodsError as err:
@@ -363,7 +366,7 @@ async def upsert_food(args: UpsertFoodArgs) -> object:
             queue.discard()
             raise
         await queue.flush()
-        tells = bool(args.generic_food_id)
+        tells = bool(args.generic_food_id) or rematched
         tells |= service.patch_tells_recipes(_upsert_patch(args))
         if tells:
             await recipe_follow.after_food_write(

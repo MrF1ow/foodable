@@ -5,10 +5,12 @@ import contextlib
 import gzip
 import json
 import logging
+import os
 import re
 import threading
 import time
-from collections.abc import AsyncGenerator, Callable, Iterator, Mapping
+import zlib
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, NamedTuple
@@ -4196,12 +4198,23 @@ def _plain_food(
     return id
 
 
+# Two older oat flakes of the same numbers: an ingredient with fewer than three rows reads
+# none, so a copy a test searches holds them beside the rows it names. They lose every
+# tie to a row a test brings (older, and no closer a name).
+OAT_COMPANY = ["5555555555501", "5555555555502"]
+
+
 async def _concept_copy(real: RealDb, products: list[dict[str, Any]]) -> None:
-    """A ready copy of these products whose cursor is at 20, with the taxonomy loaded."""
+    """A ready copy of these products and of two older oat flakes (``OAT_COMPANY``)
+    whose cursor is at 20, with the taxonomy loaded."""
     await off_sync.load_concepts(
         transport=_files(**{"ingredients.json": _taxonomy(OATS)})
     )
-    _ready_copy(real, products)
+    _ready_copy(real, [*products, *(_oat_row(5, code=c) for c in OAT_COMPANY)])
+    real.execute(
+        "update public.off_products set concept = 'en:oat-flakes' where code = any(%s)",
+        (OAT_COMPANY,),
+    )
     real.execute(
         "update public.off_sync_state set kept_version = %s", (off_sync.KEPT_VERSION,)
     )
@@ -4431,7 +4444,7 @@ async def test_a_row_that_stops_qualifying_is_replaced_by_another_of_its_concept
     seed_household(real_db)
     await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
     food = _plain_food(real_db)
-    spare = {**OAT_NUTRIMENTS, "energy-kcal_100g": 77}
+    spare = {**OAT_NUTRIMENTS, "energy-kcal_100g": 50}
     # the better-named row is chosen first, the other is there when it goes
     await _next_delta([_oat_row(25), _oat_row(25, spare, code=OTHER_OAT_ROW)], 20)
     first = _stored_fallback(real_db, food)[1]
@@ -4482,7 +4495,8 @@ async def test_the_summary_counts_the_fallbacks_a_file_changed(
 async def test_a_full_import_chooses_the_fallbacks_too(real_db: RealDb) -> None:
     seed_household(real_db)
     food = _plain_food(real_db)
-    seen = _Seen(taxonomy=_taxonomy(OATS), dump=_gzip([_oat_row(10)]))
+    dump = _gzip([_oat_row(10), *(_oat_row(5, code=c) for c in OAT_COMPANY)])
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=dump)
     summary = await off_sync.full_import("us", transport=seen)
     assert summary.fallbacks == 1
     assert _stored_fallback(real_db, food) == (None, OAT_ROW)
@@ -4499,8 +4513,8 @@ async def test_a_state_update_that_fails_takes_the_fallbacks_back_with_it(
     chose: list[int] = []
     choose = off_sync.refresh_off_fallbacks
 
-    async def spy(tx: Any, *rest: Any) -> Any:
-        followed = await choose(tx, *rest)
+    async def spy(tx: Any, *rest: Any, **named: Any) -> Any:
+        followed = await choose(tx, *rest, **named)
         chose.append(followed.fallbacks)
         return followed
 
@@ -4679,8 +4693,9 @@ async def test_a_food_scanned_as_twelve_digits_reads_the_row_stored_with_thirtee
 async def test_choosing_every_plain_foods_fallback_after_a_file_takes_a_moment(
     real_db: RealDb,
 ) -> None:
-    """A concept of 20,000 rows and 100 plain foods that each search it: the sync
-    chooses all of them in one transaction, in batches of ``FOLLOW_BATCH``."""
+    """A concept of 20,000 rows and 100 plain foods that each search it: the file's
+    transaction searches ``SEARCH_BATCH`` of them, and the other foods are chosen once
+    it has committed, ``SEARCH_BATCH`` at a time."""
     seed_household(real_db)
     await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
     template = json.dumps(_oat_row(25))
@@ -4703,6 +4718,15 @@ async def test_choosing_every_plain_foods_fallback_after_a_file_takes_a_moment(
         followed = await off_sync.refresh_off_fallbacks(tx)
     took = time.perf_counter() - started
     print(f"refresh_off_fallbacks: {foods} foods, 20,000 rows: {took:.2f}s")
+    assert followed.fallbacks == off_sync.SEARCH_BATCH
+    assert len(followed.unpicked[HOUSEHOLD_ID]) == foods - off_sync.SEARCH_BATCH
+    assert (
+        real_db.scalar(
+            "select count(*) from public.foods where fallback_off_code is not null"
+        )
+        == off_sync.SEARCH_BATCH
+    )
+    await off_sync._tell_recipes(followed)  # pyright: ignore[reportPrivateUsage]
     assert followed.fallbacks == foods
     assert (
         real_db.scalar(
@@ -4851,3 +4875,1737 @@ async def test_foods_left_out_and_free_again_are_chosen_in_batches_that_never_wa
         off_sync.Followed(deferred={HOUSEHOLD_ID: ids})
     )
     assert calls == [(off_sync.FOLLOW_BATCH, False), (7, False)]
+
+
+# ---- the first match of every plain food to an ingredient, and its numbers ---------
+
+ASSIGN_OATS = "00000000-0000-4000-8000-0000000d0001"
+ASSIGN_FLAKES = "00000000-0000-4000-8000-0000000d0002"
+ASSIGN_MYSTERY = "00000000-0000-4000-8000-0000000d0003"
+ASSIGN_BRANDED = "00000000-0000-4000-8000-0000000d0004"
+ASSIGN_SUPPLY = "00000000-0000-4000-8000-0000000d0005"
+ASSIGN_QUICK = "00000000-0000-4000-8000-0000000d0006"
+ASSIGN_PRODUCT = "00000000-0000-4000-8000-0000000d0007"
+ASSIGN_SCANNED = "00000000-0000-4000-8000-0000000d0008"
+ASSIGN_CHOSEN = "00000000-0000-4000-8000-0000000d0009"
+ASSIGN_ARCHIVED = "00000000-0000-4000-8000-0000000d000a"
+
+
+def _assign_world(real: RealDb) -> None:
+    """A household whose plain foods have no ingredient yet, a loaded taxonomy and a
+    copy with a row of oat flakes."""
+    seed_household(real)
+    _plain_food(real, "Oats", id=ASSIGN_OATS, concept=None)
+    _plain_food(real, "Oat flakes", id=ASSIGN_FLAKES, concept=None)
+    _plain_food(real, "Mystery", id=ASSIGN_MYSTERY, concept=None)
+    _plain_food(real, "Cereal", id=ASSIGN_BRANDED, concept=None, brand="Kellogg")
+    _plain_food(real, "Sugar", id=ASSIGN_SUPPLY, concept=None, kind="supply")
+    _plain_food(real, "Water", id=ASSIGN_QUICK, concept=None, quick_logged=True)
+    _plain_food(
+        real, "Sugar", id=ASSIGN_PRODUCT, concept=None, generic_food_id=ASSIGN_OATS
+    )
+    _plain_food(
+        real,
+        "Sugars",
+        id=ASSIGN_SCANNED,
+        concept=None,
+        off_source_id="5000112637922",
+        nutrition_source="openfoodfacts",
+    )
+    _plain_food(
+        real,
+        "Water drink",
+        id=ASSIGN_CHOSEN,
+        concept="en:water",
+        concept_source="person",
+    )
+    _plain_food(
+        real,
+        "Cereals",
+        id=ASSIGN_ARCHIVED,
+        concept=None,
+        archived_at="2026-12-01T00:00:00+00:00",
+    )
+
+
+def _concepts_of(real: RealDb, *ids: str) -> dict[str, tuple[Any, ...]]:
+    return {
+        i: real.rows(
+            "select concept, concept_source, fallback_off_code "
+            "from public.foods where id = %s",
+            (i,),
+        )[0]
+        for i in ids
+    }
+
+
+async def _assign_copy(real: RealDb) -> None:
+    await _concept_copy(real, [_oat_row(10)])
+    real.execute(
+        "update public.off_products set concept = 'en:oat-flakes' where code = %s",
+        (OAT_ROW,),
+    )
+
+
+def _assigned_at(real: RealDb) -> Any:
+    return real.scalar("select concepts_assigned_at from public.off_sync_state")
+
+
+async def test_the_first_assignment_matches_the_names_of_plain_foods_and_chooses_their_rows(
+    real_db: RealDb,
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    assert _assigned_at(real_db) is None
+
+    await off_sync.assign_concepts_and_fallbacks_all()
+
+    got = _concepts_of(
+        real_db,
+        ASSIGN_OATS,
+        ASSIGN_FLAKES,
+        ASSIGN_MYSTERY,
+        ASSIGN_BRANDED,
+        ASSIGN_SUPPLY,
+        ASSIGN_QUICK,
+        ASSIGN_PRODUCT,
+        ASSIGN_SCANNED,
+        ASSIGN_CHOSEN,
+        ASSIGN_ARCHIVED,
+    )
+    assert got[ASSIGN_OATS] == ("en:oat", "name", None)
+    assert got[ASSIGN_FLAKES] == ("en:oat-flakes", "name", OAT_ROW)
+    assert got[ASSIGN_MYSTERY] == (None, None, None)
+    # Skipped: a branded food, a supply, a quick log, a product, a scanned food.
+    for skipped in (
+        ASSIGN_BRANDED,
+        ASSIGN_SUPPLY,
+        ASSIGN_QUICK,
+        ASSIGN_PRODUCT,
+        ASSIGN_SCANNED,
+    ):
+        assert got[skipped][:2] == (None, None), skipped
+    # A person's choice stands, and a food that is archived is left alone.
+    assert got[ASSIGN_CHOSEN][:2] == ("en:water", "person")
+    assert got[ASSIGN_ARCHIVED][:2] == (None, None)
+    assert _assigned_at(real_db) is not None
+
+
+async def test_the_assignment_runs_with_the_follow_flag_off_and_on(
+    real_db: RealDb,
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    _follow_on(real_db, value="false")
+
+    await off_sync.assign_concepts_and_fallbacks_all()
+    off = _concepts_of(real_db, ASSIGN_FLAKES)[ASSIGN_FLAKES]
+    real_db.execute("update public.foods set concept = null, concept_source = null")
+    real_db.execute(
+        "update public.foods set concept = 'en:water', concept_source = 'person' "
+        "where id = %s",
+        (ASSIGN_CHOSEN,),
+    )
+    real_db.execute(
+        "update public.foods set fallback_off_code = null, fallback_off = null"
+    )
+    _follow_on(real_db, value="true")
+    await off_sync.assign_concepts_and_fallbacks_all()
+
+    assert off == _concepts_of(real_db, ASSIGN_FLAKES)[ASSIGN_FLAKES]
+    assert off == ("en:oat-flakes", "name", OAT_ROW)
+
+
+async def test_the_assignment_never_overwrites_a_persons_choice_or_clearing(
+    real_db: RealDb,
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    # A person cleared the ingredient of "Oat flakes" (a person's none), and gave
+    # "Oats" another one.
+    real_db.execute(
+        "update public.foods set concept = null, concept_source = 'person' "
+        "where id = %s",
+        (ASSIGN_FLAKES,),
+    )
+    real_db.execute(
+        "update public.foods set concept = 'en:water', concept_source = 'person' "
+        "where id = %s",
+        (ASSIGN_OATS,),
+    )
+
+    await off_sync.assign_concepts_and_fallbacks_all()
+
+    got = _concepts_of(real_db, ASSIGN_FLAKES, ASSIGN_OATS)
+    assert got[ASSIGN_FLAKES][:2] == (None, "person")
+    assert got[ASSIGN_OATS][:2] == ("en:water", "person")
+
+
+async def test_the_assignment_goes_in_batches_of_500_each_committed_before_the_next(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    await _assign_copy(real_db)
+    real_db.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name) "
+        "select ('00000000-0000-4000-9000-' || lpad(n::text, 12, '0'))::uuid, "
+        "%s, 'food', 'Oats ' || n, 'oats ' || n from generate_series(1, 1201) as n",
+        (HOUSEHOLD_ID,),
+    )
+    # The first of the 1,201 by id: the first batch matches it, the others find it done.
+    real_db.execute("update public.foods set name = 'Oat flakes' where name = 'Oats 1'")
+    sizes: list[int] = []
+    committed: list[int] = []
+    original = off_sync._assign_batch  # pyright: ignore[reportPrivateUsage]
+
+    async def watched(after: str | None) -> Any:
+        committed.append(
+            real_db.scalar(
+                "select count(*) from public.foods where concept is not null"
+            )
+        )
+        done = await original(after)
+        sizes.append(done[0])
+        return done
+
+    monkeypatch.setattr(off_sync, "_assign_batch", watched)
+
+    await off_sync.assign_concepts_and_fallbacks_all()
+
+    assert sizes == [500, 500, 201]
+    # Each batch began after the one before it had committed (only "Oat flakes" matches).
+    assert committed == [0, 1, 1]
+    assert (
+        real_db.scalar("select count(*) from public.foods where concept is not null")
+        == 1
+    )
+
+
+async def test_a_failed_batch_leaves_the_finished_ones_and_the_next_run_resumes(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    monkeypatch.setattr(off_sync, "ASSIGN_BATCH", 1)
+    calls = 0
+    original = off_sync._assign_batch  # pyright: ignore[reportPrivateUsage]
+
+    async def flaky(after: str | None) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise SyncError("write", "batch failed")
+        return await original(after)
+
+    monkeypatch.setattr(off_sync, "_assign_batch", flaky)
+
+    done = await off_sync.assign_concepts_and_fallbacks_all()
+
+    assert done is False
+    assert _assigned_at(real_db) is None
+    matched = real_db.scalar(
+        "select count(*) from public.foods where concept_source = 'name'"
+    )
+    # One food was matched by the batch before the one that failed.
+    assert matched == 1
+    monkeypatch.setattr(off_sync, "_assign_batch", original)
+
+    again = await off_sync.assign_concepts_and_fallbacks_all()
+
+    assert again is True
+    assert _assigned_at(real_db) is not None
+    assert _concepts_of(real_db, ASSIGN_OATS, ASSIGN_FLAKES) == {
+        ASSIGN_OATS: ("en:oat", "name", None),
+        ASSIGN_FLAKES: ("en:oat-flakes", "name", OAT_ROW),
+    }
+
+
+def _count_batches(monkeypatch: pytest.MonkeyPatch) -> list[str | None]:
+    """Where each transaction of the first match began (the id it came after)."""
+    began: list[str | None] = []
+    original = off_sync._assign_batch  # pyright: ignore[reportPrivateUsage]
+
+    async def spy(after: str | None) -> Any:
+        began.append(after)
+        return await original(after)
+
+    monkeypatch.setattr(off_sync, "_assign_batch", spy)
+    return began
+
+
+def _quiet_copy(real: RealDb, monkeypatch: pytest.MonkeyPatch) -> datetime:
+    """A tick with nothing to ask OFF for: the last import and check are an hour old."""
+    fixed = datetime(2026, 6, 1, 8, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    real.execute(
+        "update public.off_sync_state set last_full_at = %s, last_checked_at = %s",
+        (fixed - timedelta(hours=1), fixed - timedelta(hours=1)),
+    )
+    return fixed
+
+
+@pytest.mark.parametrize("value", ["true", "false"])
+async def test_a_tick_gives_the_foods_their_first_ingredients_once_with_off_follow_on_or_off(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    _quiet_copy(real_db, monkeypatch)
+    _follow_on(real_db, value=value)
+    began = _count_batches(monkeypatch)
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=b"")
+
+    await off_sync.sync_tick(transport=seen)
+
+    assert seen.paths == []
+    assert began == [None]
+    assert _assigned_at(real_db) is not None
+    assert _concepts_of(real_db, ASSIGN_FLAKES)[ASSIGN_FLAKES] == (
+        "en:oat-flakes",
+        "name",
+        OAT_ROW,
+    )
+    # It is done: the next tick reads no food.
+    await off_sync.sync_tick(transport=seen)
+    assert began == [None]
+
+
+@pytest.mark.parametrize("missing", ["the taxonomy", "the rewrite"])
+async def test_the_first_assignment_waits_for_a_copy_that_is_whole(
+    real_db: RealDb, missing: str
+) -> None:
+    _assign_world(real_db)
+    if missing == "the rewrite":
+        await _assign_copy(real_db)
+        _set_kept_version(real_db, 0)
+    before = real_db.rows(
+        "select id, concept, concept_source from public.foods order by id"
+    )
+
+    assert await off_sync.assign_concepts_and_fallbacks_all() is False
+
+    assert _assigned_at(real_db) is None
+    assert before == real_db.rows(
+        "select id, concept, concept_source from public.foods order by id"
+    )
+
+
+async def test_the_first_tick_of_a_new_copy_matches_the_foods_once(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first import loads the taxonomy, which is also what a weekly import does:
+    one pass at the end of the tick covers both."""
+    _assign_world(real_db)
+    dump = _gzip(
+        [
+            _product(code, US, modified=10, ingredients=OAT_FLAKES)
+            for code in ("1111111111111", "1111111111112", "1111111111113")
+        ]
+    )
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=dump)
+    began = _count_batches(monkeypatch)
+
+    await off_sync.sync_tick(transport=seen)
+
+    assert _field(real_db, "ready") is True
+    assert began == [None]
+    assert _assigned_at(real_db) is not None
+    assert _concepts_of(real_db, ASSIGN_FLAKES)[ASSIGN_FLAKES] == (
+        "en:oat-flakes",
+        "name",
+        "1111111111111",
+    )
+
+
+async def test_the_first_match_runs_after_the_cursor_has_committed(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not a step of the file's transaction: when the first batch starts, the delta
+    cursor the file moved is already committed."""
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    fixed = _quiet_copy(real_db, monkeypatch)
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (fixed - timedelta(hours=7),),
+    )
+    cursors: list[Any] = []
+    original = off_sync._assign_batch  # pyright: ignore[reportPrivateUsage]
+
+    async def spy(after: str | None) -> Any:
+        cursors.append(_field(real_db, "delta_cursor"))
+        return await original(after)
+
+    monkeypatch.setattr(off_sync, "_assign_batch", spy)
+    seen = _Seen(
+        taxonomy=_taxonomy(OATS),
+        dump=b"",
+        index=f"{DELTA_FILE}\n".encode(),
+        deltas={DELTA_FILE: _gzip([_oat_row(25)])},
+    )
+
+    await off_sync.sync_tick(transport=seen)
+
+    assert cursors == [30]
+    assert _assigned_at(real_db) is not None
+
+
+async def test_a_failed_file_does_not_stop_the_first_match(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    fixed = _quiet_copy(real_db, monkeypatch)
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (fixed - timedelta(hours=7),),
+    )
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=b"", index=b"")
+
+    await off_sync.sync_tick(transport=seen)
+
+    assert _assigned_at(real_db) is not None
+    assert _field(real_db, "last_error") is not None
+
+
+@pytest.mark.parametrize("edit", ["rename", "ingredient"])
+async def test_a_food_a_person_holds_is_skipped_not_waited_for_and_the_person_wins(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, edit: str
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    monkeypatch.setattr(off_sync, "_HELD_PAUSE_S", 0.01)
+    with psycopg.connect(real_db.owner_url) as person:
+        person.execute(
+            "select 1 from public.foods where id = %s for update", (ASSIGN_FLAKES,)
+        )
+        async with asyncio.timeout(20):
+            done = await off_sync.assign_concepts_and_fallbacks_all()
+        assert done is False
+        assert _assigned_at(real_db) is None
+        # The other food was matched; the held one was not read.
+        assert _concepts_of(real_db, ASSIGN_OATS, ASSIGN_FLAKES) == {
+            ASSIGN_OATS: ("en:oat", "name", None),
+            ASSIGN_FLAKES: (None, None, None),
+        }
+        if edit == "rename":
+            person.execute(
+                "update public.foods set name = 'Sugar' where id = %s", (ASSIGN_FLAKES,)
+            )
+        else:
+            person.execute(
+                "update public.foods set concept = 'en:water', "
+                "concept_source = 'person' where id = %s",
+                (ASSIGN_FLAKES,),
+            )
+        person.commit()
+
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+
+    want = ("en:sugar", "name") if edit == "rename" else ("en:water", "person")
+    assert _concepts_of(real_db, ASSIGN_FLAKES)[ASSIGN_FLAKES][:2] == want
+    assert _assigned_at(real_db) is not None
+
+
+async def test_a_food_held_only_for_a_moment_is_matched_by_the_same_pass(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    monkeypatch.setattr(off_sync, "_HELD_PAUSE_S", 0.3)
+    with psycopg.connect(real_db.owner_url) as person:
+        person.execute(
+            "select 1 from public.foods where id = %s for update", (ASSIGN_FLAKES,)
+        )
+        let_go = threading.Timer(0.1, person.rollback)
+        let_go.start()
+        try:
+            async with asyncio.timeout(20):
+                done = await off_sync.assign_concepts_and_fallbacks_all()
+        finally:
+            let_go.cancel()
+    assert done is True
+    assert _concepts_of(real_db, ASSIGN_FLAKES)[ASSIGN_FLAKES][:2] == (
+        "en:oat-flakes",
+        "name",
+    )
+
+
+async def test_the_writes_of_the_first_match_leave_what_a_person_chose(
+    real_db: RealDb,
+) -> None:
+    """Whatever happened since the foods were read: a person's ingredient, or their
+    none, is not overwritten or cleared."""
+    _assign_world(real_db)
+    real_db.execute(
+        "update public.foods set concept = null, concept_source = 'person' "
+        "where id = %s",
+        (ASSIGN_FLAKES,),
+    )
+    real_db.execute(
+        "update public.foods set concept = 'en:gone', concept_source = 'name' "
+        "where id = %s",
+        (ASSIGN_MYSTERY,),
+    )
+    async with run(SystemActor()) as tx:
+        await off_sync._write_concepts(  # pyright: ignore[reportPrivateUsage]
+            tx,
+            {ASSIGN_CHOSEN: "en:oat", ASSIGN_FLAKES: "en:oat", ASSIGN_OATS: "en:oat"},
+        )
+        await off_sync._clear_concepts(  # pyright: ignore[reportPrivateUsage]
+            tx, [ASSIGN_CHOSEN, ASSIGN_MYSTERY]
+        )
+    got = _concepts_of(
+        real_db, ASSIGN_CHOSEN, ASSIGN_FLAKES, ASSIGN_OATS, ASSIGN_MYSTERY
+    )
+    assert got[ASSIGN_CHOSEN][:2] == ("en:water", "person")
+    assert got[ASSIGN_FLAKES][:2] == (None, "person")
+    assert got[ASSIGN_OATS][:2] == ("en:oat", "name")
+    assert got[ASSIGN_MYSTERY][:2] == (None, None)
+
+
+async def test_a_food_that_stopped_qualifying_after_it_was_read_is_not_matched_once_locked(
+    real_db: RealDb,
+) -> None:
+    """The batch reads the page, then locks the foods and reads them again: a food
+    that was branded, scanned, archived, filed under another or made a supply or a
+    quick log since, or given an ingredient by a person, is left as it is."""
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    others = [
+        ASSIGN_BRANDED,
+        ASSIGN_SUPPLY,
+        ASSIGN_QUICK,
+        ASSIGN_PRODUCT,
+        ASSIGN_SCANNED,
+        ASSIGN_ARCHIVED,
+        ASSIGN_CHOSEN,
+    ]
+
+    async with run(SystemActor()) as tx:
+        held, found = await off_sync._assign_ids(  # pyright: ignore[reportPrivateUsage]
+            tx, [ASSIGN_OATS, *others]
+        )
+
+    assert (held, found) == ([], 1)
+    got = _concepts_of(real_db, ASSIGN_OATS, *others)
+    assert got[ASSIGN_OATS][:2] == ("en:oat", "name")
+    for other in others:
+        assert got[other][:2] == (
+            ("en:water", "person") if other == ASSIGN_CHOSEN else (None, None)
+        ), other
+
+
+async def test_a_stale_ingredient_a_person_is_writing_keeps_the_pass_from_finishing(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    await _assign_copy(real_db)
+    stale = "00000000-0000-4000-8000-000000000001"
+    # It holds a pick already, so the only thing the pass could not finish is the clear.
+    _plain_food(
+        real_db,
+        "Thing",
+        id=stale,
+        concept="en:gone",
+        concept_source="name",
+        fallback_off_code=OAT_ROW,
+        fallback_off=json.dumps({"code": OAT_ROW}),
+    )
+    with psycopg.connect(real_db.owner_url) as person:
+        person.execute("select 1 from public.foods where id = %s for update", (stale,))
+        async with asyncio.timeout(20):
+            done = await off_sync.assign_concepts_and_fallbacks_all()
+        assert done is False
+        assert _assigned_at(real_db) is None
+        assert _concepts_of(real_db, stale)[stale][:2] == ("en:gone", "name")
+
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+
+    assert _concepts_of(real_db, stale)[stale][:2] == (None, None)
+    assert _assigned_at(real_db) is not None
+
+
+NEW_OATS: dict[str, object] = {
+    "en:cereal": {"name": {"en": "cereal"}},
+    "en:oat": {"name": {"en": "oat"}, "parents": ["en:cereal"]},
+    "en:rolled-oats": {"name": {"en": "oat flakes"}, "parents": ["en:oat"]},
+    "en:water": {"name": {"en": "water"}},
+    "en:mystery": {"name": {"en": "mystery"}},
+}
+
+
+async def test_a_tick_that_loads_the_taxonomy_again_matches_the_foods_again(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+    flakes = _concepts_of(real_db, ASSIGN_FLAKES)[ASSIGN_FLAKES]
+    assert flakes == ("en:oat-flakes", "name", OAT_ROW)
+    held = await _reads(ASSIGN_FLAKES)
+    # A weekly import at night, whose taxonomy has no "oat flakes" entry by that id.
+    fixed = datetime(2026, 6, 9, 8, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    real_db.execute(
+        "update public.off_sync_state set last_full_at = %s, last_checked_at = %s",
+        (fixed - timedelta(days=8), fixed - timedelta(days=8)),
+    )
+    began = _count_batches(monkeypatch)
+    seen = _Seen(
+        taxonomy=_taxonomy(NEW_OATS),
+        dump=_gzip([_product(OAT_ROW, US, modified=10, ingredients=OAT_FLAKES)]),
+    )
+
+    await off_sync.sync_tick(transport=seen)
+
+    assert began == [None]
+    got = _concepts_of(
+        real_db, ASSIGN_FLAKES, ASSIGN_MYSTERY, ASSIGN_OATS, ASSIGN_CHOSEN
+    )
+    # Lost and matched again; the pick it chose keeps its numbers.
+    assert got[ASSIGN_FLAKES] == ("en:rolled-oats", "name", OAT_ROW)
+    assert await _reads(ASSIGN_FLAKES) == held
+    assert got[ASSIGN_MYSTERY][:2] == ("en:mystery", "name")
+    assert got[ASSIGN_OATS][:2] == ("en:oat", "name")
+    # A person's ingredient is not touched.
+    assert got[ASSIGN_CHOSEN][:2] == ("en:water", "person")
+
+
+async def test_a_tick_that_does_not_load_the_taxonomy_matches_nothing_again(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+    _quiet_copy(real_db, monkeypatch)
+    began = _count_batches(monkeypatch)
+
+    await off_sync.sync_tick(transport=_Seen(taxonomy=_taxonomy(OATS), dump=b""))
+
+    assert began == []
+
+
+async def test_a_pass_cut_short_after_the_taxonomy_was_loaded_again_is_made_again_by_the_next_tick(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    first = datetime(2026, 6, 1, 8, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: first)
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+    assert _assigned_at(real_db) == first
+    # The weekly import at night loads the taxonomy again, and its pass is cut short.
+    night = datetime(2026, 6, 9, 8, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: night)
+    real_db.execute(
+        "update public.off_sync_state set last_full_at = %s, last_checked_at = %s",
+        (night - timedelta(days=8), night - timedelta(days=8)),
+    )
+    original = off_sync._assign_batch  # pyright: ignore[reportPrivateUsage]
+    cut_short = [True]
+
+    async def flaky(after: str | None) -> Any:
+        if cut_short:
+            cut_short.clear()
+            raise SyncError("write", "batch failed")
+        return await original(after)
+
+    monkeypatch.setattr(off_sync, "_assign_batch", flaky)
+    seen = _Seen(
+        taxonomy=_taxonomy(NEW_OATS),
+        dump=_gzip([_product(OAT_ROW, US, modified=10, ingredients=OAT_FLAKES)]),
+    )
+    await off_sync.sync_tick(transport=seen)
+    assert _concepts_of(real_db, ASSIGN_MYSTERY)[ASSIGN_MYSTERY][:2] == (None, None)
+    assert _assigned_at(real_db) == first
+
+    # A quiet tick two hours later: nothing for OFF, and the pass is owed.
+    later = night + timedelta(hours=2)
+    monkeypatch.setattr(clock, "wall", lambda: later)
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s",
+        (night + timedelta(hours=1),),
+    )
+    began = _count_batches(monkeypatch)
+    quiet = _Seen(taxonomy=_taxonomy(NEW_OATS), dump=b"")
+    await off_sync.sync_tick(transport=quiet)
+
+    assert began == [None]
+    assert _concepts_of(real_db, ASSIGN_MYSTERY)[ASSIGN_MYSTERY][:2] == (
+        "en:mystery",
+        "name",
+    )
+    assert _assigned_at(real_db) == later
+    # The pass that finished is not made again.
+    await off_sync.sync_tick(transport=quiet)
+    assert began == [None]
+
+
+async def test_a_pass_is_owed_once_a_full_import_has_finished_after_the_last_one(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    first = datetime(2026, 6, 1, 8, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: first)
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+    began = _count_batches(monkeypatch)
+    quiet = _Seen(taxonomy=_taxonomy(OATS), dump=b"")
+    monkeypatch.setattr(clock, "wall", lambda: first + timedelta(hours=2))
+    for imported, owed in [
+        (first - timedelta(hours=1), False),
+        (first, False),
+        (first + timedelta(hours=1), True),
+    ]:
+        real_db.execute(
+            "update public.off_sync_state set last_full_at = %s, last_checked_at = %s",
+            (imported, first + timedelta(hours=1)),
+        )
+        began.clear()
+
+        await off_sync.sync_tick(transport=quiet)
+
+        assert began == ([None] if owed else []), imported
+
+
+async def test_an_automatic_ingredient_the_new_file_lacks_is_cleared_in_batches(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    await _assign_copy(real_db)
+    monkeypatch.setattr(off_sync, "ASSIGN_BATCH", 2)
+    for n in range(5):
+        _plain_food(
+            real_db,
+            f"Thing {n}",
+            id=f"00000000-0000-4000-8000-{n + 1:012d}",
+            concept="en:gone",
+            concept_source="name",
+        )
+    _plain_food(
+        real_db,
+        "Keeper",
+        id="00000000-0000-4000-8000-000000000099",
+        concept="en:gone",
+        concept_source="person",
+    )
+
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+
+    assert (
+        real_db.scalar("select count(*) from public.foods where concept = 'en:gone'")
+        == 1
+    )
+    assert (
+        real_db.scalar(
+            "select concept_source from public.foods where concept = 'en:gone'"
+        )
+        == "person"
+    )
+
+
+async def test_a_choice_made_while_the_first_pass_chooses_rows_gets_its_row(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A person's write that runs while the pass chooses rows reads the copy as not
+    yet matched, so it stores no row; the pass chooses the foods that came to need
+    one after it read its candidates, once it has said it is done."""
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    original = off_sync._choose_again  # pyright: ignore[reportPrivateUsage]
+    fired: list[bool] = []
+
+    async def choose(*args: Any, **kwargs: Any) -> list[str]:
+        if not fired:
+            fired.append(True)
+            async with run(UserActor(OWNER_ID, HOUSEHOLD_ID)) as tx:
+                await foods_service.set_concept(
+                    foods_service.store_of(tx),
+                    HOUSEHOLD_ID,
+                    ASSIGN_MYSTERY,
+                    "en:oat-flakes",
+                )
+            assert _stored_fallback(real_db, ASSIGN_MYSTERY) == (None, None)
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(off_sync, "_choose_again", choose)
+
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+
+    assert fired == [True]
+    assert _concepts_of(real_db, ASSIGN_MYSTERY)[ASSIGN_MYSTERY] == (
+        "en:oat-flakes",
+        "person",
+        OAT_ROW,
+    )
+
+
+WINDOW_EGGS = "00000000-0000-4000-8000-0000000e0001"
+WINDOW_EGG = "00000000-0000-4000-8000-0000000e0002"
+WINDOW_WORSE = "0000000000017"
+WINDOW_BETTER = "0000000000024"
+WINDOW_THIRD = "0000000000032"
+WINDOW_TAXONOMY: dict[str, object] = {"en:egg": {"name": {"en": "egg"}}}
+
+
+def _a_third_egg(*, ingredients: bool = True) -> dict[str, Any]:
+    """A third row of the ingredient, as near the food's name as the worse one: an
+    ingredient with fewer than three rows reads none."""
+    return _product(
+        WINDOW_THIRD,
+        US,
+        modified=10,
+        name="Hen eggs",
+        ingredients=["en:egg"] if ingredients else None,
+    )
+
+
+def _window_dump() -> bytes:
+    """Three rows of one ingredient, the worse one first: a batch of one row leaves the
+    copy holding only the worse one until the better is written."""
+    return _gzip(
+        [
+            _product(
+                WINDOW_WORSE,
+                US,
+                modified=10,
+                name="Powdered whole egg mix",
+                ingredients=["en:egg"],
+            ),
+            _product(
+                WINDOW_BETTER, US, modified=10, name="Eggs", ingredients=["en:egg"]
+            ),
+            _a_third_egg(),
+        ]
+    )
+
+
+def _on_the_first_batch(
+    monkeypatch: pytest.MonkeyPatch, event: Callable[[], Awaitable[None]]
+) -> None:
+    """Runs ``event`` once, as soon as the import has written its first row."""
+    monkeypatch.setattr(off_sync, "UPSERT_BATCH", 1)
+    original = off_sync._upsert  # pyright: ignore[reportPrivateUsage]
+    fired: list[bool] = []
+
+    async def upsert(rows: list[Any], **kwargs: Any) -> None:
+        await original(rows, **kwargs)
+        if not fired:
+            fired.append(True)
+            await event()
+
+    monkeypatch.setattr(off_sync, "_upsert", upsert)
+
+
+async def _a_person_gives_the_window_eggs_their_ingredient() -> None:
+    async with run(UserActor(OWNER_ID, HOUSEHOLD_ID)) as tx:
+        await foods_service.set_concept(
+            foods_service.store_of(tx), HOUSEHOLD_ID, WINDOW_EGGS, "en:egg"
+        )
+
+
+@pytest.mark.parametrize("why", ["a rewrite", "a region change"])
+async def test_a_food_given_an_ingredient_while_a_rewrite_or_a_region_change_fills_the_copy_gets_its_row_when_the_import_ends(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    """The first pass finished long ago, and a later import fills the copy again: a
+    search of it while it is half written would keep the only row there, for good."""
+    seed_household(real_db)
+    _plain_food(real_db, "Eggs", id=WINDOW_EGGS, concept=None)
+    _plain_food(real_db, "Egg", id=WINDOW_EGG, concept=None)
+    real_db.execute(
+        "update public.off_sync_state set ready = true, region = %s, kept_version = %s, "
+        "concepts_assigned_at = now() - interval '30 days', "
+        "last_full_at = now() - interval '2 days', "
+        "last_checked_at = now() - interval '2 hours', row_count = 0 where id = 1",
+        (
+            "europe" if why == "a region change" else "us",
+            off_sync.KEPT_VERSION - (1 if why == "a rewrite" else 0),
+        ),
+    )
+    seen: dict[str, Any] = {}
+
+    async def a_person_edits_while_one_row_is_in() -> None:
+        seen["whole"] = await foods_service.off_concepts_assigned()
+        await _a_person_gives_the_window_eggs_their_ingredient()
+        seen["pick"] = _stored_fallback(real_db, WINDOW_EGGS)
+
+    _on_the_first_batch(monkeypatch, a_person_edits_while_one_row_is_in)
+    original_pass = off_sync._assign_if_due  # pyright: ignore[reportPrivateUsage]
+
+    async def the_pass_owed() -> None:
+        seen["before the pass"] = (
+            _stored_fallback(real_db, WINDOW_EGGS),
+            _concepts_of(real_db, WINDOW_EGG)[WINDOW_EGG],
+        )
+        await original_pass()
+
+    monkeypatch.setattr(off_sync, "_assign_if_due", the_pass_owed)
+
+    await off_sync.sync_tick(
+        transport=_Seen(taxonomy=_taxonomy(WINDOW_TAXONOMY), dump=_window_dump())
+    )
+
+    # While the copy held one of its three rows no event searched it: no row was stored.
+    assert (seen["whole"], seen["pick"]) == (False, (None, None))
+    # The import's own refresh chose the food's row once the copy was whole, before the
+    # pass that is owed, which then matched the name of a food no one had touched.
+    assert seen["before the pass"] == (
+        (None, WINDOW_BETTER),
+        (None, None, None),
+    )
+    assert _concepts_of(real_db, WINDOW_EGG)[WINDOW_EGG] == (
+        "en:egg",
+        "name",
+        WINDOW_BETTER,
+    )
+    assert _stored_fallback(real_db, WINDOW_EGGS) == (None, WINDOW_BETTER)
+    assert await foods_service.off_concepts_assigned() is True
+    assert real_db.scalar(
+        "select concepts_assigned_at > now() - interval '1 day' "
+        "from public.off_sync_state"
+    )
+
+
+@pytest.mark.parametrize("where", ["in the file's step", "after its commit"])
+async def test_a_delta_file_taken_while_a_rewrite_is_owed_searches_no_ingredient(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    """A rewrite that keeps failing leaves the better row without its ingredient, and
+    the delta brings a worse one that has it: the food waits for the whole copy."""
+    now = [datetime(2026, 6, 1, 12, tzinfo=UTC)]
+    monkeypatch.setattr(clock, "wall", lambda: now[0])
+    seed_household(real_db)
+    await off_sync.load_concepts(
+        transport=_Seen(taxonomy=_taxonomy(WINDOW_TAXONOMY), dump=b"")
+    )
+    _plain_food(
+        real_db, "Eggs", id=WINDOW_EGGS, concept="en:egg", concept_source="person"
+    )
+    if where == "after its commit":
+        # The one search the step makes goes to the food with the lower id.
+        monkeypatch.setattr(off_sync, "SEARCH_BATCH", 1)
+        first = WINDOW_EGGS.replace("0001", "0000")
+        _plain_food(real_db, "Egg", id=first, concept="en:egg", concept_source="person")
+    better = _product(
+        WINDOW_BETTER, US, modified=10, name="Eggs", ingredients=["en:egg"]
+    )
+    _recent_copy(
+        real_db, now[0], [_product(WINDOW_BETTER, US, modified=10, name="Eggs")]
+    )
+    real_db.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (now[0] - timedelta(hours=7),),
+    )
+    _set_kept_version(real_db, off_sync.KEPT_VERSION - 1)
+    name = "openfoodfacts_products_20_30.json.gz"
+    worse = _product(
+        WINDOW_WORSE,
+        US,
+        modified=25,
+        name="Powdered whole egg mix",
+        ingredients=["en:egg"],
+    )
+    seen = _Seen(
+        taxonomy=_taxonomy(WINDOW_TAXONOMY),
+        dump=lambda: httpx.Response(500),
+        index=f"{name}\n".encode(),
+        deltas={name: _gzip([worse])},
+    )
+    await off_sync.sync_tick(transport=seen)
+    assert _field(real_db, "delta_cursor") == 30
+    assert _stored(real_db, WINDOW_WORSE)[2] == "en:egg"
+    assert _stored_fallback(real_db, WINDOW_EGGS) == (None, None)
+
+    # The rewrite ends six hours on, and its own refresh searches the whole copy.
+    now[0] += timedelta(hours=6)
+    seen.dump = _gzip([worse, better, _a_third_egg()])
+    await off_sync.sync_tick(transport=seen)
+    assert _field(real_db, "kept_version") == off_sync.KEPT_VERSION
+    assert _stored_fallback(real_db, WINDOW_EGGS) == (None, WINDOW_BETTER)
+
+
+async def test_a_weekly_import_of_a_whole_copy_leaves_it_whole_for_the_events_that_run_during_it(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same version and region only update rows in place, each with its concept
+    in the same statement: a copy that was whole stays whole, and an event searches."""
+    fixed = datetime(2026, 6, 8, 8, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: fixed)
+    seed_household(real_db)
+    _plain_food(real_db, "Eggs", id=WINDOW_EGGS, concept=None)
+    _recent_copy(
+        real_db,
+        fixed,
+        [
+            _product(WINDOW_WORSE, US, modified=10, name="Powdered whole egg mix"),
+            _product(WINDOW_BETTER, US, modified=10, name="Eggs"),
+            _a_third_egg(ingredients=False),
+        ],
+    )
+    real_db.execute("update public.off_products set concept = 'en:egg'")
+    real_db.execute(
+        "update public.off_sync_state set last_full_at = %s, "
+        "concepts_assigned_at = %s where id = 1",
+        (fixed - timedelta(days=8), fixed - timedelta(days=8)),
+    )
+    seen: dict[str, Any] = {}
+
+    async def a_person_edits_while_a_row_is_rewritten() -> None:
+        seen["whole"] = await foods_service.off_concepts_assigned()
+        await _a_person_gives_the_window_eggs_their_ingredient()
+        seen["pick"] = _stored_fallback(real_db, WINDOW_EGGS)
+
+    _on_the_first_batch(monkeypatch, a_person_edits_while_a_row_is_rewritten)
+    dump = _gzip(
+        [
+            _product(
+                WINDOW_WORSE,
+                US,
+                modified=20,
+                name="Powdered whole egg mix",
+                ingredients=["en:egg"],
+            ),
+            _product(
+                WINDOW_BETTER, US, modified=20, name="Eggs", ingredients=["en:egg"]
+            ),
+            _a_third_egg(),
+        ]
+    )
+
+    await off_sync.sync_tick(
+        transport=_Seen(taxonomy=_taxonomy(WINDOW_TAXONOMY), dump=dump)
+    )
+
+    assert (seen["whole"], seen["pick"]) == (True, (None, WINDOW_BETTER))
+    assert real_db.scalar("select last_full_at from public.off_sync_state") == fixed
+
+
+async def test_the_pass_logs_one_line_of_counts_and_no_names(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+
+    with caplog.at_level(logging.INFO, logger="foodable.off_sync"):
+        assert await off_sync.assign_concepts_and_fallbacks_all() is True
+
+    (line,) = [r.message for r in caplog.records if "ingredients matched" in r.message]
+    # Two foods matched by name (Oats, Oat flakes); one found a row (Oat flakes); seven
+    # read no four numbers: the five plain foods with no ingredient row, the product
+    # and the scanned food with none of their own (a supply and an archived food are
+    # not counted).
+    assert re.fullmatch(
+        r"off-sync: ingredients matched=2 held=0 fallbacks=1 without_numbers=7 "
+        r"done=True took=\d+\.\d{3}",
+        line,
+    ), line
+
+
+async def test_a_count_of_the_foods_without_numbers_that_fails_never_stops_the_pass(
+    real_db: RealDb, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+
+    async def broken(*_: Any) -> list[Any]:
+        raise RuntimeError("unreadable")
+
+    monkeypatch.setattr(foods_service, "foods_without_numbers", broken)
+    with caplog.at_level(logging.INFO, logger="foodable.off_sync"):
+        assert await off_sync.assign_concepts_and_fallbacks_all() is True
+
+    assert _assigned_at(real_db) is not None
+    assert "without_numbers=None" in caplog.text
+    assert "foods without numbers were not counted" in caplog.text
+
+
+async def test_the_pass_chooses_a_pick_for_a_food_a_person_gave_an_ingredient_before_it(
+    real_db: RealDb,
+) -> None:
+    """A person's ingredient set before the first match had a pick searched for it
+    only once the copy was known to be whole: the pass chooses it."""
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    real_db.execute(
+        "update public.foods set concept = 'en:oat-flakes', concept_source = 'person' "
+        "where id = %s",
+        (ASSIGN_MYSTERY,),
+    )
+
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+
+    assert _concepts_of(real_db, ASSIGN_MYSTERY)[ASSIGN_MYSTERY] == (
+        "en:oat-flakes",
+        "person",
+        OAT_ROW,
+    )
+
+
+async def test_the_recipes_are_told_in_pieces_once_the_picks_have_committed(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    await _assign_copy(real_db)
+    monkeypatch.setattr(off_sync, "SEARCH_BATCH", 2)
+    monkeypatch.setattr(off_sync, "TELL_CHUNK", 2)
+    foods = [
+        _plain_food(
+            real_db,
+            f"Oat flakes {n}",
+            id=f"00000000-0000-4000-8000-{n + 1:012d}",
+            concept="en:oat-flakes",
+            concept_source="person",
+        )
+        for n in range(5)
+    ]
+    chosen: list[tuple[int, int]] = []
+    pieces: list[int] = []
+    pick = foods_service.refresh_after_commit
+
+    async def choose(actor: Any, household: str, ids: Any, **kwargs: Any) -> list[str]:
+        chosen.append((len(ids), kwargs.get("search_off", False)))
+        return await pick(actor, household, ids, **kwargs)
+
+    async def follow(_actor: object, household: str, ids: Any) -> None:
+        pieces.append(len(ids))
+        # what the database holds when the recipes are told: every pick of the piece
+        assert all(_stored_fallback(real_db, i)[1] == OAT_ROW for i in ids)
+
+    monkeypatch.setattr(foods_service, "refresh_after_commit", choose)
+    monkeypatch.setattr(recipe_follow, "after_food_write", follow)
+
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+
+    assert [size for size, _ in chosen] == [2, 2, 1]
+    assert pieces == [2, 2, 1]
+    assert all(search for _, search in chosen)
+    assert {_stored_fallback(real_db, i)[1] for i in foods} == {OAT_ROW}
+
+
+async def test_a_file_that_changed_hundreds_of_foods_tells_the_recipes_in_pieces(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    pieces: list[int] = []
+
+    async def follow(_actor: object, household: str, ids: Any) -> None:
+        pieces.append(len(ids))
+
+    monkeypatch.setattr(recipe_follow, "after_food_write", follow)
+    ids = [f"00000000-0000-4000-8000-{n + 1:012d}" for n in range(207)]
+    await off_sync._tell_recipes(  # pyright: ignore[reportPrivateUsage]
+        off_sync.Followed(changed={HOUSEHOLD_ID: ids})
+    )
+    assert pieces == [100, 100, 7]
+
+
+async def test_a_pick_that_could_not_be_chosen_keeps_the_pass_from_finishing(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _assign_world(real_db)
+    await _assign_copy(real_db)
+    choose = foods_service.refresh_after_commit
+    broken = [True]
+
+    async def flaky(actor: Any, household: str, ids: Any, **kwargs: Any) -> list[str]:
+        if broken[0]:
+            raise RuntimeError("the pick fails")
+        return await choose(actor, household, ids, **kwargs)
+
+    monkeypatch.setattr(foods_service, "refresh_after_commit", flaky)
+
+    assert await off_sync.assign_concepts_and_fallbacks_all() is False
+    assert _assigned_at(real_db) is None
+    # The names were matched and stay; the next try chooses the picks.
+    assert _concepts_of(real_db, ASSIGN_FLAKES)[ASSIGN_FLAKES] == (
+        "en:oat-flakes",
+        "name",
+        None,
+    )
+    broken[0] = False
+
+    assert await off_sync.assign_concepts_and_fallbacks_all() is True
+    assert _concepts_of(real_db, ASSIGN_FLAKES)[ASSIGN_FLAKES][2] == OAT_ROW
+    assert _assigned_at(real_db) is not None
+
+
+async def test_a_file_searches_a_batch_of_foods_in_its_transaction_and_the_rest_after_it(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Foods with a concept and no pick search it again after every file: the
+    transaction that holds the cursor searches ``SEARCH_BATCH`` of them, never more,
+    and the others are searched once it has committed, a batch at a time, so a person's
+    write waits for a batch and not for the whole household."""
+    seed_household(real_db)
+    await _a_concept_with_one_usable_row(real_db)
+    monkeypatch.setattr(off_sync, "SEARCH_BATCH", 10)
+    foods = [
+        _plain_food(
+            real_db,
+            f"Oat flakes {n}",
+            id=f"00000000-0000-4000-8000-{n + 1:012d}",
+        )
+        for n in range(60)
+    ]
+    searched: list[tuple[int, bool]] = []
+    choose = foods_service.refresh_after_commit
+
+    async def spy(actor: Any, household: str, ids: Any, **kwargs: Any) -> list[str]:
+        searched.append((len(ids), kwargs.get("wait", True)))
+        return await choose(actor, household, ids, **kwargs)
+
+    monkeypatch.setattr(foods_service, "refresh_after_commit", spy)
+    async with run(SystemActor()) as tx:
+        step = await off_sync.refresh_off_fallbacks(tx)
+
+    assert step.fallbacks == 10
+    assert len(step.unpicked[HOUSEHOLD_ID]) == 50
+    assert (
+        real_db.scalar(
+            "select count(*) from public.foods where fallback_off_code is not null"
+        )
+        == 10
+    )
+    assert searched == []
+
+    await off_sync._tell_recipes(step)  # pyright: ignore[reportPrivateUsage]
+
+    assert searched == [(10, False)] * 5
+    assert step.fallbacks == 60
+    assert {_stored_fallback(real_db, f)[1] for f in foods} == {OAT_ROW}
+
+
+@pytest.mark.parametrize("replaced", [True, False])
+async def test_foods_whose_held_row_went_bad_count_in_the_batch_a_file_searches(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, replaced: bool
+) -> None:
+    """A food whose row became impossible wants a search as one with no pick does, after
+    every file while nothing replaces it: the step searches ``SEARCH_BATCH`` of both
+    together, and the rest keep their last numbers until it has committed."""
+    seed_household(real_db)
+    impossible = {**OAT_NUTRIMENTS, "energy-kcal_100g": 950}
+    third = [_oat_row(9, code=OTHER_OAT_ROW)] if replaced else []
+    await _concept_copy(real_db, [_oat_row(10, impossible), *third])
+    real_db.execute("update public.off_products set concept = 'en:oat-flakes'")
+    monkeypatch.setattr(off_sync, "SEARCH_BATCH", 3)
+    last = json.dumps({"code": OAT_ROW, "nutriments": OAT_NUTRIMENTS})
+    held = [
+        _plain_food(
+            real_db,
+            f"Oat flakes {n}",
+            id=f"00000000-0000-4000-8000-{n + 1:012d}",
+            fallback_off_code=OAT_ROW,
+            fallback_off=last,
+        )
+        for n in range(6)
+    ]
+    unpicked = [
+        _plain_food(
+            real_db, f"Oat flakes {n}", id=f"00000000-0000-4000-8000-{n + 1:012d}"
+        )
+        for n in range(6, 8)
+    ]
+    searched: list[int] = []
+    load = foods_service.load_off_rows
+
+    async def spy(store: Any, codes: Any, searches: Any) -> Any:
+        if searches:
+            searched.append(len(searches))
+        return await load(store, codes, searches)
+
+    monkeypatch.setattr(foods_service, "load_off_rows", spy)
+    async with run(SystemActor()) as tx:
+        step = await off_sync.refresh_off_fallbacks(tx)
+
+    assert searched == [3]
+    assert sorted(step.unpicked[HOUSEHOLD_ID]) == [*held[3:], *unpicked]
+    assert {_stored_fallback(real_db, f)[1] for f in held[3:]} == {OAT_ROW}
+    assert [(await _reads(f))[1] for f in held[3:]] == [42, 42, 42]
+
+    await off_sync._tell_recipes(step)  # pyright: ignore[reportPrivateUsage]
+
+    assert searched == [3, 3, 2]
+    picks = {_stored_fallback(real_db, f)[1] for f in held}
+    assert picks == ({OTHER_OAT_ROW} if replaced else {OAT_ROW})
+    assert {_stored_fallback(real_db, f)[1] for f in unpicked} == (
+        {OTHER_OAT_ROW} if replaced else {None}
+    )
+
+
+async def test_a_delta_gives_every_food_with_a_concept_its_pick_whatever_the_batch(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    monkeypatch.setattr(off_sync, "SEARCH_BATCH", 3)
+    foods = [
+        _plain_food(
+            real_db,
+            f"Oat flakes {n}",
+            id=f"00000000-0000-4000-8000-{n + 1:012d}",
+        )
+        for n in range(8)
+    ]
+    told: list[tuple[int, str | None]] = []
+
+    async def follow(_actor: object, household: str, ids: Any) -> None:
+        told.append((len(ids), _stored_fallback(real_db, ids[0])[1]))
+
+    monkeypatch.setattr(recipe_follow, "after_food_write", follow)
+
+    summary = await _next_delta([_oat_row(25)], 20)
+
+    assert summary.fallbacks == 8
+    assert {_stored_fallback(real_db, f)[1] for f in foods} == {OAT_ROW}
+    # The recipes were told once every pick had committed.
+    assert told == [(8, OAT_ROW)]
+
+
+# ---- the copy a pass may search: whole, or filled for the sync's own passes ---------
+
+
+@pytest.mark.parametrize(
+    ("ready", "version", "region", "filled"),
+    [
+        (True, off_sync.KEPT_VERSION, "us", True),
+        (False, off_sync.KEPT_VERSION, "us", False),
+        (True, off_sync.KEPT_VERSION - 1, "us", False),
+        (True, off_sync.KEPT_VERSION + 1, "us", False),
+        (True, off_sync.KEPT_VERSION, "europe", False),
+        (True, off_sync.KEPT_VERSION, None, False),
+    ],
+    ids=[
+        "ready, of the version and the region",
+        "not ready",
+        "an older version",
+        "a newer version",
+        "another region",
+        "no region",
+    ],
+)
+def test_a_copy_is_filled_only_when_ready_of_the_version_and_of_the_region(
+    ready: bool, version: int, region: str | None, filled: bool
+) -> None:
+    assert (
+        foods_service.off_copy_is_filled(
+            ready=ready,
+            kept_version=version,
+            region=region,
+            expected_version=off_sync.KEPT_VERSION,
+            expected_region="us",
+        )
+        is filled
+    )
+    # a person's write asks the same and that the first match has finished too
+    for matched in (True, False):
+        state = foods_service.OffCopyState(matched, ready, version, region)
+        assert foods_service.off_copy_is_whole(
+            state, kept_version=off_sync.KEPT_VERSION, region="us"
+        ) is (filled and matched)
+    assert not foods_service.off_copy_is_whole(
+        None, kept_version=off_sync.KEPT_VERSION, region="us"
+    )
+
+
+class _BrokenDump(httpx.SyncByteStream):
+    """A dump that sends its first part, then the connection drops."""
+
+    def __init__(self, first: bytes) -> None:
+        self.first = first
+
+    def __iter__(self) -> Iterator[bytes]:
+        yield self.first
+        time.sleep(1.0)
+        raise httpx.ReadError("connection reset")
+
+
+def _a_dump_that_drops(first: dict[str, Any]) -> httpx.Response:
+    """The first row and enough filler that the import has written it by the time the
+    connection drops."""
+    filler = b"".join(
+        json.dumps(
+            _product(f"9{n:012d}", FR, name=os.urandom(64).hex()),
+        ).encode()
+        + b"\n"
+        for n in range(30000)
+    )
+    packer = zlib.compressobj(wbits=31)
+    part = packer.compress(json.dumps(first).encode() + b"\n" + filler)
+    part += packer.flush(zlib.Z_SYNC_FLUSH)
+    assert len(part) > 2 * 1024 * 1024
+    return httpx.Response(
+        200, headers={"content-length": "10000000"}, stream=_BrokenDump(part)
+    )
+
+
+@pytest.mark.parametrize(
+    "how", ["the dump drops", "a write fails", "ready reset, the dump drops"]
+)
+async def test_a_pass_after_an_import_that_failed_half_way_does_not_search_the_copy_it_left(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    """A region change (or a copy reset) whose import fails after its first rows leaves
+    a copy that holds some rows of an ingredient and not the others. The pass that
+    follows in the same tick must not choose from it: a pick made now is kept for good
+    even when the whole copy holds a better row."""
+    now = [datetime(2026, 6, 1, 12, tzinfo=UTC)]
+    monkeypatch.setattr(clock, "wall", lambda: now[0])
+    seed_household(real_db)
+    # A whole copy of another region, matched long ago; the deploy now says "us".
+    _recent_copy(
+        real_db, now[0], [_product("0000000000048", FR, modified=10, name="Cola")]
+    )
+    reset = how.startswith("ready")
+    real_db.execute(
+        "update public.off_sync_state set region = %s, ready = %s, kept_version = %s, "
+        "concepts_assigned_at = %s, last_full_at = %s where id = 1",
+        (
+            "us" if reset else "europe",
+            not reset,
+            off_sync.KEPT_VERSION,
+            now[0] - timedelta(days=30),
+            now[0] - timedelta(days=2),
+        ),
+    )
+    # Eggs was given its ingredient by a person while the copy was not whole: no pick.
+    _plain_food(
+        real_db, "Eggs", id=WINDOW_EGGS, concept="en:egg", concept_source="person"
+    )
+    # Egg has no ingredient yet: the pass matches its name.
+    _plain_food(real_db, "Egg", id=WINDOW_EGG, concept=None)
+    assert await foods_service.off_concepts_assigned() is False
+    rows = [
+        _product(
+            WINDOW_WORSE,
+            US,
+            modified=10,
+            name="Powdered whole egg mix",
+            ingredients=["en:egg"],
+        ),
+        _product(WINDOW_BETTER, US, modified=10, name="Eggs", ingredients=["en:egg"]),
+        _a_third_egg(),
+    ]
+    monkeypatch.setattr(off_sync, "UPSERT_BATCH", 1)
+    original = off_sync._upsert  # pyright: ignore[reportPrivateUsage]
+    if how.endswith("the dump drops"):
+        dump: Any = lambda: _a_dump_that_drops(rows[0])  # noqa: E731
+    else:
+        written: list[int] = []
+
+        async def upsert(batch: list[Any], **kwargs: Any) -> None:
+            written.append(len(batch))
+            if len(written) > 1:
+                raise SyncError("write", "canceling statement due to statement timeout")
+            await original(batch, **kwargs)
+
+        monkeypatch.setattr(off_sync, "_upsert", upsert)
+        dump = _gzip(rows)
+    seen = _Seen(taxonomy=_taxonomy(WINDOW_TAXONOMY), dump=dump)
+
+    await off_sync.sync_tick(transport=seen)
+
+    assert _field(real_db, "last_error") is not None
+    assert (
+        _stored_fallback(real_db, WINDOW_EGGS),
+        _stored_fallback(real_db, WINDOW_EGG),
+    ) == ((None, None), (None, None))
+
+    # The import succeeds when its wait is over, and chooses from the whole copy.
+    monkeypatch.setattr(off_sync, "_upsert", original)
+    now[0] += timedelta(hours=7)
+    seen.dump = _gzip(rows)
+    await off_sync.sync_tick(transport=seen)
+    assert _stored_fallback(real_db, WINDOW_EGGS) == (None, WINDOW_BETTER)
+    assert _stored_fallback(real_db, WINDOW_EGG) == (None, WINDOW_BETTER)
+
+
+# ---- a food a person holds while a rewrite is owed is not searched into a worse row
+
+WINDOW_FOURTH = "0000000000040"
+
+
+async def _a_rewrite_is_owed_and_a_file_brings_three_eggs(
+    real: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> _Seen:
+    """A copy a rewrite is owed on (an older ``kept_version``), whose next delta file
+    brings three rows of the ingredient ``en:egg``: a search of the copy now would
+    choose one of them, and a pick made from a copy that is not whole is kept for good."""
+    now = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(clock, "wall", lambda: now)
+    seed_household(real)
+    await off_sync.load_concepts(
+        transport=_Seen(taxonomy=_taxonomy(WINDOW_TAXONOMY), dump=b"")
+    )
+    _recent_copy(real, now, [_product(WINDOW_BETTER, US, modified=10, name="Eggs")])
+    real.execute(
+        "update public.off_sync_state set last_checked_at = %s, delta_cursor = 20",
+        (now - timedelta(hours=7),),
+    )
+    _set_kept_version(real, off_sync.KEPT_VERSION - 1)
+    name = "openfoodfacts_products_20_30.json.gz"
+    delta = _gzip(
+        [
+            _product(
+                WINDOW_WORSE,
+                US,
+                modified=25,
+                name="Powdered whole egg mix",
+                ingredients=["en:egg"],
+            ),
+            _a_third_egg(),
+            _product(
+                WINDOW_FOURTH,
+                US,
+                modified=25,
+                name="Egg powder",
+                ingredients=["en:egg"],
+            ),
+        ]
+    )
+    return _Seen(
+        taxonomy=_taxonomy(WINDOW_TAXONOMY),
+        dump=lambda: httpx.Response(500),
+        index=f"{name}\n".encode(),
+        deltas={name: delta},
+    )
+
+
+@pytest.mark.parametrize(
+    "held", ["during the step", "during the step and the batch after it"]
+)
+async def test_a_food_held_while_a_rewrite_is_owed_is_not_searched_when_it_is_told_later(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch, held: str
+) -> None:
+    """A person's write holds Eggs while a delta file's step runs and a rewrite of the
+    copy is owed: the step defers the food, and the deferred food (then the one retried
+    alone) must not search the copy that is not whole yet, whatever the file brought."""
+    seen = await _a_rewrite_is_owed_and_a_file_brings_three_eggs(real_db, monkeypatch)
+    _plain_food(
+        real_db, "Eggs", id=WINDOW_EGGS, concept="en:egg", concept_source="person"
+    )
+    holder: list[psycopg.Connection[Any]] = []
+    step = off_sync.refresh_off_fallbacks
+    after_commit = foods_service.refresh_after_commit
+
+    async def holding_step(tx: Any, *rest: Any, **named: Any) -> Any:
+        conn = psycopg.connect(real_db.owner_url)
+        conn.execute(
+            "select 1 from public.foods where id = %s for update", (WINDOW_EGGS,)
+        )
+        holder.append(conn)
+        return await step(tx, *rest, **named)
+
+    async def letting_go(*rest: Any, **named: Any) -> Any:
+        if holder and (
+            held == "during the step" or named.get("wait", True) is not False
+        ):
+            conn = holder.pop()
+            conn.rollback()
+            conn.close()
+        return await after_commit(*rest, **named)
+
+    monkeypatch.setattr(off_sync, "refresh_off_fallbacks", holding_step)
+    monkeypatch.setattr(foods_service, "refresh_after_commit", letting_go)
+    try:
+        await off_sync.sync_tick(transport=seen)
+    finally:
+        for conn in holder:
+            conn.rollback()
+            conn.close()
+
+    assert _field(real_db, "delta_cursor") == 30
+    assert _stored_fallback(real_db, WINDOW_EGGS) == (None, None)
+
+
+async def test_the_foods_left_for_after_a_file_s_commit_are_not_searched_while_a_rewrite_is_owed(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With ``SEARCH_BATCH`` of one, the step leaves the second food with no pick to
+    the search after the commit, which must ask the same of the copy."""
+    seen = await _a_rewrite_is_owed_and_a_file_brings_three_eggs(real_db, monkeypatch)
+    monkeypatch.setattr(off_sync, "SEARCH_BATCH", 1)
+    _plain_food(
+        real_db, "Eggs", id=WINDOW_EGGS, concept="en:egg", concept_source="person"
+    )
+    _plain_food(
+        real_db, "Egg", id=WINDOW_EGG, concept="en:egg", concept_source="person"
+    )
+
+    await off_sync.sync_tick(transport=seen)
+
+    assert _field(real_db, "delta_cursor") == 30
+    assert (
+        _stored_fallback(real_db, WINDOW_EGGS),
+        _stored_fallback(real_db, WINDOW_EGG),
+    ) == ((None, None), (None, None))
+
+
+# ---- a held pick follows the rule only to let go of an impossible row ---------------
+
+
+def _oat_figures(kcal: float) -> dict[str, Any]:
+    return {**OAT_NUTRIMENTS, "energy-kcal_100g": kcal}
+
+
+async def test_a_held_row_that_a_delta_makes_impossible_is_chosen_again(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    await _next_delta([_oat_row(25)], 20)
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+    assert await _reads(food) == ("fallback", 42.0)
+    # the row now says 950 kcal in 100 g; another row of the ingredient is there
+    await _next_delta(
+        [
+            _oat_row(35, _oat_figures(950)),
+            _oat_row(35, _oat_figures(50), code=OTHER_OAT_ROW),
+        ],
+        30,
+    )
+    assert _stored_fallback(real_db, food) == (None, OTHER_OAT_ROW)
+    assert await _reads(food) == ("fallback", 50.0)
+
+
+async def test_a_held_row_that_a_delta_makes_impossible_with_nothing_to_replace_it_keeps_the_last_numbers(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    await _next_delta([_oat_row(25)], 20)
+    assert await _reads(food) == ("fallback", 42.0)
+    # only the two older oat flakes are left beside it: no row to choose from
+    await _next_delta([_oat_row(35, _oat_figures(950))], 30)
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+    assert await _reads(food) == ("fallback", 42.0)
+    # and the next file that touches it does not search it into something else
+    await _next_delta([_oat_row(45, _oat_figures(950))], 40)
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+    assert await _reads(food) == ("fallback", 42.0)
+
+
+async def test_a_held_row_stays_when_a_delta_moves_the_median_away_from_it(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db)
+    await _next_delta([_oat_row(25)], 20)
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+    # four rows of 200 kcal: the median of the ingredient is now 200, so the held row
+    # of 42 is out of reach of it; the file also brings the held row again, so the food
+    # is looked at (a food whose row did not change is not)
+    moved = [
+        _oat_row(35, {**OAT_NUTRIMENTS, "fiber_100g": 1}),
+        *(_oat_row(35, _oat_figures(200), code=f"6666666666{n:03d}") for n in range(4)),
+    ]
+    await _next_delta(moved, 30)
+    assert _stored_fallback(real_db, food) == (None, OAT_ROW)
+    assert await _reads(food) == ("fallback", 42.0)
+    # a food given the ingredient now reads the new median, so the rule did move
+    real_db.execute("update public.off_sync_state set concepts_assigned_at = now()")
+    fresh = _plain_food(real_db, "Rolled oats", id=FOOD_ONE)
+    async with run(SystemActor()) as tx:
+        await foods_service.refresh_for_event(
+            foods_service.store_of(tx), HOUSEHOLD_ID, [fresh]
+        )
+    assert _stored_fallback(real_db, fresh) == (None, "6666666666000")
+
+
+# ---- the first pass, an event, a file's step and after its commit: one rule ---------
+
+STRAY_ROW = "7777777777701"
+WINDOW_OATS = ["7777777777711", "7777777777712", "7777777777713"]
+
+
+def _rows_of_one_rule() -> list[dict[str, Any]]:
+    """Three oat flakes of 42 kcal, and one of 500 kcal that is the closest name and the
+    best grade: only the rows within reach of the median stand for the ingredient."""
+    window = [
+        _oat_row(25, code=code, product_name="Rolled oats") for code in WINDOW_OATS
+    ]
+    stray = _oat_row(
+        25,
+        _oat_figures(500),
+        code=STRAY_ROW,
+        product_name="Oat flakes",
+        nutriscore_grade="a",
+    )
+    return [*window, stray]
+
+
+def _oat_flakes_that_are_chosen(real: RealDb, *ids: str) -> list[str | None]:
+    return [_stored_fallback(real, food)[1] for food in ids]
+
+
+async def test_the_first_pass_chooses_by_the_rule(real_db: RealDb) -> None:
+    seed_household(real_db)
+    food = _plain_food(real_db, "Oat flakes", concept=None)
+    seen = _Seen(taxonomy=_taxonomy(OATS), dump=_gzip(_rows_of_one_rule()))
+
+    await off_sync.sync_tick(transport=seen)
+
+    assert _concepts_of(real_db, food)[food][:2] == ("en:oat-flakes", "name")
+    assert _oat_flakes_that_are_chosen(real_db, food) == [WINDOW_OATS[0]]
+
+
+async def test_an_event_chooses_by_the_rule(real_db: RealDb) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, _rows_of_one_rule())
+    real_db.execute("update public.off_products set concept = 'en:oat-flakes'")
+    real_db.execute("update public.off_sync_state set concepts_assigned_at = now()")
+    food = _plain_food(real_db, "Oat flakes")
+    assert await foods_service.off_concepts_assigned() is True
+
+    async with run(SystemActor()) as tx:
+        await foods_service.refresh_for_event(
+            foods_service.store_of(tx), HOUSEHOLD_ID, [food]
+        )
+
+    assert _oat_flakes_that_are_chosen(real_db, food) == [WINDOW_OATS[0]]
+
+
+async def test_a_file_s_step_chooses_by_the_rule(real_db: RealDb) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    food = _plain_food(real_db, "Oat flakes")
+
+    await _next_delta(_rows_of_one_rule(), 20)
+
+    assert _oat_flakes_that_are_chosen(real_db, food) == [WINDOW_OATS[0]]
+
+
+async def test_the_choice_after_a_file_s_commit_follows_the_rule(
+    real_db: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seed_household(real_db)
+    await _concept_copy(real_db, [_offered(CODE_ONE, 10)])
+    # the step's one search goes to the food with the lower id; the other is chosen
+    # once the file has committed
+    monkeypatch.setattr(off_sync, "SEARCH_BATCH", 1)
+    first = _plain_food(
+        real_db, "Oat flakes", id="00000000-0000-4000-8000-0000000000a1"
+    )
+    second = _plain_food(
+        real_db, "Oat flakes 2", id="00000000-0000-4000-8000-0000000000a2"
+    )
+    told: list[bool] = []
+    after_commit = foods_service.refresh_after_commit
+
+    async def spy(*rest: Any, **named: Any) -> Any:
+        told.append(True)
+        return await after_commit(*rest, **named)
+
+    monkeypatch.setattr(foods_service, "refresh_after_commit", spy)
+
+    await _next_delta(_rows_of_one_rule(), 20)
+
+    assert told
+    assert _oat_flakes_that_are_chosen(real_db, first, second) == [
+        WINDOW_OATS[0],
+        WINDOW_OATS[0],
+    ]

@@ -537,6 +537,13 @@ P18_OPERATIONS = [
 ]
 
 
+# A plain food's ingredient: the search of the taxonomy and the person's choice.
+INGREDIENT_OPERATIONS = [
+    "/api/v1/foods/concepts",
+    "/api/v1/foods/foods/{food_id}/concept",
+]
+
+
 def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
     app = create_app(make_settings(APP_ENV="production"))
     assert sorted(app.openapi()["paths"]) == sorted(
@@ -552,6 +559,7 @@ def test_the_api_serves_the_ported_operations_and_nothing_more() -> None:
         + P16_OPERATIONS
         + P17_OPERATIONS
         + P18_OPERATIONS
+        + INGREDIENT_OPERATIONS
         + RECIPE_LOG_OPERATIONS
     )
 

@@ -32,7 +32,8 @@ from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
-from decimal import Context
+from decimal import Context, Decimal
+from fractions import Fraction
 from functools import cmp_to_key, lru_cache, partial
 from typing import Any, Literal, NoReturn, Protocol, cast
 from weakref import WeakKeyDictionary
@@ -42,7 +43,7 @@ from psycopg import errors as pg_errors
 from foodable_api.core import clock, food_source, recipe_follow
 from foodable_api.core import flags as feature_flags
 from foodable_api.core import product_score as ps
-from foodable_api.core.actor import Actor
+from foodable_api.core.actor import Actor, SystemActor
 from foodable_api.core.collation import locale_compare, sort_key
 from foodable_api.core.db import (
     DatabaseError,
@@ -89,6 +90,7 @@ from foodable_api.core.quantity import (
 from foodable_api.domains.foods import repository as repo
 from foodable_api.domains.foods.repository import FoodLock, FoodsStore
 from foodable_api.domains.foods.schemas import (
+    ConceptRef,
     EffectiveFoodRow,
     FoodCatalog,
     FoodRow,
@@ -106,6 +108,10 @@ logger = logging.getLogger(__name__)
 
 type FoodKind = Literal["food", "supply"]
 type NutritionBasis = Literal["100g", "100ml"]
+type ConceptSource = Literal["name", "person"]
+CONCEPT_SEARCH_LIMIT = 20
+CONCEPT_QUERY_MIN = 2
+CONCEPT_QUERY_MAX = 100
 
 NUTRITION_SOURCES = ("openfoodfacts", "manual", "estimate", "recipe")
 RESTOCK_SCHEDULES = ("weekly", "every_n_weeks", "monthly")
@@ -211,6 +217,10 @@ class Food:
     # The one thing a plain food was matched to (an OFF taxonomy id such as en:egg),
     # read and never written by a whole-row write (``food_to_row`` leaves it out).
     concept: str | None = None
+    # Who set it: the name match (``name``) or a person (``person``, also on a food a
+    # person cleared the concept of, so a rename does not match it again). Read and
+    # never written by a whole-row write, as the concept is.
+    concept_source: ConceptSource | None = None
     # Made by a quick log: its numbers are for one serving, whatever its basis says,
     # so a merge never passes them or its ``grams_per_each`` on, and typing any
     # nutrient (an edit, Add a usual filling in a macro) ends the mark.
@@ -388,6 +398,123 @@ def food_name_tokens(text: str) -> list[str]:
     """The words of a name, singular, for word matching."""
     prepared = _NOT_ALNUM.sub(" ", _prepare_for_tokens(text))
     return [singularize_token(t) for t in js_trim(prepared).split(" ") if t]
+
+
+async def assign_concept(store: FoodsStore, name: str) -> str | None:
+    """The one taxonomy entry whose English name or slug a food named ``name`` folds
+    to, else ``None``. Both sides are folded by ``plural_free_food_key`` (the taxonomy
+    when it is loaded, the name here), whatever the household's setting for plurals is:
+    the setting decides what is one food in the household, not what an ingredient is.
+    Two entries (one by its name, another by its slug, or two with one name) are no
+    match: the name does not say which."""
+    key = plural_free_food_key(name)
+    if not key:
+        return None
+    return one_concept(await store.concepts_folding_to(key))
+
+
+def one_concept(found: Sequence[str]) -> str | None:
+    """The entry a name stands for when the taxonomy has exactly one that it folds to:
+    the one rule of the name match, for a food made now and for the sync's pass over
+    every food."""
+    return found[0] if len(found) == 1 else None
+
+
+def own_off_key(food: Food) -> str | None:
+    """The code of the Open Food Facts row that is the food's own, in OFF's form of
+    the barcode it was scanned with, whatever its source says now: the one pick that
+    is no pick of an ingredient (``set_concept``, a rename)."""
+    digits = food_source.normalize_barcode(food.off_source_id)
+    return None if digits is None else food_source.off_key(digits)
+
+
+def concept_slug_name(concept: str) -> str:
+    """The name an entry with no English name is shown by: its id without the
+    language prefix, hyphens as spaces ("en:black-pepper" is "black pepper"). An
+    ingredient a person set that a newer taxonomy no longer has is shown by it too."""
+    slug = concept.split(":", 1)[1] if ":" in concept else concept
+    return slug.replace("-", " ")
+
+
+def concept_name(concept: str, name_en: str | None) -> str:
+    return name_en or concept_slug_name(concept)
+
+
+async def set_concept(
+    store: FoodsStore, household_id: str, food_id: str, concept: str | None
+) -> Food:
+    """A person sets a plain food's ingredient (an entry of the taxonomy), or clears it
+    with ``None``: either way the source is the person's, so a rename does not match
+    the name again. Refuses an id the taxonomy does not have (``unknown_concept``) and
+    a food that is not a plain food (``not_a_plain_food``), by name or by brand: a
+    branded or scanned food a person gives an ingredient merges like any other.
+
+    A different ingredient says the old match was wrong: the pick of the old one goes
+    (never the food's own Open Food Facts code, never a bought product), the fallback
+    is chosen again, searching the new one once the copy is whole, and with
+    ``strict-macros`` on a food left with no numbers is refused (``last_numbers``) and
+    nothing is written. The same ingredient again only takes the person's name for
+    it, and writes nothing at all when it is theirs already. The plain food is locked
+    ``no key update`` with its products, step 0 of the lock order."""
+    if not is_pg_uuid(food_id):
+        raise FoodsInputError("Unknown food.")
+
+    async def plan() -> dict[str, FoodLock]:
+        return await with_plain_foods(store, household_id, {food_id: "no key update"})
+
+    await lock_foods_until_stable(store, household_id, plan)
+    current = await get_food(store, household_id, food_id)
+    if current is None or current.archived_at:
+        raise FoodsInputError("Unknown food.")
+    if current.kind != "food" or current.generic_food_id is not None:
+        raise ApiError(
+            Code.not_a_plain_food,
+            f"{current.name} is not a plain food, so it has no ingredient.",
+            food_id=food_id,
+        )
+    if concept is not None and not await store.concept_exists(concept):
+        raise ApiError(
+            Code.unknown_concept, "That is not an ingredient Foodable knows."
+        )
+    if (current.concept, current.concept_source) == (concept, "person"):
+        return current
+    changing = concept != current.concept
+    was = (
+        await standing_of(store, household_id, [food_id])
+        if changing and await strict_macros_on(household_id)
+        else {}
+    )
+    await store.set_concept_by_person(household_id, food_id, concept, iso_now())
+    if changing:
+        own_code = own_off_key(current)
+        await store.drop_concept_pick(household_id, food_id, own_code)
+        changed = await refresh_for_event(store, household_id, [food_id])
+        await refuse_lost_numbers(store, household_id, was, "cleared")
+        recipe_follow.note_fallbacks_changed(household_id, [food_id, *changed])
+    saved = await get_food(store, household_id, food_id)
+    if saved is None:
+        raise FoodsInputError("Unknown food.")
+    return saved
+
+
+async def search_concepts(
+    store: FoodsStore, text: str | None, limit: int = CONCEPT_SEARCH_LIMIT
+) -> list[tuple[str, str]]:
+    """The taxonomy entries a person's text names, as ``(id, name)``: the text trimmed
+    and 2 to 100 characters long (UTF-16 units, as everywhere), else a refusal; the
+    closest first, at most ``limit``, in an order that is the same on every call."""
+    trimmed = js_trim(text or "")
+    length = js_length(trimmed)
+    if length < CONCEPT_QUERY_MIN or length > CONCEPT_QUERY_MAX:
+        raise ApiError(
+            Code.bad_request,
+            f"Type {CONCEPT_QUERY_MIN} to {CONCEPT_QUERY_MAX} characters to search "
+            "ingredients.",
+        )
+    rows = await store.search_concepts(
+        trimmed.lower(), plural_free_food_key(trimmed), limit
+    )
+    return [(str(r["id"]), concept_name(str(r["id"]), r["name_en"])) for r in rows]
 
 
 def food_display_name(food: Food) -> str:
@@ -655,6 +782,11 @@ def food_from_row(row: Mapping[str, Any]) -> Food:
         else food_source.off_fallback_row(document, off_code),
         fallback_document=document,
         concept=_text_or_none(row.get("concept")),
+        concept_source="name"
+        if row.get("concept_source") == "name"
+        else "person"
+        if row.get("concept_source") == "person"
+        else None,
         quick_logged=row.get("quick_logged") is True,
         ai_made=row.get("ai_made") is True,
         created_by=_text_or_none(row.get("created_by")),
@@ -1602,14 +1734,22 @@ async def foods_by_ids(
     return {str(row["id"]): food_from_row(row) for row in rows}
 
 
+async def with_linked_products(
+    store: FoodsStore, household_id: str, loaded: Mapping[str, Food]
+) -> dict[str, Food]:
+    """``loaded`` and the usual and fallback products they read, which is the catalog
+    ``effective_food`` resolves them in."""
+    linked = {f.usual_product_id for f in loaded.values()}
+    linked |= {f.fallback_product_id for f in loaded.values()}
+    extra = {fid for fid in linked if fid and fid not in loaded}
+    return {**loaded, **(await foods_by_ids(store, household_id, extra))}
+
+
 async def effective_foods_by_ids(
     store: FoodsStore, household_id: str, ids: Iterable[str | None]
 ) -> dict[str, EffectiveFood]:
     loaded = await foods_by_ids(store, household_id, ids)
-    linked = {f.usual_product_id for f in loaded.values()}
-    linked |= {f.fallback_product_id for f in loaded.values()}
-    extra = {fid for fid in linked if fid and fid not in loaded}
-    catalog = {**loaded, **(await foods_by_ids(store, household_id, extra))}
+    catalog = await with_linked_products(store, household_id, loaded)
     return {fid: effective_food(food, catalog) for fid, food in loaded.items()}
 
 
@@ -1650,8 +1790,9 @@ class Fallback:
 class OffRow:
     """A row of the Open Food Facts copy: its code (OFF's own form), the kept
     ``document`` as the copy holds it, that document read as a lookup reads it
-    (``product``), the similarity of its name to the food's, the time it last changed
-    and the concept it was matched to."""
+    (``product``), the similarity of its name to the food's, the time it last changed,
+    the concept it was matched to and, for a row the ingredient search found, the
+    similarity of its name to the ingredient's own (0 for a row read by its code)."""
 
     code: str
     document: Mapping[str, Any]
@@ -1659,6 +1800,7 @@ class OffRow:
     similarity: float
     last_modified_t: int
     concept: str | None = None
+    ingredient_similarity: float = 0.0
 
 
 def off_obsolete(document: Mapping[str, Any]) -> bool:
@@ -1678,6 +1820,132 @@ def off_row_qualifies(row: OffRow) -> bool:
     return off_fallback_numbers(row.product) is not None and not off_obsolete(
         row.document
     )
+
+
+# ---------------------------------------------------------------------------
+# Which row of an ingredient a plain food reads
+#
+# ``pick_from_ingredient`` is the whole rule over the rows ``load_off_rows`` finds for a
+# food's ingredient (the 200 whose product name is closest to the food's). Each limit
+# says why it is what it is. The figures are the four macros per 100 as
+# ``off_fallback_numbers`` reads them, one decimal each, so every comparison is exact
+# (101 g is not 101.00000000000001) and the answer never depends on the order of the
+# rows. A food's own barcode row is not read through any of it.
+
+# Protein, carbs and fat of 100 g cannot weigh more than 100 g; the extra gram is the
+# rounding of three figures.
+MAX_MACROS_G = Decimal(101)
+# Fat, the densest food, gives 9 kcal a gram, 900 in 100 g; the rest is rounding.
+MAX_KCAL = Decimal(910)
+# Over this much of macros is at least 40 kcal: a label that says 0 beside it is a
+# slip, not rounding.
+ZERO_KCAL_MAX_MACROS_G = Decimal(10)
+# Fewer rows than this say nothing about what the ingredient is.
+MIN_INGREDIENT_ROWS = 3
+# US labels round under 5 kcal a serving to 0, so a spice's zeros are rounding while
+# water's are true. The zeros go only when the rows say so: at least this share of
+# them is all zero ...
+ZEROS_SHARE = Fraction(1, 2)
+# ... and at least this share is named like the ingredient and has real energy.
+NAMED_SHARE = Fraction(1, 10)
+# The trigram similarity pg_trgm itself counts as similar.
+NAMED_SIMILARITY = 0.3
+# Below this a row is no real energy: it could be a rounded zero.
+NAMED_MIN_KCAL = Decimal(20)
+# The rows that stand for the ingredient are the ones within this many kcal of the
+# median, or within this share of it, whichever is larger.
+NEAR_KCAL = Decimal(25)
+NEAR_SHARE = Decimal("0.3")
+
+_Figures = tuple[Decimal, Decimal, Decimal, Decimal]
+
+
+def _figures(row: OffRow) -> _Figures | None:
+    """The row's calories, protein, carbs and fat per 100 as ``off_fallback_numbers``
+    reads them, exact; ``None`` when it reads none (a figure that is missing, of the
+    wrong type or negative has none: such a row goes with the ones short of a macro)."""
+    numbers = off_fallback_numbers(row.product)
+    if numbers is None:
+        return None
+    kcal, protein, carbs, fat = (Decimal(str(numbers[key])) for key in MACRO_KEYS)
+    return kcal, protein, carbs, fat
+
+
+def _possible(figures: _Figures) -> bool:
+    kcal, protein, carbs, fat = figures
+    macros = protein + carbs + fat
+    if macros > MAX_MACROS_G:
+        return False
+    if kcal > MAX_KCAL:
+        return False
+    return not (kcal == 0 and macros > ZERO_KCAL_MAX_MACROS_G)
+
+
+def off_row_is_possible(row: OffRow) -> bool:
+    """Whether the row's figures can be a food's: no more than 101 g of protein, carbs
+    and fat together, no more than 910 kcal, and not 0 kcal beside more than 10 g of
+    the three. A row with no figures (``_figures``) is none either. A pick of an
+    ingredient is let go when its row stops being possible; a food's own barcode row is
+    never judged by it (``off_row_qualifies`` is all it asks)."""
+    figures = _figures(row)
+    return figures is not None and _possible(figures)
+
+
+def _median(values: Sequence[Decimal]) -> Decimal:
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[middle]
+    return (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def pick_from_ingredient(rows: Sequence[OffRow], score: ScoreSettings) -> OffRow | None:
+    """The row of an ingredient a plain food reads, from the rows its search found
+    (pure; the order of ``rows`` does not matter), or ``None``:
+
+    1. the rows that cannot be a food's go (``off_row_is_possible``);
+    2. the all-zero rows go, only when at least half of the rows left are all zero and
+       at least 1 in 10 of them is named like the ingredient
+       (``OffRow.ingredient_similarity`` of 0.3 or more) with 20 kcal or more;
+    3. fewer than three rows left, after step 1 and again after step 2: none;
+    4. the rows within 25 kcal or 30 % of the median energy of the rows left, whichever
+       is larger, both ends included; none of them: none;
+    5. of those the closest name to the food's, then the higher score under ``score``
+       (a row with none last), then the newest change, then the lowest code."""
+    left = [
+        (row, figures)
+        for row in rows
+        if (figures := _figures(row)) is not None and _possible(figures)
+    ]
+    if len(left) < MIN_INGREDIENT_ROWS:
+        return None
+    zeros = sum(1 for _, figures in left if not any(figures))
+    named = sum(
+        1
+        for row, figures in left
+        if row.ingredient_similarity >= NAMED_SIMILARITY
+        and figures[0] >= NAMED_MIN_KCAL
+    )
+    if zeros >= ZEROS_SHARE * len(left) and named >= NAMED_SHARE * len(left):
+        left = [(row, figures) for row, figures in left if any(figures)]
+        if len(left) < MIN_INGREDIENT_ROWS:
+            return None
+    median = _median([figures[0] for _, figures in left])
+    reach = max(NEAR_KCAL, NEAR_SHARE * median)
+    weights = ps.resolve_weights(None, score)
+
+    def rank(row: OffRow) -> tuple[float, bool, float, int, str]:
+        value, _ = hit_badge(row.product, weights)
+        return (
+            -row.similarity,
+            value is None,
+            -(value or 0),
+            -row.last_modified_t,
+            row.code,
+        )
+
+    near = [row for row, figures in left if abs(figures[0] - median) <= reach]
+    return min(near, key=rank, default=None)
 
 
 def _usable_products(food: Food, products: Sequence[Food]) -> list[Food]:
@@ -1768,7 +2036,10 @@ def _decided_without_a_search(
     from its own code. Then, with a code or without, nothing when its own columns have
     all four macros (a pick made from its concept never outranks them); else the
     concept. There a pick it holds is kept when there is no concept to search by, or its
-    row still qualifies in the same concept, with the row's document as it is now."""
+    row still qualifies in the same concept, with the row's document as it is now, and
+    stays possible (``off_row_is_possible``): it is let go only when its row is gone,
+    obsolete, short of a macro, of another ingredient or no longer possible, and never
+    because the other rows of the ingredient moved."""
     own = _own_off_code(food)
     held = _kept_off(food)
     if own is not None:
@@ -1780,15 +2051,14 @@ def _decided_without_a_search(
     if has_all_macros(food):
         return Fallback()
     stored = None if held.off_code is None else rows.get(held.off_code)
+    kept = (
+        stored is not None and off_row_qualifies(stored) and off_row_is_possible(stored)
+    )
     if food.concept is None:
-        if stored is not None and off_row_qualifies(stored):
+        if stored is not None and kept:
             return Fallback(off_code=stored.code, off=dict(stored.document))
         return held
-    if (
-        stored is not None
-        and stored.concept == food.concept
-        and off_row_qualifies(stored)
-    ):
+    if stored is not None and stored.concept == food.concept and kept:
         return Fallback(off_code=stored.code, off=dict(stored.document))
     return None
 
@@ -1809,12 +2079,14 @@ def pick_fallback(
     whose source is still ``openfoodfacts`` and that has a code of its own: its own
     row while it qualifies (``off_row_qualifies``); else the document it holds, only if
     that is from its own code. Then, for any food, none when its own columns have all
-    four macros; else the concept. A pick it holds from its concept is kept while its row still
-    qualifies in the same concept; else the best row of the food's concept, by score
-    under ``score`` (a row with none last), the closest name, the newest change, the
-    lowest code. A held OFF pick is never swapped for nothing by the search: with no
-    row to replace it, it stays. A product, a supply or an archived food has no
-    fallback."""
+    four macros; else the concept. A pick it holds from its concept is kept while its
+    row still qualifies in the same concept and stays possible; else the row
+    ``pick_from_ingredient`` reads from the rows of the food's concept: the ones that
+    can be a food's, the ones near the middle of their energy, then the closest name,
+    the higher score under ``score`` (a row with none last), the newest change, the lowest
+    code, and none when too few rows are left to say. A held OFF pick is never swapped
+    for nothing by the search: with no row to replace it, it stays. A product, a supply
+    or an archived food has no fallback."""
     if food.kind != "food" or food.generic_food_id is not None:
         return Fallback()
     if food.archived_at is not None:
@@ -1824,27 +2096,19 @@ def pick_fallback(
     product = _bought_product(food, products, purchases)
     if product is not None:
         return Fallback(product_id=product.id)
+    # One row for a code: the row the search found (it carries the similarities) comes
+    # after the same row read by its code, and wins. A row counted twice would move the
+    # median of its ingredient.
     rows = {row.code: row for row in off_rows}
     decided = _decided_without_a_search(food, rows)
     if decided is not None:
         return decided
-    weights = ps.resolve_weights(None, score)
-
-    def rank(row: OffRow) -> tuple[bool, float, float, int, str]:
-        value, _ = hit_badge(row.product, weights)
-        return (
-            value is None,
-            -(value or 0),
-            -row.similarity,
-            -row.last_modified_t,
-            row.code,
-        )
-
-    candidates = [r for r in off_rows if r.concept == food.concept]
-    candidates = [r for r in candidates if off_row_qualifies(r)]
-    ranked = sorted(candidates, key=rank)
-    if ranked:
-        return Fallback(off_code=ranked[0].code, off=dict(ranked[0].document))
+    candidates = [
+        r for r in rows.values() if r.concept == food.concept and off_row_qualifies(r)
+    ]
+    chosen = pick_from_ingredient(candidates, score)
+    if chosen is not None:
+        return Fallback(off_code=chosen.code, off=dict(chosen.document))
     return _kept_off(food)
 
 
@@ -1860,7 +2124,7 @@ def _off_row(record: Mapping[str, Any]) -> OffRow | None:
     if product is None:
         return None
     changed, concept = record.get("last_modified_t"), record.get("concept")
-    similarity = record.get("similarity")
+    similarity, named = record.get("similarity"), record.get("ingredient_similarity")
     return OffRow(
         code,
         kept,
@@ -1868,6 +2132,7 @@ def _off_row(record: Mapping[str, Any]) -> OffRow | None:
         float(similarity) if isinstance(similarity, int | float) else 0.0,
         int(changed) if isinstance(changed, int) else 0,
         concept if isinstance(concept, str) else None,
+        float(named) if isinstance(named, int | float) else 0.0,
     )
 
 
@@ -1912,29 +2177,57 @@ async def load_off_rows(
     return OffRows(by_code, found)
 
 
+@dataclass(slots=True)
+class SearchRoom:
+    """How many more foods a transaction may search the copy for (``left``), and the
+    foods it had no room for (``later``): the sync searches those once it has
+    committed."""
+
+    left: int
+    later: list[str] = field(default_factory=lambda: [])
+
+
 async def refresh_fallback(
     store: FoodsStore,
     household_id: str,
     food_ids: Iterable[str],
     *,
-    search_off: bool = True,
+    search_off: bool | None = True,
     wait: bool = True,
     left: list[str] | None = None,
+    room: SearchRoom | None = None,
 ) -> list[str]:
     """Sets the fallback of each plain food the ids stand for (a product stands for
     the plain food it is filed under; supplies and archived foods are skipped), in
     the caller's transaction, so it commits or rolls back with the write that
     caused it. Returns the ids of the foods whose stored pick changed, in id order.
 
-    ``search_off=False`` leaves out the one step that cannot be trusted in a person's
-    request: the search of a food's concept in the Open Food Facts copy. That copy may
-    be half filled (a first import or a rewrite is running) and the role a request
-    runs as cannot read the sync state to know, so a search there could store a worse
-    row than the full copy holds, and a pick stored is kept, never swapped for a
-    better one. Without it a food reads the products filed under it, the row of its
-    own code (the one row that is its own, whatever else the copy holds) and the
-    document it already holds; a pick it holds is kept, never dropped or swapped.
-    ``refresh_off_fallbacks`` searches, after an import or a delta has finished.
+    ``search_off`` is whether a food's ingredient is searched in the Open Food Facts
+    copy, the one step that cannot be trusted while the copy is half filled (a first
+    import, a rewrite or a change of region is running, or one failed half way and
+    waits for its retry): a search there could store a
+    worse row than the whole copy holds, and a pick stored is kept, never swapped for a
+    better one.
+    Without a search a food reads the products filed under it, the row of its own code
+    (the one row that is its own, whatever else the copy holds) and the document it
+    already holds; a pick it holds is kept, never dropped or swapped.
+
+    ``None``, what every write and every follow-up after a commit passes
+    (``refresh_for_event``, ``refresh_after_commit``), decides here and in one place: a
+    food with an ingredient and no pick its own rows settle (it would otherwise read no
+    four numbers, whatever took them away: its typed numbers, its usual, a product
+    archived or unfiled) searches the ingredient, and only while the copy is whole now
+    (``off_concepts_assigned``: the sync's first match of it to the ingredients has
+    finished, it is ready, of the version the code keeps and of the region the sync is
+    set to; asked only when such a food is there). While it is not, no event searches:
+    the food keeps the pick it holds, or none, and the sync chooses it when the import
+    ends (the file's own refresh, then the first match). A weekly import of the same
+    version and region updates rows in place and leaves the copy whole, so events keep
+    searching through it. A food that holds a row still of its ingredient is never
+    searched, so a better row never swaps it. ``True``, the default, is for a caller
+    that knows the copy is whole (the sync, which has just filled it, and the tests);
+    ``False`` searches never. ``refresh_off_fallbacks`` also searches after every file,
+    whoever missed.
 
     ``wait=False`` is for the one caller that holds food locks before it comes here
     and cannot wait for another (the sync, after its follow step): it takes the plain
@@ -1942,7 +2235,10 @@ async def refresh_fallback(
     plain food out when it or any of its products is held. The ids of the plain foods
     it left out are added to ``left``: that caller chooses them again once it has
     committed (``refresh_after_commit``), so a change it made to one of their products
-    is not lost.
+    is not lost. ``room`` is that caller's too: the most foods it searches for while it
+    holds every food of its step, whatever made each of them want a search (no pick, or
+    a pick whose row went bad); a food past it keeps the pick it holds, or none, and is
+    added to ``room.later``.
 
     The plain foods are locked ``no key update`` and each of their live products
     ``key share`` (storing a pick takes that lock on the product it names, and any
@@ -2004,13 +2300,22 @@ async def refresh_fallback(
         if c is not None
     ]
     loaded = await load_off_rows(store, codes, [])
-    searching = [
+    unsettled = [
         f
         for f in wanting
-        if search_off
-        and f.concept is not None
+        if f.concept is not None
         and _decided_without_a_search(f, loaded.by_code) is None
     ]
+    searching = (
+        unsettled
+        if search_off
+        or (search_off is None and unsettled and await off_concepts_assigned())
+        else []
+    )
+    if room is not None:
+        room.later.extend(f.id for f in searching[room.left :])
+        searching = searching[: room.left]
+        room.left -= len(searching)
     score = (
         ps.parse_score_choice(
             await repo.household_score_default(store.tx, household_id)
@@ -2019,8 +2324,10 @@ async def refresh_fallback(
         else None
     ) or ScoreSettings(ps.DEFAULT_SCORE_PRESET, None)
     searched = OffRows({}, {})
-    # One statement searches at most ``OFF_SEARCH_BATCH`` foods: it takes about 55 ms
-    # of the statement a food, so none runs long however many foods wait.
+    # One statement searches at most ``OFF_SEARCH_BATCH`` foods: a food takes 55 to 65
+    # ms of it (an ingredient of 20,000 rows, 1 KB documents, the second similarity
+    # included), so fifty are about 3 s, far inside the sync's 60 s statement limit,
+    # however many foods wait.
     batches = [searching] if searching else []
     if len(searching) > OFF_SEARCH_BATCH:
         batches = [
@@ -2060,13 +2367,16 @@ async def refresh_fallback(
 
 
 async def refresh_for_event(
-    store: FoodsStore, household_id: str, food_ids: Iterable[str | None]
+    store: FoodsStore,
+    household_id: str,
+    food_ids: Iterable[str | None],
 ) -> list[str]:
     """The refresh every write that can change a plain food's fallback makes, in its
     own transaction (a put-away, a usual set or cleared, a product made, filed,
-    unfiled or archived, a nutrient edit): ``refresh_fallback`` without the concept
-    search (see there), and the plain foods it changed are noted for the recipes to
-    follow once the write commits (``recipe_follow.note_fallbacks_changed``).
+    unfiled or archived, a nutrient edit, an ingredient set): ``refresh_fallback``
+    with its own decision whether to search an ingredient (see there), and the plain
+    foods it changed are noted for the recipes to follow once the write commits
+    (``recipe_follow.note_fallbacks_changed``).
 
     The caller has put ``refresh_locks`` of the foods it names (the plain foods, and
     each live product of them) in its own first lock step (``with_plain_foods``), with
@@ -2076,10 +2386,7 @@ async def refresh_for_event(
     with one of them reads it again (``fresh``), so its answer shows the numbers its
     own refresh gave."""
     changed = await refresh_fallback(
-        store,
-        household_id,
-        [f for f in food_ids if f],
-        search_off=False,
+        store, household_id, [f for f in food_ids if f], search_off=None
     )
     recipe_follow.note_fallbacks_changed(household_id, changed)
     return changed
@@ -2101,7 +2408,7 @@ async def refresh_after_commit(
     household_id: str,
     food_ids: Sequence[str],
     *,
-    search_off: bool = False,
+    search_off: bool | None = None,
     wait: bool = True,
     left: list[str] | None = None,
 ) -> list[str]:
@@ -2117,9 +2424,9 @@ async def refresh_after_commit(
     filed under the food, so between the commit and this call a food reads its own
     columns, never a merged-away product's numbers.
 
-    ``search_off`` is for the sync alone (see ``refresh_fallback``): once its file has
-    committed the copy is whole, so the foods it left out search their concept.
-    ``wait=False`` and ``left`` are its too: the foods it left out go in batches that
+    ``search_off`` is the sync's to set (see ``refresh_fallback``): once its file has
+    committed the copy is whole, so the foods it left out search their ingredient;
+    every other caller leaves it to decide. ``wait=False`` and ``left`` are its too: the foods it left out go in batches that
     never wait, a food held by another transaction is added to ``left``, and the sync
     chooses each of those again alone, waiting for its holder."""
     async with run(actor) as tx:
@@ -2232,10 +2539,135 @@ def made_in(tx: Tx) -> frozenset[str]:
     return frozenset(_MADE.get(tx, ()))
 
 
+def concept_eligible(food: Food) -> bool:
+    """Whether the food's name is matched to an ingredient: a plain food, not a supply,
+    a product (filed under another food, branded or scanned from Open Food Facts) or a
+    quick log's food. A branded or scanned food is one particular product, even when
+    its name is only "Eggs"; a person can still set an ingredient on one
+    (``set_concept``)."""
+    if food.kind != "food" or food.quick_logged:
+        return False
+    return is_plain_food_row(food)
+
+
 async def insert_food(store: FoodsStore, food: Food) -> Food:
-    made = food_from_row(await store.insert_food(food_to_row(food)))
+    """Makes the food row. Every food is made here, so a plain food whose name folds to
+    one ingredient (``assign_concept``) is made with it, and reads the numbers of that
+    ingredient in the same transaction (``read_ingredient_numbers``)."""
+    row = food_to_row(food)
+    matched = await assign_concept(store, food.name) if concept_eligible(food) else None
+    if matched is not None:
+        row = {**row, "concept": matched, "concept_source": "name"}
+    made = food_from_row(await store.insert_food(row))
     _MADE.setdefault(store.tx, set()).add(made.id)
+    if matched is not None:
+        made = await read_ingredient_numbers(store, made)
     return made
+
+
+@dataclass(frozen=True, slots=True)
+class OffCopyState:
+    """What the sync's state row says of the copy: its first match to ingredients has
+    finished (``matched``), it is ``ready``, the ``kept_version`` it was written in and
+    the ``region`` it holds."""
+
+    matched: bool
+    ready: bool
+    kept_version: int
+    region: str | None
+
+
+def off_copy_is_filled(
+    *,
+    ready: bool,
+    kept_version: int,
+    region: str | None,
+    expected_version: int,
+    expected_region: str,
+) -> bool:
+    """Whether the copy holds every row it will hold, so that a search of one
+    ingredient reads all of that ingredient's rows. ``expected_version`` and
+    ``expected_region`` are the ones the sync is set to. It does not while it is not
+    ready (an import that failed half way, or a copy reset), while a rewrite is owed or
+    running (the copy is of an older ``kept_version`` until the import that rewrites it
+    ends: rows already written have their ingredient, the others do not yet) and while
+    it holds another region than the sync is set to (an import for the new region
+    brings its rows in and drops the old ones, then names the region). A weekly import
+    of the same version and region is none of these: it updates rows in place, each
+    with its ingredient in the same statement, so the copy stays filled through it. The
+    one rule of every search of the copy that waits for it: a person's write, the sync's
+    delta files and the sync's first match (``off_copy_is_whole`` adds that the first
+    match has finished, which that match itself cannot ask)."""
+    if not ready:
+        return False
+    if kept_version != expected_version:
+        return False
+    return region == expected_region
+
+
+def off_copy_is_whole(
+    state: OffCopyState | None, *, kept_version: int, region: str
+) -> bool:
+    """Whether a person's write may search the copy now: it is filled
+    (``off_copy_is_filled``, judged against the ``kept_version`` and ``region`` the sync
+    is set to) and the sync's first match to ingredients has finished, which the first
+    import's own pass has not before it does."""
+    if state is None:
+        return False
+    if not state.matched:
+        return False
+    return off_copy_is_filled(
+        ready=state.ready,
+        kept_version=state.kept_version,
+        region=state.region,
+        expected_version=kept_version,
+        expected_region=region,
+    )
+
+
+async def off_copy_state(tx: Tx) -> OffCopyState | None:
+    """The sync's state row as ``OffCopyState`` reads it: ``None`` before the first sync.
+    The row is the sync's own table, which the people's role cannot read: a caller runs
+    this as the system, in a run of its own."""
+    found = await repo.off_copy_state(tx)
+    if found is None:
+        return None
+    return OffCopyState(
+        matched=bool(found["matched"]),
+        ready=bool(found["ready"]),
+        kept_version=int(found["kept_version"]),
+        region=None if found["region"] is None else str(found["region"]),
+    )
+
+
+async def off_concepts_assigned() -> bool:
+    """Whether the copy of Open Food Facts is whole now (``off_copy_is_whole``), judged
+    against the version and the region the sync is set to in this process (``configure``
+    sets the region at boot, whether or not this process runs the jobs; a process that
+    never configures it holds the default). The sync's state is the sync's own table,
+    which the people's role cannot read: this runs as the system, in a run of its own.
+    The lazy import is the one way round the cycle with the sync, which imports this
+    module."""
+    from foodable_api.core import off_sync
+
+    async with run(SystemActor()) as tx:
+        state = await off_copy_state(tx)
+    return off_copy_is_whole(
+        state, kept_version=off_sync.KEPT_VERSION, region=off_sync.current_region()
+    )
+
+
+async def read_ingredient_numbers(store: FoodsStore, food: Food) -> Food:
+    """Chooses the fallback of a plain food that has just been given an ingredient, in
+    the caller's transaction, and returns the food as it reads now. While the copy is
+    whole (``refresh_fallback`` asks ``off_concepts_assigned``: the first match has
+    finished and the copy is ready, of the current version and of the sync's region)
+    that searches the ingredient's rows, so the answer of the write that gave it shows
+    the numbers it reads; while it is not, the food keeps the pick it holds, or none,
+    and the sync chooses it when the import ends (a search of a half-filled copy could
+    keep a worse row for good)."""
+    changed = await refresh_for_event(store, food.household_id, [food.id])
+    return await fresh(store, food.household_id, food, changed)
 
 
 def is_name_taken(err: BaseException) -> bool:
@@ -2463,7 +2895,10 @@ def patch_moves_fallback(patch: FoodPatch) -> bool:
     """Whether an edit can change which numbers a plain food reads from a stored
     fallback: typing a nutrient (on the food, which then has custom numbers, or on a
     product, which can complete or lose its four macros), the source of its numbers,
-    archiving or restoring it. A rename or an alias cannot."""
+    archiving or restoring it. An alias cannot. A rename can too (it matches the new
+    name to an ingredient again), but only a name that differs from the food's does:
+    ``update_food`` takes the locks for any edit that names one, and each adapter tells
+    the recipes of a food whose ingredient the edit changed (its answer carries it)."""
     return any(patch.given(key) for key in _FALLBACK_FIELDS)
 
 
@@ -3159,7 +3594,11 @@ async def _file_product(
         await store.clear_usual_product(
             household_id, product.generic_food_id, product_id, iso_now()
         )
-        return await save_food(store, replace(product, generic_food_id=None))
+        taken_out = await save_food(store, replace(product, generic_food_id=None))
+        # A person just separated the two: it is a plain food with no ingredient, and
+        # the name is not matched again, so it does not merge straight back.
+        await store.set_concept_by_person(household_id, product_id, None, iso_now())
+        return taken_out
     if product_id == food_id:
         raise FoodsInputError("Pick two different foods.")
     food = await require_live_food(store, household_id, food_id)
@@ -3338,11 +3777,10 @@ async def set_usual_product(
     saved = await _set_usual_product(
         store, household_id, food_id, product_id, purchase, notify
     )
-    # Not read again (``fresh``): a plain food with a usual product reads that
-    # product's numbers, and one whose usual was cleared has no product filed, so
-    # no pick the refresh moves shows in the answer.
-    await refresh_for_event(store, household_id, [food_id, product_id])
-    return saved
+    # Read again when the refresh moved its pick: a food whose usual was cleared reads
+    # that pick, and the row saved above holds the old one.
+    changed = await refresh_for_event(store, household_id, [food_id, product_id])
+    return await fresh(store, household_id, saved, changed)
 
 
 async def _set_usual_product(
@@ -3697,11 +4135,70 @@ async def archive_locks(
     return modes
 
 
+def concept_reads(food: Food) -> tuple[object, ...]:
+    """Everything the automatic ingredient of a food is worked out from: its name and
+    what ``concept_eligible`` reads (its kind, a quick log's mark, the food it is a
+    product of, its brand and its Open Food Facts code)."""
+    return (
+        food.name,
+        food.kind,
+        food.quick_logged,
+        food.generic_food_id,
+        food.brand,
+        food.off_source_id,
+    )
+
+
+def patch_rematches(patch: FoodPatch) -> bool:
+    """Whether an edit can change what the match by name reads of a food (its name or
+    its brand; the others, the quick log's mark, move with typed numbers, which
+    ``patch_moves_fallback`` already names): ``update_food`` takes the plain food's
+    locks for any edit that does, and each adapter reads the food first."""
+    return patch.given("name") or patch.given("brand")
+
+
+async def automatic_concept(store: FoodsStore, before: Food, after: Food) -> str | None:
+    """The ingredient the match by name gives ``after``, the food as a write leaves it,
+    which stood as ``before``. A person's choice (or clearing) is never touched; nor
+    is the ingredient of a food that is archived, or one the write left reading the
+    same things (``concept_reads``): ``before``'s own stands. Otherwise it is the match
+    of the food as it now is, none for a food the match skips, so a brand it gains
+    takes the ingredient away and a brand it loses lets the name match."""
+    if (
+        before.concept_source == "person"
+        or after.archived_at is not None
+        or concept_reads(after) == concept_reads(before)
+    ):
+        return before.concept
+    return await assign_concept(store, after.name) if concept_eligible(after) else None
+
+
+async def settle_concept(
+    store: FoodsStore, household_id: str, before: Food, after: Food
+) -> bool:
+    """Writes the automatic ingredient of ``after`` (``automatic_concept``) when it is
+    not ``before``'s, and lets go of the old one's pick (never the food's own Open
+    Food Facts code, never a bought product): the caller chooses the fallback again
+    in the same transaction. For the writes that change what the match reads without
+    being an edit of the food (typed numbers that end a quick log's mark, a merge).
+    Whether the ingredient changed."""
+    wanted = await automatic_concept(store, before, after)
+    if wanted == before.concept:
+        return False
+    await store.set_concept_by_name(household_id, after.id, wanted)
+    await store.drop_concept_pick(household_id, after.id, own_off_key(before))
+    return True
+
+
 async def update_food(
     store: FoodsStore, household_id: str, food_id: str, patch: FoodPatch
 ) -> Food:
     archiving = patch.given("archived") and patch.archived is True
     moves = patch_moves_fallback(patch)
+    # A name or a brand that turns out to differ is matched to an ingredient again,
+    # which can move the fallback: that is known only once the food is read, so any
+    # edit that names one takes the same locks as an edit that can move it.
+    locking = moves or patch_rematches(patch)
 
     # Held already when the caller took them at step 0 (the PATCH route, a bulk
     # delete); otherwise taken here before the read the edit is built from, and a
@@ -3712,7 +4209,7 @@ async def update_food(
         locks: dict[str, FoodLock] = {food_id: "no key update"}
         if archiving:
             locks = await archive_locks(store, household_id, [food_id])
-        if moves:
+        if locking:
             locks = await with_plain_foods(store, household_id, locks)
         return locks
 
@@ -3721,11 +4218,17 @@ async def update_food(
     archiving = archiving and current.archived_at is None
     linked = await store.linked_food_ids(household_id, food_id) if moves else []
     nxt = await build_food_update(store, household_id, food_id, patch)
+    # What the match reads (the name, the brand, a quick log's mark the typed numbers
+    # end) worked out again for the food as it will stand, unless a person chose (or
+    # cleared) its ingredient: one that no longer matches, or no longer qualifies,
+    # clears it. An old ingredient's pick goes with it, below.
+    rematched = await automatic_concept(store, current, nxt)
+    re_conceived = rematched != current.concept
     # With ``strict-macros`` on: no edit leaves a food with fewer of the four macros
     # than it had, and what the edit takes away (its numbers cleared, or the last
     # product with numbers of the plain food an archived product leaves) is read
     # again once the refresh below has chosen the fallback, in this transaction.
-    strict = moves and await strict_macros_on(household_id)
+    strict = (moves or re_conceived) and await strict_macros_on(household_id)
     was_cleared: dict[str, Standing] = {}
     was_product: dict[str, Standing] = {}
     if strict:
@@ -3757,6 +4260,10 @@ async def update_food(
         saved = await write_food(store, nxt)
     if saved is None:
         raise FoodsInputError("Unknown food.")
+    if re_conceived:
+        await store.set_concept_by_name(household_id, food_id, rematched)
+        own_code = own_off_key(current)
+        await store.drop_concept_pick(household_id, food_id, own_code)
     if patch.given("aliases") and patch.aliases is not None:
         for alias in await store.list_aliases(household_id, food_id):
             await store.delete_alias(household_id, alias)
@@ -3768,7 +4275,7 @@ async def update_food(
             if taken and taken != food_id:
                 raise FoodsInputError("That alias is already used.")
             await store.set_alias(household_id, alias, food_id)
-    if moves:
+    if moves or re_conceived:
         # The food, the plain food it is a product of, and (on archiving) every food
         # it was linked to, read before its links were cleared.
         refreshed = [food_id, current.generic_food_id]
@@ -3782,7 +4289,15 @@ async def update_food(
             # reads none): what the recipes using them make moves though nothing
             # stored changed.
             recipe_follow.note_fallbacks_changed(household_id, linked)
-        return await fresh(store, household_id, saved, changed)
+        # A change of ingredient lets go of the old one's pick before the refresh
+        # reads the food, so the refresh finds nothing to change on a food left with
+        # none: the row saved above still holds that pick, and is read again.
+        return await fresh(
+            store,
+            household_id,
+            saved,
+            {*changed, food_id} if re_conceived else changed,
+        )
     return saved
 
 
@@ -3891,6 +4406,9 @@ async def merge_foods(
             await store.set_alias(household_id, alias, keep_id)
     await store.repoint_food_refs(household_id, drop_id, keep_id)
     await write_food(store, keep_next)
+    # The merge ends a quick log's mark when the kept food takes the dropped one's
+    # numbers: the match by name reads it. The fallback is chosen again once it commits.
+    await settle_concept(store, household_id, keep, keep_next)
     pair = pair_that_goes_with_the_numbers(keep, drop, keep_next)
     if pair is not None:
         # With the row ``lock_merge`` holds ``for update``: no other lock is taken.
@@ -6072,14 +6590,30 @@ def effective_row(eff: EffectiveFood) -> EffectiveFoodRow:
 
 
 def food_row(
-    food: Food, effective: EffectiveFood | None = None, *, shows_ai: bool = False
+    food: Food,
+    effective: EffectiveFood | None = None,
+    *,
+    shows_ai: bool = False,
+    concept_names: Mapping[str, str | None] | None = None,
 ) -> FoodRow:
     """A catalog food as ``FoodRow`` carries it, with its effective numbers and
     ``needs_macros`` when ``effective`` is given. ``ai_icon`` is true for a food an
     agent made when the viewer shows AI. The caller reads the viewer's switch
-    (``profile.shows_ai``) and passes it, so no row reads it."""
+    (``profile.shows_ai``) and passes it, so no row reads it. ``concept_names`` is the
+    English name of each ingredient the caller read (``concept_names_of``): with it
+    the row names the food's ingredient, by its slug where the taxonomy has no entry
+    or no English name for it; without it the row carries none."""
     row = FoodRow.model_validate(food, from_attributes=True)
     row = row.model_copy(update={"ai_icon": food.ai_made and shows_ai})
+    if food.concept is not None and concept_names is not None:
+        row = row.model_copy(
+            update={
+                "concept": ConceptRef(
+                    id=food.concept,
+                    name=concept_name(food.concept, concept_names.get(food.concept)),
+                )
+            }
+        )
     if effective is None:
         return row
     return row.model_copy(
@@ -6088,6 +6622,46 @@ def food_row(
             "needs_macros": food.kind == "food" and not has_all_macros(effective.food),
         }
     )
+
+
+def catalog_row(
+    food: Food,
+    catalog: Mapping[str, Food],
+    concept_names: Mapping[str, str | None],
+    *,
+    shows_ai: bool = False,
+) -> FoodRow:
+    """A food as the catalog sends it: the one way the Saved foods list, the food-rows
+    catalog and the answer of a write to a food's ingredient build the row, so each
+    carries the numbers the food reads (``effective``) and ``needs_macros`` alike.
+    ``catalog`` holds the food and the usual and fallback products it reads."""
+    return food_row(
+        food,
+        effective_food(food, catalog),
+        shows_ai=shows_ai,
+        concept_names=concept_names,
+    )
+
+
+async def catalog_rows_of(
+    store: FoodsStore,
+    household_id: str,
+    foods: Sequence[Food],
+    *,
+    shows_ai: bool = False,
+) -> list[FoodRow]:
+    """``catalog_row`` of each of these foods, as they stand in this transaction."""
+    catalog = await with_linked_products(store, household_id, {f.id: f for f in foods})
+    names = await concept_names_of(store, foods)
+    return [catalog_row(f, catalog, names, shows_ai=shows_ai) for f in foods]
+
+
+async def concept_names_of(
+    store: FoodsStore, foods: Iterable[Food]
+) -> dict[str, str | None]:
+    """The English name of each ingredient these foods are matched to, in one
+    statement (an ingredient the taxonomy does not have is left out)."""
+    return await store.concept_names([f.concept for f in foods if f.concept])
 
 
 async def food_row_by_id(
@@ -7239,6 +7813,8 @@ async def _save_typed_macros(
     saved = await write_food(store, replace(target, **changes))
     if saved is None:
         raise FoodsInputError("Unknown food.")
+    # The quick log's mark was one of the things the match by name reads.
+    await settle_concept(store, household_id, target, saved)
     return saved
 
 
@@ -7290,6 +7866,7 @@ async def require_numbers_all(
             store, household_id, lambda: numbers_locks(store, household_id, ids)
         )
     changed: list[str] = []
+    made = made_in(store.tx)
     for index, (food, _) in enumerate(wanted):
         if food.kind == "supply" or index not in typed:
             continue
@@ -7299,7 +7876,11 @@ async def require_numbers_all(
             if has_all_macros(current):
                 continue
         else:
-            if has_all_macros(eff.food):
+            # A food this write made is new to the household, so it is judged by
+            # its own columns: the numbers its ingredient gave it do not stand in
+            # for the ones it asks for.
+            judged = current if current.id in made else eff.food
+            if has_all_macros(judged):
                 continue
             if eff.source == "usual" and eff.product is not None:
                 target = await find_food_by_id(store, household_id, eff.product.id)
@@ -7316,7 +7897,12 @@ async def require_numbers_all(
             continue
         current, eff = await _resolved_numbers(store, household_id, food.id)
         out.append(current)
-        lacking = short_food_of(eff)
+        shown = (
+            replace(eff, food=current, source="own", product=None)
+            if current.id in made
+            else eff
+        )
+        lacking = short_food_of(shown)
         if strict and lacking is not None and lacking.food_id is not None:
             short.setdefault(lacking.food_id, lacking)
     if short:
@@ -7633,6 +8219,9 @@ async def add_usual_by_hand(
         saved = await write_food(store, replace(existing, **changes))
         if saved is None:
             raise FoodsInputError("Unknown food.")
+        # A quick log's mark that goes with the numbers it is given is read by the
+        # match by name.
+        await settle_concept(store, household_id, existing, saved)
         food = saved
         if len(stored) < len(_MACROS):
             # Typed numbers end the food's use of a stored fallback; held already,
@@ -7960,6 +8549,7 @@ async def merge_food_pair(
         nxt.saturated_fat_g = drop.saturated_fat_g
     _carry_serving_numbers(keep, drop, picks, nxt)
     await write_food(store, nxt)
+    await settle_concept(store, household_id, keep, nxt)
     return await merge_foods(
         store,
         household_id,

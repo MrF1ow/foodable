@@ -23,7 +23,7 @@ from foodable_api.core.dismissals import dismissed_key_set, list_for_household
 from foodable_api.core.errors import ApiError, Code, problem_responses
 from foodable_api.core.ids import is_pg_uuid
 from foodable_api.core.js_number import js_sum
-from foodable_api.core.js_text import js_trim
+from foodable_api.core.js_text import PostgresText, js_trim
 from foodable_api.core.notify import NotifyQueue, notifier_for
 from foodable_api.core.permissions import Denied, can
 from foodable_api.domains.foods import repository as repo
@@ -37,6 +37,9 @@ from foodable_api.domains.foods.schemas import (
     BarcodeResolve,
     BarcodeResolved,
     BulkDone,
+    ConceptList,
+    ConceptRef,
+    ConceptSet,
     DuplicatePairOut,
     FoodCatalog,
     FoodDetailOut,
@@ -46,6 +49,7 @@ from foodable_api.domains.foods.schemas import (
     FoodMergeCreate,
     FoodOut,
     FoodPairMergeCreate,
+    FoodRow,
     HouseholdScoreDefaultUpdate,
     PossibleDuplicates,
     ProductAdd,
@@ -154,17 +158,17 @@ async def read_catalog(
     # through the usual and fallback products of the same listing (a product that is
     # archived or not filed under the food counts as none, as everywhere).
     by_id = {f.id: f for f in [*listed, *extra]}
+    # The name of every ingredient the rows carry, in one statement.
+    names = await service.concept_names_of(store, by_id.values())
+
+    def row(f: service.Food) -> service.FoodRow:
+        return service.catalog_row(f, by_id, names, shows_ai=shows_ai)
+
     return FoodCatalog(
-        foods=[
-            service.food_row(f, service.effective_food(f, by_id), shows_ai=shows_ai)
-            for f in listed
-        ],
+        foods=[row(f) for f in listed],
         aliases=aliases,
         barcoded_food_ids=sorted(barcoded),
-        extra=[
-            service.food_row(f, service.effective_food(f, by_id), shows_ai=shows_ai)
-            for f in extra
-        ],
+        extra=[row(f) for f in extra],
     )
 
 
@@ -500,6 +504,9 @@ async def update_food(
         or "generic_food_id" in given
         or "usual_product_id" in given
     )
+    # A name or a brand that differs is matched to an ingredient again
+    # (``update_food``): the plain foods are locked first for any edit that names one.
+    locking = moves or service.patch_rematches(patch)
     try:
         async with run(found.actor) as tx:
             store = FoodsStore(tx)
@@ -523,7 +530,7 @@ async def update_food(
                     locks.setdefault(usual, "no key update")
                 if generic:
                     locks.setdefault(generic, "key share")
-                if moves:
+                if locking:
                     # The plain foods a fallback refresh of any of them writes, and
                     # each live product of those (``key share``, taken when a pick
                     # names it), in this step with the rest and never after a product.
@@ -561,7 +568,15 @@ async def update_food(
                 await service.set_usual_product(
                     store, household_id, fid, usual, None, queue.notify
                 )
+            named = (
+                await service.get_food(store, household_id, fid)
+                if service.patch_rematches(patch)
+                else None
+            )
             saved = await service.update_food(store, household_id, fid, patch)
+            # The name or the brand matched another ingredient (or none): its numbers
+            # can move.
+            rematched = named is not None and saved.concept != named.concept
             await service.refuse_lost_numbers(
                 store, household_id, filing_left, "filing"
             )
@@ -570,7 +585,7 @@ async def update_food(
         queue.discard()
         raise
     await queue.flush()
-    if service.patch_tells_recipes(patch) or moves:
+    if service.patch_tells_recipes(patch) or moves or rematched:
         await recipe_follow.after_food_write(
             found.actor, household_id, [fid, left, generic, usual]
         )
@@ -587,6 +602,67 @@ def _linked_id(given: set[str], key: str, raw: str | None) -> str | None:
     if value is not None and not is_pg_uuid(value):
         raise service.FoodsInputError("Unknown food.")
     return value
+
+
+@router.get(
+    "/concepts",
+    operation_id="foods_search_concepts",
+    summary="Search OFF's ingredients (the entries a food can be matched to) by name",
+    responses=problem_responses(*_ERRORS, Code.bad_request, Code.invalid_input),
+)
+async def search_concepts(
+    q: PostgresText | None = None,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> ConceptList:
+    """The 20 closest entries of the ingredients taxonomy to ``q``, which is trimmed
+    and 2 to 100 characters long (else ``400``): each with its id and its English name
+    (or its slug where it has none)."""
+    async with run(found.actor) as tx:
+        hits = await service.search_concepts(FoodsStore(tx), q)
+    return ConceptList(concepts=[ConceptRef(id=i, name=n) for i, n in hits])
+
+
+@router.put(
+    "/foods/{food_id}/concept",
+    operation_id="foods_set_concept",
+    summary="Choose a plain food's ingredient, or clear it",
+    responses=problem_responses(
+        *_ERRORS,
+        Code.forbidden,
+        Code.not_found,
+        Code.invalid_input,
+        Code.unknown_concept,
+        Code.not_a_plain_food,
+        Code.last_numbers,
+    ),
+)
+async def set_concept(
+    food_id: UUID,
+    body: ConceptSet,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> FoodRow:
+    """The food's ingredient is the person's from now on, so a rename leaves it as it
+    is (a cleared one stays cleared). A different one lets go of what the old one
+    gave the food and reads the new one's numbers; with ``strict-macros`` on, a choice
+    that would leave the food no numbers is refused. Needs the right to edit foods."""
+    verdict = can(found.user_id, found.role, "food.edit")
+    if isinstance(verdict, Denied):
+        raise ApiError(Code.forbidden, verdict.reason)
+    await _require_food(found, food_id)
+    household_id = _household(found)
+    fid = str(food_id)
+    async with run(found.actor) as tx:
+        store = FoodsStore(tx)
+        try:
+            saved = await service.set_concept(store, household_id, fid, body.concept)
+        except service.FoodsInputError as error:
+            raise ApiError(Code.not_found) from error
+        shows_ai = await profile.shows_ai(tx, found.user_id)
+        (row,) = await service.catalog_rows_of(
+            store, household_id, [saved], shows_ai=shows_ai
+        )
+    await recipe_follow.after_food_write(found.actor, household_id, [fid])
+    return row
 
 
 @router.post(

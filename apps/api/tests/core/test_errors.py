@@ -272,6 +272,8 @@ def needs_macros_error() -> ApiError:
         ("last_numbers", 409),
         ("foods_without_numbers", 409),
         ("numbers_not_ready", 409),
+        ("unknown_concept", 400),
+        ("not_a_plain_food", 400),
     ],
 )
 async def test_the_macro_refusals_have_their_status(code: str, status: int) -> None:
