@@ -7,8 +7,9 @@ The ``*_SPEC`` constants are what the TypeScript server advertised for each tool
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
+from foodable_api.core.js_text import PostgresText
 from foodable_api.core.mcp import tool_spec
 from foodable_api.core.product_score import NOT_ENOUGH_DATA
 from foodable_api.core.tool_context import PersonArgs, ToolArgs
@@ -274,6 +275,28 @@ class EffectiveFoodRow(BaseModel):
     product: ProductRef | None
 
 
+class ConceptRef(BaseModel):
+    """An entry of OFF's ingredients taxonomy as a person reads it: its id (``en:egg``)
+    and its English name, or the id without its language prefix with hyphens as spaces
+    where it has none (and for an entry a newer taxonomy no longer has)."""
+
+    id: str
+    name: str
+
+
+class ConceptList(BaseModel):
+    """The entries a search names, the closest first, at most 20."""
+
+    concepts: list[ConceptRef]
+
+
+class ConceptSet(BaseModel):
+    """A person's choice of a plain food's ingredient: an entry's id, or ``null`` for
+    none. The key is required: a body without it sets and clears nothing."""
+
+    concept: PostgresText | None = Field(max_length=200)
+
+
 class FoodRow(BaseModel):
     """A catalog row with every column the web's Kitchen pages read: the stored
     food as the TypeScript catalog type has it, field for field (snake_case)."""
@@ -318,6 +341,11 @@ class FoodRow(BaseModel):
     archived_at: str | None
     created_at: str
     updated_at: str
+    # The ingredient the food is matched to (its plain food's: only a plain food has
+    # one), with its name. Set by the catalog and the ingredient choice, which read
+    # the names in one statement; a row sent any other way leaves it ``null``. Its id
+    # is in ``Food.concept``, so a row built from a food starts without it.
+    concept: ConceptRef | None = None
     # The agent icon: true for a food an agent made, for a viewer who turned Show AI
     # on. The catalog and the pages set it (``food_row``); a row sent any other way
     # leaves it false.
@@ -332,6 +360,14 @@ class FoodRow(BaseModel):
     # it leaves them at these values.
     score: int | None = None
     score_label: str = NOT_ENOUGH_DATA
+
+    @field_validator("concept", mode="before")
+    @classmethod
+    def _concept_comes_with_its_name(cls, value: object) -> object:
+        """A food carries its ingredient's id only, so a row made from one has none
+        until the catalog names it (``ConceptRef`` needs the name)."""
+        return None if isinstance(value, str) else value
+
     # The food's numbers and factors as every reader uses them, beside its own
     # columns above (the Edit food sheet shows those): set by the catalog, ``null``
     # on a row sent any other way. ``needs_macros``: the resolved numbers hold fewer

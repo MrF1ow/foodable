@@ -2715,3 +2715,475 @@ async def test_two_checked_writes_never_lose_a_lock_race(
     kitchen: RealDb, monkeypatch: pytest.MonkeyPatch, first: str, second: str
 ) -> None:
     await race_pair(kitchen, monkeypatch, first, second)
+
+
+# ============================================================================
+# A plain food's ingredient: the search and the person's choice (an entry of OFF's
+# ingredients taxonomy, ``off_concepts``).
+# ============================================================================
+
+CONCEPTS = "/api/v1/foods/concepts"
+CONCEPT_ID = "en:egg"
+
+# (id, English name, folded name, folded slug): the folded forms as a load stores them.
+_ROUTE_CONCEPTS: list[tuple[str, str | None, str, str]] = [
+    ("en:egg", "Egg", "egg", "egg"),
+    ("en:egg-white", "Egg white", "egg white", "egg white"),
+    ("en:egg-yolk", "Egg yolk", "egg yolk", "egg yolk"),
+    ("en:eggplant", "Aubergine", "aubergin", "eggplant"),
+    ("en:oat", "Oat", "oat", "oat"),
+    ("en:oat-flakes", "Oat flakes", "oat flake", "oat flake"),
+    ("en:black-pepper", None, "black pepper", "black pepper"),
+    ("en:100-percent_juice", "100% juice", "100 juice", "100 percent juice"),
+    ("en:a_b", "A_B stock", "a b stock", "a b stock"),
+    ("en:back\\slash", "Back\\slash", "back slash", "back slash"),
+]
+
+
+def _route_concepts(real: RealDb) -> None:
+    real.execute("delete from public.off_concepts")
+    for concept_id, name_en, folded, slug in _ROUTE_CONCEPTS:
+        real.execute(
+            "insert into public.off_concepts (id, name_en, folded, folded_slug, parents) "
+            "values (%s, %s, %s, %s, '{}')",
+            (concept_id, name_en, folded, slug),
+        )
+
+
+def _concept_of(real: RealDb, food_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select concept, concept_source from public.foods where id = %s", (food_id,)
+    )[0]
+
+
+async def _put_concept(real: RealDb, person: str, food_id: str, concept: Any) -> Any:
+    return await call(
+        real,
+        person,
+        "PUT",
+        f"/api/v1/foods/foods/{food_id}/concept",
+        {"concept": concept},
+    )
+
+
+@pytest.mark.parametrize("person", [OWNER_ID, ADMIN_ID, MEMBER_ID], ids=["owner", "admin", "member"])  # fmt: skip
+async def test_every_member_sets_a_plain_foods_ingredient_and_the_answer_is_its_food_row(
+    seeded: RealDb, person: str
+) -> None:
+    _route_concepts(seeded)
+
+    res = await _put_concept(seeded, person, LARGE_EGGS, CONCEPT_ID)
+
+    assert res.status_code == 200, res.text
+    answer = res.json()
+    assert answer["id"] == LARGE_EGGS
+    assert answer["concept"] == {"id": "en:egg", "name": "Egg"}
+    assert _concept_of(seeded, LARGE_EGGS) == ("en:egg", "person")
+
+
+async def test_clearing_a_foods_ingredient_answers_a_row_with_none(
+    seeded: RealDb,
+) -> None:
+    _route_concepts(seeded)
+    await _put_concept(seeded, OWNER_ID, LARGE_EGGS, CONCEPT_ID)
+
+    res = await _put_concept(seeded, OWNER_ID, LARGE_EGGS, None)
+
+    assert res.status_code == 200, res.text
+    assert res.json()["concept"] is None
+    assert _concept_of(seeded, LARGE_EGGS) == (None, "person")
+
+
+async def test_an_entry_with_no_english_name_is_shown_by_its_slug(
+    seeded: RealDb,
+) -> None:
+    _route_concepts(seeded)
+
+    res = await _put_concept(seeded, OWNER_ID, LARGE_EGGS, "en:black-pepper")
+
+    assert res.json()["concept"] == {"id": "en:black-pepper", "name": "black pepper"}
+
+
+@pytest.mark.parametrize("person", [OWNER_ID, ADMIN_ID, MEMBER_ID], ids=["owner", "admin", "member"])  # fmt: skip
+async def test_setting_an_ingredient_needs_the_right_to_edit_foods_and_nothing_is_written(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch, person: str
+) -> None:
+    from foodable_api.core import permissions
+
+    _route_concepts(seeded)
+    held = {
+        role: tuple(a for a in actions if a != "food.edit")
+        for role, actions in permissions.ROLE_ACTIONS.items()
+    }
+    monkeypatch.setattr(permissions, "ROLE_ACTIONS", held)
+    before = table_state(seeded)
+
+    res = await _put_concept(seeded, person, LARGE_EGGS, CONCEPT_ID)
+
+    assert res.status_code == 403, res.text
+    assert res.json()["code"] == "forbidden"
+    assert table_state(seeded) == before
+
+
+async def test_setting_an_ingredient_on_a_food_that_is_gone_is_a_404(
+    seeded: RealDb,
+) -> None:
+    _route_concepts(seeded)
+    # The control: the route sets it on the live food, so a 404 below is its answer.
+    live = await _put_concept(seeded, OWNER_ID, LARGE_EGGS, CONCEPT_ID)
+    assert live.status_code == 200, live.text
+    assert live.json()["concept"] == {"id": CONCEPT_ID, "name": "Egg"}
+    seeded.execute(
+        "update public.foods set archived_at = now() where id = %s", (LARGE_EGGS,)
+    )
+    for food_id in (LARGE_EGGS, str(uuid.uuid4()), ELSEWHERE):
+        res = await _put_concept(seeded, OWNER_ID, food_id, CONCEPT_ID)
+        assert res.status_code == 404, res.text
+        assert res.json()["code"] == "not_found"
+
+
+@pytest.mark.parametrize(
+    "unknown",
+    [
+        "en:no-such-thing",
+        # Near misses of an entry the taxonomy has ("en:egg"): only its exact id is one.
+        "EN:EGG",
+        "en:Egg",
+        " en:egg",
+        "en:egg ",
+        "egg",
+        "Egg",
+        "fr:egg",
+        "en:",
+        "en:eg%",
+        "en:eg_",
+        "en:egg' or 'a' = 'a",
+        "",
+    ],
+)
+async def test_an_ingredient_not_in_the_taxonomy_is_a_400_and_nothing_is_written(
+    seeded: RealDb, unknown: str
+) -> None:
+    _route_concepts(seeded)
+    before = table_state(seeded)
+
+    res = await _put_concept(seeded, OWNER_ID, LARGE_EGGS, unknown)
+
+    assert res.status_code == 400, res.text
+    assert res.json()["code"] == "unknown_concept"
+    assert table_state(seeded) == before
+
+
+async def test_a_product_has_no_ingredient_to_set(seeded: RealDb) -> None:
+    _route_concepts(seeded)
+    before = table_state(seeded)
+
+    res = await _put_concept(seeded, OWNER_ID, KIRKLAND, CONCEPT_ID)
+
+    assert res.status_code == 400, res.text
+    assert res.json()["code"] == "not_a_plain_food"
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("body", [{}, {"concept": 5}, {"concept": ["en:egg"]}, None])
+async def test_the_body_of_an_ingredient_choice_must_say_the_ingredient_or_null(
+    seeded: RealDb, body: Any
+) -> None:
+    _route_concepts(seeded)
+    before = table_state(seeded)
+
+    res = await call(
+        seeded, OWNER_ID, "PUT", f"/api/v1/foods/foods/{LARGE_EGGS}/concept", body
+    )
+
+    assert res.status_code == 422, res.text
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("concept", ["en:egg\u0000", "\u0000", "en:\u0000egg"])
+async def test_an_ingredient_choice_with_a_nul_byte_is_a_422_and_nothing_is_written(
+    seeded: RealDb, concept: str
+) -> None:
+    _route_concepts(seeded)
+    before = table_state(seeded)
+
+    res = await _put_concept(seeded, OWNER_ID, LARGE_EGGS, concept)
+
+    assert res.status_code == 422, res.text
+    assert "Text cannot hold a NUL character" in res.text
+    assert table_state(seeded) == before
+
+
+async def test_a_search_of_the_ingredients_with_a_nul_byte_is_a_422(
+    seeded: RealDb,
+) -> None:
+    _route_concepts(seeded)
+
+    res = await call(seeded, OWNER_ID, "GET", f"{CONCEPTS}?q=eg%00g")
+
+    assert res.status_code == 422, res.text
+    assert "Text cannot hold a NUL character" in res.text
+
+
+async def _catalog_row(real: RealDb, food_id: str) -> dict[str, Any]:
+    """The food as the Saved foods list sends it (``/foods/food-rows`` reads the same
+    catalog the Saved foods view does)."""
+    res = await call(real, OWNER_ID, "GET", "/api/v1/foods/food-rows")
+    assert res.status_code == 200, res.text
+    return next(r for r in res.json()["foods"] if r["id"] == food_id)
+
+
+_UNSCORED = ("score", "score_label")
+
+
+async def test_the_answer_of_an_ingredient_choice_is_the_row_the_saved_foods_list_sends(
+    seeded: RealDb,
+) -> None:
+    """Whatever the choice leaves the food reading, the answer carries the same
+    ``effective`` numbers and ``needs_macros`` as the list does, set or cleared."""
+    _route_concepts(seeded)
+    document = {
+        "product_name": "Large eggs",
+        "nutriments": {
+            "energy-kcal_100g": 143,
+            "proteins_100g": 12.6,
+            "carbohydrates_100g": 1,
+            "fat_100g": 10,
+        },
+    }
+    seeded.execute(
+        "insert into public.off_products (code, product, last_modified_t, concept) "
+        "values ('0001', %s::jsonb, 1, 'en:egg')",
+        (json.dumps(document),),
+    )
+    seeded.execute(
+        "update public.foods set concept = 'en:egg', concept_source = 'name', "
+        "fallback_off_code = '0001', fallback_off = %s::jsonb where id = %s",
+        (json.dumps(document), LARGE_EGGS),
+    )
+    asked: list[Any] = ["en:egg", "en:oat", None]
+    answer: dict[str, Any] = {}
+    for concept in asked:
+        res = await _put_concept(seeded, OWNER_ID, LARGE_EGGS, concept)
+        assert res.status_code == 200, res.text
+        answer = res.json()
+        listed = await _catalog_row(seeded, LARGE_EGGS)
+        assert answer["effective"] == listed["effective"], concept
+        assert answer["needs_macros"] == listed["needs_macros"], concept
+        assert {k: v for k, v in answer.items() if k not in _UNSCORED} == {
+            k: v for k, v in listed.items() if k not in _UNSCORED
+        }, concept
+    # Cleared, the food reads nothing now: the answer says it needs its numbers.
+    assert answer["needs_macros"] is True
+    assert answer["effective"]["calories"] is None
+
+
+async def test_with_strict_macros_an_ingredient_choice_that_leaves_no_numbers_is_a_409(
+    seeded: RealDb,
+) -> None:
+    _route_concepts(seeded)
+    document = {
+        "product_name": "Large eggs",
+        "nutriments": {
+            "energy-kcal_100g": 143,
+            "proteins_100g": 12.6,
+            "carbohydrates_100g": 1,
+            "fat_100g": 10,
+        },
+    }
+    seeded.execute(
+        "insert into public.off_products (code, product, last_modified_t, concept) "
+        "values ('0001', %s::jsonb, 1, 'en:egg')",
+        (json.dumps(document),),
+    )
+    seeded.execute(
+        "update public.foods set concept = 'en:egg', concept_source = 'name', "
+        "fallback_off_code = '0001', fallback_off = %s::jsonb where id = %s",
+        (json.dumps(document), LARGE_EGGS),
+    )
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+
+    res = await _put_concept(seeded, OWNER_ID, LARGE_EGGS, "en:oat")
+
+    assert res.status_code == 409, res.text
+    assert res.json()["code"] == "last_numbers"
+    assert table_state(seeded) == before
+    assert "409" in declared_statuses(
+        seeded, "PUT", f"/api/v1/foods/foods/{LARGE_EGGS}/concept"
+    )
+
+
+# ---- the search of the taxonomy
+
+
+async def _search(real: RealDb, q: str, person: str = OWNER_ID) -> Any:
+    token = await create_session(person, None, None)
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", token)
+        return await client.get(CONCEPTS, params={"q": q})
+
+
+def _ids(res: Any) -> list[str]:
+    return [c["id"] for c in res.json()["concepts"]]
+
+
+@pytest.mark.parametrize("person", [OWNER_ID, ADMIN_ID, MEMBER_ID], ids=["owner", "admin", "member"])  # fmt: skip
+async def test_every_member_searches_the_ingredients_by_name_and_gets_id_and_name(
+    seeded: RealDb, person: str
+) -> None:
+    _route_concepts(seeded)
+
+    res = await _search(seeded, "egg", person)
+
+    assert res.status_code == 200, res.text
+    assert res.json()["concepts"][0] == {"id": "en:egg", "name": "Egg"}
+    assert set(_ids(res)) == {"en:egg", "en:egg-white", "en:egg-yolk", "en:eggplant"}
+
+
+async def test_the_search_finds_an_entry_by_its_slug_and_by_the_name_folded_as_a_food_is(
+    seeded: RealDb,
+) -> None:
+    _route_concepts(seeded)
+
+    assert "en:eggplant" in _ids(await _search(seeded, "eggplant"))
+    # An entry with no English name is found, and shown, by its slug.
+    pepper = await _search(seeded, "black pepper")
+    assert pepper.json()["concepts"] == [
+        {"id": "en:black-pepper", "name": "black pepper"}
+    ]
+    # Plurals fold, as they do in a food's name.
+    assert _ids(await _search(seeded, "Oat flakes"))[0] == "en:oat-flakes"
+    assert "en:oat" in _ids(await _search(seeded, "OATS"))
+
+
+async def test_the_search_trims_its_text_and_asks_for_two_to_a_hundred_characters(
+    seeded: RealDb,
+) -> None:
+    _route_concepts(seeded)
+
+    assert _ids(await _search(seeded, "   egg   ")) == _ids(
+        await _search(seeded, "egg")
+    )
+    for refused in ("", " ", "e", "  e  ", "x" * 101, " " * 5 + "e"):
+        res = await _search(seeded, refused)
+        assert res.status_code == 400, (refused, res.text)
+        assert res.json()["code"] == "bad_request"
+    assert (await _search(seeded, "eg")).status_code == 200
+    assert (await _search(seeded, "x" * 100)).status_code == 200
+    # No text at all is no search.
+    res = await call(seeded, OWNER_ID, "GET", CONCEPTS)
+    assert res.status_code == 400, res.text
+    assert res.json()["code"] == "bad_request"
+
+
+@pytest.mark.parametrize(
+    ("q", "found"),
+    [
+        ("%%", []),
+        ("__", []),
+        ("e%%", []),
+        ("e_g", []),
+        ("e%g", []),
+        ("100%", ["en:100-percent_juice"]),
+        ("a_b", ["en:a_b"]),
+        ("k\\s", ["en:back\\slash"]),
+        # Two characters whose fold is one: only the name's own pattern is searched.
+        ("k\\", ["en:back\\slash"]),
+        ("'; drop table public.off_concepts; --", []),
+    ],
+)
+async def test_percent_underscore_and_backslash_in_the_search_are_text_never_a_pattern(
+    seeded: RealDb, q: str, found: list[str]
+) -> None:
+    _route_concepts(seeded)
+
+    res = await _search(seeded, q)
+
+    assert res.status_code == 200, res.text
+    assert _ids(res) == found
+    assert seeded.scalar("select count(*) from public.off_concepts") == len(
+        _ROUTE_CONCEPTS
+    )
+
+
+async def test_the_search_answers_at_most_twenty_in_an_order_that_never_changes(
+    seeded: RealDb,
+) -> None:
+    # Made in the reverse of the order they are asked for, so only the id sorts them.
+    for n in reversed(range(35)):
+        seeded.execute(
+            "insert into public.off_concepts (id, name_en, folded, folded_slug, parents) "
+            "values (%s, %s, %s, %s, '{}')",
+            (f"en:rice-{n:02}", f"Rice {n:02}", f"rice {n:02}", f"rice {n:02}"),
+        )
+
+    first = await _search(seeded, "rice")
+    second = await _search(seeded, "rice")
+
+    assert len(_ids(first)) == 20
+    assert _ids(first) == _ids(second)
+    # Equally close: by the shorter name, then by id.
+    assert _ids(first) == [f"en:rice-{n:02}" for n in range(20)]
+
+
+async def test_entries_that_are_equally_close_come_in_the_order_of_their_ids(
+    seeded: RealDb,
+) -> None:
+    for concept_id in ("en:twin-b", "en:twin-a"):
+        seeded.execute(
+            "insert into public.off_concepts (id, name_en, folded, folded_slug, parents) "
+            "values (%s, 'Twin', 'twin', 'twin', '{}')",
+            (concept_id,),
+        )
+
+    assert _ids(await _search(seeded, "twin")) == ["en:twin-a", "en:twin-b"]
+    # A text that folds to one character is searched by the name alone: the same order.
+    for concept_id in ("en:bang-b", "en:bang-a"):
+        seeded.execute(
+            "insert into public.off_concepts (id, name_en, folded, folded_slug, parents) "
+            "values (%s, 'Q!', 'q', 'q', '{}')",
+            (concept_id,),
+        )
+
+    assert _ids(await _search(seeded, "q!")) == ["en:bang-a", "en:bang-b"]
+
+
+async def test_a_text_that_folds_to_one_character_is_searched_by_name_the_closest_first(
+    seeded: RealDb,
+) -> None:
+    # Made so that the order of their ids is the reverse of the order of their names'
+    # closeness to "q": only the similarity puts the shortest name first.
+    for concept_id, name, folded in (
+        ("en:aaa-long", "Big Q! thing", "big q thing"),
+        ("en:mmm-mid", "Q! mix", "q mix"),
+        ("en:zzz-short", "Q!", "q"),
+    ):
+        seeded.execute(
+            "insert into public.off_concepts (id, name_en, folded, folded_slug, parents) "
+            "values (%s, %s, %s, %s, '{}')",
+            (concept_id, name, folded, folded),
+        )
+
+    assert _ids(await _search(seeded, "q!")) == [
+        "en:zzz-short",
+        "en:mmm-mid",
+        "en:aaa-long",
+    ]
+
+
+async def test_the_closer_name_comes_first(seeded: RealDb) -> None:
+    _route_concepts(seeded)
+
+    assert _ids(await _search(seeded, "oat"))[:2] == ["en:oat", "en:oat-flakes"]
+
+
+async def test_the_search_is_for_signed_in_members_only(seeded: RealDb) -> None:
+    _route_concepts(seeded)
+
+    res = await call(seeded, LONER_ID, "GET", f"{CONCEPTS}?q=egg")
+    assert res.status_code in (401, 403), res.text
+    async with served(auth_app(seeded), seeded) as client:
+        anonymous = await client.get(CONCEPTS, params={"q": "egg"})
+    assert anonymous.status_code == 401, anonymous.text
+    assert {"400", "422"} <= declared_statuses(seeded, "GET", CONCEPTS)
