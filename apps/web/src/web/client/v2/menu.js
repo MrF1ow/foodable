@@ -213,7 +213,9 @@ function disarm(root, box) {
 // array ticking a checkbox group, and `@action` for the form's action. A
 // refusal the sheet was showing was for the row that opened it before, so it
 // goes; a group marked `data-fd-menu-not="<name>"` leaves out the choice that
-// is the value of that control (the food being merged in cannot be kept).
+// is the value of that control (the food being merged in cannot be kept). A
+// hint the field keeps beside its error (`keepHint`) stays, and the input is
+// described by it again.
 function clearRefusals(dialog) {
     dialog
         .querySelectorAll(".fd-settings-error, .fd-field__error")
@@ -223,7 +225,10 @@ function clearRefusals(dialog) {
         const input = el.querySelector("[aria-invalid]");
         if (input) {
             input.removeAttribute("aria-invalid");
-            input.removeAttribute("aria-describedby");
+            const hint = el.querySelector(".fd-field__hint");
+            if (hint) {
+                input.setAttribute("aria-describedby", hint.getAttribute("id"));
+            } else input.removeAttribute("aria-describedby");
         }
     });
 }

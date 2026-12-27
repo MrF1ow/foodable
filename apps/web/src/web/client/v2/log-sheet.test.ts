@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { formatLogMacroGrams } from "../../../view/lib/log-macro-format.js";
+import { nutritionScaleAmount } from "../../../view/lib/food-quantity.js";
+import {
+    formatLogMacroGrams,
+    macrosForLogItem,
+} from "../../../view/lib/log-macro-format.js";
 import { logResultRow, unitSegmentLabel } from "../../pages/v2/log-sheet.js";
 import { macroTiles } from "../../components/v2/macro-tile.js";
 import { segmented } from "../../components/v2/segmented.js";
@@ -13,6 +17,8 @@ type LogMacroApi = {
         unit: string,
     ) => Record<string, number | null> | null;
     allowedUnits: (item: Record<string, unknown>) => string[];
+    itemSubtitle: (item: Record<string, unknown>, kind?: string) => string;
+    amountSubtitleLine: (item: Record<string, unknown>) => string;
     openGroceryAddFromLink: () => void;
     openLogFromLink: () => Promise<void>;
     portionLabel: (
@@ -34,6 +40,12 @@ type LogMacroApi = {
         rows: { item: Record<string, unknown>; kind: string }[],
         pinned: Record<string, unknown> | null,
     ) => string;
+    searchResultRows: (
+        data: {
+            groups: { kind: string; items: Record<string, unknown>[] }[];
+        } | null,
+        filter: string,
+    ) => { item: Record<string, unknown>; kind: string }[];
     linkedMealFor: (query: string) => Record<string, unknown> | null;
     rebuildUnitChips: (
         form: { querySelector: (sel: string) => unknown },
@@ -178,15 +190,18 @@ g.window = {
     },
 };
 
+// Beside this file, so the test reads it from any working folder.
+const LOG_SHEET_JS = new URL("./log-sheet.js", import.meta.url);
+
 let api: LogMacroApi;
 let keyboard: LogKeyboardApi;
 // oxlint-disable-next-line no-eval -- test seam matches other v2 client modules
-eval(readFileSync("./src/web/client/v2/log-sheet.js", "utf8"));
+eval(readFileSync(LOG_SHEET_JS, "utf8"));
 onLoadHooks.forEach((fn) => fn(rootStub));
 g.document = savedDocument;
 
 test("search sheet fetches on first open when query unchanged", () => {
-    const source = readFileSync("./src/web/client/v2/log-sheet.js", "utf8");
+    const source = readFileSync(LOG_SHEET_JS, "utf8");
     expect(source).toMatch(/let lastQ = null/);
     expect(source).toMatch(/if \(lastQ !== cur\)/);
     expect(source).toMatch(/let fetchSeq = 0/);
@@ -198,7 +213,7 @@ test("init binds document capture listeners only once", () => {
         (l) => l.type === "click" && l.capture,
     ).length;
     expect(captureClicks).toBe(1);
-    const source = readFileSync("./src/web/client/v2/log-sheet.js", "utf8");
+    const source = readFileSync(LOG_SHEET_JS, "utf8");
     expect(source).toContain("openersBound");
     expect(source).toMatch(/if \(openersBound\) return/);
 });
@@ -1193,5 +1208,409 @@ describe("a sheet never reuses a spent submit key", () => {
         api.renewSubmitKeys(dialog);
         expect(first).not.toBe(spent);
         expect(input.value).not.toBe(first);
+    });
+});
+
+// ---- the weight rule of a food whose numbers are one serving's, in each copy
+
+type RuleItem = {
+    grams_per_each: number | null;
+    grams_per_ml: number | null;
+    basis: "100g" | "100ml" | null;
+    per_serving: boolean;
+    serving?: { label: string; amount: number; unit: "g" | "ml" };
+};
+
+const burritoItem = (over: Partial<RuleItem> = {}): RuleItem => ({
+    grams_per_each: null,
+    grams_per_ml: null,
+    basis: null,
+    per_serving: true,
+    ...over,
+});
+
+// What an amount of a food with 850 kcal in its numbers comes to, and the amount
+// its numbers scale by (100 is one serving, or 100 g). The cases are written out,
+// never worked out by the rule they test.
+const WEIGHT_RULE: Array<{
+    name: string;
+    item: RuleItem;
+    amount: number;
+    unit: string;
+    scale: number | null;
+    kcal: number | null;
+}> = [
+    {
+        name: "2 each of a serving with no weight is twice its numbers",
+        item: burritoItem(),
+        amount: 2,
+        unit: "each",
+        scale: 200,
+        kcal: 1700,
+    },
+    {
+        name: "2 each of a serving with a weight typed on it is still twice its numbers",
+        item: burritoItem({ grams_per_each: 340 }),
+        amount: 2,
+        unit: "each",
+        scale: 200,
+        kcal: 1700,
+    },
+    {
+        name: "a quarter each is a quarter of its numbers",
+        item: burritoItem({ grams_per_each: 340 }),
+        amount: 0.25,
+        unit: "each",
+        scale: 25,
+        kcal: 212.5,
+    },
+    {
+        name: "each of a serving counted per 100 ml is the count too",
+        item: burritoItem({ basis: "100ml", grams_per_ml: 1.03 }),
+        amount: 2,
+        unit: "each",
+        scale: 200,
+        kcal: 1700,
+    },
+    {
+        name: "300 g of a serving is unknown",
+        item: burritoItem({ grams_per_each: 340 }),
+        amount: 300,
+        unit: "g",
+        scale: null,
+        kcal: null,
+    },
+    {
+        name: "300 ml of a serving is unknown, density or not",
+        item: burritoItem({ grams_per_ml: 1.03 }),
+        amount: 300,
+        unit: "ml",
+        scale: null,
+        kcal: null,
+    },
+    {
+        name: "300 ml of a serving counted per 100 ml is unknown",
+        item: burritoItem({ basis: "100ml" }),
+        amount: 300,
+        unit: "ml",
+        scale: null,
+        kcal: null,
+    },
+    {
+        name: "a unit the table does not know is unknown",
+        item: burritoItem(),
+        amount: 1,
+        unit: "serving",
+        scale: null,
+        kcal: null,
+    },
+    {
+        name: "a portion of a serving is unknown",
+        item: burritoItem({
+            serving: { label: "30 g", amount: 30, unit: "g" },
+        }),
+        amount: 1,
+        unit: "portion",
+        scale: null,
+        kcal: null,
+    },
+    {
+        name: "300 g of a food counted per 100 g is 2,550",
+        item: burritoItem({ per_serving: false, grams_per_each: 340 }),
+        amount: 300,
+        unit: "g",
+        scale: 300,
+        kcal: 2550,
+    },
+    {
+        name: "2 each of a food counted per 100 g is by its weight per piece",
+        item: burritoItem({ per_serving: false, grams_per_each: 340 }),
+        amount: 2,
+        unit: "each",
+        scale: 680,
+        kcal: 5780,
+    },
+    {
+        name: "each of a food counted per 100 g with no weight per piece is unknown",
+        item: burritoItem({ per_serving: false }),
+        amount: 2,
+        unit: "each",
+        scale: null,
+        kcal: null,
+    },
+];
+
+describe("a food whose numbers are one serving's, through every copy of the rule", () => {
+    for (const row of WEIGHT_RULE) {
+        test(row.name, () => {
+            const numbers = {
+                kcal_per_100g: 850,
+                protein_per_100g: 35,
+                carbs_per_100g: 90,
+                fat_per_100g: 38,
+            };
+            const item = { ...numbers, ...row.item };
+            // The browser's copy, the page's copy and the shared function agree.
+            expect(
+                api.macrosFor(item, row.amount, row.unit)?.kcal ?? null,
+            ).toBe(row.kcal);
+            expect(
+                macrosForLogItem(item, row.amount, row.unit)?.kcal ?? null,
+            ).toBe(row.kcal);
+            expect(
+                nutritionScaleAmount(
+                    { amount: row.amount, unit: row.unit },
+                    {
+                        gramsPerEach: row.item.grams_per_each,
+                        gramsPerMl: row.item.grams_per_ml,
+                        nutritionBasis: row.item.basis,
+                        perServing: row.item.per_serving,
+                    },
+                ),
+            ).toBe(row.scale);
+        });
+    }
+});
+
+describe("a food whose numbers are one serving's, in the words and the units", () => {
+    const burrito = {
+        name: "Burrito",
+        food_id: "f-burrito",
+        kcal_per_100g: 850,
+        per_serving: true,
+    };
+
+    test("its only unit is each, with or without the server's hints", () => {
+        expect(api.allowedUnits(burrito)).toEqual(["each"]);
+        expect(api.allowedUnits({ ...burrito, unit_hints: ["each"] })).toEqual([
+            "each",
+        ]);
+        // Whatever else the row holds: a weight, a density, a pack serving, ml.
+        expect(
+            api.allowedUnits({
+                ...burrito,
+                grams_per_each: 250,
+                grams_per_ml: 1.1,
+                basis: "100ml",
+                serving: { label: "1 tub (30 g)", amount: 30, unit: "g" },
+            }),
+        ).toEqual(["each"]);
+        // Under a usual product with numbers the mark is gone: its units apply.
+        expect(
+            api.allowedUnits({
+                ...burrito,
+                per_serving: false,
+                grams_per_each: 250,
+            }),
+        ).toEqual(["g", "each"]);
+    });
+
+    test("a food row says per serving and never per 100 g", () => {
+        expect(api.itemSubtitle(burrito, "food")).toBe(
+            "Generic · 850 kcal per serving",
+        );
+        expect(api.itemSubtitle({ ...burrito, brand: "Corner" }, "off")).toBe(
+            "Corner · 850 kcal per serving",
+        );
+        expect(
+            api.itemSubtitle(
+                { ...burrito, stock_amount: 2, stock_unit: "each" },
+                "stock",
+            ),
+        ).toBe("In your fridge · 2 each · 850 kcal per serving");
+        expect(api.amountSubtitleLine(burrito)).toBe(
+            "Generic · 850 kcal per serving",
+        );
+        expect(api.amountSubtitleLine({ ...burrito, brand: "Corner" })).toBe(
+            "Corner · 850 kcal per serving",
+        );
+    });
+
+    test("a food counted per 100 g or 100 ml reads as it did", () => {
+        const plain = { name: "Rice", food_id: "f-rice", kcal_per_100g: 130 };
+        expect(api.itemSubtitle(plain, "food")).toBe(
+            "Generic · 130 / 100 g kcal",
+        );
+        expect(api.itemSubtitle({ ...plain, per_serving: false }, "food")).toBe(
+            "Generic · 130 / 100 g kcal",
+        );
+        expect(api.itemSubtitle({ ...plain, basis: "100ml" }, "food")).toBe(
+            "Generic · 130 / 100 ml kcal",
+        );
+        expect(api.amountSubtitleLine(plain)).toBe(
+            "Generic · 130 kcal per 100 g",
+        );
+        expect(api.amountSubtitleLine({ ...plain, brand: "Uncle Ben's" })).toBe(
+            "Uncle Ben's · 130 kcal per 100 g",
+        );
+    });
+});
+
+describe("a quick-logged food's rows on screen", () => {
+    const BURRITO = "food-burrito";
+    const logged = {
+        id: "meal-new",
+        name: "Burrito",
+        source: "history",
+        meal_id: "meal-new",
+        meal_kcal: 850,
+        quick_food_id: BURRITO,
+        unit_hints: [],
+        loggable: true,
+    };
+    const food = {
+        id: BURRITO,
+        name: "Burrito",
+        food_id: BURRITO,
+        source: "household",
+        kcal_per_100g: 850,
+        per_serving: true,
+        unit_hints: ["each"],
+        loggable: true,
+    };
+    const stock = {
+        id: "stock-burrito",
+        name: "Burrito",
+        food_id: BURRITO,
+        source: "fridge",
+        stock_amount: 2,
+        stock_unit: "each",
+        unit_hints: ["each"],
+        loggable: true,
+    };
+    const other = {
+        id: "food-soup",
+        name: "Burrito soup",
+        food_id: "food-soup",
+        source: "household",
+        unit_hints: ["g"],
+        loggable: true,
+    };
+    const recipe = {
+        id: "recipe-1",
+        name: "Burrito bowl",
+        recipe_id: "recipe-1",
+        source: "recipe",
+        unit_hints: ["portion"],
+        loggable: true,
+    };
+    const data = {
+        groups: [
+            { kind: "food", items: [food, other] },
+            { kind: "recipe", items: [recipe] },
+            { kind: "history", items: [logged] },
+            { kind: "stock", items: [stock] },
+        ],
+    };
+    const names = (
+        rows: { item: Record<string, unknown>; kind: string }[],
+    ): string[] => rows.map((r) => `${r.kind}:${r.item.id}`);
+
+    test("All: the logged row stands for the food and for its stock", () => {
+        expect(names(api.searchResultRows(data, "All"))).toEqual([
+            "food:food-soup",
+            "recipe:recipe-1",
+            "history:meal-new",
+        ]);
+    });
+
+    test("Foods and My foods have no logged rows, so the food and its stock show", () => {
+        expect(names(api.searchResultRows(data, "Foods"))).toEqual([
+            "food:food-burrito",
+            "food:food-soup",
+            "stock:stock-burrito",
+        ]);
+        expect(names(api.searchResultRows(data, "My foods"))).toEqual([
+            "food:food-burrito",
+            "food:food-soup",
+            "stock:stock-burrito",
+        ]);
+    });
+
+    test("Recipes shows the recipes alone", () => {
+        expect(names(api.searchResultRows(data, "Recipes"))).toEqual([
+            "recipe:recipe-1",
+        ]);
+    });
+
+    test("where the list's limit left the logged row out, the food and its stock show", () => {
+        const cut = {
+            groups: [
+                { kind: "food", items: [food, other] },
+                { kind: "stock", items: [stock] },
+            ],
+        };
+        expect(names(api.searchResultRows(cut, "All"))).toEqual([
+            "food:food-burrito",
+            "food:food-soup",
+            "stock:stock-burrito",
+        ]);
+    });
+
+    test("only the food of the logged row goes: another food, the same name or not, stays", () => {
+        const rows = api.searchResultRows(data, "All");
+        expect(names(rows)).toContain("food:food-soup");
+        const twin = {
+            groups: [
+                {
+                    kind: "food",
+                    items: [{ ...food, id: "food-twin", food_id: "food-twin" }],
+                },
+                { kind: "history", items: [logged] },
+            ],
+        };
+        expect(names(api.searchResultRows(twin, "All"))).toEqual([
+            "food:food-twin",
+            "history:meal-new",
+        ]);
+    });
+
+    test("a logged row with no quick food (the mark has gone) hides nothing", () => {
+        const gone = {
+            groups: [
+                { kind: "food", items: [food] },
+                {
+                    kind: "history",
+                    items: [{ ...logged, quick_food_id: null }],
+                },
+                { kind: "stock", items: [stock] },
+            ],
+        };
+        expect(names(api.searchResultRows(gone, "All"))).toEqual([
+            "food:food-burrito",
+            "history:meal-new",
+            "stock:stock-burrito",
+        ]);
+    });
+
+    test("a query that matches only the food leaves its row, and one that matches only the meal leaves the meal", () => {
+        const onlyFood = { groups: [{ kind: "food", items: [food] }] };
+        expect(names(api.searchResultRows(onlyFood, "All"))).toEqual([
+            "food:food-burrito",
+        ]);
+        const onlyMeal = { groups: [{ kind: "history", items: [logged] }] };
+        expect(names(api.searchResultRows(onlyMeal, "All"))).toEqual([
+            "history:meal-new",
+        ]);
+    });
+
+    test("no results at all is no rows, and a group that empties leaves nothing behind", () => {
+        expect(api.searchResultRows(null, "All")).toEqual([]);
+        expect(api.searchResultRows({ groups: [] }, "All")).toEqual([]);
+        const emptied = {
+            groups: [
+                { kind: "food", items: [food] },
+                { kind: "history", items: [logged] },
+            ],
+        };
+        expect(names(api.searchResultRows(emptied, "All"))).toEqual([
+            "history:meal-new",
+        ]);
+        // The painted list is the one row, not a row and an empty heading.
+        const html = api.searchRowsHtml(
+            api.searchResultRows(emptied, "All"),
+            null,
+        );
+        expect(html.match(/<li /g)).toHaveLength(1);
     });
 });

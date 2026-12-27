@@ -10,7 +10,18 @@ export type FoodQuantityFactors = {
     gramsPerEach: number | null;
     gramsPerMl: number | null;
     genericFoodId?: string | null;
+    /**
+     * The numbers in use are one serving's (a quick log's own, as the api's
+     * `per_serving` says): only "each" scales them, by the count, and no
+     * weight or volume is an amount of them. Nothing converts between "each"
+     * and a weight either, so the weight per piece a food holds is not read.
+     * The api's rule is `nutrition_scale_amount` in `core/quantity.py`.
+     */
+    perServing?: boolean;
 };
+
+/** The words of a gap for a food with no numbers, as the api words it. */
+const NO_NUTRITION_GAP = "no nutrition — add it, or pick a usual product";
 
 /** Family id of a food reference: the plain food's id for a product, else the id itself. */
 export function familyIdOf(
@@ -55,6 +66,8 @@ export function toGrams(
         ).amount;
         return roundAmount(ml * density);
     }
+    // A serving's numbers have no weight per piece to convert a count by.
+    if (food?.perServing) return null;
     const gramsPerEach = food?.gramsPerEach;
     if (gramsPerEach == null || !(gramsPerEach > 0)) return null;
     return roundAmount(quantity.amount * gramsPerEach);
@@ -74,6 +87,12 @@ export function nutritionScaleAmount(
         | null
         | undefined,
 ): number | null {
+    if (food?.perServing) {
+        if (!Number.isFinite(quantity.amount) || quantity.unit !== "each") {
+            return null;
+        }
+        return roundAmount(quantity.amount * 100);
+    }
     if (food?.nutritionBasis !== "100ml") return toGrams(quantity, food);
     if (!Number.isFinite(quantity.amount)) return null;
     if (!isQuantityUnit(quantity.unit)) return null;
@@ -101,7 +120,10 @@ export function fromGrams(
 }
 
 export type GramsGapReason =
-    "unknown_unit" | "missing_grams_per_each" | "missing_grams_per_ml";
+    | "unknown_unit"
+    | "missing_grams_per_each"
+    | "missing_grams_per_ml"
+    | "no_nutrition";
 
 export function missingGramsGap(
     displayName: string,
@@ -143,6 +165,21 @@ export function missingNutritionScaleGap(
         | null
         | undefined,
 ): { reason: GramsGapReason; message: string } | null {
+    if (food?.perServing) {
+        // The numbers are one serving's: "each" counts, and a weight or volume of
+        // them is the gap a food with no numbers gives, never grams to set.
+        if (!isQuantityUnit(quantity.unit)) {
+            return {
+                reason: "unknown_unit",
+                message: `${displayName}: unknown unit`,
+            };
+        }
+        if (quantity.unit === "each") return null;
+        return {
+            reason: "no_nutrition",
+            message: `${displayName}: ${NO_NUTRITION_GAP}`,
+        };
+    }
     if (food?.nutritionBasis !== "100ml") {
         return missingGramsGap(displayName, quantity, food);
     }

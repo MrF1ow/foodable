@@ -27,6 +27,8 @@ export type LogSearchSourceItem = {
     basis?: LogBasis | null;
     /** The pack serving, when the food lists one. */
     serving?: LogServing | null;
+    /** The numbers are one serving's (a quick-logged food): only "each" scales them. */
+    per_serving?: boolean | null;
     /** Per-portion macros for recipes. */
     kcal_per_portion?: number | null;
     protein_g_per_portion?: number | null;
@@ -36,6 +38,8 @@ export type LogSearchSourceItem = {
     meal_kcal?: number | null;
     /** History rows: the logged meal, so a multi-item or free-text log can be logged again whole. */
     meal_id?: string | null;
+    /** History rows: the food a quick log made, while it is live and still marked. */
+    quick_food_id?: string | null;
     /** Fridge quantity on hand, for the row subtitle only (never a log amount). */
     stock_amount?: number | null;
     stock_unit?: string | null;
@@ -70,6 +74,7 @@ export type LogSearchResultItem = {
     grams_per_each?: number | null;
     basis?: LogBasis | null;
     serving?: LogServing | null;
+    per_serving?: boolean | null;
     /** Per-portion macros for recipes (and history meal totals in kcal). */
     kcal?: number | null;
     protein_g?: number | null;
@@ -84,6 +89,8 @@ export type LogSearchResultItem = {
     meal_kcal?: number | null;
     /** History rows: the logged meal's id. */
     meal_id?: string | null;
+    /** History rows: the food a quick log made, while it is live and still marked. */
+    quick_food_id?: string | null;
     /** Fridge quantity on hand, for the row subtitle only (never a log amount). */
     stock_amount?: number | null;
     stock_unit?: string | null;
@@ -140,7 +147,7 @@ export function recentHistoryStart(today: string, days: number): string {
 
 type LogFactorsFood = Pick<
     Food,
-    "gramsPerEach" | "gramsPerMl" | "nutritionBasis" | "serving"
+    "gramsPerEach" | "gramsPerMl" | "nutritionBasis" | "serving" | "perServing"
 >;
 
 /**
@@ -148,6 +155,15 @@ type LogFactorsFood = Pick<
  * no `basis` here (null reads as per 100 g), so its items are unchanged.
  */
 export function foodLogFactors(food: LogFactorsFood | null | undefined) {
+    // One serving's numbers have no weight, density or pack serving to offer:
+    // the mark alone says how the amount reads.
+    if (food?.perServing) {
+        return {
+            grams_per_each: null,
+            grams_per_ml: null,
+            per_serving: true as const,
+        };
+    }
     return {
         grams_per_each: food?.gramsPerEach ?? null,
         grams_per_ml: food?.gramsPerMl ?? null,
@@ -164,10 +180,13 @@ export function unitHintsForLog(
         grams_per_ml?: number | null;
         basis?: LogBasis | null;
         serving?: LogServing | null;
+        per_serving?: boolean | null;
     },
     opts: { recipe?: boolean } = {},
 ): string[] {
     if (opts.recipe) return ["portion"];
+    // One serving's numbers have no weight, so count is the only unit.
+    if (factors.per_serving) return ["each"];
     const density = factors.grams_per_ml != null && factors.grams_per_ml > 0;
     const perMl = factors.basis === "100ml";
     // A per-100 ml food is measured in ml whatever its density; a per-100 g
@@ -272,6 +291,7 @@ function toResultItem(item: LogSearchSourceItem): LogSearchResultItem {
     if (item.fat_per_100g != null) out.fat_per_100g = item.fat_per_100g;
     if (item.basis != null) out.basis = item.basis;
     if (item.serving != null) out.serving = item.serving;
+    if (item.per_serving) out.per_serving = true;
     if (item.grams_per_ml != null) out.grams_per_ml = item.grams_per_ml;
     if (item.grams_per_each != null) out.grams_per_each = item.grams_per_each;
     if (item.kcal_per_portion != null) out.kcal = item.kcal_per_portion;
@@ -282,6 +302,7 @@ function toResultItem(item: LogSearchSourceItem): LogSearchResultItem {
     if (item.fat_g_per_portion != null) out.fat_g = item.fat_g_per_portion;
     if (item.meal_kcal != null) out.meal_kcal = item.meal_kcal;
     if (item.meal_id != null) out.meal_id = item.meal_id;
+    if (item.quick_food_id != null) out.quick_food_id = item.quick_food_id;
     if (item.stock_amount != null) out.stock_amount = item.stock_amount;
     if (item.stock_unit != null) out.stock_unit = item.stock_unit;
     if (item.amount != null) out.amount = item.amount;
@@ -289,6 +310,30 @@ function toResultItem(item: LogSearchSourceItem): LogSearchResultItem {
     if (item.barcode != null) out.barcode = item.barcode;
     if (item.product_score != null) out.product_score = item.product_score;
     return out;
+}
+
+/**
+ * A quick-logged food is listed once, as its newest logged row, however often
+ * it was logged: the api names the food on each of its meals while that food
+ * is live and still marked. Rows of a food with no mark (or no quick log) are
+ * all kept, in the order they came.
+ */
+function newestQuickLogOnly(
+    items: LogSearchSourceItem[],
+): LogSearchSourceItem[] {
+    const newest = new Map<string, LogSearchSourceItem>();
+    for (const item of items) {
+        const food = item.quick_food_id?.trim();
+        if (!food) continue;
+        const held = newest.get(food);
+        if ((item.logged_at ?? "") > (held?.logged_at ?? "") || !held) {
+            newest.set(food, item);
+        }
+    }
+    return items.filter((item) => {
+        const food = item.quick_food_id?.trim();
+        return !food || newest.get(food) === item;
+    });
 }
 
 /**
@@ -314,7 +359,7 @@ export function mergeLogResults(
         if (sorted.length > 0) {
             groups.push({
                 kind: "history",
-                items: sorted.map(toResultItem),
+                items: newestQuickLogOnly(sorted).map(toResultItem),
             });
         }
         return { groups };
@@ -326,7 +371,9 @@ export function mergeLogResults(
         const items = MATCHED_HERE.has(kind) ? matchByWords(trimmed, raw) : raw;
         if (items.length === 0) continue;
         const kept: LogSearchSourceItem[] = [];
-        for (const item of items) {
+        for (const item of kind === "history"
+            ? newestQuickLogOnly(items)
+            : items) {
             const fid = item.food_id?.trim();
             if (fid) {
                 if (seenFoodIds.has(fid)) continue;

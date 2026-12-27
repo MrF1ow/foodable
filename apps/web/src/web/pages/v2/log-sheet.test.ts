@@ -192,6 +192,95 @@ describe("renderLogSheets", () => {
         expect(html).toMatch(/data-fd-log-portion hidden>/);
     });
 
+    test("a food of one serving's numbers is logged by each alone, from 1, in per serving words", () => {
+        const html = renderLogSheets({
+            timezone: "UTC",
+            amount: {
+                name: "Burrito",
+                food_id: "f-burrito",
+                per_serving: true,
+                kcal_per_100g: 850,
+                protein_per_100g: 35,
+                carbs_per_100g: 90,
+                fat_per_100g: 38,
+                // The weights a food may hold change nothing while it is per serving.
+                grams_per_each: 340,
+                grams_per_ml: 1.1,
+                unit_hints: logAmountUnitChips(
+                    { per_serving: true, grams_per_each: 340 },
+                    false,
+                ),
+            },
+        });
+        const amountInput = html.match(/id="fd-log-amount-value"[^>]*>/)?.[0];
+        expect(amountInput).toContain('value="1"');
+        expect(html).toContain(
+            '<input type="hidden" name="unit" value="each">',
+        );
+        expect(html).not.toContain("fd-segmented");
+        expect(html).toContain("Generic · 850 kcal per serving");
+        expect(html).not.toContain("per 100 g");
+        expect(html).not.toContain("each · 340 g");
+        // One each is one serving's numbers.
+        expect(html).toMatch(/kcal<\/dt><dd class="fd-macro-tile__value">850</);
+    });
+
+    test("a food of one serving's numbers never starts from a 100, even when it is opened with a weight", () => {
+        // A past meal of 300 g of it, logged again: the amount is not in a unit
+        // the food offers, so the form starts at one serving.
+        const html = renderLogSheets({
+            timezone: "UTC",
+            amount: {
+                name: "Burrito",
+                food_id: "f-burrito",
+                per_serving: true,
+                amount: 300,
+                unit: "g",
+                kcal_per_100g: 850,
+            },
+        });
+        const amountInput = html.match(/id="fd-log-amount-value"[^>]*>/)?.[0];
+        expect(amountInput).toContain('value="1"');
+        expect(html).toContain('name="unit" value="each"');
+        expect(html).not.toContain('value="100"');
+        expect(html).not.toContain('value="300"');
+    });
+
+    test("two each of a food of one serving's numbers is two times its numbers", () => {
+        const html = renderLogSheets({
+            timezone: "UTC",
+            amount: {
+                name: "Burrito",
+                food_id: "f-burrito",
+                per_serving: true,
+                amount: 2,
+                unit: "each",
+                kcal_per_100g: 850,
+            },
+        });
+        expect(html).toMatch(/id="fd-log-amount-value"[^>]*value="2"/);
+        expect(html).toMatch(
+            /kcal<\/dt><dd class="fd-macro-tile__value">1700</,
+        );
+    });
+
+    test("under a usual product with numbers the amount form keeps the usual's units and starts at 100 g", () => {
+        const html = renderLogSheets({
+            timezone: "UTC",
+            amount: {
+                name: "Burrito",
+                food_id: "f-burrito",
+                kcal_per_100g: 200,
+                grams_per_each: 250,
+                unit_hints: logAmountUnitChips({ grams_per_each: 250 }, false),
+            },
+        });
+        expect(html).toContain("Generic · 200 kcal per 100 g");
+        expect(html).not.toContain("per serving");
+        expect(html).toMatch(/id="fd-log-amount-value"[^>]*value="100"/);
+        expect(html).toContain("each · 250 g");
+    });
+
     test("a food with a piece weight labels the each segment with it", () => {
         const html = renderLogSheets({
             timezone: "UTC",
@@ -742,5 +831,97 @@ describe("rangeDays", () => {
         expect(rangeDays("2027-01-05", "")).toBeNull();
         expect(rangeDays("2027-01-05", undefined)).toBeNull();
         expect(rangeDays("soon", "2027-01-09")).toBeNull();
+    });
+});
+
+describe("the quick-calories sheet's refusals", () => {
+    const NAME = "Name what you ate, so it can be saved as a food.";
+    const prefill = {
+        calories: 850,
+        protein_g: 35,
+        carbs_g: 90,
+        fat_g: 38,
+        description: "Quick calories",
+        meal_type: "dinner",
+        submit_key: "key-1",
+    };
+    const quick = (extra: Record<string, unknown> = {}) => {
+        const html = renderLogSheets({
+            timezone: "UTC",
+            quickCaloriesOpenOnLoad: true,
+            quickCalories: prefill,
+            ...extra,
+        });
+        const start = html.indexOf(`id="${FD_LOG_QUICK_CAL_SHEET_ID}"`);
+        return html.slice(start, html.indexOf("</dialog>", start));
+    };
+
+    test("a refused Name is shown by the Name field, which the person is told is invalid and named by", () => {
+        const sheet = quick({ quickCaloriesNameError: NAME });
+        expect(sheet).toContain(
+            `<span class="fd-field__error" id="fd-log-quick-name-error">${NAME}</span>`,
+        );
+        const input = /<input[^>]*name="description"[^>]*>/.exec(sheet)![0];
+        expect(input).toContain('aria-invalid="true"');
+        expect(input).toContain('aria-describedby="fd-log-quick-name-error"');
+        expect(input).toContain('value="Quick calories"');
+        // Not twice, and not as the sheet's top line.
+        expect(sheet.split(NAME).length - 1).toBe(1);
+        expect(sheet).not.toContain("fd-log-error");
+    });
+
+    test("every typed value, the meal and the submit key are drawn again", () => {
+        const sheet = quick({ quickCaloriesNameError: NAME });
+        for (const [name, value] of [
+            ["calories", "850"],
+            ["protein_g", "35"],
+            ["carbs_g", "90"],
+            ["fat_g", "38"],
+            ["submit_key", "key-1"],
+        ]) {
+            const input = new RegExp(`<input[^>]*name="${name}"[^>]*>`).exec(
+                sheet,
+            )![0];
+            expect(input).toContain(`value="${value}"`);
+        }
+        expect(sheet).toMatch(/value="dinner" checked/);
+    });
+
+    test("a refused Name asks for the focus in the Name field alone, and the sheet keeps asking for its panel otherwise", () => {
+        const sheet = quick({ quickCaloriesNameError: NAME });
+        expect(sheet.split("data-fd-autofocus").length - 1).toBe(1);
+        const input = /<input[^>]*name="description"[^>]*>/.exec(sheet)![0];
+        expect(input).toContain('data-fd-autofocus=""');
+        // The error is what the focused field is described by.
+        expect(input).toContain('aria-describedby="fd-log-quick-name-error"');
+        expect(sheet).toContain('data-fd-sheet-focus="panel"');
+    });
+
+    test("with no refusal, or another one, no field asks for the focus and the sheet asks for its panel", () => {
+        for (const sheet of [
+            quick(),
+            quick({
+                quickCaloriesError: "This log needs protein, carbs and fat.",
+            }),
+        ]) {
+            expect(sheet).not.toContain("autofocus");
+            expect(sheet).toContain('data-fd-sheet-focus="panel"');
+        }
+    });
+
+    test("any other refusal keeps the sheet's top line, and the Name field has no error", () => {
+        const sheet = quick({
+            quickCaloriesError: "This log needs protein, carbs and fat.",
+        });
+        expect(sheet).toContain(
+            '<p class="fd-log-error" role="alert">This log needs protein, carbs and fat.</p>',
+        );
+        expect(sheet).not.toContain("fd-field__error");
+        expect(sheet).not.toContain("aria-invalid");
+    });
+
+    test("with no refusal the sheet is as it was", () => {
+        expect(quick({ quickCaloriesNameError: undefined })).toBe(quick());
+        expect(quick()).not.toContain("fd-field__error");
     });
 });

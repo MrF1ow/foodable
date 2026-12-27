@@ -540,7 +540,11 @@ function previewMeal(
 }
 
 /** Fixture builder for app-preview and page tests (no database). */
-export function buildPreviewTodayView(today: string): TodayView {
+export function buildPreviewTodayView(
+    today: string,
+    // Meals logged on the day besides the fixture's own.
+    extra: readonly Meal[] = [],
+): TodayView {
     const meals: Meal[] = [
         previewMeal(
             {
@@ -686,6 +690,7 @@ export function buildPreviewTodayView(today: string): TodayView {
                 },
             ],
         ),
+        ...extra,
     ];
     const weekStart = sundayWeekStart(today);
     const dates = weekDates(weekStart);

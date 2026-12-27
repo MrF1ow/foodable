@@ -1641,6 +1641,113 @@ describeDb(
                 });
             });
 
+            /** The amount field of the quick log's sheet, as Today draws it. */
+            async function sheetAmount(id: string) {
+                const page = await get(owner, "/?date=2026-03-01");
+                expect(page.status).toBe(200);
+                const sheet = page.html.slice(
+                    page.html.indexOf(`id="fd-edit-meal-${id}"`),
+                );
+                const item = (await mealOf(owner, id))!.items[0]!;
+                const input = new RegExp(
+                    `<input[^>]*name="item_amount_${item.id}"[^>]*>`,
+                ).exec(sheet)![0];
+                return {
+                    value: /value="([^"]*)"/.exec(input)![1]!,
+                    min: / min="([^"]*)"/.exec(input)?.[1],
+                    step: /step="([^"]*)"/.exec(input)![1]!,
+                    label: /aria-label="([^"]*)"/.exec(input)![1]!,
+                };
+            }
+
+            test("its sheet says Servings, and takes any amount from 0.01: 0.25, 0.1 and 1.3 typed are each saved as typed", async () => {
+                const meal = await quickLog();
+                expect(await sheetAmount(meal.id)).toEqual({
+                    value: "1",
+                    min: "0.01",
+                    step: "any",
+                    label: "Servings",
+                });
+                for (const [typed, kcal, protein] of [
+                    ["0.25", 75, 5],
+                    ["0.1", 30, 2],
+                    ["1.3", 390, 26],
+                ] as const) {
+                    expect((await saveAmount(meal.id, typed)).status).toBe(303);
+                    const saved = (await mealOf(owner, meal.id))!;
+                    expect(saved.items[0]!.amount).toBe(Number(typed));
+                    expect(saved.calories).toBe(kcal);
+                    expect(saved.protein_g).toBe(protein);
+                    // And the sheet reopens at what was saved, not on a grid.
+                    expect((await sheetAmount(meal.id)).value).toBe(typed);
+                }
+            });
+
+            test("an amount stored off the grid (1.1) is shown as it is, and a save that leaves it alone keeps it and its figures", async () => {
+                const meal = await quickLog();
+                await saveAmount(meal.id, "1.1");
+                const stored = (await mealOf(owner, meal.id))!;
+                expect(stored.items[0]!.amount).toBe(1.1);
+                expect((await sheetAmount(meal.id)).value).toBe("1.1");
+                // Only the slot changes: the amount posts back as the sheet showed it.
+                expect(
+                    (
+                        await saveAmount(meal.id, "1.1", {
+                            meal_type: "lunch",
+                        })
+                    ).status,
+                ).toBe(303);
+                const after = (await mealOf(owner, meal.id))!;
+                expect(after.meal_type).toBe("lunch");
+                expect(after.items[0]!.amount).toBe(1.1);
+                expect(after.calories).toBe(stored.calories);
+                expect(after.protein_g).toBe(stored.protein_g);
+                expect(after.fiber_g).toBe(stored.fiber_g);
+            });
+
+            test("an empty amount is the one refusal: the api's words on the sheet, still Servings, and nothing written", async () => {
+                const meal = await quickLog();
+                const res = await saveAmount(meal.id, "");
+                expect(res.status).toBe(400);
+                expect(res.html).toContain(
+                    "Enter an amount greater than zero.",
+                );
+                expect(res.html).toContain('aria-label="Servings"');
+                const after = (await mealOf(owner, meal.id))!;
+                expect(after.items[0]!.amount).toBe(1);
+                expect(after.calories).toBe(300);
+            });
+
+            test("a meal of two items keeps its own labels and amounts, as before", async () => {
+                const rice = await seedFood({
+                    name: "Rice",
+                    calories: 130,
+                    default_unit: "g",
+                });
+                const beans = await seedFood({
+                    name: "Beans",
+                    calories: 100,
+                    default_unit: "g",
+                });
+                const { meal } = await logMeal(owner, {
+                    meal_type: "dinner",
+                    logged_at: "2026-03-01T18:00:00.000Z",
+                    items: [
+                        { food_id: rice, amount: 100, unit: "g" },
+                        { food_id: beans, amount: 100, unit: "g" },
+                    ],
+                });
+                const page = await get(owner, "/?date=2026-03-01");
+                const sheet = page.html.slice(
+                    page.html.indexOf(`id="fd-edit-meal-${meal.id}"`),
+                );
+                expect(sheet).toContain('aria-label="Rice"');
+                expect(sheet).toContain('aria-label="Beans"');
+                expect(
+                    sheet.slice(0, sheet.indexOf("</dialog>")),
+                ).not.toContain("Servings");
+            });
+
             test("a sheet that sends servings for it, and no amount, is refused and writes nothing", async () => {
                 const meal = await quickLog();
                 const res = await saveSheet(meal.id, { servings: "2" });
@@ -1648,6 +1755,136 @@ describeDb(
                 const after = (await mealOf(owner, meal.id))!;
                 expect(after.calories).toBe(300);
                 expect(after.items[0]!.amount).toBe(1);
+            });
+        });
+
+        describe("Log › a quick-logged food in the search", () => {
+            const daysAgo = (n: number, hour = 12) =>
+                new Date(
+                    Date.UTC(
+                        new Date().getUTCFullYear(),
+                        new Date().getUTCMonth(),
+                        new Date().getUTCDate() - n,
+                        hour,
+                    ),
+                ).toISOString();
+
+            const BURRITO = {
+                calories: 850,
+                protein_g: 35,
+                carbs_g: 90,
+                fat_g: 38,
+            };
+
+            /** A quick log of the Burrito by `userId`, at a time. */
+            async function quickLog(
+                userId: string,
+                at: string,
+                totals: Record<string, number> = BURRITO,
+            ): Promise<MealRow> {
+                const { meal } = await logMeal(userId, {
+                    meal_type: "dinner",
+                    logged_at: at,
+                    description: "Burrito",
+                    ...totals,
+                });
+                return meal;
+            }
+
+            type Group = { kind: string; items: Record<string, any>[] };
+            async function searched(
+                userId: string,
+                q: string,
+            ): Promise<Group[]> {
+                const res = await get(
+                    userId,
+                    `/api/log/search?q=${encodeURIComponent(q)}`,
+                );
+                expect(res.status).toBe(200);
+                return JSON.parse(res.html).groups as Group[];
+            }
+            const rowsOf = (groups: Group[], kind: string) =>
+                groups.find((g) => g.kind === kind)?.items ?? [];
+
+            async function burritoFoodId(): Promise<string> {
+                const [row] = await getCtx().sql`
+                    select id::text as id from public.foods
+                    where household_id = ${householdId} and name = 'Burrito'
+                `;
+                return row.id as string;
+            }
+
+            test("three logs are one row, the newest, and the food is named by id for the sheet to match", async () => {
+                await quickLog(owner, daysAgo(3));
+                const middle = await quickLog(owner, daysAgo(2));
+                const newest = await quickLog(owner, daysAgo(1), {
+                    calories: 900,
+                    protein_g: 36,
+                    carbs_g: 95,
+                    fat_g: 40,
+                });
+                const food = await burritoFoodId();
+                for (const q of ["burrito", ""]) {
+                    const groups = await searched(owner, q);
+                    const logged = rowsOf(groups, "history");
+                    expect(logged.map((r) => r.meal_id)).toEqual([newest.id]);
+                    expect(logged[0]).toMatchObject({
+                        name: "Burrito",
+                        quick_food_id: food,
+                        meal_kcal: 900,
+                    });
+                    expect(logged.map((r) => r.meal_id)).not.toContain(
+                        middle.id,
+                    );
+                }
+                // With a word, the food's own row comes too, and says per serving.
+                const [row] = rowsOf(await searched(owner, "burrito"), "food");
+                expect(row).toMatchObject({
+                    food_id: food,
+                    per_serving: true,
+                    unit_hints: ["each"],
+                });
+            });
+
+            test("two people's logs of one food: each is shown their own newest", async () => {
+                const mine = await quickLog(owner, daysAgo(3));
+                const bobs = await quickLog(member, daysAgo(1), {
+                    calories: 500,
+                    protein_g: 20,
+                    carbs_g: 60,
+                    fat_g: 20,
+                });
+                const mineLater = await quickLog(owner, daysAgo(2));
+                const ids = async (userId: string) =>
+                    rowsOf(await searched(userId, "burrito"), "history").map(
+                        (r) => r.meal_id,
+                    );
+                expect(await ids(owner)).toEqual([mineLater.id]);
+                expect(await ids(member)).toEqual([bobs.id]);
+                expect(await ids(owner)).not.toContain(mine.id);
+            });
+
+            test("once a macro is typed on the food the mark is gone, and every log is listed as an ordinary meal's", async () => {
+                const first = await quickLog(owner, daysAgo(2));
+                const second = await quickLog(owner, daysAgo(1));
+                const food = await burritoFoodId();
+                const patched = await api.call(
+                    await cookieOf(owner),
+                    "PATCH",
+                    `/api/v1/foods/foods/${food}`,
+                    { calories: 900, protein_g: 36, carbs_g: 95, fat_g: 40 },
+                );
+                expect(patched.status).toBe(200);
+                const groups = await searched(owner, "burrito");
+                const logged = rowsOf(groups, "history");
+                expect(logged.map((r) => r.meal_id).sort()).toEqual(
+                    [first.id, second.id].sort(),
+                );
+                for (const row of logged) {
+                    expect(row).not.toHaveProperty("quick_food_id");
+                }
+                const [row] = rowsOf(groups, "food");
+                expect(row).not.toHaveProperty("per_serving");
             });
         });
 

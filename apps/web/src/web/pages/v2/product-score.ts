@@ -153,6 +153,12 @@ export type ProductScoreSection = {
     partsTotal: number;
     presetLabel: string;
     memberCards: ProductMemberCard[];
+    /**
+     * The api's sugar and saturated fat rows. A food whose numbers are one
+     * serving's reads these and nothing of its own: they are per 100 g, which
+     * a serving is not.
+     */
+    infoRows?: readonly ProductInfoRow[];
 };
 
 function formatInfoAmount(g: number | null): string {
@@ -182,7 +188,11 @@ const VERDICT_LABEL: Record<MemberProductVerdict, string> = {
     avoid: "Avoid",
 };
 
-export function whyScoreRows(food: Food): Html[] {
+export function whyScoreRows(
+    food: Food,
+    /** The api's rows; read instead of the food's own for one serving's numbers. */
+    apiInfoRows?: readonly ProductInfoRow[],
+): Html[] {
     if (food.offQuality == null) return [];
     const quality = food.offQuality;
     const rows: Html[] = [];
@@ -193,7 +203,7 @@ export function whyScoreRows(food: Food): Html[] {
         else missing.push(SCORE_PART_LABELS[name]);
     };
     for (const name of SCORE_PARTS) part(name);
-    const infos = productInfoRows(food);
+    const infos = food.perServing ? (apiInfoRows ?? []) : productInfoRows(food);
     pushInfoRow(
         rows,
         infos.find((row) => row.kind === "sugars"),
@@ -278,7 +288,7 @@ export function renderProductScoreSection(
     const note = partial
         ? `Scored on ${partsUsed} of ${partsTotal}`
         : `Your weights: ${presetLabel}`;
-    const whyRows = whyScoreRows(food);
+    const whyRows = whyScoreRows(food, section.infoRows);
     const memberRows = memberCards.map((card) =>
         itemRow({
             title: card.name,
@@ -329,6 +339,11 @@ export function productScoreSectionOf(
         partsTotal: out.parts_total,
         presetLabel: out.preset_label,
         memberCards,
+        infoRows: (out.info_rows ?? []).map((row) => ({
+            kind: row.kind,
+            per100g: row.per_100g,
+            level: row.level,
+        })),
     };
 }
 

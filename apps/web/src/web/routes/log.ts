@@ -71,7 +71,7 @@ import { safeReturnPath } from "../usual-products-path.js";
 import { apiProfile } from "../settings-api.js";
 import { requireMember, siteMember } from "../middleware.js";
 import { rowId } from "../kitchen-api.js";
-import { catalogOf, fridgeOf } from "../../view/kitchen.js";
+import { catalogOf, fridgeOf, shownFoodsById } from "../../view/kitchen.js";
 import {
     foodsReader,
     fridgeReader,
@@ -88,8 +88,8 @@ type LogSearchPage = ApiSchemas["LogSearchPage"];
 type ApiMeal = ApiSchemas["MealRow"] | ApiSchemas["MealOut"];
 
 /** An api meal as the pure log functions read it. */
-function mealOf(row: ApiMeal): Meal {
-    return row as unknown as Meal;
+function mealOf(row: ApiMeal): Meal & { quick_food_id?: string | null } {
+    return row as unknown as Meal & { quick_food_id?: string | null };
 }
 
 function parseLimit(raw: string | undefined): number {
@@ -118,7 +118,7 @@ function scoreFields(
 }
 
 function historyItemFromMeal(
-    meal: Meal,
+    meal: Meal & { quick_food_id?: string | null },
     foodsById: Map<string, Food>,
 ): LogSearchSourceItem {
     const items = meal.items ?? [];
@@ -136,8 +136,13 @@ function historyItemFromMeal(
     }
     // A quick log's one item names a food, but its figures are the ones typed
     // for this meal: it is the meal, not the food, as a totals-only meal is.
+    // The api names the food only while it is live and still marked: the
+    // search shows that food's newest quick log once and its other rows only
+    // where that log is not on screen.
     if (isTypedTotalsMeal(items)) {
-        return base;
+        return meal.quick_food_id
+            ? { ...base, quick_food_id: meal.quick_food_id }
+            : base;
     }
     const line = items[0]!;
     if (line.recipe_id) {
@@ -311,7 +316,9 @@ export async function logSearchSourcesOf(input: {
     const { page, householdId, userId, query } = input;
     const catalog = catalogOf(page.foods);
     const listed = catalog.foods;
-    const foodsById = new Map(listed.map((row) => [row.id, row]));
+    // Rows read a quick-logged food by the numbers in use (one serving's, or
+    // its usual product's per 100 g); every other food by its own columns.
+    const foodsById = shownFoodsById(catalog);
     const recipes = recipesReader(recipeSetOf(page.recipes));
     const meals = page.history.map(mealOf);
     const picked = page.recent ? recentDistinct(meals, input.limit) : meals;
@@ -334,7 +341,9 @@ export async function logSearchSourcesOf(input: {
     }
 
     const aliasMap = await foodsReader(catalog).listAllAliases(householdId);
-    const food = matchFoodsByWords(query, listed, aliasMap).map(foodToSource);
+    const food = matchFoodsByWords(query, listed, aliasMap).map((row) =>
+        foodToSource(foodsById.get(row.id) ?? row),
+    );
 
     const saved = await listRecipes(recipes, householdId);
     const recipe: LogSearchSourceItem[] = [];
@@ -493,7 +502,7 @@ async function logRows(c: Context) {
     ]);
     const catalog = catalogOf(foods);
     return {
-        foodsById: new Map(catalog.foods.map((row) => [row.id, row])),
+        foodsById: shownFoodsById(catalog),
         recipes: recipesReader(recipeSetOf(recipes)),
     };
 }
@@ -625,6 +634,7 @@ async function enrichAmountPrefill(
             grams_per_each: food.gramsPerEach,
             basis: food.nutritionBasis === "100ml" ? "100ml" : null,
             serving: food.serving,
+            ...(food.perServing ? { per_serving: true } : {}),
         };
     }
     return prefill;
@@ -731,10 +741,9 @@ export async function buildLogWriteItem(
     if (!foodId) {
         throw new MealItemsError("Pick a food, recipe, or product to log.");
     }
-    const foods = catalogOf(
-        await unwrap(webApi(c).GET("/api/v1/foods/food-rows")),
-    ).foods;
-    const food = foods.find((row) => row.id === foodId);
+    const food = shownFoodsById(
+        catalogOf(await unwrap(webApi(c).GET("/api/v1/foods/food-rows"))),
+    ).get(foodId);
     const hints = unitHintsForLog(foodLogFactors(food));
     if (!hints.includes(unit)) {
         throw new MealItemsError(
@@ -962,11 +971,27 @@ function parseQuickCalories(raw: number): number {
     return raw;
 }
 
+/**
+ * The api's refusal of the Name a quick log was sent under ("Name what you ate,
+ * so it can be saved as a food."): a 422 that names the `description` field, so
+ * the sheet shows it by that field. Any other refusal keeps the sheet's top line.
+ */
+function quickNameRefusal(err: unknown): string | null {
+    if (!(err instanceof ApiCallError) || err.status !== 422) return null;
+    const field = (err.problem as { field?: unknown } | null)?.field;
+    if (field !== "description") return null;
+    return err.detail;
+}
+
 logRoutes.post(FD_LOG_QUICK_POST, requireMember, async (c) => {
     const body = await c.req.parseBody();
     const calories = formAmount(body, "calories");
     const meal_type = formText(body, "meal_type");
-    const description = formText(body, "description") || "Quick calories";
+    const typedName = formText(body, "description");
+    // A Name of spaces only (JavaScript's trim, the no-break space included) is
+    // no name: it is sent as the sheet's own "Quick calories".
+    // A Name with text in it goes as typed, the spaces around it too.
+    const description = typedName.trim() === "" ? "Quick calories" : typedName;
     const when = whenFieldsOf(body);
     const returnTo = safeReturnPath(formText(body, "return_to"), "/");
     const prefill: QuickCaloriesPrefill = {
@@ -1003,9 +1028,17 @@ logRoutes.post(FD_LOG_QUICK_POST, requireMember, async (c) => {
         // toast: none
         return c.redirect(await loggedReturnTo(c, returnTo, when.fields), 303);
     } catch (err) {
+        const name = quickNameRefusal(err);
         return logSheetErrorPage(c, {
             quickCaloriesOpenOnLoad: true,
-            quickCaloriesError: logRefusal(err, "Could not log this meal."),
+            ...(name
+                ? { quickCaloriesNameError: name }
+                : {
+                      quickCaloriesError: logRefusal(
+                          err,
+                          "Could not log this meal.",
+                      ),
+                  }),
             quickCalories: prefill,
         });
     }

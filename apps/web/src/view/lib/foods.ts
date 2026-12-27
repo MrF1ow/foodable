@@ -115,6 +115,19 @@ export type Food = {
     score?: number | null;
     /** The api's machine label for `score` (`good`, `middling`, `poor`, `not_enough_data`). */
     scoreLabel?: string | null;
+    /**
+     * The food came from a quick log: its own numbers are one serving's, until
+     * someone types real numbers per 100 g (the api's `quick_logged`). Set only
+     * when true.
+     */
+    quickLogged?: boolean;
+    /**
+     * Its numbers in use are one serving's (the api's `per_serving`: marked,
+     * and its own numbers are the ones in use, so not under a usual product
+     * with numbers). Only "each" scales them; see `FoodQuantityFactors`. Set
+     * only when true.
+     */
+    perServing?: boolean;
     createdBy: string | null;
     archivedAt: string | null;
     createdAt: string;

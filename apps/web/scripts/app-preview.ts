@@ -49,7 +49,17 @@ import type {
     CookSheetView,
 } from "../src/web/pages/v2/recipes-page-cook.js";
 import { renderRecipeCompareV2Page } from "../src/web/pages/v2/recipes-page-compare.js";
-import { gapFromNotice } from "../src/view/lib/recipes.js";
+import {
+    gapFromNotice,
+    macrosForPerson,
+    recipeIngredientGaps,
+    type RecipeIngredient,
+} from "../src/view/lib/recipes.js";
+import {
+    mergeLogResults,
+    type LogSearchResult,
+    type LogSearchSources,
+} from "../src/view/lib/log-search.js";
 import type { VersionsCompare } from "../src/view/lib/recipe-variants.js";
 import {
     renderNotificationsPage,
@@ -127,7 +137,10 @@ import { renderShareCreatedPage } from "../src/web/pages/v2/share-sheet.js";
 import { renderSettingsMemberV2Page } from "../src/web/pages/v2/settings-member.js";
 import { renderSettingsGoalsV2Page } from "../src/web/pages/v2/settings-goals.js";
 import { goalsDraftFrom } from "../src/web/pages/v2/settings-goals-form.js";
-import { renderSettingsSavedV2Page } from "../src/web/pages/v2/settings-saved.js";
+import {
+    renderSettingsSavedV2Page,
+    type SavedFoodRow,
+} from "../src/web/pages/v2/settings-saved.js";
 import {
     PLACES_ADD_ID,
     placeRemoveSheetId,
@@ -150,11 +163,12 @@ import {
     type SettingsScoreV2View,
 } from "../src/web/pages/v2/settings-score.js";
 import { goalsResolver } from "../src/view/lib/insights.js";
-import type { NutritionGoals } from "../src/view/lib/nutrition.js";
+import type { Meal, NutritionGoals } from "../src/view/lib/nutrition.js";
 import { renderAppShell, viewerChromeFromProfile } from "../src/web/shell.js";
 import {
     NO_USUAL_SCHEDULE,
     usualProductRows,
+    type Food,
     type PossibleDuplicatePair,
 } from "../src/view/lib/foods.js";
 import {
@@ -1007,6 +1021,226 @@ function food(
     };
 }
 
+// ---- a food whose numbers are one serving's (a quick log) -----------------
+
+/** The Burrito a quick log made: 850 kcal for one serving, no weight. */
+function quickBurrito(over: Record<string, unknown> = {}) {
+    return food("f-burrito", "Burrito", 850, {
+        defaultUnit: "each",
+        proteinG: 35,
+        carbsG: 90,
+        fatG: 38,
+        nutritionSource: "manual",
+        quickLogged: true,
+        perServing: true,
+        ...over,
+    });
+}
+
+/** A usual product with numbers of its own: 200 kcal a 100 g, 250 g a piece. */
+function marketBurrito() {
+    return food("f-market-burrito", "Market burrito", 200, {
+        genericFoodId: "f-burrito",
+        brand: "Market",
+        proteinG: 8,
+        carbsG: 25,
+        fatG: 7,
+        gramsPerEach: 250,
+        nutritionSource: "openfoodfacts",
+    });
+}
+
+/** The numbers in use under that usual: its per 100 g, its piece, grams. */
+function burritoUnderUsual() {
+    return quickBurrito({
+        calories: 200,
+        proteinG: 8,
+        carbsG: 25,
+        fatG: 7,
+        gramsPerEach: 250,
+        defaultUnit: "g",
+        perServing: undefined,
+    });
+}
+
+/** The Saved foods rows with the Burrito, alone or under a usual product. */
+function savedWithBurrito(
+    catalog: ReturnType<typeof food>[],
+    under: boolean,
+): SavedFoodRow[] {
+    const rows = catalog.map((f) => ({ ...f, aliases: [] as string[] }));
+    const own = quickBurrito(
+        under ? { usualProductId: "f-market-burrito", perServing: false } : {},
+    );
+    return [
+        ...rows,
+        {
+            ...own,
+            aliases: [],
+            shown: under
+                ? { calories: 200 }
+                : { calories: 850, perServing: true as const },
+        },
+        ...(under ? [{ ...marketBurrito(), aliases: [] as string[] }] : []),
+    ];
+}
+
+/** A quick log on Today, at one and a half servings: one item, its totals typed. */
+function quickLogMeal(): Meal {
+    return {
+        id: "m-burrito",
+        user_id: "preview",
+        logged_at: "2026-11-10T19:10:00.000Z",
+        meal_type: "dinner",
+        description: "Burrito",
+        calories: 1275,
+        protein_g: 52.5,
+        carbs_g: 135,
+        fat_g: 57,
+        fiber_g: null,
+        sugar_g: null,
+        alcohol_g: null,
+        caffeine_mg: null,
+        servings: null,
+        notes: null,
+        idempotency_key: null,
+        items: [
+            {
+                id: "mi-burrito",
+                meal_id: "m-burrito",
+                user_id: "preview",
+                household_id: "hh",
+                food_id: "f-burrito",
+                recipe_id: null,
+                label: "Burrito",
+                amount: 1.5,
+                unit: "each",
+                grams: null,
+                portions: null,
+                calories: 1275,
+                protein_g: 52.5,
+                carbs_g: 135,
+                fat_g: 57,
+                fiber_g: null,
+                sugar_g: null,
+                alcohol_g: null,
+                caffeine_mg: null,
+                sort_order: 0,
+                created_at: "2026-11-10T19:10:00.000Z",
+                typed_totals: true,
+            } as never,
+        ],
+    };
+}
+
+/** What the log search answers for "burrito": three logs of the quick-logged Burrito, its row, a recipe. */
+function burritoSearch(): LogSearchResult {
+    const logged = (id: string, at: string) => ({
+        kind: "history" as const,
+        id,
+        name: "Burrito",
+        source: "meal",
+        meal_id: id,
+        meal_kcal: 850,
+        quick_food_id: "f-burrito",
+        logged_at: at,
+    });
+    const sources: LogSearchSources = {
+        food: [
+            {
+                kind: "food",
+                id: "f-burrito",
+                name: "Burrito",
+                food_id: "f-burrito",
+                source: "household",
+                kcal_per_100g: 850,
+                protein_per_100g: 35,
+                carbs_per_100g: 90,
+                fat_per_100g: 38,
+                per_serving: true,
+            },
+            {
+                kind: "food",
+                id: "f-bean-burrito",
+                name: "Bean burrito",
+                brand: "Amy's",
+                food_id: "f-bean-burrito",
+                source: "household",
+                kcal_per_100g: 190,
+                protein_per_100g: 6,
+                carbs_per_100g: 28,
+                fat_per_100g: 5,
+                grams_per_each: 170,
+            },
+        ],
+        recipe: [
+            {
+                kind: "recipe",
+                id: "r-bowl",
+                name: "Burrito bowl",
+                recipe_id: "r-bowl",
+                source: "recipe",
+                kcal_per_portion: 640,
+            },
+        ],
+        history: [
+            logged("m-2026-11-02", "2026-11-02T19:05:00.000Z"),
+            logged("m-2026-11-09", "2026-11-09T19:20:00.000Z"),
+            logged("m-2026-10-26", "2026-10-26T18:45:00.000Z"),
+        ],
+    };
+    return mergeLogResults(sources, "burrito");
+}
+
+/**
+ * The rows the log sheet's own script draws for a search answer under a filter:
+ * `log-sheet.js` itself, run with the few stubs its test uses, so the preview
+ * shows the filter and the quick-log rule as the browser applies them.
+ */
+async function browserLogRows(
+    data: LogSearchResult,
+    filter: string,
+): Promise<string> {
+    const src = await Bun.file("./src/web/client/v2/log-sheet.js").text();
+    type RowsApi = {
+        searchResultRows: (
+            data: LogSearchResult,
+            filter: string,
+        ) => { item: Record<string, unknown>; kind: string }[];
+        searchRowsHtml: (
+            rows: { item: Record<string, unknown>; kind: string }[],
+            pinned: null,
+        ) => string;
+    };
+    let api: RowsApi | undefined;
+    const noop = class {};
+    const window = {
+        location: { pathname: "/", search: "?date=2026-11-10" },
+        crypto: { randomUUID: () => "preview-again-key" },
+        FOODABLE_EXPOSE_LOG_MACROS: (fn: RowsApi) => {
+            api = fn;
+        },
+        FoodableApp: { onLoad() {} },
+    };
+    const document = {
+        querySelector: () => null,
+        getElementById: () => null,
+        addEventListener() {},
+    };
+    new Function(
+        "window",
+        "document",
+        "Element",
+        "HTMLElement",
+        "HTMLFormElement",
+        "HTMLButtonElement",
+        "HTMLDialogElement",
+        src,
+    )(window, document, noop, noop, noop, noop, noop);
+    if (!api) throw new Error("log-sheet.js exposed nothing");
+    return api.searchRowsHtml(api.searchResultRows(data, filter), null);
+}
+
 // Views are cast with `as never`: the fixtures only carry what renderers read.
 function previewFoodCatalog() {
     const catalog = [
@@ -1443,6 +1677,7 @@ async function loginPreview(
 async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
     const chrome = previewChrome(theme);
     const { catalog, usual } = previewFoodCatalog();
+    const savedFew = catalog.slice(0, 2);
     const nutrition = renderTodayV2Page({
         ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
         view: buildPreviewTodayView("2026-11-10"),
@@ -1649,6 +1884,8 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
         logged: Parameters<
             typeof renderRecipeDetailV2Page
         >[0]["logged"] = undefined,
+        // Fields of the page that a state changes (a different recipe's lines).
+        over: Partial<Parameters<typeof renderRecipeDetailV2Page>[0]> = {},
     ) =>
         renderRecipeDetailV2Page({
             chrome,
@@ -1734,6 +1971,7 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             },
             ...(logged ? { logged } : {}),
             ...(shareOn ? { share: { open: shareOpen } } : {}),
+            ...over,
         });
     // An imported Pad See Ew whose ingredient list never lists the egg its
     // fourth step scrambles: the warning card with Add and Dismiss.
@@ -3134,6 +3372,169 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             chrome,
             query: "zzzz",
         }),
+        // A quick-logged food: its numbers are one serving's, said "per serving".
+        // Saved foods with the Burrito alone, then under a usual product.
+        "settings-saved-quick": renderSettingsSavedV2Page({
+            chrome,
+            foods: savedWithBurrito(savedFew, false),
+            recipes: [RECIPE, RECIPE_TWO],
+            searchQuery: "",
+        }),
+        "settings-saved-quick-usual": renderSettingsSavedV2Page({
+            chrome,
+            foods: savedWithBurrito(savedFew, true),
+            recipes: [RECIPE, RECIPE_TWO],
+            searchQuery: "",
+        }),
+        // Its Edit food sheet always holds the food's own numbers.
+        "settings-saved-quick-edit": renderSettingsSavedV2Page({
+            chrome,
+            foods: savedWithBurrito(savedFew, false),
+            recipes: [RECIPE, RECIPE_TWO],
+            searchQuery: "",
+            openModalId: "food-edit-f-burrito",
+        }),
+        // The same sheet after Calories was refused: the error and the sentence.
+        "settings-saved-quick-calories-refused": renderSettingsSavedV2Page({
+            chrome,
+            foods: savedWithBurrito(savedFew, false),
+            recipes: [RECIPE, RECIPE_TWO],
+            searchQuery: "",
+            openModalId: "food-edit-f-burrito",
+            error: "Nutrition values cannot be negative.",
+            typed: { calories: "-5" },
+        }),
+        "settings-saved-quick-usual-edit": renderSettingsSavedV2Page({
+            chrome,
+            foods: savedWithBurrito(savedFew, true),
+            recipes: [RECIPE, RECIPE_TWO],
+            searchQuery: "",
+            openModalId: "food-edit-f-burrito",
+        }),
+        // The food page: "1 serving", then under a usual product.
+        "product-quick": renderProductV2Page(
+            buildPreviewProductPageView(chrome, quickBurrito() as never, {
+                stock: [{ locationName: "Fridge", quantityLabel: "2" }],
+            }),
+        ),
+        "product-quick-usual": renderProductV2Page(
+            buildPreviewProductPageView(chrome, burritoUnderUsual() as never, {
+                stock: [{ locationName: "Fridge", quantityLabel: "2" }],
+            }),
+        ),
+        // Settings › Help › Usual products, open.
+        "help-usuals": renderSettingsHelpV2Page({
+            chrome,
+            query: "usual product",
+        }),
+        // Today: the quick log's item edits in Servings, 0.25 at a time.
+        "nutrition-today-edit-quick": renderTodayV2Page({
+            ...buildPreviewTodayPageData(chrome as never, "2026-11-10"),
+            view: buildPreviewTodayView("2026-11-10", [quickLogMeal()]),
+            openEditMealId: "m-burrito",
+        }),
+        // A recipe with a quick-logged line: an "each" line counts, a g line
+        // is a gap with no "set grams per each" advice.
+        "recipe-quick-line": (() => {
+            const burrito = quickBurrito() as never as Food;
+            const chili = food("f-chili", "Chili", 420, {
+                defaultUnit: "each",
+                proteinG: 24,
+                carbsG: 38,
+                fatG: 18,
+                quickLogged: true,
+                perServing: true,
+            }) as never as Food;
+            const rice = food("f-rice", "Jasmine rice", 130, {
+                proteinG: 2.7,
+                carbsG: 28,
+                fatG: 0.3,
+            }) as never as Food;
+            const foodsById = new Map<string, Food>(
+                [burrito, chili, rice].map((f) => [f.id, f]),
+            );
+            const lines: [string, string, number, string][] = [
+                ["ing-q1", "f-burrito", 1, "each"],
+                ["ing-q2", "f-chili", 100, "g"],
+                ["ing-q3", "f-rice", 150, "g"],
+            ];
+            const raw = lines.map(([id, foodId, amount, unit], i) => ({
+                id,
+                householdId: H,
+                recipeId: "r-burrito-night",
+                kind: "food" as const,
+                displayName: foodsById.get(foodId)!.name,
+                quantity: { amount, unit },
+                foodId,
+                sortOrder: i,
+                note: null,
+            }));
+            const ingredients = raw.map((ing) => ({
+                ...ing,
+                foodName: ing.displayName,
+                perPortionAmount: ing.quantity.amount / 2,
+                personAmount: ing.quantity.amount / 2,
+            }));
+            return recipeV2(cookSheet, false, true, false, undefined, {
+                recipe: {
+                    ...recipeView.recipe,
+                    id: "r-burrito-night",
+                    name: "Burrito night",
+                    yieldPortions: 2,
+                    instructions:
+                        "Warm the burrito and the chili.\nServe over the rice.",
+                },
+                ingredients: ingredients as never,
+                ingredientGroups: groupRecipeIngredientsByPlace(
+                    ingredients as never,
+                    [],
+                    [],
+                    new Map(
+                        [...foodsById.keys()].map((id) => [
+                            id,
+                            { id, genericFoodId: null },
+                        ]),
+                    ),
+                ),
+                macrosPerPortion: macrosForPerson(
+                    raw as RecipeIngredient[],
+                    2,
+                    1,
+                    foodsById,
+                ) as never,
+                gaps: raw.flatMap((ing) =>
+                    recipeIngredientGaps(
+                        ing as RecipeIngredient,
+                        foodsById.get(ing.foodId),
+                    ),
+                ),
+            });
+        })(),
+        // Log search for "burrito": the quick-logged Burrito shows once, as
+        // its newest logged row; with Foods chosen the food's own row shows.
+        "nutrition-log-results-quick": await logSheetPreview(
+            theme,
+            "results-quick",
+        ),
+        "nutrition-log-results-quick-foods": await logSheetPreview(
+            theme,
+            "results-quick-foods",
+        ),
+        // The amount form of a quick log: one unit, "each", starting at 1; and
+        // the form again after a weight was refused.
+        "nutrition-log-amount-quick": await logSheetPreview(
+            theme,
+            "amount-quick",
+        ),
+        "nutrition-log-amount-quick-refused": await logSheetPreview(
+            theme,
+            "amount-quick-refused",
+        ),
+        // Quick calories with strict macros on: the api's words by Name.
+        "nutrition-log-quick-cal-refused": await logSheetPreview(
+            theme,
+            "quick-cal-refused",
+        ),
         // FigCraft Screens › Settings › Notifications (413107, desktop 601988):
         // the extras in their default (off) state, and a mix of choices.
         "settings-notifications": renderSettingsNotificationsV2Page({
@@ -3485,7 +3886,12 @@ async function logSheetPreview(
         | "results-no-camera"
         | "amount"
         | "quick-cal"
-        | "weigh-in",
+        | "weigh-in"
+        | "results-quick"
+        | "results-quick-foods"
+        | "amount-quick"
+        | "amount-quick-refused"
+        | "quick-cal-refused",
 ): Promise<string> {
     const chrome = {
         ...previewChrome(theme),
@@ -3515,6 +3921,68 @@ async function logSheetPreview(
                     carbs_per_100g: 0,
                     fat_per_100g: 3.3,
                 },
+            },
+        });
+    }
+    if (mode === "amount-quick" || mode === "amount-quick-refused") {
+        return renderAppShell({
+            ...base,
+            v2LogSheet: {
+                amountOpenOnLoad: true,
+                ...(mode === "amount-quick-refused"
+                    ? {
+                          amountError:
+                              "Unit \u201Cg\u201D is not available for this food.",
+                      }
+                    : {}),
+                amount: {
+                    name: "Burrito",
+                    food_id: "f-burrito",
+                    unit_hints: ["each"],
+                    per_serving: true,
+                    amount: 1,
+                    unit: "each",
+                    meal_type: "dinner",
+                    kcal_per_100g: 850,
+                    protein_per_100g: 35,
+                    carbs_per_100g: 90,
+                    fat_per_100g: 38,
+                    source: "household",
+                },
+            },
+        });
+    }
+    if (mode === "quick-cal-refused") {
+        return renderAppShell({
+            ...base,
+            v2LogSheet: {
+                quickCaloriesOpenOnLoad: true,
+                quickCaloriesNameError:
+                    "Name what you ate, so it can be saved as a food.",
+                quickCalories: {
+                    calories: 850,
+                    protein_g: 35,
+                    carbs_g: 90,
+                    fat_g: 38,
+                    description: "Quick calories",
+                    meal_type: "dinner",
+                },
+            },
+        });
+    }
+    if (mode === "results-quick" || mode === "results-quick-foods") {
+        const filter = mode === "results-quick" ? "All" : "Foods";
+        return renderAppShell({
+            ...base,
+            v2LogSheet: {
+                searchOpenOnLoad: true,
+                previewSearch: "results",
+                previewQuery: "burrito",
+                previewFilter: filter,
+                previewResultRows: await browserLogRows(
+                    burritoSearch(),
+                    filter,
+                ),
             },
         });
     }

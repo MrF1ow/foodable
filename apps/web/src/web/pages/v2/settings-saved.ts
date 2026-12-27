@@ -35,9 +35,25 @@ import { DUPLICATES_PATH } from "./settings-duplicates.js";
 export const FOODS_MERGE_MODAL_ID = "foods-merge";
 export const SETTINGS_SAVED_MERGE_SHEET_ID = FOODS_MERGE_MODAL_ID;
 export const SAVED_EDIT_SHEET_ID = "fd-saved-edit";
+/**
+ * The same sheet for a quick-logged food, whose own numbers are one serving's.
+ * It is drawn only when the list holds one, and says so in its words.
+ */
+export const SAVED_EDIT_QUICK_SHEET_ID = "fd-saved-edit-quick";
 const SAVED_PATH = "/settings/saved";
 
-export type SavedFoodRow = Food & { aliases: string[] };
+const QUICK_NUMBERS_HINT =
+    "These numbers are for one serving. Changing calories, protein, carbs or fat makes all four per 100 g, which lets you use the food by weight.";
+
+export type SavedFoodRow = Food & {
+    aliases: string[];
+    /**
+     * A quick-logged food's numbers in use, when they are not its own columns:
+     * one serving's (`perServing`), or its usual product's per 100 g. The row
+     * reads these; the Edit sheet always holds the food's own numbers.
+     */
+    shown?: Pick<Food, "calories" | "perServing">;
+};
 
 export type SettingsSavedV2View = {
     chrome: AppChromeBase;
@@ -52,10 +68,12 @@ export type SettingsSavedV2View = {
     typed?: Readonly<Record<string, string | string[]>>;
 };
 
-function kcalLabel(food: Food): string {
-    return food.calories == null
-        ? "kcal unknown"
-        : `${food.calories} kcal / 100 g`;
+function kcalLabel(food: SavedFoodRow): string {
+    const inUse = food.quickLogged && food.shown ? food.shown : food;
+    if (inUse.calories == null) return "kcal unknown";
+    return inUse.perServing
+        ? `${inUse.calories} kcal per serving`
+        : `${inUse.calories} kcal / 100 g`;
 }
 
 const text = (n: number | null): string => (n == null ? "" : String(n));
@@ -95,7 +113,9 @@ function foodMenu(
         {
             kind: "opens",
             label: "Edit",
-            sheetId: SAVED_EDIT_SHEET_ID,
+            sheetId: food.quickLogged
+                ? SAVED_EDIT_QUICK_SHEET_ID
+                : SAVED_EDIT_SHEET_ID,
             set: editValues(food),
         },
     ];
@@ -243,27 +263,38 @@ function refusedField(
  * A refused save reopens it with what the person typed, the refusal under the
  * field it is about (or under the title when it is about the whole food).
  */
-function editSheet(view: SettingsSavedV2View): string {
+function editSheet(view: SettingsSavedV2View, quick: boolean): string {
+    const sheetId = quick ? SAVED_EDIT_QUICK_SHEET_ID : SAVED_EDIT_SHEET_ID;
     const failing = view.openModalId?.startsWith("food-edit-")
-        ? view.foods.find((f) => `food-edit-${f.id}` === view.openModalId)
+        ? view.foods.find(
+              (f) =>
+                  `food-edit-${f.id}` === view.openModalId &&
+                  Boolean(f.quickLogged) === quick,
+          )
         : undefined;
     const stored = failing ? editValues(failing) : undefined;
     const typed = failing ? { ...stored, ...view.typed } : undefined;
     const at = refusedField(view.error, typed ?? {});
-    const formId = `${SAVED_EDIT_SHEET_ID}-form`;
+    const formId = `${sheetId}-form`;
     const f = (
         name: string,
         label: string,
-        opts: { required?: boolean; rows?: number; hint?: string } = {},
+        opts: {
+            required?: boolean;
+            rows?: number;
+            hint?: string;
+            keepHint?: boolean;
+        } = {},
     ) =>
         field({
-            id: `${SAVED_EDIT_SHEET_ID}-${name}`,
+            id: `${sheetId}-${name}`,
             label,
             name,
             value: typed ? String(typed[name] ?? "") : "",
             required: opts.required,
             rows: opts.rows,
             hint: opts.hint,
+            keepHint: opts.keepHint,
             error: failing && at === name ? view.error : undefined,
             autocomplete: "off",
         });
@@ -278,7 +309,12 @@ function editSheet(view: SettingsSavedV2View): string {
             f("default_unit", "Default unit"),
             f("grams_per_each", "Grams per each"),
             f("grams_per_ml", "Grams per ml"),
-            f("calories", "Calories per 100 g"),
+            quick
+                ? f("calories", "Calories per serving", {
+                      hint: QUICK_NUMBERS_HINT,
+                      keepHint: true,
+                  })
+                : f("calories", "Calories per 100 g"),
             f("protein_g", "Protein, g"),
             f("carbs_g", "Carbs, g"),
             f("fat_g", "Fat, g"),
@@ -290,7 +326,7 @@ function editSheet(view: SettingsSavedV2View): string {
     )}<input type="hidden" name="archived" value="0">${allergenRows(Array.isArray(ticked) ? ticked : ticked ? [ticked] : [])}</form>`;
     return String(
         sheet({
-            id: SAVED_EDIT_SHEET_ID,
+            id: sheetId,
             placement: "bottom",
             header: { kind: "title", title: "Edit food" },
             body: sheetSection({ kind: "fields", content: raw(form) }),
@@ -454,7 +490,11 @@ export function renderSettingsSavedV2Body(view: SettingsSavedV2View): string {
             list("Recipes", recipes, "No recipes match"),
         ]),
     );
-    return `<div${select.rootAttrs}>${body}${selectable ? select.bar + select.sheets : ""}${editSheet(view)}${mergeSheet(view)}</div>`;
+    return `<div${select.rootAttrs}>${body}${selectable ? select.bar + select.sheets : ""}${editSheet(view, false)}${
+        view.foods.some((f) => f.quickLogged && !f.archivedAt)
+            ? editSheet(view, true)
+            : ""
+    }${mergeSheet(view)}</div>`;
 }
 
 export function renderSettingsSavedV2Page(view: SettingsSavedV2View): string {

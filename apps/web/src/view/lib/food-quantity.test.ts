@@ -144,3 +144,104 @@ test("missingNutritionScaleGap flags an unknown unit", () => {
         missingNutritionScaleGap("Oil", { unit: "dash" }, perMl100(0.92, 20)),
     ).toEqual({ reason: "unknown_unit", message: "Oil: unknown unit" });
 });
+
+// ---- numbers that are one serving's (a quick log's own numbers in use)
+
+const burrito = (over: Record<string, unknown> = {}) => ({
+    gramsPerEach: null as number | null,
+    gramsPerMl: null as number | null,
+    nutritionBasis: null as "100g" | "100ml" | null,
+    perServing: true,
+    ...over,
+});
+
+test("a per-serving food's each is the count times its numbers, whatever weight it holds", () => {
+    for (const gramsPerEach of [null, 100, 340]) {
+        const food = burrito({ gramsPerEach });
+        expect(nutritionScaleAmount({ amount: 2, unit: "each" }, food)).toBe(
+            200,
+        );
+        expect(nutritionScaleAmount({ amount: 0.25, unit: "each" }, food)).toBe(
+            25,
+        );
+        expect(nutritionScaleAmount({ amount: 1, unit: "each" }, food)).toBe(
+            100,
+        );
+    }
+});
+
+test("a per-serving food has no amount in a weight, a volume or an unknown unit", () => {
+    for (const nutritionBasis of ["100g", "100ml", null] as const) {
+        const food = burrito({
+            gramsPerEach: 340,
+            gramsPerMl: 1.03,
+            nutritionBasis,
+        });
+        for (const unit of [
+            "g",
+            "kg",
+            "oz",
+            "lb",
+            "ml",
+            "l",
+            "tsp",
+            "cup",
+            "pint",
+            "serving",
+            "bunch",
+            "",
+            "Each",
+        ]) {
+            expect(
+                nutritionScaleAmount({ amount: 300, unit }, food),
+            ).toBeNull();
+        }
+        // The same food read as any other converts by what it holds.
+        expect(
+            nutritionScaleAmount(
+                { amount: 300, unit: "g" },
+                { ...food, perServing: false },
+            ),
+        ).not.toBeNull();
+    }
+});
+
+test("a per-serving food converts nothing between each and a weight", () => {
+    const weighed = burrito({ gramsPerEach: 340 });
+    expect(toGrams({ amount: 2, unit: "each" }, weighed)).toBeNull();
+    expect(fromGrams(680, "each", weighed)).toBeNull();
+    expect(
+        toGrams({ amount: 2, unit: "each" }, { ...weighed, perServing: false }),
+    ).toBe(680);
+    expect(toGrams({ amount: 300, unit: "g" }, weighed)).toBe(300);
+});
+
+test("a per-serving food's gap is no nutrition for a weight or a volume, none for each", () => {
+    const food = burrito({ gramsPerEach: 340, gramsPerMl: 1.03 });
+    expect(
+        missingNutritionScaleGap("Burrito", { unit: "each" }, food),
+    ).toBeNull();
+    for (const unit of ["g", "ml", "cup", "lb"]) {
+        expect(missingNutritionScaleGap("Burrito", { unit }, food)).toEqual({
+            reason: "no_nutrition",
+            message: "Burrito: no nutrition — add it, or pick a usual product",
+        });
+    }
+    expect(missingNutritionScaleGap("Burrito", { unit: "roll" }, food)).toEqual(
+        {
+            reason: "unknown_unit",
+            message: "Burrito: unknown unit",
+        },
+    );
+    // Not for a food whose numbers are per 100 g: it asks for what it lacks.
+    expect(
+        missingNutritionScaleGap(
+            "Burrito",
+            { unit: "each" },
+            { ...food, gramsPerEach: null, perServing: false },
+        ),
+    ).toEqual({
+        reason: "missing_grams_per_each",
+        message: "Burrito: set grams per each",
+    });
+});

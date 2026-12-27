@@ -314,3 +314,102 @@ describeDb(realApiAvailable, "the badges on the Kitchen pages", (getCtx) => {
         }
     });
 });
+
+describeDb(
+    realApiAvailable,
+    "the food page of a quick-logged food",
+    (getCtx) => {
+        const web = useRealApi(getCtx);
+        let userId: string;
+        let householdId: string;
+        let foodId: string;
+
+        beforeEach(async () => {
+            const { sql, truncateAll } = getCtx();
+            await truncateAll();
+            ({ userId, householdId } = await seedHousehold(sql));
+            await web.as(userId, "POST", "/api/v1/nutrition/meals", {
+                description: "Burrito",
+                meal_type: "dinner",
+                calories: 850,
+                protein_g: 35,
+                carbs_g: 90,
+                fat_g: 38,
+            });
+            const [row] = await sql`
+            select id::text as id from public.foods
+            where household_id = ${householdId} and name = 'Burrito'
+        `;
+            foodId = row.id as string;
+        });
+
+        async function page(): Promise<string> {
+            const res = await webApp.request(`http://test/foods/${foodId}`, {
+                headers: { cookie: await web.cookieOf(userId) },
+            });
+            expect(res.status).toBe(200);
+            return res.text();
+        }
+
+        /** A usual product with numbers of its own stands behind the food. */
+        async function underAUsual(): Promise<void> {
+            const { sql } = getCtx();
+            const [product] = await sql`
+            insert into public.foods (
+                household_id, kind, name, normalized_name, default_unit,
+                allergens, calories, protein_g, carbs_g, fat_g,
+                grams_per_each, generic_food_id, brand
+            ) values (
+                ${householdId}, 'food', 'Market burrito', 'market burrito',
+                'g', ${sql.array([], "text")}, 200, 8, 25, 7, 250,
+                ${foodId}, 'Market'
+            ) returning id::text as id
+        `;
+            await sql`
+            update public.foods set usual_product_id = ${product.id}
+            where id = ${foodId}
+        `;
+        }
+
+        /** The payload the Log button carries to the amount sheet. */
+        function logPick(html: string): Record<string, any> {
+            const raw = /data-fd-log-pick="([^"]*)"/.exec(html)?.[1];
+            expect(raw).toBeDefined();
+            return JSON.parse(
+                raw!
+                    .replaceAll("&quot;", '"')
+                    .replaceAll("&#39;", "'")
+                    .replaceAll("&amp;", "&"),
+            );
+        }
+
+        test("its table is one column, a serving, not 100 g, and its Log button offers each from 1", async () => {
+            const html = await page();
+            expect(html).toContain("1 serving");
+            expect(html).not.toMatch(/per 100 g|100 g serving|>100 g</i);
+            const pick = logPick(html);
+            expect(pick).toMatchObject({
+                amount: 1,
+                unit: "each",
+                per_serving: true,
+            });
+            expect(pick.unit_hints).toEqual(["each"]);
+            expect(pick.kcal_per_100g).toBe(850);
+        });
+
+        test("under a usual product with numbers it reads the usual's per 100 g, and the Log button starts from those in grams", async () => {
+            await underAUsual();
+            const html = await page();
+            // The usual's own table: its 250 g piece and its per 100 g, never the
+            // food's one serving.
+            expect(html).toContain("1 serving · 250 g");
+            expect(html).toContain(">100 g<");
+            expect(html).toContain(">200<");
+            expect(html).not.toContain(">850<");
+            const pick = logPick(html);
+            expect(pick).toMatchObject({ amount: 100, unit: "g" });
+            expect(pick.kcal_per_100g).toBe(200);
+            expect(pick).not.toHaveProperty("per_serving");
+        });
+    },
+);

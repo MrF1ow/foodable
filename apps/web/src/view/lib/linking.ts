@@ -54,6 +54,9 @@ function mergeFactors(
     return {
         gramsPerEach: row?.gramsPerEach ?? need?.gramsPerEach ?? null,
         gramsPerMl: row?.gramsPerMl ?? need?.gramsPerMl ?? null,
+        // One serving's numbers on either side leave nothing to convert a
+        // piece by, whichever of the two is the row.
+        ...(row?.perServing || need?.perServing ? { perServing: true } : {}),
     };
 }
 
@@ -68,7 +71,12 @@ export function amountInUnit(
     const food = mergeFactors(rowFood, needFood);
     const grams = toGrams(q, food);
     if (grams == null) return null;
-    return fromGrams(grams, to, needFood);
+    return fromGrams(grams, to, {
+        ...needFood,
+        gramsPerEach: needFood?.gramsPerEach ?? null,
+        gramsPerMl: needFood?.gramsPerMl ?? null,
+        ...(food.perServing ? { perServing: true } : {}),
+    });
 }
 
 export function sameFood(

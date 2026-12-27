@@ -136,6 +136,8 @@ export function foodOf(row: ApiFoodRow): Food {
             : null,
         score: row.score ?? null,
         scoreLabel: row.score_label ?? null,
+        ...(row.quick_logged ? { quickLogged: true } : {}),
+        ...(row.per_serving ? { perServing: true } : {}),
         createdBy: row.created_by ?? null,
         archivedAt: row.archived_at ?? null,
         createdAt: row.created_at,
@@ -194,6 +196,31 @@ export function effectiveFoodOf(row: ApiFoodRow): EffectiveFood {
               }
             : null,
     };
+}
+
+/**
+ * A row as the pages that show a food's numbers read it. A quick-logged food is
+ * read through the numbers in use, which the api sends as `effective`: its own,
+ * one serving's (`perServing`), or its usual product's per 100 g. Every other
+ * food keeps its own columns, as these pages always read it. The Edit food
+ * sheet is not one of these pages: it holds `foodOf`, the food's own numbers.
+ */
+export function shownFoodOf(row: ApiFoodRow): Food {
+    return row.quick_logged ? effectiveFoodOf(row) : foodOf(row);
+}
+
+/**
+ * The catalog's live foods by id, each as the pages that show its numbers read
+ * it (`shownFoodOf`): a quick-logged food through the numbers in use, every
+ * other food with its own columns.
+ */
+export function shownFoodsById(catalog: Catalog): Map<string, Food> {
+    return new Map(
+        catalog.foods.map((row) => [
+            row.id,
+            row.quickLogged ? (catalog.effective.get(row.id) ?? row) : row,
+        ]),
+    );
 }
 
 export function catalogOf(rows: ApiFoodCatalog): Catalog {
