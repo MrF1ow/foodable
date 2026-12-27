@@ -12,7 +12,12 @@ import type { Context } from "hono";
 import type { AppChromeBase } from "../../attention.js";
 import { isUuid, kitchenBase } from "../../kitchen-api.js";
 import { KITCHEN_PRODUCT_VIEW, SETTINGS_VIEW } from "../../views-api.js";
-import { foodOf, fridgeOf, groceryOf } from "../../../view/kitchen.js";
+import {
+    foodOf,
+    fridgeOf,
+    groceryOf,
+    shownFoodOf,
+} from "../../../view/kitchen.js";
 import type { GroceryLine } from "../../../view/lib/grocery.js";
 import { button } from "../../components/v2/button.js";
 import { detailBar } from "../../components/v2/detail-bar.js";
@@ -172,7 +177,7 @@ export function productLogPickPayload(
         unit_hints: hints,
         source: "food",
         barcode: barcode ?? undefined,
-        amount: unit === "portion" ? 1 : 100,
+        amount: unit === "portion" || unit === "each" ? 1 : 100,
         unit,
     };
 }
@@ -428,7 +433,8 @@ export async function loadProductPageData(
     const { chrome, page } = base;
     const product = page.product;
     if (!product) return null;
-    const food = foodOf(product.food);
+    // A quick-logged food is read by the numbers in use, as Saved foods does.
+    const food = shownFoodOf(product.food);
     const stock = productStockForFood(fridgeOf(page.fridge), food.id);
     const plain = product.plain ? [foodOf(product.plain)] : [];
     const onList = productOnGroceryList(

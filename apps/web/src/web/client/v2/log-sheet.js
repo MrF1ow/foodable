@@ -65,7 +65,17 @@ function portionLabel(serving, portions) {
 }
 
 function perLabel(item) {
+    if (item.per_serving) return "serving";
     return item.basis === "100ml" ? "100 ml" : "100 g";
+}
+
+// "850 kcal per serving" for numbers that are one serving's, else
+// "165 / 100 g kcal": what a row says its calories are per.
+function kcalPer(item, kcal) {
+    const k = Math.round(kcal);
+    return item.per_serving
+        ? `${k} kcal per serving`
+        : `${k} / ${perLabel(item)} kcal`;
 }
 
 function logItemIsRelivable(item) {
@@ -78,6 +88,8 @@ function logItemIsRelivable(item) {
 
 function itemGrams(amount, unit, item) {
     if (!Number.isFinite(amount) || amount <= 0) return null;
+    // One serving's numbers have no weight: nothing converts to grams.
+    if (item.per_serving) return null;
     if (unit === "g") return amount;
     if (unit === "ml") {
         const d = item.grams_per_ml;
@@ -93,6 +105,7 @@ function itemGrams(amount, unit, item) {
 /** The ml a per-100 ml food's figures scale by; null without a density. */
 function mlFor(amount, unit, item) {
     if (!Number.isFinite(amount) || amount <= 0) return null;
+    if (item.per_serving) return null;
     if (unit === "ml") return amount;
     const grams = itemGrams(amount, unit, item);
     const d = item.grams_per_ml;
@@ -123,12 +136,17 @@ function macrosFor(item, amount, unit) {
             fat_g: scale(item.fat_g),
         };
     }
+    // A food whose numbers are one serving's: "each" is that many times the
+    // numbers, whatever else the row holds; any other unit is unknown.
     // A per-100 ml food scales by ml: the amount itself in ml, or grams ÷
     // density for g and each. No density, no figure.
-    const grams =
-        item.basis === "100ml"
-            ? mlFor(amount, unit, item)
-            : itemGrams(amount, unit, item);
+    const grams = item.per_serving
+        ? unit === "each" && Number.isFinite(amount) && amount > 0
+            ? round1(amount * 100)
+            : null
+        : item.basis === "100ml"
+          ? mlFor(amount, unit, item)
+          : itemGrams(amount, unit, item);
     if (grams == null) return null;
     const scale100 = (v) =>
         v != null && Number.isFinite(Number(v))
@@ -146,6 +164,8 @@ function allowedUnits(item) {
     const hints = item.unit_hints;
     if (Array.isArray(hints) && hints.length > 0) return hints;
     if (item.recipe_id) return ["portion"];
+    // One serving's numbers have no weight, so count is the only unit.
+    if (item.per_serving) return ["each"];
     const density = item.grams_per_ml != null && item.grams_per_ml > 0;
     const perMl = item.basis === "100ml";
     const out = perMl ? ["ml"] : ["g"];
@@ -175,6 +195,38 @@ const FILTER = {
     Recipes: new Set(["recipe"]),
     "My foods": new Set(["food", "stock"]),
 };
+
+/**
+ * The rows the list shows for a filter, in order. A quick-logged food shows as
+ * its logged row: where that row is among these (the filter lets history
+ * through and the list's limit kept it), the food's own row and its fridge
+ * stock row are left out. Where it is not, they show as usual, so the food
+ * never drops out of the search.
+ * @param {{ groups?: { kind: string, items?: Record<string, any>[] }[] } | null} data
+ * @param {string} filterName
+ */
+function searchResultRows(data, filterName) {
+    const allow = FILTER[filterName] || FILTER.All;
+    const rows = [];
+    const logged = new Set();
+    for (const g of data?.groups || []) {
+        if (!allow.has(g.kind)) continue;
+        for (const item of g.items || []) {
+            rows.push({ item, kind: g.kind });
+            if (g.kind === "history" && item.quick_food_id)
+                logged.add(String(item.quick_food_id));
+        }
+    }
+    if (logged.size === 0) return rows;
+    return rows.filter(
+        ({ item, kind }) =>
+            !(
+                (kind === "food" || kind === "stock") &&
+                item.food_id &&
+                logged.has(String(item.food_id))
+            ),
+    );
+}
 
 /** @param {EventTarget | null} el */
 function isEditableTarget(el) {
@@ -247,8 +299,7 @@ function itemSubtitle(item, kind) {
     if (k === "stock") {
         const amt = formatAmountUnit(item.stock_amount, item.stock_unit);
         const kcal = item.kcal_per_100g;
-        const kcalBit =
-            kcal != null ? `${Math.round(kcal)} / ${perLabel(item)} kcal` : "";
+        const kcalBit = kcal != null ? kcalPer(item, kcal) : "";
         return ["In your fridge", amt, kcalBit].filter(Boolean).join(" · ");
     }
     if (k === "recipe") {
@@ -266,19 +317,13 @@ function itemSubtitle(item, kind) {
     if (k === "off") {
         const brand = item.brand || "Open Food Facts";
         const kcal = item.kcal_per_100g;
-        return kcal != null
-            ? `${brand} · ${Math.round(kcal)} / ${perLabel(item)} kcal`
-            : brand;
+        return kcal != null ? `${brand} · ${kcalPer(item, kcal)}` : brand;
     }
     const brand = item.brand?.trim();
     const kcal = item.kcal_per_100g;
     if (brand)
-        return kcal != null
-            ? `${brand} · ${Math.round(kcal)} / ${perLabel(item)} kcal`
-            : brand;
-    return kcal != null
-        ? `Generic · ${Math.round(kcal)} / ${perLabel(item)} kcal`
-        : "Generic";
+        return kcal != null ? `${brand} · ${kcalPer(item, kcal)}` : brand;
+    return kcal != null ? `Generic · ${kcalPer(item, kcal)}` : "Generic";
 }
 
 function plusIcon() {
@@ -757,15 +802,7 @@ function bindSearchSheet(root) {
     }
 
     function filteredItems(data) {
-        const allow = FILTER[activeFilter] || FILTER.All;
-        const out = [];
-        for (const g of data?.groups || []) {
-            if (!allow.has(g.kind)) continue;
-            for (const item of g.items || []) {
-                out.push({ item, kind: g.kind });
-            }
-        }
-        return out;
+        return searchResultRows(data, activeFilter);
     }
 
     function pinnedFor(q) {
@@ -1431,6 +1468,8 @@ if (typeof window !== "undefined" && window.FOODABLE_EXPOSE_LOG_MACROS) {
         openGroceryAddFromLink,
         openLogFromLink,
         allowedUnits,
+        itemSubtitle,
+        amountSubtitleLine,
         itemGrams,
         formatLogMacroKcal,
         formatLogMacroGrams,
@@ -1439,6 +1478,7 @@ if (typeof window !== "undefined" && window.FOODABLE_EXPOSE_LOG_MACROS) {
         recentChipHtml,
         searchRowHtml,
         searchRowsHtml,
+        searchResultRows,
         linkedMealFor,
         isRecipeLink,
         currentUnit,

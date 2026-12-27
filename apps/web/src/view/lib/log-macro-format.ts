@@ -14,6 +14,8 @@ export type LogMacroItem = {
     fat_per_100g?: number | null;
     grams_per_ml?: number | null;
     grams_per_each?: number | null;
+    /** The numbers are one serving's: only "each" scales them. */
+    per_serving?: boolean | null;
     recipe_id?: string | null;
     kcal?: number | null;
     protein_g?: number | null;
@@ -52,6 +54,8 @@ export function itemGramsForLog(
     item: LogMacroItem,
 ): number | null {
     if (!Number.isFinite(amount) || amount <= 0) return null;
+    // One serving's numbers have no weight: nothing converts to grams.
+    if (item.per_serving) return null;
     if (unit === "g") return amount;
     if (unit === "ml") {
         const d = item.grams_per_ml;
@@ -71,6 +75,7 @@ export function mlForLogItem(
     item: LogMacroItem,
 ): number | null {
     if (!Number.isFinite(amount) || amount <= 0) return null;
+    if (item.per_serving) return null;
     if (unit === "ml") return amount;
     const grams = itemGramsForLog(amount, unit, item);
     const d = item.grams_per_ml;
@@ -103,12 +108,17 @@ export function macrosForLogItem(
         const q = resolvePortion(item.serving, amount);
         return macrosForLogItem({ ...item, serving: null }, q.amount, q.unit);
     }
+    // A food whose numbers are one serving's: "each" is that many times the
+    // numbers, whatever else the row holds; any other unit is unknown.
     // A per-100 ml food scales by ml: the amount itself in ml, or grams ÷
     // density for g and each. No density, no figure.
-    const grams =
-        item.basis === "100ml"
-            ? mlForLogItem(amount, unit, item)
-            : itemGramsForLog(amount, unit, item);
+    const grams = item.per_serving
+        ? unit === "each" && Number.isFinite(amount) && amount > 0
+            ? round1(amount * 100)
+            : null
+        : item.basis === "100ml"
+          ? mlForLogItem(amount, unit, item)
+          : itemGramsForLog(amount, unit, item);
     if (grams == null) return null;
     const scale100 = (v: number | null | undefined) =>
         v != null && Number.isFinite(Number(v))

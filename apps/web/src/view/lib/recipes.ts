@@ -373,7 +373,11 @@ export function recipeIngredientGaps(
         ingredient.quantity,
         food,
     );
-    if (gramsGap) {
+    // One gap per reason: a food with no numbers at all is already a gap of
+    // no nutrition, which a weight line of it would only say again.
+    const alreadyGap =
+        gramsGap != null && gaps.some((gap) => gap.reason === gramsGap.reason);
+    if (gramsGap && !alreadyGap) {
         gaps.push({
             ...gapBase(ingredient, food),
             reason: gramsGap.reason,

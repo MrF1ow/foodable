@@ -1,4 +1,5 @@
 import { newId } from "../../../view/lib/ids.js";
+import { isTypedTotalsMeal } from "../../../view/lib/meals.js";
 import type { Meal } from "../../../view/lib/nutrition.js";
 import { resolveMealType } from "../../../view/lib/today.js";
 import {
@@ -121,8 +122,23 @@ function timeChoice(
     );
 }
 
+/**
+ * The row of a quick log's one item: its numbers were typed and it holds one
+ * serving per unit, so the amount reads Servings, from 0.25 in steps of 0.25.
+ * Only the buttons stop at 0.25: the field itself takes any amount from 0.01,
+ * as every other item's does, so a typed 0.1 or a stored 1.1 is saved as shown.
+ */
+const QUICK_LOG_SERVINGS = {
+    label: "Servings",
+    unit: "Servings",
+    min: 0.01,
+    step: 0.25,
+    buttonMin: 0.25,
+} as const;
+
 function itemSteppers(meal: Meal): string {
     const items = meal.items ?? [];
+    const quickLog = isTypedTotalsMeal(items);
     return items
         .map((item, index) => {
             const q = editItemQuantity(item);
@@ -131,22 +147,34 @@ function itemSteppers(meal: Meal): string {
                     ? 1
                     : 0.1;
             const label = item.label.trim() || "Item";
-            const control = `<div class="fd-today-edit-item" data-fd-edit-item data-fd-item-index="${index}" data-fd-base-amount="${esc(String(q.value))}" data-fd-calories="${esc(String(item.calories ?? ""))}" data-fd-protein="${esc(String(item.protein_g ?? ""))}" data-fd-carbs="${esc(String(item.carbs_g ?? ""))}" data-fd-fat="${esc(String(item.fat_g ?? ""))}">${String(
-                stepper({
-                    name: `item_amount_${item.id}`,
-                    label,
-                    value: q.value,
-                    min: 0.01,
-                    step,
-                    inputStep: "any",
-                    unit: q.unit,
-                    id: `fd-stepper-${item.id}`,
-                }),
-            )}<input type="hidden" name="item_id_${index}" value="${esc(item.id)}" /></div>`;
+            const amountStepper = quickLog
+                ? stepper({
+                      name: `item_amount_${item.id}`,
+                      label: QUICK_LOG_SERVINGS.label,
+                      value: q.value,
+                      min: QUICK_LOG_SERVINGS.min,
+                      step: QUICK_LOG_SERVINGS.step,
+                      buttonMin: QUICK_LOG_SERVINGS.buttonMin,
+                      inputStep: "any",
+                      unit: QUICK_LOG_SERVINGS.unit,
+                      id: `fd-stepper-${item.id}`,
+                  })
+                : stepper({
+                      name: `item_amount_${item.id}`,
+                      label,
+                      value: q.value,
+                      min: 0.01,
+                      step,
+                      inputStep: "any",
+                      unit: q.unit,
+                      id: `fd-stepper-${item.id}`,
+                  });
+            const control = `<div class="fd-today-edit-item" data-fd-edit-item data-fd-item-index="${index}" data-fd-base-amount="${esc(String(q.value))}" data-fd-calories="${esc(String(item.calories ?? ""))}" data-fd-protein="${esc(String(item.protein_g ?? ""))}" data-fd-carbs="${esc(String(item.carbs_g ?? ""))}" data-fd-fat="${esc(String(item.fat_g ?? ""))}">${String(amountStepper)}<input type="hidden" name="item_id_${index}" value="${esc(item.id)}" /></div>`;
             return String(
                 sheetSection({
                     kind: "amount",
-                    label,
+                    // As a free-text meal's servings: the stepper names itself.
+                    label: quickLog ? undefined : label,
                     content: raw(control),
                 }),
             );

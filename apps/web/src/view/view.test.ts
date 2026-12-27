@@ -18,6 +18,8 @@ import {
     type ApiFoodCatalog,
     type ApiFoodRow,
 } from "./kitchen.js";
+// By module, so this file loads where these two names do not exist yet.
+import * as kitchen from "./kitchen.js";
 
 function profile(patch: Partial<ApiProfile> = {}): ApiProfile {
     return {
@@ -350,5 +352,121 @@ describe("a catalog row's effective numbers as the api sent them", () => {
         expect([...named.keys()]).toEqual(["old"]);
         expect(named.get("old")?.calories).toBe(9);
         expect(catalog.effective.get("eggs")?.product?.id).toBe("kirkland");
+    });
+});
+
+describe("a quick-logged food's marks and the numbers in use", () => {
+    function row(patch: Record<string, unknown>): ApiFoodRow {
+        return {
+            id: "burrito",
+            household_id: "h1",
+            kind: "food",
+            name: "Burrito",
+            normalized_name: "burrito",
+            default_unit: "each",
+            calories: 850,
+            protein_g: 35,
+            carbs_g: 90,
+            fat_g: 38,
+            allergens: [],
+            restock_paused: false,
+            restock_when_low: false,
+            created_at: "2026-01-01T00:00:00.000Z",
+            updated_at: "2026-01-01T00:00:00.000Z",
+            off_quality: null,
+            quick_logged: false,
+            per_serving: false,
+            ...patch,
+        } as unknown as ApiFoodRow;
+    }
+    const underUsual = {
+        calories: 200,
+        protein_g: 8,
+        carbs_g: 25,
+        fat_g: 7,
+        fiber_g: null,
+        sugar_g: null,
+        saturated_fat_g: null,
+        alcohol_g: null,
+        caffeine_mg: null,
+        nutrition_source: "openfoodfacts",
+        nutrition_basis: "100g",
+        grams_per_each: 250,
+        grams_per_ml: null,
+        allergens: [],
+        usual_store_id: null,
+        usual_amount: null,
+        product: { id: "market", name: "Market burrito", brand: "Market" },
+    };
+
+    test("the mark and the per-serving flag are copied when the api says so, and are not there otherwise", () => {
+        const marked = foodOf(row({ quick_logged: true, per_serving: true }));
+        expect(marked.quickLogged).toBe(true);
+        expect(marked.perServing).toBe(true);
+        const plain = foodOf(row({}));
+        expect("quickLogged" in plain).toBe(false);
+        expect("perServing" in plain).toBe(false);
+    });
+
+    test("a marked food under a usual with numbers keeps its mark but is not per serving", () => {
+        const food = effectiveFoodOf(
+            row({
+                quick_logged: true,
+                per_serving: false,
+                effective: underUsual,
+            }),
+        );
+        expect(food.quickLogged).toBe(true);
+        expect(food.perServing).toBeUndefined();
+        expect(food.calories).toBe(200);
+        expect(food.gramsPerEach).toBe(250);
+    });
+
+    test("a food that is per serving reads per serving through its effective numbers too", () => {
+        const food = effectiveFoodOf(
+            row({
+                quick_logged: true,
+                per_serving: true,
+                effective: { ...underUsual, calories: 850, product: null },
+            }),
+        );
+        expect(food.perServing).toBe(true);
+    });
+
+    test("a quick-logged food is shown by the numbers in use and any other food by its own columns", () => {
+        const quick = kitchen.shownFoodOf(
+            row({
+                quick_logged: true,
+                per_serving: false,
+                effective: underUsual,
+            }),
+        );
+        expect(quick.calories).toBe(200);
+        // A food that is not quick-logged stays what foodOf always made of it,
+        // even where the api's effective numbers differ.
+        const ordinary = row({ effective: underUsual });
+        expect(kitchen.shownFoodOf(ordinary)).toEqual(foodOf(ordinary));
+        expect(kitchen.shownFoodOf(ordinary).calories).toBe(850);
+    });
+
+    test("the catalog's shown foods read a quick-logged food through its effective numbers and the rest as they are", () => {
+        const catalog = catalogOf({
+            foods: [
+                row({ id: "q", quick_logged: true, effective: underUsual }),
+                row({ id: "own", quick_logged: true, per_serving: true }),
+                row({ id: "plain", effective: underUsual }),
+            ],
+            extra: [],
+            aliases: {},
+            barcoded_food_ids: [],
+        } as unknown as ApiFoodCatalog);
+        const shown = kitchen.shownFoodsById(catalog);
+        expect(shown.get("q")?.calories).toBe(200);
+        expect(shown.get("q")?.gramsPerEach).toBe(250);
+        expect(shown.get("q")?.perServing).toBeUndefined();
+        expect(shown.get("own")?.calories).toBe(850);
+        expect(shown.get("own")?.perServing).toBe(true);
+        expect(shown.get("plain")).toEqual(catalog.foods[2]!);
+        expect(shown.get("plain")?.calories).toBe(850);
     });
 });

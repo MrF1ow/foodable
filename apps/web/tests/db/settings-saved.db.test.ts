@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { describeDb, realApiAvailable } from "../support/db.js";
 import { useRealApi } from "../support/web-db.js";
@@ -386,5 +386,250 @@ describeDb(realApiAvailable, "settings saved foods & recipes", (getCtx) => {
             select archived_at from public.foods where id = ${eggs}
         `;
         expect(row.archived_at).not.toBeNull();
+    });
+
+    describe("a quick-logged food", () => {
+        /** A quick log through the api: a food of one serving's numbers, marked. */
+        async function quickLog(
+            macros: Record<string, number> = {
+                calories: 850,
+                protein_g: 35,
+                carbs_g: 90,
+                fat_g: 38,
+            },
+        ): Promise<string> {
+            const { sql } = getCtx();
+            await web.as(users.owner, "POST", "/api/v1/nutrition/meals", {
+                description: "Burrito",
+                meal_type: "dinner",
+                ...macros,
+            });
+            const [row] = await sql`
+                select id::text as id from public.foods
+                where household_id = ${householdId} and name = 'Burrito'
+            `;
+            return row.id as string;
+        }
+
+        const stored = async (id: string) => {
+            const [row] = await getCtx().sql`
+                select name, quick_logged, calories::float8 as calories,
+                    protein_g::float8 as protein_g, carbs_g::float8 as carbs_g,
+                    fat_g::float8 as fat_g, fiber_g::float8 as fiber_g,
+                    grams_per_each::float8 as grams_per_each
+                from public.foods where id = ${id}
+            `;
+            return row as {
+                name: string;
+                quick_logged: boolean;
+                calories: number | null;
+                protein_g: number | null;
+                carbs_g: number | null;
+                fat_g: number | null;
+                fiber_g: number | null;
+                grams_per_each: number | null;
+            };
+        };
+
+        /** What the quick Edit sheet of this food posts as opened, changed by `over`. */
+        async function posted(
+            id: string,
+            over: Record<string, string> = {},
+        ): Promise<[string, string][]> {
+            const html = await (await get(users.owner)).text();
+            const filled = html.match(
+                new RegExp(
+                    `commandfor="fd-saved-edit-quick" data-fd-menu-set="([^"]*)"`,
+                ),
+            )![1]!;
+            const set = JSON.parse(
+                filled
+                    .replace(/&quot;/g, '"')
+                    .replace(/&#39;/g, "'")
+                    .replace(/&lt;/g, "<")
+                    .replace(/&gt;/g, ">")
+                    .replace(/&amp;/g, "&"),
+            ) as Record<string, string | string[]>;
+            expect(set["@action"]).toBe(`/settings/household/items/${id}`);
+            const fields: [string, string][] = [];
+            for (const [key, value] of Object.entries({ ...set, ...over })) {
+                if (key === "@action") continue;
+                for (const v of Array.isArray(value) ? value : [value]) {
+                    fields.push([key, v]);
+                }
+            }
+            fields.push(["archived", "0"]);
+            return fields;
+        }
+
+        const save = async (id: string, fields: [string, string][]) =>
+            await post(users.owner, `/settings/household/items/${id}`, fields);
+
+        test("Saved foods says per serving, and its Edit sheet is the one that says what changing a macro does", async () => {
+            const id = await quickLog();
+            const html = await (await get(users.owner)).text();
+            expect(html).toContain("850 kcal per serving");
+            expect(html).not.toContain("850 kcal / 100 g");
+            expect(html).toContain(`commandfor="fd-saved-edit-quick"`);
+            expect(html).toContain("Calories per serving");
+            expect(html).toContain("makes all four per 100 g");
+            expect((await stored(id)).quick_logged).toBe(true);
+        });
+
+        test("under a usual product with numbers its row reads the usual's per 100 g, and its Edit sheet still holds its own", async () => {
+            const { sql } = getCtx();
+            const id = await quickLog();
+            const [product] = await sql`
+                insert into public.foods (
+                    household_id, kind, name, normalized_name, default_unit,
+                    allergens, calories, protein_g, carbs_g, fat_g,
+                    grams_per_each, generic_food_id, brand
+                ) values (
+                    ${householdId}, 'food', 'Market burrito', 'market burrito',
+                    'g', ${sql.array([], "text")}, 200, 8, 25, 7, 250, ${id},
+                    'Market'
+                ) returning id::text as id
+            `;
+            await sql`
+                update public.foods set usual_product_id = ${product.id}
+                where id = ${id}
+            `;
+            const html = await (await get(users.owner)).text();
+            const row = html.match(
+                /<li class="fd-item-row[^"]*"[^>]*>(?:(?!<\/li>)[\s\S])*?title="Burrito"[\s\S]*?<\/li>/,
+            )![0];
+            expect(row).toContain("200 kcal / 100 g");
+            expect(row).not.toContain("per serving");
+            // The sheet it opens holds the food's own numbers, and says so.
+            expect(row).toContain("&quot;calories&quot;:&quot;850&quot;");
+            expect(row).toContain('commandfor="fd-saved-edit-quick"');
+            expect(html).toContain("Calories per serving");
+            // And saving it as opened still moves nothing.
+            const before = await stored(id);
+            expect((await save(id, await posted(id))).status).toBe(303);
+            expect(await stored(id)).toEqual(before);
+        });
+
+        test("saved with nothing changed it stays marked and no number moves", async () => {
+            const id = await quickLog();
+            const before = await stored(id);
+            const res = await save(id, await posted(id));
+            expect(res.status).toBe(303);
+            expect(await stored(id)).toEqual(before);
+            expect(before.quick_logged).toBe(true);
+        });
+
+        test("fractional macros come back from the sheet as they were typed, so saving unchanged ends no mark", async () => {
+            const id = await quickLog({
+                calories: 612.5,
+                protein_g: 28.25,
+                carbs_g: 71.4,
+                fat_g: 19.9,
+            });
+            const before = await stored(id);
+            const res = await save(id, await posted(id));
+            expect(res.status).toBe(303);
+            expect(await stored(id)).toEqual(before);
+            expect(before).toMatchObject({
+                quick_logged: true,
+                calories: 612.5,
+                protein_g: 28.25,
+            });
+        });
+
+        test("changing one macro ends the mark: the four are per 100 g now", async () => {
+            const id = await quickLog();
+            const res = await save(id, await posted(id, { calories: "900" }));
+            expect(res.status).toBe(303);
+            expect(await stored(id)).toMatchObject({
+                quick_logged: false,
+                calories: 900,
+                protein_g: 35,
+                carbs_g: 90,
+                fat_g: 38,
+            });
+        });
+
+        test("changing only the fiber keeps the mark and every macro", async () => {
+            const id = await quickLog();
+            const res = await save(id, await posted(id, { fiber_g: "6" }));
+            expect(res.status).toBe(303);
+            expect(await stored(id)).toMatchObject({
+                quick_logged: true,
+                fiber_g: 6,
+                calories: 850,
+                protein_g: 35,
+                carbs_g: 90,
+                fat_g: 38,
+            });
+        });
+
+        test("a refused Calories reopens its sheet with the error and the sentence, the input described by both, and stores nothing", async () => {
+            const id = await quickLog();
+            const before = await stored(id);
+            const refused = await save(
+                id,
+                await posted(id, { calories: "-5" }),
+            );
+            expect(refused.status).toBe(400);
+            const html = await refused.text();
+            const sheet = html.match(
+                /<dialog[^>]*id="fd-saved-edit-quick"[\s\S]*?<\/dialog>/,
+            )![0];
+            expect(sheet).toContain("data-sheet-open-on-load");
+            expect(sheet).toContain(
+                '<span class="fd-field__error" id="fd-saved-edit-quick-calories-error">Nutrition values cannot be negative.</span><span class="fd-field__hint" id="fd-saved-edit-quick-calories-hint">These numbers are for one serving.',
+            );
+            const calories = /<input[^>]*name="calories"[^>]*>/.exec(sheet)![0];
+            expect(calories).toContain('value="-5"');
+            expect(calories).toContain('aria-invalid="true"');
+            expect(calories).toContain(
+                'aria-describedby="fd-saved-edit-quick-calories-error fd-saved-edit-quick-calories-hint"',
+            );
+            expect(await stored(id)).toEqual(before);
+        });
+
+        test("changing only the name keeps the mark and every number", async () => {
+            const id = await quickLog();
+            const res = await save(
+                id,
+                await posted(id, { name: "Big burrito" }),
+            );
+            expect(res.status).toBe(303);
+            expect(await stored(id)).toMatchObject({
+                name: "Big burrito",
+                quick_logged: true,
+                calories: 850,
+                protein_g: 35,
+                carbs_g: 90,
+                fat_g: 38,
+            });
+        });
+
+        test("changing only the weight per piece keeps the mark, and each still reads the typed numbers", async () => {
+            const id = await quickLog();
+            const res = await save(
+                id,
+                await posted(id, { grams_per_each: "340" }),
+            );
+            expect(res.status).toBe(303);
+            expect(await stored(id)).toMatchObject({
+                quick_logged: true,
+                grams_per_each: 340,
+                calories: 850,
+            });
+            // The api still says one serving's numbers are in use: the weight
+            // changes nothing while the mark stands.
+            const rows = await web.as(
+                users.owner,
+                "GET",
+                "/api/v1/foods/food-rows",
+            );
+            const row = rows.foods.find((f: { id: string }) => f.id === id);
+            expect(row).toMatchObject({
+                quick_logged: true,
+                per_serving: true,
+            });
+        });
     });
 });

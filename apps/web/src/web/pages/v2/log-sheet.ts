@@ -103,6 +103,8 @@ export type LogAmountPrefill = WhenPrefill & {
     basis?: LogBasis | null;
     /** The pack serving: one portion of this food. */
     serving?: LogServing | null;
+    /** The numbers are one serving's (a quick-logged food): only "each" scales them. */
+    per_serving?: boolean | null;
     brand?: string | null;
     source?: string | null;
 };
@@ -143,6 +145,8 @@ export type RenderLogSheetsOpts = {
     quickCaloriesOpenOnLoad?: boolean;
     quickCalories?: QuickCaloriesPrefill;
     quickCaloriesError?: string;
+    /** The api's refusal of the Name (the placeholder, with strict-macros on), by that field. */
+    quickCaloriesNameError?: string;
     weighInOpenOnLoad?: boolean;
     weighIn?: WeighInPrefill;
     weighInError?: string;
@@ -150,6 +154,12 @@ export type RenderLogSheetsOpts = {
     previewSearch?: "empty" | "results";
     /** Preview-only: pre-filled search query (e.g. "chick"). */
     previewQuery?: string;
+    /**
+     * Preview-only: the result rows as the browser script draws them, in place
+     * of the fixed list, and the filter chip that is on.
+     */
+    previewResultRows?: string;
+    previewFilter?: string;
     /** Preview-only: the pasted-link state of the search field. */
     previewLink?: boolean;
     /**
@@ -499,6 +509,10 @@ ${sheetSection({
         name: "description",
         value: description,
         autocomplete: "off",
+        error: opts.quickCaloriesNameError,
+        inputData: opts.quickCaloriesNameError
+            ? { "fd-autofocus": "" }
+            : undefined,
     }),
 })}
 ${sheetSection({ kind: "chips", label: "Add to", content: mealChoice("meal_type", meal) })}
@@ -701,7 +715,9 @@ function logSearchSheet(opts: RenderLogSheetsOpts): string {
                     (label, i) => ({
                         value: label,
                         label,
-                        selected: i === 0,
+                        selected: opts.previewFilter
+                            ? label === opts.previewFilter
+                            : i === 0,
                     }),
                 ),
             }),
@@ -735,7 +751,9 @@ function logSearchSheet(opts: RenderLogSheetsOpts): string {
             content: join([
                 resultsList(
                     showResults
-                        ? PREVIEW_RESULTS.map((r, i) => logResultRow(r, i))
+                        ? opts.previewResultRows != null
+                            ? [raw(opts.previewResultRows)]
+                            : PREVIEW_RESULTS.map((r, i) => logResultRow(r, i))
                         : [],
                 ),
                 onlineButton,
@@ -838,7 +856,11 @@ function amountSubtitle(prefill: LogAmountPrefill | undefined): string {
     }
     const brand = prefill.brand?.trim();
     const kcal = prefill.kcal_per_100g;
-    const per = prefill.basis === "100ml" ? "100 ml" : "100 g";
+    const per = prefill.per_serving
+        ? "serving"
+        : prefill.basis === "100ml"
+          ? "100 ml"
+          : "100 g";
     if (brand) {
         return kcal != null
             ? `${brand} · ${Math.round(kcal)} kcal per ${per}`
@@ -902,6 +924,7 @@ function macroTilesForAmount(
                   grams_per_each: prefill.grams_per_each,
                   basis: prefill.basis,
                   serving: prefill.serving,
+                  per_serving: prefill.per_serving,
               }
         : null;
     const m = macroItem ? macrosForLogItem(macroItem, amount, unit) : null;
@@ -991,20 +1014,17 @@ function logAmountSheet(opts: RenderLogSheetsOpts): string {
                     grams_per_ml: prefill.grams_per_ml ?? null,
                     basis: prefill.basis ?? null,
                     serving: prefill.serving ?? null,
+                    per_serving: prefill.per_serving ?? null,
                 },
                 { recipe: !!prefill.recipe_id },
             )
           : [];
     const unitMatches = Boolean(prefill?.unit && hints.includes(prefill.unit));
     const unit = unitMatches ? prefill!.unit! : (hints[0] ?? "g");
-    const amount =
-        unitMatches && prefill?.amount != null
-            ? prefill.amount
-            : unit === "portion" || unit === "each"
-              ? 1
-              : prefill
-                ? 100
-                : 0;
+    let amount = 0;
+    if (prefill) amount = 100;
+    if (unit === "portion" || unit === "each") amount = 1;
+    if (unitMatches && prefill?.amount != null) amount = prefill.amount;
     const meal =
         prefill?.meal_type &&
         MEAL_TYPES.some((t) => t.value === prefill.meal_type)
@@ -1030,7 +1050,7 @@ ${sheetSection({
             inputStep: "any",
             unit,
             id: "fd-log-amount-value",
-        })}${portionEcho(prefill?.serving ?? null, amount, unit)}${unitControl(hints, unit, prefill?.grams_per_each)}<div data-fd-log-macros>${macroTilesForAmount(prefill, amount, unit)}</div>`,
+        })}${portionEcho(prefill?.serving ?? null, amount, unit)}${unitControl(hints, unit, prefill?.per_serving ? null : prefill?.grams_per_each)}<div data-fd-log-macros>${macroTilesForAmount(prefill, amount, unit)}</div>`,
     ),
 })}
 ${sheetSection({ kind: "chips", label: "Add to", content: mealChoice("meal_type", meal) })}
@@ -1079,6 +1099,7 @@ export function logAmountUnitChips(
         grams_per_ml?: number | null;
         basis?: LogBasis | null;
         serving?: LogServing | null;
+        per_serving?: boolean | null;
     },
     recipe: boolean,
 ): string[] {

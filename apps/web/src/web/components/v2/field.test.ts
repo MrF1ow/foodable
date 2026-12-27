@@ -119,6 +119,30 @@ test("an error marks the input invalid and replaces the hint", () => {
     expect(html).not.toContain("Lowercase");
 });
 
+test("keepHint draws the hint under the error, and the input is described by both, the error first", () => {
+    const html = field({
+        id: "a",
+        label: "A",
+        name: "a",
+        hint: "Lowercase",
+        error: "Already taken",
+        keepHint: true,
+    });
+    expect(html).toContain("fd-field fd-field--invalid");
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain(
+        '<span class="fd-field__error" id="a-error">Already taken</span><span class="fd-field__hint" id="a-hint">Lowercase</span>',
+    );
+    expect(html).toContain('aria-describedby="a-error a-hint"');
+});
+
+test("keepHint changes nothing without an error, or without a hint", () => {
+    const hintOnly = { id: "a", label: "A", name: "a", hint: "Lowercase" };
+    expect(field({ ...hintOnly, keepHint: true })).toBe(field(hintOnly));
+    const errorOnly = { id: "a", label: "A", name: "a", error: "Taken" };
+    expect(field({ ...errorOnly, keepHint: true })).toBe(field(errorOnly));
+});
+
 test("the old field classes are not used", () => {
     const html = field({ id: "a", label: "A", name: "a" });
     expect(html).not.toMatch(/class="field\b/);

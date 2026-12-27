@@ -89,6 +89,10 @@ class FakeDialog extends FakeEl {
     deferClose = false;
     private pendingClose = false;
     field: FakeEl | null = null;
+    /** The field the server marked `data-fd-autofocus`, when it marked one. */
+    asked: FakeEl | null = null;
+    /** What the dialog's `data-*` attributes read as (`data-fd-sheet-focus`). */
+    dataset: Record<string, string> = {};
     panel: FakeEl;
     handle: FakeEl;
     head: FakeEl;
@@ -118,6 +122,7 @@ class FakeDialog extends FakeEl {
         return this.tabbables;
     }
     querySelector(sel: string) {
+        if (sel.includes("data-fd-autofocus")) return this.asked;
         if (sel.includes("input")) return this.field;
         if (sel === ".fd-sheet-panel") return this.panel;
         return null;
@@ -250,7 +255,9 @@ function setup(
     return { doc, window, state, scrolls, dispatched, hooks, viewport };
 }
 
-const source = await Bun.file("./src/web/client/v2/sheet.js").text();
+const source = await Bun.file(
+    new URL("./sheet.js", import.meta.url).pathname,
+).text();
 const exported = new Function(`return (${JSON.stringify({})}, null)`);
 void exported;
 
@@ -260,10 +267,19 @@ function load(ctx: ReturnType<typeof setup>) {
 
 function rig(
     opts: Parameters<typeof setup>[0] = {},
-    dialogOpts: { field?: boolean; reopen?: boolean } = {},
+    dialogOpts: {
+        field?: boolean;
+        reopen?: boolean;
+        /** A field the server marked `data-fd-autofocus`. */
+        asked?: boolean;
+        /** The sheet asks for `focus: "panel"`. */
+        panel?: boolean;
+    } = {},
 ) {
     const ctx = setup(opts);
     const dialog = new FakeDialog(ctx.doc, dialogOpts.field, dialogOpts.reopen);
+    if (dialogOpts.asked) dialog.asked = new FakeEl("input", [], dialog.body);
+    if (dialogOpts.panel) dialog.dataset.fdSheetFocus = "panel";
     load(ctx);
     return { ...ctx, dialog };
 }
@@ -349,6 +365,26 @@ test("open-on-load focuses once: the toggle that follows does not focus again", 
     expect(focusLog).toEqual([r.dialog.field!]);
     r.dialog.fire("toggle");
     expect(focusLog).toEqual([r.dialog.field!]);
+});
+
+test("a field the server marked takes the focus when the sheet opens on load, over the panel and over the first field, and once", () => {
+    const r = rig({}, { reopen: true, field: true, asked: true, panel: true });
+    expect(focusLog).toEqual([r.dialog.asked!]);
+    r.dialog.fire("toggle");
+    expect(focusLog).toEqual([r.dialog.asked!]);
+});
+
+test("a field the server marked takes the focus when the sheet is opened by hand too", () => {
+    const r = rig({}, { field: true, asked: true });
+    openIt(r.dialog);
+    expect(focusLog).toEqual([r.dialog.asked!]);
+});
+
+test("a sheet that marks no field keeps the panel it asks for, or else the first field", () => {
+    const panel = rig({}, { reopen: true, field: true, panel: true });
+    expect(focusLog).toEqual([panel.dialog.panel]);
+    const first = rig({}, { reopen: true, field: true });
+    expect(focusLog).toEqual([first.dialog.field!]);
 });
 
 test("a late toggle event does not count an open sheet twice", () => {

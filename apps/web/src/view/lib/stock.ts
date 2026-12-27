@@ -100,6 +100,9 @@ function mergeQuantityFactors(
     return {
         gramsPerEach: row?.gramsPerEach ?? need?.gramsPerEach ?? null,
         gramsPerMl: row?.gramsPerMl ?? need?.gramsPerMl ?? null,
+        // One serving's numbers on either side leave nothing to convert a
+        // piece by, whichever of the two is the row.
+        ...(row?.perServing || need?.perServing ? { perServing: true } : {}),
     };
 }
 
@@ -109,7 +112,8 @@ function quantityFactorsEqual(
 ): boolean {
     return (
         (a.gramsPerEach ?? null) === (b.gramsPerEach ?? null) &&
-        (a.gramsPerMl ?? null) === (b.gramsPerMl ?? null)
+        (a.gramsPerMl ?? null) === (b.gramsPerMl ?? null) &&
+        Boolean(a.perServing) === Boolean(b.perServing)
     );
 }
 export type DecrementLedgerLine = {
@@ -220,6 +224,7 @@ export function planDecrement(
     const rawNeedFactors: FoodQuantityFactors = {
         gramsPerEach: needFood.gramsPerEach ?? null,
         gramsPerMl: needFood.gramsPerMl ?? null,
+        ...(needFood.perServing ? { perServing: true } : {}),
     };
     let useSingleMovementForm = true;
     const pool = (

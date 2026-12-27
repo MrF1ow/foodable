@@ -568,6 +568,132 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
         });
     });
 
+    describe("a quick-logged food in the log form", () => {
+        /** A burrito quick-logged through the api: one serving's numbers, no weight. */
+        async function burrito(): Promise<string> {
+            await web.as(s.alice, "POST", "/api/v1/nutrition/meals", {
+                description: "Burrito",
+                meal_type: "dinner",
+                logged_at: "2026-10-30T12:00:00.000Z",
+                calories: 850,
+                protein_g: 35,
+                carbs_g: 90,
+                fat_g: 38,
+            });
+            const [row] = (await s.sql()`
+                select id::text as id from public.foods
+                where household_id = ${s.householdId} and name = 'Burrito'
+            `) as { id: string }[];
+            return row!.id;
+        }
+
+        function amountSheet(html: string): string {
+            const start = html.indexOf('id="fd-log-amount"');
+            expect(start).toBeGreaterThan(-1);
+            return html.slice(start, html.indexOf("</dialog>", start));
+        }
+
+        const logged = async (fields: Record<string, string>) =>
+            s.post("/log", {
+                meal_type: "lunch",
+                day: "2026-11-01",
+                time: "12:00",
+                ...fields,
+            });
+        const mealOn = async (day: string) =>
+            (await s.meals()).find(
+                (m) => m.logged_at.toISOString().slice(0, 10) === day,
+            );
+
+        test("2 each is written at twice the serving's numbers", async () => {
+            const food = await burrito();
+            const res = await logged({
+                food_id: food,
+                amount: "2",
+                unit: "each",
+            });
+            expect(res.status).toBe(303);
+            expect(await mealOn("2026-11-01")).toMatchObject({
+                calories: 1700,
+                protein_g: 70,
+                carbs_g: 180,
+                fat_g: 76,
+            });
+        });
+
+        test("300 g is refused and writes nothing; the form opens again with each alone, from 1, at the serving's numbers", async () => {
+            const food = await burrito();
+            const res = await logged({
+                food_id: food,
+                amount: "300",
+                unit: "g",
+            });
+            expect(res.status).toBe(400);
+            expect(await mealOn("2026-11-01")).toBeUndefined();
+            const sheet = amountSheet(res.html);
+            expect(sheet).toContain("Unit “g” is not available for this food.");
+            expect(sheet).toContain("Generic · 850 kcal per serving");
+            expect(sheet).not.toContain("per 100 g");
+            expect(sheet).toMatch(/name="amount" value="1"/);
+            // One unit: nothing to choose between, and no gram chip.
+            expect(sheet).toContain(
+                '<div class="fd-log-units" data-fd-log-units><input type="hidden" name="unit" value="each"></div>',
+            );
+            expect(sheet).toContain(
+                '<dd class="fd-macro-tile__value">850</dd>',
+            );
+        });
+
+        test("a past meal of it opens the form on each alone, at its 2, with the serving's numbers", async () => {
+            const food = await burrito();
+            const res = await logged({
+                food_id: food,
+                amount: "2",
+                unit: "each",
+            });
+            expect(res.status).toBe(303);
+            const meal = await mealOn("2026-11-01");
+            const prefill = await (
+                await s.get(`/api/log/meal/${meal!.id}`)
+            ).json();
+            expect(prefill).toMatchObject({
+                food_id: food,
+                amount: 2,
+                unit: "each",
+                unit_hints: ["each"],
+                per_serving: true,
+                kcal_per_100g: 850,
+                meal_kcal: 1700,
+            });
+        });
+
+        test("under a usual product with numbers it logs in grams from the usual's per 100 g", async () => {
+            const food = await burrito();
+            const [product] = (await s.sql()`
+                insert into public.foods (
+                    household_id, kind, name, normalized_name, default_unit,
+                    allergens, calories, protein_g, carbs_g, fat_g,
+                    grams_per_each, generic_food_id, brand
+                ) values (
+                    ${s.householdId}, 'food', 'Market burrito', 'market burrito',
+                    'g', ${s.sql().array([], "text")}, 200, 8, 25, 7, 250,
+                    ${food}, 'Market'
+                ) returning id::text as id
+            `) as { id: string }[];
+            await s.sql()`
+                update public.foods set usual_product_id = ${product!.id}
+                where id = ${food}
+            `;
+            const res = await logged({
+                food_id: food,
+                amount: "300",
+                unit: "g",
+            });
+            expect(res.status).toBe(303);
+            expect(await mealOn("2026-11-01")).toMatchObject({ calories: 600 });
+        });
+    });
+
     describe("When rows: Day and Through", () => {
         // LA is UTC-8 in January: noon there is 20:00Z.
         const noon = (day: string) => `${day}T20:00:00.000Z`;
@@ -796,6 +922,83 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 where meal_id = ${coffee.id}::uuid
             `) as { n: number }[];
             expect(counted[0]?.n).toBe(1);
+        });
+
+        test("with strict-macros off the placeholder name is no refusal: the totals-only meal it always was, and no food", async () => {
+            const res = await s.post("/log/quick", {
+                calories: "850",
+                protein_g: "35",
+                carbs_g: "90",
+                fat_g: "38",
+                description: "Quick calories",
+                meal_type: "dinner",
+            });
+            expect(res.status).toBe(303);
+            expect(await s.meals()).toHaveLength(1);
+            expect(await s.items()).toEqual([]);
+            const foods = (await s.sql()`
+                select id from public.foods
+                where household_id = ${s.householdId} and name = 'Quick calories'
+            `) as unknown[];
+            expect(foods).toHaveLength(0);
+        });
+
+        test("with strict-macros off a Name of spaces only is the placeholder name: a totals-only meal, no food, and a Name with text still makes its food", async () => {
+            let at = 0;
+            for (const blank of ["   ", "\u00a0", "\t", " \u00a0\t "]) {
+                const res = await s.post("/log/quick", {
+                    calories: "850",
+                    protein_g: "35",
+                    carbs_g: "90",
+                    fat_g: "38",
+                    description: blank,
+                    meal_type: "dinner",
+                    day: "2026-11-02",
+                    time: `1${at}:00`,
+                });
+                expect(res.status).toBe(303);
+                at += 1;
+            }
+            const meals = await s.meals();
+            expect(meals).toHaveLength(4);
+            // Each is the sheet's placeholder, saved as it always was: the
+            // typed totals, no item, and no food made from spaces.
+            expect(meals.map((m) => m.description)).toEqual(
+                Array(4).fill("Quick calories"),
+            );
+            expect(meals.map((m) => m.calories)).toEqual(Array(4).fill(850));
+            expect(await s.items()).toEqual([]);
+            const none = (await s.sql()`
+                select name from public.foods
+                where household_id = ${s.householdId}
+                    and (name ~ '^[[:space:]]*$' or lower(name) = 'quick calories')
+            `) as unknown[];
+            expect(none).toHaveLength(0);
+            // A Name with text in it, spaces around it included, is a name: its
+            // food is made under the trimmed text, and the meal has one item.
+            const named = await s.post("/log/quick", {
+                calories: "850",
+                protein_g: "35",
+                carbs_g: "90",
+                fat_g: "38",
+                description: " Burrito ",
+                meal_type: "dinner",
+                day: "2026-11-02",
+                time: "20:00",
+            });
+            expect(named.status).toBe(303);
+            const burrito = (await s.sql()`
+                select id::text as id from public.foods
+                where household_id = ${s.householdId} and name = 'Burrito'
+            `) as { id: string }[];
+            expect(burrito).toHaveLength(1);
+            const items = await s.items();
+            expect(items).toHaveLength(1);
+            expect(items[0]).toMatchObject({
+                food_id: burrito[0]!.id,
+                amount: 1,
+                unit: "each",
+            });
         });
 
         test("quick calories at a local time stay on that local day", async () => {
@@ -1061,6 +1264,166 @@ describeDb(
         `;
             expect(filed.food_id).toBe(item!.food_id);
             expect((await s.meals())[0]!.calories).toBe(500);
+        });
+    },
+);
+
+// strict-macros on for the api: its refusals for a quick log come back to the
+// sheet by the field they are about.
+describeDb(
+    realApiAvailable,
+    "quick calories with strict-macros on",
+    (getCtx) => {
+        const web = useRealApi(getCtx, {
+            env: { FOODABLE_FLAGS: "strict-macros:all" },
+        });
+        const s = setup(getCtx, web);
+
+        const ALL_FOUR = {
+            calories: "850",
+            protein_g: "35",
+            carbs_g: "90",
+            fat_g: "38",
+        };
+        const NAME_REFUSAL = "Name what you ate, so it can be saved as a food.";
+
+        /** The quick-calories sheet of a page, up to the end of its dialog. */
+        function quickSheet(html: string): string {
+            const start = html.indexOf('id="fd-log-quick-cal"');
+            expect(start).toBeGreaterThan(-1);
+            return html.slice(start, html.indexOf("</dialog>", start));
+        }
+
+        const input = (sheet: string, name: string): string =>
+            new RegExp(`<input[^>]*name="${name}"[^>]*>`).exec(sheet)?.[0] ??
+            "";
+        const valueOf = (tag: string): string | null =>
+            /value="([^"]*)"/.exec(tag)?.[1] ?? null;
+
+        test("the placeholder name is refused by the Name field, with every typed value, the meal, the day and the time kept", async () => {
+            const res = await s.post("/log/quick", {
+                ...ALL_FOUR,
+                description: "Quick calories",
+                meal_type: "dinner",
+                day: "2026-11-03",
+                time: "19:30",
+                submit_key: "quick-1",
+            });
+            expect(res.status).toBe(400);
+            const sheet = quickSheet(res.html);
+            // The refusal sits by the Name field, in the field's own error slot,
+            // and not as a line at the top of the sheet.
+            expect(sheet).toContain(
+                `<span class="fd-field__error" id="fd-log-quick-name-error">${NAME_REFUSAL}</span>`,
+            );
+            expect(sheet).not.toContain("fd-log-error");
+            const name = input(sheet, "description");
+            expect(name).toContain('aria-invalid="true"');
+            expect(name).toContain(
+                'aria-describedby="fd-log-quick-name-error"',
+            );
+            expect(valueOf(name)).toBe("Quick calories");
+            expect(valueOf(input(sheet, "calories"))).toBe("850");
+            expect(valueOf(input(sheet, "protein_g"))).toBe("35");
+            expect(valueOf(input(sheet, "carbs_g"))).toBe("90");
+            expect(valueOf(input(sheet, "fat_g"))).toBe("38");
+            expect(sheet).toMatch(
+                /name="meal_type" value="dinner"[^>]*checked/,
+            );
+            expect(valueOf(input(sheet, "day"))).toBe("2026-11-03");
+            expect(valueOf(input(sheet, "time"))).toBe("19:30");
+            expect(valueOf(input(sheet, "submit_key"))).toBe("quick-1");
+            expect(await s.meals()).toHaveLength(0);
+        });
+
+        test("a Name of spaces only is refused by the Name field as the placeholder is, and nothing is written", async () => {
+            for (const blank of ["   ", "\u00a0", "\t"]) {
+                const res = await s.post("/log/quick", {
+                    ...ALL_FOUR,
+                    description: blank,
+                    meal_type: "dinner",
+                    submit_key: "quick-blank",
+                });
+                // Not "Enter a food name.": the api read it as the placeholder.
+                expect(res.status).toBe(400);
+                expect(res.html).not.toContain("Enter a food name.");
+                const sheet = quickSheet(res.html);
+                expect(sheet).toContain(
+                    `<span class="fd-field__error" id="fd-log-quick-name-error">${NAME_REFUSAL}</span>`,
+                );
+                expect(sheet).not.toContain("fd-log-error");
+                const name = input(sheet, "description");
+                expect(name).toContain('aria-invalid="true"');
+                expect(name).toContain('data-fd-autofocus=""');
+                expect(valueOf(name)).toBe("Quick calories");
+                expect(valueOf(input(sheet, "calories"))).toBe("850");
+            }
+            expect(await s.meals()).toHaveLength(0);
+        });
+
+        test("a Name with text in it is sent as typed: a food and one meal, spaces around it kept out of the food's name", async () => {
+            const res = await s.post("/log/quick", {
+                ...ALL_FOUR,
+                description: " Burrito ",
+                meal_type: "dinner",
+                submit_key: "quick-text",
+            });
+            expect(res.status).toBe(303);
+            expect(await s.meals()).toHaveLength(1);
+            const foods = (await s.sql()`
+                select name from public.foods
+                where household_id = ${s.householdId} and name = 'Burrito'
+            `) as unknown[];
+            expect(foods).toHaveLength(1);
+        });
+
+        test("naming it and trying again logs exactly one meal, the refused try having written none", async () => {
+            const refused = await s.post("/log/quick", {
+                ...ALL_FOUR,
+                description: "Quick calories",
+                meal_type: "dinner",
+                submit_key: "quick-2",
+            });
+            expect(refused.status).toBe(400);
+            expect(await s.meals()).toHaveLength(0);
+            // The second try is the reopened sheet's own form: its submit key
+            // and the typed numbers are the ones it was drawn with.
+            const sheet = quickSheet(refused.html);
+            const named = {
+                calories: valueOf(input(sheet, "calories"))!,
+                protein_g: valueOf(input(sheet, "protein_g"))!,
+                carbs_g: valueOf(input(sheet, "carbs_g"))!,
+                fat_g: valueOf(input(sheet, "fat_g"))!,
+                description: "Burrito",
+                meal_type: "dinner",
+                submit_key: valueOf(input(sheet, "submit_key"))!,
+            };
+            expect((await s.post("/log/quick", named)).status).toBe(303);
+            const meals = await s.meals();
+            expect(meals).toHaveLength(1);
+            expect(meals[0]).toMatchObject({
+                description: "Burrito",
+                calories: 850,
+                protein_g: 35,
+                carbs_g: 90,
+                fat_g: 38,
+            });
+        });
+
+        test("calories alone is still refused in the api's own words (needs_macros keeps its place), and writes nothing", async () => {
+            const res = await s.post("/log/quick", {
+                calories: "350",
+                description: "Coffee",
+                meal_type: "snack",
+                submit_key: "quick-3",
+            });
+            expect(res.status).toBe(400);
+            expect(res.html).toContain(
+                "This log needs protein, carbs and fat.",
+            );
+            // Never moved to the Name field, which it is not about.
+            expect(res.html).not.toContain("fd-log-quick-name-error");
+            expect(await s.meals()).toHaveLength(0);
         });
     },
 );
