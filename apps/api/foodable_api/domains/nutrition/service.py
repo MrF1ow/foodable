@@ -621,9 +621,17 @@ def parse_positive(value: float | None, label: str) -> float | None:
 
 
 def _factors(food: foods.Food | None) -> Factors | None:
+    """What an effective food converts with. Its ``quick_logged`` is the mark only while
+    its own numbers are in use (``foods.numbers_are_per_serving``), so ``per_serving``
+    reads the one rule."""
     if food is None:
         return None
-    return Factors(food.grams_per_each, food.grams_per_ml, food.nutrition_basis)
+    return Factors(
+        food.grams_per_each,
+        food.grams_per_ml,
+        food.nutrition_basis,
+        per_serving=food.quick_logged,
+    )
 
 
 def _default_unit(food: foods.Food | None) -> str:
@@ -2317,6 +2325,30 @@ def quick_log_name(description: str) -> str:
     return name.rstrip("\u200d") or head
 
 
+QUICK_CALORIES = "Quick calories"
+"""The name the quick-log sheet fills in until someone names what they ate: a log left
+with it makes no food and uses none."""
+
+QUICK_CALORIES_REFUSAL = "Name what you ate, so it can be saved as a food."
+
+
+def is_quick_calories(description: str) -> bool:
+    """Whether a log's description is still ``Quick calories``, read as the api reads
+    any food's name: its literal escapes decoded and the JavaScript whitespace around it
+    trimmed (tab, line breaks, the no-break space and the rest of that set), the runs of
+    that whitespace inside it made one space, and upper case ignored
+    (``normalize_food_name``). So ``  QUICK CALORIES\t``, ``Quick\u00a0\u00a0calories``
+    and ``Quick calories`` are one name; ``Quick-calories``, ``Quick calories lunch``
+    and a name with a zero-width space in it are not. A description with no name in it
+    is not this one: it is refused as it always was."""
+    try:
+        name = quick_log_name(description)
+    except foods.FoodsInputError:
+        return False
+    placeholder = foods.normalize_food_name(QUICK_CALORIES)
+    return foods.normalize_food_name(name) == placeholder
+
+
 async def quick_log_food(
     store: foods.FoodsStore,
     household_id: str,
@@ -2326,10 +2358,10 @@ async def quick_log_food(
 ) -> foods.Food:
     """The food a quick log is of: the household's live food with the name the
     description makes (found as ``find_or_create_manual_food`` finds one, and then
-    never changed), else a new plain food holding the typed numbers for one serving
-    (``grams_per_each`` 100 under a per 100 g basis, so one "each" reads them as
-    typed), marked ``quick_logged``. Losing the name to a log made at once reuses
-    that log's food."""
+    never changed), else a new plain food holding the typed numbers for one serving,
+    marked ``quick_logged``. It has no weight: the numbers sit in the per 100 g columns,
+    but only "each" scales them, by the count, and a weight per piece is stored only when
+    someone types one. Losing the name to a log made at once reuses that log's food."""
     return await foods.find_or_create_manual_food(
         store,
         household_id,
@@ -2339,7 +2371,6 @@ async def quick_log_food(
             **totals.values(),
             "nutrition_basis": "100g",
             "nutrition_source": "manual",
-            "grams_per_each": 100.0,
             "default_unit": "each",
             "quick_logged": True,
             "created_by": getattr(actor, "user_id", None),
@@ -2380,7 +2411,8 @@ async def _quick_log(
     """A ``log_meal`` with typed totals and no items. With all four macros it is one
     transaction: the food (found by name or made), the meal and its item. With fewer
     it is the totals-only meal it always was, or, with ``strict-macros`` on (``strict``,
-    read once by the caller), refused before anything is written."""
+    read once by the caller), refused before anything is written. A log still named
+    "Quick calories" makes no food even with all four (``is_quick_calories``)."""
     totals = MealTotals.of(write)
     if totals.missing:
         if strict:
@@ -2391,6 +2423,15 @@ async def _quick_log(
                 [short],
                 next_step=QUICK_LOG_NEXT_STEP,
                 detail=f"This log needs {short.words}.",
+            )
+        return await _write_logged(actor, user_id, write, days, through, [], strict)
+    if is_quick_calories(write.description):
+        # The sheet's own placeholder name: no food is made for it, and none that has
+        # the name is used. With ``strict-macros`` on it waits for a name; off, it is
+        # the totals-only meal it always was.
+        if strict:
+            raise ApiError(
+                Code.invalid_input, QUICK_CALORIES_REFUSAL, field="description"
             )
         return await _write_logged(actor, user_id, write, days, through, [], strict)
     if days is None and write.logged_at is None:

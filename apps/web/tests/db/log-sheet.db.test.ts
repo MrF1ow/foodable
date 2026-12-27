@@ -769,7 +769,7 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 carbs_g: number;
                 fat_g: number;
                 quick_logged: boolean;
-                grams_per_each: number;
+                grams_per_each: number | null;
             }[];
             expect(foods).toHaveLength(1);
             expect(foods[0]).toMatchObject({
@@ -778,7 +778,8 @@ describeDb(realApiAvailable, "the log sheet", (getCtx) => {
                 carbs_g: 40,
                 fat_g: 14,
                 quick_logged: true,
-                grams_per_each: 100,
+                // The numbers are one serving's: the food stores no weight per piece.
+                grams_per_each: null,
             });
             expect(await s.items()).toEqual([
                 {

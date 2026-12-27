@@ -416,3 +416,104 @@ async def test_a_follow_up_that_fails_leaves_the_merge_merged_and_the_others_run
     again = _cli("--apply", url=real_db.owner_url)
     assert (again.returncode, again.stderr) == (0, "")
     assert again.stdout.rstrip().endswith("Summary: merged 0, failed 0, skipped 3.")
+
+
+# ---- a quick log in the job: an ordinary food is kept over it, and no food takes its
+# numbers or its weight for one piece
+
+
+def _two_rices(
+    real: RealDb, older: dict[str, Any], newer: dict[str, Any]
+) -> tuple[str, str]:
+    seed_household(real)
+    ids = (food(31), food(32))
+    for food_id, name, created, spec in (
+        (ids[0], "Brown rice", "2026-01-01T08:00:00Z", older),
+        (ids[1], "Brown-rice", "2026-01-02T08:00:00Z", newer),
+    ):
+        real.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "default_unit, calories, protein_g, carbs_g, fat_g, nutrition_source, "
+            "nutrition_basis, quick_logged, grams_per_each, created_at) values "
+            "(%s, %s, 'food', %s, lower(%s), 'g', %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                food_id,
+                HOUSEHOLD_ID,
+                name,
+                name,
+                spec.get("calories"),
+                spec.get("protein_g"),
+                spec.get("carbs_g"),
+                spec.get("fat_g"),
+                "manual" if spec.get("calories") is not None else None,
+                "100g" if spec.get("calories") is not None else None,
+                spec.get("quick_logged", False),
+                spec.get("grams_per_each"),
+                created,
+            ),
+        )
+    return ids
+
+
+# The same four numbers: the job leaves two foods whose numbers differ alone.
+ORDINARY = {"calories": 250, "protein_g": 12, "carbs_g": 30, "fat_g": 9}
+SERVING = ORDINARY
+
+
+@pytest.mark.parametrize(
+    ("older", "newer", "kept", "expected"),
+    [
+        pytest.param(
+            {**ORDINARY, "grams_per_each": None},
+            {**SERVING, "quick_logged": True, "grams_per_each": 340},
+            0,
+            (250, False, None),
+            id="an ordinary food takes neither a dropped quick log's numbers nor its weight",
+        ),
+        pytest.param(
+            {**SERVING, "quick_logged": True, "grams_per_each": 340},
+            {**ORDINARY, "grams_per_each": None},
+            1,
+            (250, False, None),
+            id="an ordinary food is kept over an older quick log",
+        ),
+        pytest.param(
+            {**SERVING, "quick_logged": True, "grams_per_each": 340},
+            {**SERVING, "quick_logged": True, "grams_per_each": None},
+            0,
+            (250, True, 340),
+            id="of two quick logs the older keeps its numbers, its mark and its weight",
+        ),
+        pytest.param(
+            {**SERVING, "quick_logged": True, "grams_per_each": None},
+            {**SERVING, "quick_logged": True, "grams_per_each": 340},
+            0,
+            (250, True, None),
+            id="a kept quick log takes no weight from the quick log it merges",
+        ),
+        pytest.param(
+            {"grams_per_each": None},
+            {**SERVING, "quick_logged": True, "grams_per_each": 340},
+            0,
+            (None, False, None),
+            id="a food with no numbers takes none of a dropped quick log's",
+        ),
+    ],
+)
+def test_the_job_keeps_an_ordinary_food_over_a_quick_log_and_passes_none_of_its_numbers_on(
+    real_db: RealDb,
+    older: dict[str, Any],
+    newer: dict[str, Any],
+    kept: int,
+    expected: tuple[float | None, bool, float | None],
+) -> None:
+    ids = _two_rices(real_db, older, newer)
+    done = _cli("--apply", url=real_db.owner_url)
+    assert (done.returncode, done.stderr) == (0, "")
+    assert "merged 1" in done.stdout, done.stdout
+    (row,) = real_db.rows(
+        "select id::text, calories::float8, quick_logged, grams_per_each::float8 "
+        "from public.foods where archived_at is null and id = any(%s::uuid[])",
+        (list(ids),),
+    )
+    assert row == (ids[kept], *expected)

@@ -2641,7 +2641,8 @@ async def test_four_typed_macros_make_a_food_and_log_one_each_of_it(
     logged = await _quick()
 
     (food,) = _foods(seeded, "Mum's lasagne")
-    assert food[2:11] == (612.4, 31.25, 60, 24, None, None, None, None, 100)
+    # No weight: a quick log's numbers are one serving's, so none is stored.
+    assert food[2:11] == (612.4, 31.25, 60, 24, None, None, None, None, None)
     assert food[11:15] == ("each", "100g", "manual", True)
     assert food[15] is None  # a quick log's concept stays empty
     (meal,) = seeded.rows(
@@ -8964,3 +8965,321 @@ async def test_a_weight_per_piece_changing_alone_is_written_to_the_item(
     assert ff_meal_figures(ff_world, meal) == await ff_fresh_figures(
         ff_world, [(FF_BROWN, 2, "each")]
     )
+
+
+# ---- a quick log's numbers are one serving's: only "each" scales them
+
+BURRITO = {"calories": 850, "protein_g": 30, "carbs_g": 90, "fat_g": 35}
+
+
+async def _a_burrito(real: RealDb, **columns: Any) -> str:
+    """A burrito made by a quick log of 850 kcal, and the columns an edit may have
+    given it since (a typed weight, say), by its id."""
+    await _quick("Burrito", **BURRITO)
+    (food_id,) = real.rows(
+        "select id::text from public.foods where household_id = %s and name = 'Burrito'",
+        (HOUSEHOLD_ID,),
+    )[0]
+    for column, value in columns.items():
+        real.execute(
+            f"update public.foods set {column} = %s where id = %s",  # noqa: S608
+            (value, food_id),
+        )
+    return str(food_id)
+
+
+async def _log_burritos(food_id: str, amount: float, unit: str) -> service.Logged:
+    return await service.log_meal(
+        OWNER,
+        OWNER_ID,
+        service.MealWrite(
+            description="Burrito", meal_type="dinner", logged_at=QUICK_AT
+        ),
+        [service.MealItemSpec(food_id=food_id, amount=amount, unit=unit)],
+        _quick_household,
+        check_numbers=True,
+    )
+
+
+def _logged_item(real: RealDb, logged: service.Logged) -> tuple[Any, ...]:
+    (item,) = real.rows(
+        "select amount::float8, unit, grams::float8, calories::float8, "
+        "protein_g::float8, typed_totals from public.meal_items where meal_id = %s",
+        (logged.meal["id"],),
+    )
+    return tuple(item)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("weight", [None, 340.0])
+@pytest.mark.parametrize(
+    ("amount", "unit", "calories"),
+    [
+        (2, "each", 1700),
+        (0.25, "each", 212.5),
+        (1, "", 850),
+        (300, "g", None),
+        (0.3, "kg", None),
+        (300, "ml", None),
+        (1, "pint", None),
+        (1, "cup", None),
+        (1, "serving", None),
+        (1, "bunch", None),
+    ],
+)
+async def test_a_quick_logged_food_logged_by_amount_reads_each_as_its_numbers_and_a_weight_or_volume_as_unknown(
+    seeded: RealDb,
+    strict: bool,
+    weight: float | None,
+    amount: float,
+    unit: str,
+    calories: float | None,
+) -> None:
+    set_strict_macros(seeded, strict)
+    food_id = await _a_burrito(seeded, grams_per_each=weight, grams_per_ml=1.03)
+    logged = await _log_burritos(food_id, amount, unit)
+    amount_, _, grams, kcal, _, typed = _logged_item(seeded, logged)
+    assert (amount_, kcal, typed) == (amount, calories, False)
+    if unit in ("", "each"):
+        assert grams is None, "no weight comes of a count of its numbers"
+    if calories is None:
+        assert logged.meal["calories"] is None
+
+
+@pytest.mark.parametrize("weight", [None, 60.0])
+async def test_numbers_typed_on_a_quick_log_make_its_grams_count_and_its_each_unknown_until_a_weight_is_typed(
+    seeded: RealDb, weight: float | None
+) -> None:
+    set_strict_macros(seeded, False)
+    food_id = await _a_burrito(seeded)
+    patch = foods.FoodPatch(
+        calories=250, protein_g=12, carbs_g=30, fat_g=9, grams_per_each=weight
+    )
+    async with run(OWNER) as tx:
+        await foods.update_food(foods.store_of(tx), HOUSEHOLD_ID, food_id, patch)
+    by_the_gram = _logged_item(seeded, await _log_burritos(food_id, 300, "g"))
+    by_the_piece = _logged_item(seeded, await _log_burritos(food_id, 1, "each"))
+    # 250 kcal per 100 g, so 300 g is 750 kcal; one piece reads only a weight someone typed.
+    assert by_the_gram[3] == 750
+    assert by_the_piece[3] == (None if weight is None else 150)
+
+
+async def test_a_weight_typed_on_a_quick_log_changes_nothing_while_its_mark_stands(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    food_id = await _a_burrito(seeded)
+    async with run(OWNER) as tx:
+        await foods.update_food(
+            foods.store_of(tx),
+            HOUSEHOLD_ID,
+            food_id,
+            foods.FoodPatch(grams_per_each=340, fiber_g=4),
+        )
+    assert seeded.scalar(
+        "select quick_logged from public.foods where id = %s", (food_id,)
+    )
+    each = _logged_item(seeded, await _log_burritos(food_id, 2, "each"))
+    by_weight = _logged_item(seeded, await _log_burritos(food_id, 340, "g"))
+    assert (each[3], each[2]) == (1700, None)
+    assert by_weight[3] is None
+
+
+@pytest.mark.parametrize("strict", [False, True])
+async def test_a_juice_with_its_other_macros_filled_in_still_gives_113_kcal_for_250_ml(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    await _quick("Juice", calories=45, protein_g=0.5, carbs_g=10.4, fat_g=0.1)
+    (juice,) = [row[0] for row in _food_rows(seeded, "Juice")]
+    # A juice typed as 45 kcal per 100 ml with the other three macros still to come.
+    seeded.execute(
+        "update public.foods set quick_logged = false, protein_g = null, carbs_g = null, "
+        "fat_g = null, nutrition_basis = '100ml', nutrition_source = 'manual', "
+        "default_unit = 'ml' where id = %s",
+        (juice,),
+    )
+    async with run(OWNER) as tx:
+        await foods.update_food(
+            foods.store_of(tx),
+            HOUSEHOLD_ID,
+            juice,
+            foods.FoodPatch(protein_g=0.5, carbs_g=10.4, fat_g=0.1),
+        )
+    logged = await _log_burritos(juice, 250, "ml")
+    assert logged.meal["calories"] == 113
+
+
+# ---- "Quick calories", the name the quick-log sheet fills in, names no food
+
+QC_FOUR = {"calories": 430, "protein_g": 20, "carbs_g": 40, "fat_g": 18}
+QC_NAMES = [
+    "Quick calories",
+    "quick calories",
+    "QUICK CALORIES",
+    "  Quick calories  ",
+    "\tQuick calories\u00a0",
+    "\u3000Quick calories\n",
+    "Quick  calories",
+    "Quick\u00a0\u00a0calories",
+    "Quick\t \ncalories",
+]
+QC_OTHER_NAMES = [
+    "Quick calories lunch",
+    "Quick-calories",
+    "Quick calorie",
+    "Quick\u200bcalories",
+]
+QC_REFUSAL = "Name what you ate, so it can be saved as a food."
+
+
+async def _qc_log(real: RealDb, via: str, name: str, **totals: Any) -> LkAnswer:
+    body = {
+        "meal_type": "snack",
+        "description": name,
+        "logged_at": LK_AT,
+        **(totals or QC_FOUR),
+    }
+    if via == "REST":
+        return await _lk_rest(real, "POST", LK_MEALS, body)
+    return await _lk_tool("log_meal", body)
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("name", QC_NAMES)
+async def test_quick_calories_with_four_macros_and_the_flag_off_is_a_totals_only_meal_and_makes_no_food(
+    seeded: RealDb, via: str, name: str
+) -> None:
+    set_strict_macros(seeded, False)
+    # A live food of that very name is never used, nor changed.
+    seeded.execute(
+        "insert into public.foods (household_id, kind, name, normalized_name, "
+        "default_unit, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+        "values (%s, 'food', 'Quick calories', 'quick calories', 'g', 99, 9, 9, 9, "
+        "'manual')",
+        (HOUSEHOLD_ID,),
+    )
+    before = table_state(seeded)["foods"]
+    answer = await _qc_log(seeded, via, name)
+    assert answer.ok, answer
+    assert table_state(seeded)["foods"] == before
+    assert _quick_count(seeded, "meal_items") == 0
+    (meal,) = seeded.rows(
+        "select calories, protein_g, carbs_g, fat_g from public.meals"
+    )
+    assert _plain(meal) == (430, 20, 40, 18)
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("name", QC_NAMES)
+async def test_quick_calories_with_four_macros_and_the_flag_on_is_refused_and_writes_nothing(
+    seeded: RealDb, via: str, name: str
+) -> None:
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    answer = await _qc_log(seeded, via, name)
+    assert not answer.ok, answer
+    if via == "REST":
+        assert (answer.code, answer.detail) == ("invalid_input", QC_REFUSAL)
+        assert answer.body["field"] == "description"
+    else:
+        assert answer.detail.startswith(QC_REFUSAL), answer
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+async def test_quick_calories_short_of_a_macro_is_told_what_is_missing_before_its_name(
+    seeded: RealDb, via: str
+) -> None:
+    set_strict_macros(seeded, True)
+    before = table_state(seeded)
+    answer = await _qc_log(seeded, via, "Quick calories", calories=430, protein_g=20)
+    assert not answer.ok, answer
+    if via == "REST":
+        assert answer.code == "needs_macros", answer
+        assert answer.body["missing"] == ["carbs_g", "fat_g"]
+    else:
+        assert "carbs_g" in answer.detail, answer
+    assert QC_REFUSAL not in answer.detail
+    assert table_state(seeded) == before
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("via", ["REST", "MCP"])
+@pytest.mark.parametrize("name", QC_OTHER_NAMES)
+async def test_a_name_that_only_looks_like_quick_calories_still_makes_its_food(
+    seeded: RealDb, strict: bool, via: str, name: str
+) -> None:
+    set_strict_macros(seeded, strict)
+    answer = await _qc_log(seeded, via, name)
+    assert answer.ok, answer
+    assert _quick_count(seeded, "meal_items") == 1
+    assert [
+        row[0]
+        for row in seeded.rows("select name from public.foods where quick_logged")
+    ] == [service.quick_log_name(name)]
+
+
+@pytest.mark.parametrize(
+    ("own_weight", "usual_weight", "calories"),
+    [(340.0, None, 1360), (340.0, 50.0, 200), (None, 50.0, 200), (None, None, None)],
+    ids=[
+        "the usual has none, so its own typed weight",
+        "the usual's weight before its own",
+        "the usual's weight, none typed",
+        "no weight anywhere",
+    ],
+)
+async def test_two_each_of_a_quick_log_under_a_usual_is_by_the_usual_s_weight_else_its_own_typed_one_else_unknown(
+    seeded: RealDb,
+    own_weight: float | None,
+    usual_weight: float | None,
+    calories: float | None,
+) -> None:
+    """The usual's numbers are 200 kcal per 100 g, so 2 each is the usual's 200 kcal
+    for each 100 g of it, from the first weight that is known."""
+    set_strict_macros(seeded, False)
+    burrito = await _a_burrito(seeded, grams_per_each=own_weight)
+    usual = "00000000-0000-4000-8000-0b0000000a02"
+    seeded.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id, calories, protein_g, carbs_g, fat_g, "
+        "nutrition_source, nutrition_basis, grams_per_each) values "
+        "(%s, %s, 'food', 'Corner shop burrito', 'corner shop burrito', 'g', %s, "
+        "200, 9, 30, 5, 'manual', '100g', %s)",
+        (usual, HOUSEHOLD_ID, burrito, usual_weight),
+    )
+    seeded.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (usual, burrito)
+    )
+    assert _logged_item(seeded, await _log_burritos(burrito, 2, "each"))[3] == calories
+
+
+async def test_a_quick_log_under_a_usual_with_numbers_reads_that_usual_s_numbers_and_weights_until_it_goes(
+    seeded: RealDb,
+) -> None:
+    set_strict_macros(seeded, False)
+    burrito = await _a_burrito(seeded)
+    usual = "00000000-0000-4000-8000-0b0000000a01"
+    seeded.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id, calories, protein_g, carbs_g, fat_g, "
+        "nutrition_source, nutrition_basis, grams_per_each) values "
+        "(%s, %s, 'food', 'Corner shop burrito', 'corner shop burrito', 'g', %s, "
+        "200, 9, 30, 5, 'manual', '100g', 50)",
+        (usual, HOUSEHOLD_ID, burrito),
+    )
+    seeded.execute(
+        "update public.foods set usual_product_id = %s where id = %s", (usual, burrito)
+    )
+    # The usual's numbers are per 100 g and its weight is 50 g to the piece.
+    by_weight = _logged_item(seeded, await _log_burritos(burrito, 300, "g"))
+    by_piece = _logged_item(seeded, await _log_burritos(burrito, 1, "each"))
+    assert (by_weight[3], by_piece[3]) == (600, 100)
+    seeded.execute(
+        "update public.foods set usual_product_id = null where id = %s", (burrito,)
+    )
+    # Without it the burrito's own numbers are one serving's again.
+    by_weight = _logged_item(seeded, await _log_burritos(burrito, 300, "g"))
+    by_piece = _logged_item(seeded, await _log_burritos(burrito, 2, "each"))
+    assert (by_weight[3], by_piece[3]) == (None, 1700)

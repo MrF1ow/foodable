@@ -1144,9 +1144,7 @@ async def get_product_page(
             tx,
             household_id,
             food,
-            service.food_row(plain, shows_ai=shows_ai)
-            if plain is not None and not plain.archived_at
-            else None,
+            plain if plain is not None and not plain.archived_at else None,
             settings.weights,
             shows_ai=shows_ai,
         )

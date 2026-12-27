@@ -375,6 +375,14 @@ class FoodRow(BaseModel):
     # to ask for them when the food is picked.
     effective: EffectiveFoodRow | None = None
     needs_macros: bool = False
+    # The mark itself (``Food.quick_logged``): the food's own numbers are one serving's,
+    # whatever it reads now. The Edit food sheet says so for every marked food.
+    quick_logged: bool = False
+    # The food is marked and its own numbers are the ones in use, so they are one
+    # serving's and only "each" scales them (``effective_food``): false under a usual
+    # product with numbers, which reads its own per 100 g, and on a row sent without its
+    # numbers while a usual is filed (``effective`` is ``null``).
+    per_serving: bool = False
     # What the score reads when the numbers come from a fallback. Never sent: a row
     # does not name the fallback.
     fallback_product_id: str | None = Field(default=None, exclude=True)

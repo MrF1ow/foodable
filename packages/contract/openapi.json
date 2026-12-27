@@ -2998,6 +2998,11 @@
                         ],
                         "title": "Off Source Id"
                     },
+                    "per_serving": {
+                        "default": false,
+                        "title": "Per Serving",
+                        "type": "boolean"
+                    },
                     "protein_g": {
                         "anyOf": [
                             {
@@ -3008,6 +3013,11 @@
                             }
                         ],
                         "title": "Protein G"
+                    },
+                    "quick_logged": {
+                        "default": false,
+                        "title": "Quick Logged",
+                        "type": "boolean"
                     },
                     "restock_every_weeks": {
                         "anyOf": [
@@ -7895,6 +7905,17 @@
                             }
                         ],
                         "title": "Protein G"
+                    },
+                    "quick_food_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Quick Food Id"
                     },
                     "servings": {
                         "anyOf": [

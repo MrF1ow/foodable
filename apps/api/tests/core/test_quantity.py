@@ -2,10 +2,12 @@
 ``to_grams``, ``from_grams`` and ``convert_quantity``. A difference is a port bug."""
 
 import random
-from typing import Any
+from dataclasses import replace
+from typing import Any, cast
 
 import pytest
 
+from foodable_api.core import quantity as quantity_module
 from foodable_api.core.quantity import (
     _TO_CANONICAL,  # pyright: ignore[reportPrivateUsage]
     ConversionRow,
@@ -21,6 +23,7 @@ from foodable_api.core.quantity import (
     dimension_of,
     from_grams,
     measures_in_label,
+    nutrition_scale_amount,
     resolve_factors,
     to_grams,
 )
@@ -268,3 +271,147 @@ def test_nothing_stored_and_no_usable_serving_leaves_the_factor_unknown() -> Non
     assert resolve_factors(_row(), None) == ResolvedFactors(
         grams_per_ml=None, grams_per_each=None
     )
+
+
+# ---- numbers that are one serving's (a quick log's own numbers in use)
+
+
+@pytest.mark.parametrize("each", [None, 100.0, 340.0])
+def test_a_per_serving_food_s_each_is_the_count_times_its_numbers_whatever_the_weight_holds(
+    each: float | None,
+) -> None:
+    food = Factors(grams_per_each=each, nutrition_basis="100g", per_serving=True)
+    assert nutrition_scale_amount(2, "each", food) == 200
+    assert nutrition_scale_amount(0.25, "each", food) == 25
+    assert nutrition_scale_amount(1, "each", food) == 100
+
+
+@pytest.mark.parametrize("basis", ["100g", "100ml", None])
+@pytest.mark.parametrize(
+    "unit", ["g", "kg", "mg", "oz", "lb", "ml", "l", "tsp", "cup", "pint", "gallon"]
+)
+def test_a_per_serving_food_has_no_amount_in_a_weight_or_volume_to_scale_by(
+    basis: str | None, unit: str
+) -> None:
+    food = Factors(
+        grams_per_each=340, grams_per_ml=1.03, nutrition_basis=basis, per_serving=True
+    )
+    assert nutrition_scale_amount(300, unit, food) is None
+    assert (
+        nutrition_scale_amount(300, unit, replace(food, per_serving=False)) is not None
+    )
+
+
+@pytest.mark.parametrize("unit", ["serving", "bunch", "", "Each", "pint "])
+def test_a_per_serving_food_scales_by_no_unit_the_table_does_not_know(
+    unit: str,
+) -> None:
+    food = Factors(grams_per_each=100, nutrition_basis="100g", per_serving=True)
+    assert nutrition_scale_amount(1, unit, food) is None
+
+
+def test_a_per_serving_food_converts_nothing_between_each_and_a_weight() -> None:
+    weighed = Factors(grams_per_each=340, per_serving=True)
+    assert to_grams(2, "each", weighed) is None
+    assert from_grams(680, "each", weighed) is None
+    assert to_grams(2, "each", replace(weighed, per_serving=False)) == 680
+    assert to_grams(300, "g", weighed) == 300
+
+
+# ---- the refusal of a food whose numbers are one serving's
+
+
+def _per_serving_factors(**over: Any) -> ResolvedFactors:
+    """A quick log's factors: a weight per piece typed on it, and a density when asked."""
+    plain = resolve_factors(_row(name="Burrito", grams_per_each=340, **over), None)
+    return replace(plain, per_serving=True)
+
+
+@pytest.mark.parametrize(
+    ("unit", "to"),
+    [
+        ("each", "g"),
+        ("g", "each"),
+        ("each", "kg"),
+        ("lb", "each"),
+        ("each", "ml"),
+        ("cup", "each"),
+    ],
+)
+@pytest.mark.parametrize("density", [None, 1.03], ids=["no density", "a density"])
+def test_a_per_serving_food_refuses_a_count_to_a_weight_or_a_volume_and_says_why(
+    unit: str, to: str, density: float | None
+) -> None:
+    refused = convert_amount(
+        2, unit, to, _per_serving_factors(grams_per_ml=density), "Burrito"
+    )
+    assert isinstance(refused, Refused)
+    assert refused.reason == "missing_grams_per_each"
+    assert refused.message == (
+        f"Burrito's numbers are for one serving, so {unit} and {to} cannot be "
+        "converted. Nothing converts it by weight until its real numbers per 100 g "
+        "are typed."
+    )
+    # The same food read as any other converts by the weight it holds, and by a
+    # density when the amount is a volume.
+    ordinary = convert_amount(
+        2,
+        unit,
+        to,
+        replace(_per_serving_factors(grams_per_ml=density), per_serving=False),
+    )
+    by_volume = "volume" in (dimension_of(unit), dimension_of(to))
+    assert isinstance(ordinary, Converted) is (density is not None or not by_volume)
+
+
+def test_a_per_serving_food_refuses_only_what_needs_the_weight_it_holds() -> None:
+    factors = _per_serving_factors(grams_per_ml=1.03)
+    refused = convert_amount(2, "each", "g", factors, "Burrito")
+    assert isinstance(refused, Refused)
+    assert refused.reason == "missing_grams_per_each"
+    # What the unit table alone converts, or a density alone, is as for any food.
+    table = convert_amount(500, "g", "oz", factors)
+    assert isinstance(table, Converted)
+    assert table.amount == 17.6
+    count = convert_amount(2, "each", "each", factors)
+    assert isinstance(count, Converted)
+    assert count.amount == 2
+    density = convert_amount(100, "ml", "g", factors)
+    assert isinstance(density, Converted)
+    assert density.amount == 103
+    # Without a density the volume still asks for the one it lacks, as for any food.
+    lacking = convert_amount(100, "ml", "g", _per_serving_factors(), "Burrito")
+    assert isinstance(lacking, Refused)
+    assert lacking.reason == "missing_grams_per_ml"
+    assert "Burrito has no grams per ml" in lacking.message
+
+
+# ---- two foods of one family, one of them a serving's numbers
+
+
+@pytest.mark.parametrize("weight", [None, 340.0])
+@pytest.mark.parametrize("other_weight", [None, 120.0])
+def test_pieces_and_grams_never_meet_when_either_food_is_one_serving_s(
+    weight: float | None, other_weight: float | None
+) -> None:
+    serving = Factors(grams_per_each=weight, grams_per_ml=1.0, per_serving=True)
+    other = Factors(grams_per_each=other_weight, grams_per_ml=0.5)
+    for row, need in ((serving, other), (other, serving), (serving, serving)):
+        for amount, unit, to in ((2, "each", "g"), (600, "g", "each")):
+            assert quantity_module.shared_amount(amount, unit, to, row, need) is None
+        assert quantity_module.shared_amount(2, "each", "ml", row, need) is None
+        # A volume and a weight still meet by the row's own density.
+        assert quantity_module.shared_amount(100, "ml", "g", row, need) == 100 * cast(
+            float, row.grams_per_ml
+        )
+
+
+def test_two_ordinary_foods_meet_by_the_row_s_weight_then_the_needed_one_s() -> None:
+    row, need = Factors(grams_per_each=50), Factors(grams_per_each=120)
+    assert quantity_module.shared_amount(2, "each", "g", row, need) == 100
+    assert quantity_module.shared_amount(2, "each", "g", Factors(), need) == 240
+    assert quantity_module.shared_amount(2, "each", "g", None, need) == 240
+    assert quantity_module.shared_amount(240, "g", "each", row, need) == 2
+    # Into the needed food's pieces only by the needed food's own weight.
+    assert quantity_module.shared_amount(240, "g", "each", row, Factors()) is None
+    assert quantity_module.shared_amount(2, "each", "g", row, None) == 100

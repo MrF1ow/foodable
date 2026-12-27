@@ -3,6 +3,7 @@ signed-in person (limit and cursor on lists, writes return the resource; every
 fridge change goes through the ledger, as the tools' do)."""
 
 import base64
+import json
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,7 @@ from tests.core.conftest import (
     auth_app,
     served,
 )
-from tests.domains.foods.conftest import set_strict_macros, table_state
+from tests.domains.foods.conftest import EGG_OFF, set_strict_macros, table_state
 from tests.domains.kitchen.conftest import (
     DAIRY,
     EGGS,
@@ -999,6 +1000,51 @@ async def test_the_add_sheet_asks_first_when_a_food_may_hold_an_allergen(
         {"kind": "food", "food_id": EGGS, "check_allergens": True},
     )
     assert eggs.status_code == 201, eggs.text
+
+
+async def test_a_grocery_line_is_judged_by_the_allergens_of_the_fallback_its_food_reads(
+    kitchen: RealDb,
+) -> None:
+    await _milk_allergy(kitchen)
+    chowder, broth = (
+        "00000000-0000-4000-8000-0d0000000001",
+        "00000000-0000-4000-8000-0d0000000002",
+    )
+    for food, name, tags in (
+        (chowder, "Chowder", ["en:milk", "fr:lait"]),
+        (broth, "Broth", ["en:celery"]),
+    ):
+        kitchen.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "fallback_off_code, fallback_off) values (%s, %s, 'food', %s, %s, "
+            "'0123456789012', %s::jsonb)",
+            (
+                food,
+                HOUSEHOLD_ID,
+                name,
+                name.lower(),
+                json.dumps({**EGG_OFF, "allergens_tags": tags}),
+            ),
+        )
+    asked = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/grocery-lines",
+        {"kind": "food", "food_id": chowder, "check_allergens": True},
+    )
+    assert asked.status_code == 409, asked.text
+    assert [n["code"] for n in asked.json()["allergen_notices"]] == ["grocery.allergen"]
+    assert kitchen.scalar("select count(*) from public.grocery_lines") == 0
+    # OFF's tags map to the household's codes: a tag it has no code for warns of nothing.
+    fine = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        "/grocery-lines",
+        {"kind": "food", "food_id": broth, "check_allergens": True},
+    )
+    assert fine.status_code == 201, fine.text
 
 
 async def test_a_grocery_name_like_a_catalog_food_carries_the_similar_foods(
