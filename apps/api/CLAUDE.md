@@ -34,18 +34,18 @@ Python 3.14, uv, `uv.lock`. Run everything from the repo root through the root s
 The invariants in brief; `docs/agents/data-model.md` has the full rules.
 
 - **One `foods` row is the identity.** Fridge items, grocery lines and recipe ingredients carry a `not null` `food_id`, and "already have" matching (`same_food`) compares `food_id` alone. Names resolve through `normalize_food_name`; `merge_foods` repoints every reference. Supplies are foods with `kind = 'supply'`. Dislikes are free text.
-- **A plain food's numbers** come from its usual product, else its custom numbers, else its stored fallback, else its own columns; read them through `effective_food`, not off the row. `food_to_row` leaves the fallback columns out, and a fallback is never named or stocked as a product. Typing a nutrient ends a food `manual` if it would end `openfoodfacts`, and ends a quick log's mark; a merge keeps one food's numbers whole: `docs/agents/data-model.md` has both rules.
+- **A plain food's numbers** come from its usual product, else its custom numbers, else its stored fallback, else its own columns; read them through `effective_food`, not off the row. `food_to_row` leaves the fallback columns out, and a fallback is never named or stocked as a product. Typing a nutrient ends a food `manual` if it would end `openfoodfacts`, and typing a macro ends a quick log's mark (the mark says its numbers are per serving); allergens join on read; a merge keeps one food's numbers whole: `docs/agents/data-model.md` has these rules.
 - **Nutrition is per 100 g** (per 100 ml when `nutrition_basis = '100ml'`), and null means unknown, never zero. OFF quality columns follow the same rule (`[]` means OFF listed none) and are written only through `set_food_quality`.
 - **Units.** Quantities keep their own unit; `to_grams` (`core/quantity.py`) is the one conversion path. A missing factor is null, never a guessed density.
 - **Food-backed meals.** `meal_items` are write-time snapshots; the `meals` totals are their null-aware sum, so every reader of `meals` is unchanged. Exception: recipe and food items on meals from today on follow their recipe or food (`core/recipe_follow.py`; lock order recipe, foods, fridge).
 - **Stock ledger.** Every change to `fridge_items`, manual edits included, writes a `stock_movements` row through `apply_movement` (`domains/kitchen/service.py`), so `ledger_matches_stock` holds. Decrements go oldest expiry first and never below zero.
-- **Strict macros.** With `strict-macros` on, `require_numbers` guards each write that names a food (`docs/agents/data-model.md`).
+- **Strict macros.** With `strict-macros` on, `require_numbers` guards each write that names a food.
 - **Usuals.** A plain food is a usual when it has live products or `usual_added_at` is set; `usual_product_rows` is the one rule.
 - **Step mentions** are warnings computed on read for imported recipes; they never block anything.
 
 ## Testing
 
-- `bun run api:test` runs pytest on one worker per CPU, a test file per worker (pytest-xdist, `-n auto --dist loadfile`); `bun run api:test tests/domains/water` or `-k <name>` narrows it, and a bare `uv run --frozen pytest` in this folder runs serially for debugging. Tests that need Postgres make a throwaway cluster (`tests/support/pg.py`) and need `initdb` on `PATH` or `PG_BIN`; never point a test at a real database.
-- `bun run api:test tests/parity/test_parity.py` replays every recorded call in both eras against a seeded database; `-k "water or weight"` runs one domain's.
+- `bun run api:test` runs pytest on one worker per CPU, a test file per worker (pytest-xdist, `-n auto --dist loadfile`); `bun run api:test tests/domains/water` or `-k <name>` narrows it, a bare `uv run --frozen pytest` here runs serially. Tests that need Postgres make a throwaway cluster (`tests/support/pg.py`) and need `initdb` on `PATH` or `PG_BIN`; never point a test at a real database.
+- `bun run api:test tests/parity/test_parity.py` replays every recorded call in both eras against a seeded database.
 - `bun run api:lint` is ruff check, ruff format check and pyright strict.
 - The `foodable-test` skill says how to start the api on its own or with the web, and which check fits which change.

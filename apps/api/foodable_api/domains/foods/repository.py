@@ -353,8 +353,8 @@ class FoodsStore:
         with failing_as("list foods"):
             return await self.tx.rows(
                 "select id, household_id, kind, name, normalized_name, brand, "
-                "generic_food_id, off_source_id, usual_product_id, archived_at, "
-                "created_at from public.foods where household_id = %s "
+                "generic_food_id, off_source_id, usual_product_id, quick_logged, "
+                "archived_at, created_at from public.foods where household_id = %s "
                 "and archived_at is null order by name asc",
                 (household_id,),
             )

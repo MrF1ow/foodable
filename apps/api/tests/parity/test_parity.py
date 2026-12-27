@@ -36,7 +36,6 @@ from tests.support.parity_normalize import (
 )
 from tests.support.parity_ported import (
     API_ONLY_TOOLS,
-    DELIBERATE_CHANGES,
     EXPECTED_FAIL,
     MISSING,
     PARTLY_UNREPLAYED,
@@ -45,6 +44,9 @@ from tests.support.parity_ported import (
     Edit,
     Unreplayed,
     apply_edits,
+)
+from tests.support.parity_ported import (
+    DELIBERATE_CHANGES as PORTED_DELIBERATE_CHANGES,
 )
 from tests.support.parity_replay import (
     ABSENT,
@@ -67,6 +69,22 @@ from tests.support.parity_replay import (
 )
 from tests.support.pg import TempPostgres, running_in_ci
 from tests.support.widgets_dist import built_widgets
+
+# A quick log's numbers are one serving's, so the food it makes holds no weight per
+# piece (the recording is of a server that stored 100 g, which every reader then took
+# for a weight). The three recorded quick logs differ from it in that one field.
+QUICK_LOG_WITHOUT_A_WEIGHT = DeliberateChange(
+    "the food a quick log makes holds the numbers of one serving and no weight per "
+    "piece: its grams_per_each is null where the recording has 100",
+    (Edit(("rows", "foods", "inserted", 0, "grams_per_each"), 100, None),),
+)
+
+DELIBERATE_CHANGES: dict[str, DeliberateChange] = {
+    **PORTED_DELIBERATE_CHANGES,
+    "log_meal#1": QUICK_LOG_WITHOUT_A_WEIGHT,
+    "log_meal#10": QUICK_LOG_WITHOUT_A_WEIGHT,
+    "log_meal#11": QUICK_LOG_WITHOUT_A_WEIGHT,
+}
 
 GOLDENS = load_goldens()
 ENVELOPE = load_envelope()

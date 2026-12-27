@@ -248,7 +248,8 @@ class EffectiveFood:
     usual product only, never a fallback. ``source`` is where the numbers come from:
     ``usual`` (its usual product), ``custom`` (typed on the food), ``fallback`` (a
     product or an OFF product it falls back to) or ``own`` (its own columns, with no
-    other source)."""
+    other source). ``food.quick_logged`` is true only while the food's own numbers
+    are in use (``numbers_are_per_serving``)."""
 
     food: Food
     product: ProductRef | None
@@ -910,13 +911,16 @@ def additive_risk(tag: str) -> str | None:
 # The effective food (``effectiveFood``)
 
 
-def merge_allergens(plain: Sequence[str], usual: Sequence[str]) -> list[str]:
-    out = list(plain)
-    seen = set(plain)
-    for code in usual:
-        if code not in seen:
-            seen.add(code)
-            out.append(code)
+def merge_allergens(plain: Sequence[str], *others: Sequence[str]) -> list[str]:
+    """Each list's codes in the order they first appear, once each, as a list of its
+    own: the food's, then each of the others'."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for codes in (plain, *others):
+        for code in codes:
+            if code not in seen:
+                seen.add(code)
+                out.append(code)
     return out
 
 
@@ -1188,7 +1192,6 @@ def _effective_nutrition(food: Food, nf: NumbersFrom[Food]) -> EffectiveFood:
     eff = replace(
         copy_food(food),
         **block,
-        allergens=merge_allergens(food.allergens, u.allergens),
         usual_store_id=u.usual_store_id or food.usual_store_id,
         usual_amount=None
         if usual_amount is None
@@ -1198,14 +1201,51 @@ def _effective_nutrition(food: Food, nf: NumbersFrom[Food]) -> EffectiveFood:
     return EffectiveFood(eff, ProductRef(u.id, u.name, u.brand), nf.source)
 
 
+def fallback_allergens(nf: NumbersFrom[Food]) -> list[str]:
+    """The allergens of the fallback a food's numbers come from: a bought product's own
+    list, or an Open Food Facts product's as a scan of it reads them
+    (``allergens_of_hit``). Numbers from anywhere else (custom numbers, a usual product
+    with numbers, a food's own columns) have no fallback, so they add none."""
+    if nf.fallback is not None:
+        return list(nf.fallback.allergens)
+    if nf.fallback_off is not None:
+        return allergens_of_hit(nf.fallback_off)
+    return []
+
+
+def joined_allergens(food: Food, nf: NumbersFrom[Food]) -> list[str]:
+    """A plain food's allergens as it is read: its own, then its usual product's (a
+    usual with no nutrients still adds its own), then the fallback's its numbers come
+    from, each once, in that order. Joined when the food is read and never written onto
+    it, so they go when the usual or the fallback does."""
+    usual = [] if nf.usual is None else nf.usual.allergens
+    return merge_allergens(food.allergens, usual, fallback_allergens(nf))
+
+
+def numbers_are_per_serving(food: Food, source: str) -> bool:
+    """Whether the numbers a food is read by are one serving's: it is a quick log
+    (``quick_logged``) and its own numbers are the ones in use (``source`` is
+    ``custom``, or ``own`` for the one to three it may hold), not a usual product's or a
+    fallback's, whose weights then apply as for any food. The one rule behind
+    ``per_serving`` in the views and the tools' words and ``Factors.per_serving``."""
+    return food.quick_logged and source in ("own", "custom")
+
+
 def effective_food(food: Food, catalog: Mapping[str, Food]) -> EffectiveFood:
     """The food's numbers from ``resolve_product`` (the usual product's where it has
     any, else custom numbers, a stored fallback or its own columns) and the
     conversion factors ``resolved_factors`` reads (the fallback's the numbers come
     from, then the usual product's, then the plain food's). Only a usual product is
-    named in ``product``: a fallback is never a product the food shows or stocks."""
+    named in ``product``: a fallback is never a product the food shows or stocks.
+
+    On the food it holds, ``quick_logged`` is the mark only while the food's own numbers
+    are in use (``numbers_are_per_serving``): every reader that builds conversion
+    factors from it (``Factors.per_serving``) then reads the numbers as one serving's,
+    and one whose numbers come from a usual product or a fallback reads none."""
     nf = resolve_product(food, catalog)
     eff = _effective_nutrition(food, nf)
+    eff.food.allergens = joined_allergens(food, nf)
+    eff.food.quick_logged = numbers_are_per_serving(food, nf.source)
     factors = resolved_factors(food, nf)
     eff.food.grams_per_ml = factors.grams_per_ml.value if factors.grams_per_ml else None
     eff.food.grams_per_each = (
@@ -1309,7 +1349,7 @@ def numbers_come_from_drop(keep: Food, drop: Food, *, picked: bool = False) -> b
 
 
 def merged_food_fields(
-    keep: Food, drop: Food, *, picked: bool = False, weight_picked: bool = False
+    keep: Food, drop: Food, *, picked: bool = False
 ) -> dict[str, Any]:
     """The kept food's fields with its unknowns filled from the dropped one.
 
@@ -1343,14 +1383,25 @@ def merged_food_fields(
         None,
     )
     usual_amount = keep.usual_amount or drop.usual_amount
-    # A quick-logged food's weight for one piece is part of its numbers: it goes with
-    # them either way, and never fills another food's. A weight the person picked
-    # (``weight_picked``), which the kept food then holds, stands.
+    # Every weight on a quick log is one somebody typed, and it changes nothing while the
+    # mark stands, so it is never lost with the numbers. No other food takes a dropped
+    # quick log's weight. A kept quick log that takes the other food's numbers takes its
+    # weight too when it has one, and keeps its own otherwise. In any other merge the
+    # kept food's weight stands and an empty one is filled from the other food, as in
+    # the pair merge, where a weight picked from the other food is already on the kept
+    # food.
     grams_per_each = (
         keep.grams_per_each if keep.grams_per_each is not None else drop.grams_per_each
     )
-    if (keep.quick_logged or drop.quick_logged) and not weight_picked:
-        grams_per_each = drop.grams_per_each if from_drop else keep.grams_per_each
+    if not picked and drop.quick_logged:
+        grams_per_each = keep.grams_per_each
+    elif (
+        not picked
+        and keep.quick_logged
+        and from_drop
+        and drop.grams_per_each is not None
+    ):
+        grams_per_each = drop.grams_per_each
     # The labels follow their numbers: custom numbers and a quick log's keep only
     # those of the food they are on, never the other food's OFF labels.
     off_nutrient_levels = keep.off_nutrient_levels or drop.off_nutrient_levels
@@ -1734,6 +1785,18 @@ async def foods_by_ids(
     return {str(row["id"]): food_from_row(row) for row in rows}
 
 
+async def quick_logged_among(
+    tx: Tx, household_id: str, ids: Iterable[str | None]
+) -> set[str]:
+    """Which of these foods are live and still marked ``quick_logged``."""
+    loaded = await foods_by_ids(FoodsStore(tx), household_id, ids)
+    return {
+        food_id
+        for food_id, food in loaded.items()
+        if food.quick_logged and not food.archived_at
+    }
+
+
 async def with_linked_products(
     store: FoodsStore, household_id: str, loaded: Mapping[str, Food]
 ) -> dict[str, Food]:
@@ -1751,6 +1814,34 @@ async def effective_foods_by_ids(
     loaded = await foods_by_ids(store, household_id, ids)
     catalog = await with_linked_products(store, household_id, loaded)
     return {fid: effective_food(food, catalog) for fid, food in loaded.items()}
+
+
+async def foods_by_ids_in_use(
+    store: FoodsStore, household_id: str, ids: Iterable[str | None]
+) -> dict[str, Food]:
+    """``foods_by_ids`` with ``quick_logged`` only while the food's own numbers are in
+    use (``numbers_are_per_serving``); its weights stay the row's own. Without a marked
+    food it costs no more than ``foods_by_ids``."""
+    loaded = await foods_by_ids(store, household_id, ids)
+    marked = {fid: food for fid, food in loaded.items() if food.quick_logged}
+    if not marked:
+        return loaded
+    catalog = await with_linked_products(store, household_id, marked)
+    return loaded | {
+        fid: replace(food, quick_logged=effective_food(food, catalog).food.quick_logged)
+        for fid, food in marked.items()
+    }
+
+
+async def per_serving_in_use(store: FoodsStore, household_id: str, food: Food) -> bool:
+    """Whether the numbers ``food`` is read by are one serving's
+    (``numbers_are_per_serving``), for a writer that holds only its row. Only a marked
+    food can be, so any other costs no read; a marked one reads its catalog once, to
+    see whether a usual product's numbers are the ones in use."""
+    if not food.quick_logged:
+        return False
+    found = (await effective_foods_by_ids(store, household_id, [food.id])).get(food.id)
+    return found.food.quick_logged if found is not None else food.quick_logged
 
 
 # ---------------------------------------------------------------------------
@@ -4099,13 +4190,19 @@ def _typed_numbers_are_custom(current: Food, nxt: Food, patch: FoodPatch) -> Non
     are custom whatever the food was before and whatever source the caller sends with
     them. So an edit that would end ``openfoodfacts`` ends ``manual``: a food from OFF
     stops following it, and a food that was not OFF's no longer reads a stored
-    fallback over the numbers just typed. A quick log's mark goes. Another source sent
-    along (``estimate``, ``recipe``) stands. Clearing all four macros is the one edit
-    that still trusts the caller's source: a food sent one keeps it, and one sent none
-    ends ``manual`` if it was OFF's."""
+    fallback over the numbers just typed. Another source sent along (``estimate``,
+    ``recipe``) stands. Clearing all four macros is the one edit that still trusts the
+    caller's source: a food sent one keeps it, and one sent none ends ``manual`` if it
+    was OFF's.
+
+    A quick log's mark goes only when one of the four macros changes: someone typed its
+    real numbers, per 100 g or 100 ml. Fiber, sugar, alcohol or caffeine alone (or its
+    weight per piece) leave its numbers one serving's, so the mark stays."""
     if not any(getattr(nxt, k) != getattr(current, k) for k in _PATCH_NUTRIENTS):
         return
-    nxt.quick_logged = False
+    typed_a_macro = any(getattr(nxt, k) != getattr(current, k) for k in MACRO_KEYS)
+    if typed_a_macro:
+        nxt.quick_logged = False
     if nxt.nutrition_source != "openfoodfacts":
         return
     had, has = (
@@ -4231,9 +4328,9 @@ async def update_food(
     strict = (moves or re_conceived) and await strict_macros_on(household_id)
     was_cleared: dict[str, Standing] = {}
     was_product: dict[str, Standing] = {}
+    keep_the_basis_of_numbers_it_fills(current, nxt)
     if strict:
         refuse_fewer_macros(current, nxt)
-        keep_the_basis_of_numbers_it_fills(current, nxt)
         if archiving:
             was_product = await standing_of(
                 store, household_id, [current.generic_food_id]
@@ -4356,7 +4453,6 @@ async def merge_foods(
     drop_id: str,
     *,
     picked: bool = False,
-    weight_picked: bool = False,
 ) -> Food:
     """Moves the dropped food's barcodes, aliases (its name too), references and
     products onto the kept one, fills the kept one's unknowns, and archives the
@@ -4365,8 +4461,8 @@ async def merge_foods(
     filing a row under the dropped food waits and then finds it archived.
 
     Which numbers the kept food ends with is ``numbers_come_from_drop``'s rule; the
-    pair merge passes ``picked`` because the person has chosen them, and
-    ``weight_picked`` when they chose the weight for one piece too. The dropped food's
+    pair merge passes ``picked`` because the person has chosen them (the weight for one
+    piece too, which is then on the kept food already). The dropped food's
     stored Open Food Facts pair goes with its numbers when the kept food has none to
     stand on (``pair_that_goes_with_the_numbers``); a fallback chosen from the
     products and numbers the kept food ends with is the follow-up's, once this has
@@ -4382,7 +4478,7 @@ async def merge_foods(
         raise FoodsInputError("Unknown food.")
     listed = await list_foods(store, household_id)
     assert_mergeable(keep, drop, listed)
-    merged = merged_food_fields(keep, drop, picked=picked, weight_picked=weight_picked)
+    merged = merged_food_fields(keep, drop, picked=picked)
     generic = keep.generic_food_id or drop.generic_food_id
     keep_next = replace(
         keep,
@@ -4468,15 +4564,31 @@ def shown_food(food: Food, effective: EffectiveFood) -> Food:
     ``get_food`` record) shows its numbers from: the stored fallback's numbers when
     that is where the food's numbers come from, else the food itself, so a food with
     no stored fallback reads exactly as it did. The usual product's and the custom
-    numbers reach those readers through ``effective``, as before."""
-    return effective.food if effective.source == "fallback" else food
+    numbers reach those readers through ``effective``, as before. A quick-logged food
+    whose own numbers are not in use (a usual product with numbers gives them) shows
+    the numbers in use: its own are one serving's, and no reader labels them per
+    100 g."""
+    if effective.source == "fallback":
+        return effective.food
+    if food.quick_logged and not effective.food.quick_logged:
+        return effective.food
+    return food
+
+
+PER_SERVING_LINE = "1 serving"
 
 
 def search_hit(
-    food: Food, barcode: str | None, names: Mapping[str, str]
+    food: Food,
+    barcode: str | None,
+    names: Mapping[str, str],
+    *,
+    per_serving: bool = False,
 ) -> dict[str, Any]:
     """A household food as a search answers it. Pass ``shown_food``, so a food held
-    by a stored fallback answers with the fallback's numbers."""
+    by a stored fallback answers with the fallback's numbers. ``per_serving``: the
+    numbers are one serving's (a quick-logged food whose own numbers are in use), so
+    its ``serving`` reads "1 serving" where any other food's reads "100 g"."""
     return {
         "food_id": food.id,
         "name": food.name,
@@ -4489,7 +4601,7 @@ def search_hit(
         "fat_g": food.fat_g,
         "fiber_g": food.fiber_g,
         "sugar_g": food.sugar_g,
-        "serving": "100 g",
+        "serving": PER_SERVING_LINE if per_serving else "100 g",
         "default_unit": food.default_unit,
         **_generic_fields(food, names),
     }
@@ -4531,6 +4643,7 @@ async def search_food_catalog(
                 shown_food(food, resolved[food.id]),
                 barcodes[0] if barcodes else None,
                 names,
+                per_serving=resolved[food.id].food.quick_logged,
             )
         )
     to_resolve = [hit for hit in off_hits if hit["barcode"] not in held]
@@ -4646,6 +4759,9 @@ def serving_from_off(hit: Mapping[str, Any]) -> ServingLine | None:
 def off_nutrition_patch_from_hit(
     food: Food, hit: Mapping[str, Any]
 ) -> dict[str, Any] | None:
+    """What a hit adds to a food: the empty numbers it may fill, the serving and the
+    nutrient levels. A quick log's numbers are one serving's, so none per 100 g joins
+    them."""
     patch: dict[str, Any] = {}
     nutrition = catalog_nutrition_from_off(hit)
     hit_basis = hit.get("nutrition_basis") or "100g"
@@ -4661,7 +4777,7 @@ def off_nutrition_patch_from_hit(
     )
     if adopt:
         patch["nutrition_basis"] = hit_basis
-    if matches:
+    if matches and not food.quick_logged:
         if food.saturated_fat_g is None and nutrition["saturated_fat_g"] is not None:
             patch["saturated_fat_g"] = nutrition["saturated_fat_g"]
         if hit.get("per_100") is not None and food.nutrition_source == "openfoodfacts":
@@ -4820,6 +4936,16 @@ def map_off_allergen_tags(tags: object) -> list[str]:
     return list(seen)
 
 
+def allergens_of_hit(hit: Mapping[str, Any]) -> list[str]:
+    """The household's allergen codes for an Open Food Facts product: the list a hit
+    states itself, else its OFF tags mapped. The one reading a scan of a barcode and
+    a food's stored fallback share, so both give the same list."""
+    allergens = hit.get("allergens")
+    if isinstance(allergens, list):
+        return [str(a) for a in cast("list[object]", allergens)]
+    return map_off_allergen_tags(hit.get("allergens_tags"))
+
+
 def _count_from_serving_label(serving: str | None) -> float | None:
     if not serving or not _COUNT_SERVING_WORD.search(serving):
         return None
@@ -4927,7 +5053,6 @@ async def find_or_create_food_by_barcode_from_hit(
         return await apply_hit_quality(store, found, hit, filled), False
     name = str(hit.get("name") or "")
     brand = hit.get("brand")
-    allergens = hit.get("allergens")
     created = await insert_food(
         store,
         new_food(
@@ -4943,9 +5068,7 @@ async def find_or_create_food_by_barcode_from_hit(
             if hit.get("per_100") is not None
             else None,
             nutrition_source="openfoodfacts",
-            allergens=[str(a) for a in cast(list[object], allergens)]
-            if isinstance(allergens, list)
-            else map_off_allergen_tags(hit.get("allergens_tags")),
+            allergens=allergens_of_hit(hit),
             off_source_id=normalized,
             off_quality=food_quality_from_hit(hit),
         ),
@@ -5456,6 +5579,10 @@ def possible_duplicates(
         and row.generic_food_id is None
         and row.id not in barcoded_ids
         and not row.off_source_id
+        # A quick log is one serving, not a thing the household keeps twice: it is in
+        # no pair, whichever rule makes the pairs, and is back in them when its mark
+        # goes.
+        and not row.quick_logged
         and tokens.get(row.id)
     ]
     buckets: dict[tuple[str, str, str], list[Food]] = {}
@@ -5770,7 +5897,12 @@ def family_products(food: Food, catalog: Sequence[Food]) -> list[dict[str, Any]]
     ]
 
 
-def get_food_text(payload: Mapping[str, Any]) -> str:
+PER_SERVING_TEXT = "Its numbers are per serving, not per 100 g."
+
+
+def get_food_text(payload: Mapping[str, Any], *, per_serving: bool = False) -> str:
+    """The ``get_food`` text; ``per_serving`` adds the line that says the numbers are one
+    serving's (a quick-logged food whose own numbers are in use)."""
     stores = list(
         dict.fromkeys(
             i
@@ -5783,6 +5915,8 @@ def get_food_text(payload: Mapping[str, Any]) -> str:
         head += id_tag(payload["generic_food_id"], "generic_food_id")
     head += "".join(id_tag(i, "store_id") for i in stores)
     lines = [head]
+    if per_serving:
+        lines.append(PER_SERVING_TEXT)
     if payload["products"]:
         lines.append(
             "Products: "
@@ -5804,6 +5938,19 @@ async def get_food_payload(
 ) -> dict[str, Any]:
     """``get_food``'s answer; ``score`` and ``score_label`` are the food's badge for
     ``weights`` (``food_badge``)."""
+    payload, _ = await get_food_read(store, household_id, food_id, dismissed, weights)
+    return payload
+
+
+async def get_food_read(
+    store: FoodsStore,
+    household_id: str,
+    food_id: str,
+    dismissed: set[str],
+    weights: Mapping[str, float],
+) -> tuple[dict[str, Any], bool]:
+    """``get_food_payload`` and whether the food's numbers are per serving (a
+    quick-logged food whose own numbers are in use), which only the text says."""
     food = await find_food_by_id(store, household_id, food_id)
     aliases = await store.list_aliases(household_id, food.id)
     barcodes = await store.list_barcodes(household_id, food.id)
@@ -5813,7 +5960,7 @@ async def get_food_payload(
     eff = effective.get(food.id) or effective_food(food, catalog)
     notices = await food_duplicate_notices(store, household_id, food.id, dismissed)
     score, score_label = food_badge(food, catalog, weights)
-    return {
+    payload = {
         **food_payload(food, aliases, barcodes, shown_food(food, eff)),
         "products": family_products(food, listed),
         "effective": effective_payload(eff),
@@ -5822,6 +5969,7 @@ async def get_food_payload(
         "score": score,
         "score_label": score_label,
     }
+    return payload, eff.food.quick_logged
 
 
 def format_search_hit(hit: Mapping[str, Any]) -> str:
@@ -5831,7 +5979,12 @@ def format_search_hit(hit: Mapping[str, Any]) -> str:
     if hit.get("barcode"):
         bits.append(str(hit["barcode"]))
     if hit.get("calories") is not None:
-        bits.append(f"{js(hit['calories'])} kcal")
+        per_serving = (
+            hit.get("source") == "household" and hit.get("serving") == PER_SERVING_LINE
+        )
+        bits.append(
+            f"{js(hit['calories'])} kcal{' per serving' if per_serving else ''}"
+        )
     if hit.get("generic_food_name"):
         tag = (
             id_tag(hit["generic_food_id"], "food_id")
@@ -5914,17 +6067,29 @@ async def _conversion_factors(
     store: FoodsStore, household_id: str, food_id: str
 ) -> tuple[str, ResolvedFactors]:
     """The food's name and the factors it converts with: a product with its plain
-    food's, a plain food as ``effective_food`` reads them (the fallback its numbers
-    come from first, so a conversion and a logged meal agree), under the food's own
-    id and name."""
+    food's (but not the weight per piece of one read by the serving), a plain food as
+    ``effective_food`` reads them (the fallback its numbers come from first, so a
+    conversion and a logged meal agree), under the food's own id and name."""
     food = await find_food_by_id(store, household_id, food_id)
     catalog = {row.id: row for row in await list_foods(store, household_id)}
     if food.generic_food_id:
         plain = catalog.get(food.generic_food_id)
         if plain is None:
             return food.name, conversion_factors(food, None)
+        if effective_food(plain, catalog).food.quick_logged:
+            # A piece of the plain food is one serving, of no known weight, so only the
+            # product's own weight per piece counts, and the product is what lacks one.
+            return food.name, conversion_factors(
+                replace(plain, grams_per_each=None), food
+            )
         return plain.name, conversion_factors(plain, food)
-    return food.name, resolved_factors(food, resolve_product(food, catalog))
+    nf = resolve_product(food, catalog)
+    factors = resolved_factors(food, nf)
+    if numbers_are_per_serving(food, nf.source):
+        # One serving's numbers: nothing converts between "each" and a weight, whatever
+        # weight per piece the food holds, and the refusal says why.
+        factors = replace(factors, per_serving=True)
+    return food.name, factors
 
 
 async def convert_quantity_payload(
@@ -6025,7 +6190,7 @@ def format_household_barcode_hit(
     title = f"{food.name} ({food.brand})" if food.brand else food.name
     lines = [
         title,
-        "Serving: 100 g",
+        f"Serving: {PER_SERVING_LINE if food.quick_logged else '100 g'}",
         f"Calories: {_catalog_macro(food.calories, 'kcal')} · Protein: "
         f"{_catalog_macro(food.protein_g, 'g')} · Carbs: "
         f"{_catalog_macro(food.carbs_g, 'g')} · Fat: {_catalog_macro(food.fat_g, 'g')}",
@@ -6254,6 +6419,8 @@ def _low_reason(
     if not unit:
         return None
     total = 0.0
+    plain = foods_by_id.get(food.id)
+    per_serving = plain.food.quick_logged if plain is not None else food.quick_logged
     for item in stock:
         if item.kind not in ("food", "supply") or not item.food_id:
             continue
@@ -6269,6 +6436,7 @@ def _low_reason(
             grams_per_ml=r.grams_per_ml
             if r is not None and r.grams_per_ml is not None
             else food.grams_per_ml,
+            per_serving=per_serving,
         )
         converted = convert_stock_amount(item.amount, item.unit, unit, factors)
         if converted is None:
@@ -6596,8 +6764,8 @@ def food_row(
     shows_ai: bool = False,
     concept_names: Mapping[str, str | None] | None = None,
 ) -> FoodRow:
-    """A catalog food as ``FoodRow`` carries it, with its effective numbers and
-    ``needs_macros`` when ``effective`` is given. ``ai_icon`` is true for a food an
+    """A catalog food as ``FoodRow`` carries it, with its effective numbers,
+    ``needs_macros`` and ``per_serving`` when ``effective`` is given. ``ai_icon`` is true for a food an
     agent made when the viewer shows AI. The caller reads the viewer's switch
     (``profile.shows_ai``) and passes it, so no row reads it. ``concept_names`` is the
     English name of each ingredient the caller read (``concept_names_of``): with it
@@ -6615,11 +6783,16 @@ def food_row(
             }
         )
     if effective is None:
-        return row
+        # Without its numbers, a marked food reads its own only while no usual product
+        # is filed to give it others.
+        return row.model_copy(
+            update={"per_serving": food.quick_logged and food.usual_product_id is None}
+        )
     return row.model_copy(
         update={
             "effective": effective_row(effective),
             "needs_macros": food.kind == "food" and not has_all_macros(effective.food),
+            "per_serving": effective.food.quick_logged,
         }
     )
 
@@ -6672,6 +6845,16 @@ async def food_row_by_id(
     return None if food is None else food_row(food, shows_ai=shows_ai)
 
 
+async def row_with_numbers(
+    store: FoodsStore, household_id: str, food: Food, *, shows_ai: bool = False
+) -> FoodRow:
+    """A food as ``FoodRow`` carries it with the numbers and factors it reads
+    (``effective``), ``needs_macros`` and ``per_serving``: the product page's food and
+    the plain food it is filed under, as the catalog's rows are. Names no ingredient."""
+    catalog = await with_linked_products(store, household_id, {food.id: food})
+    return food_row(food, effective_food(food, catalog), shows_ai=shows_ai)
+
+
 def scored_foods(
     rows: Sequence[FoodRow],
     by_id: Mapping[str, FoodRow],
@@ -6691,17 +6874,23 @@ async def scored_product_rows(
     tx: Tx,
     household_id: str,
     food: Food,
-    plain: FoodRow | None,
+    plain: Food | None,
     weights: Mapping[str, float],
     *,
     shows_ai: bool = False,
 ) -> tuple[FoodRow, FoodRow | None]:
-    """A product page's food and the plain food it is filed under, scored for the
-    viewer. A plain food reads the row ``badge_source`` names, its usual product or
-    its fallback product: the row the page already read when it is there, else one
-    read here."""
-    own = food_row(food, shows_ai=shows_ai)
-    rows = [own] if plain is None else [own, plain]
+    """A product page's food and the plain food it is filed under, each with the
+    numbers it reads (``row_with_numbers``), scored for the viewer. A plain food reads
+    the row ``badge_source`` names, its usual product or its fallback product: the row
+    the page already read when it is there, else one read here."""
+    store = FoodsStore(tx)
+    own = await row_with_numbers(store, household_id, food, shows_ai=shows_ai)
+    plain_row = (
+        None
+        if plain is None
+        else await row_with_numbers(store, household_id, plain, shows_ai=shows_ai)
+    )
+    rows = [own] if plain_row is None else [own, plain_row]
     by_id = {row.id: row for row in rows}
     asked = {
         row.usual_product_id
@@ -6801,20 +6990,39 @@ def allergen_tags_for_food(food: Food) -> list[str] | None:
     return tags or None
 
 
-def _food_per_100g(food: Food) -> dict[str, float | None]:
+def _own_columns(food: Food) -> dict[str, float | None]:
     return {k: getattr(food, k) for k in ps.SERVING_NUTRIENTS}
 
 
 def product_check_from_food(food: Food) -> ps.ProductCheckInput:
+    """The check of a household food's own row. A quick log's columns are one
+    serving's, not per 100 g: its goal line is that serving, whatever weight it holds
+    or none, and no figure of it is read by a weight."""
     q = food.off_quality
+    if food.quick_logged:
+        return ps.ProductCheckInput(
+            id=food.id,
+            name=food.name,
+            allergens_tags=allergen_tags_for_food(food),
+            traces_tags=q.traces_tags if q else None,
+            serving_nutrition=_own_columns(food),
+        )
     return ps.ProductCheckInput(
         id=food.id,
         name=food.name,
         allergens_tags=allergen_tags_for_food(food),
         traces_tags=q.traces_tags if q else None,
-        per_100g=_food_per_100g(food),
+        per_100g=_own_columns(food),
         serving_grams=food.grams_per_each,
     )
+
+
+def _per_100g_sugars_of(food: Food) -> tuple[float | None, float | None]:
+    """The sugar and saturated fat the product card reads per 100 g. A quick log's
+    are one serving's, which is no figure per 100 g and has no level on that scale."""
+    if food.quick_logged:
+        return None, None
+    return food.sugar_g, food.saturated_fat_g
 
 
 def _serving_grams_from_hit(hit: Mapping[str, Any]) -> float | None:
@@ -7117,6 +7325,7 @@ async def _food_rating(
             hit = None
         if hit is not None:
             check = with_hit_serving(check, hit)
+    sugar_g, saturated_fat_g = _per_100g_sugars_of(food)
     return RatedProduct(
         product={
             "food_id": food.id,
@@ -7125,8 +7334,8 @@ async def _food_rating(
             "brand": food.brand,
         },
         quality=ps.score_quality_from(food.off_quality),
-        sugar_g=food.sugar_g,
-        saturated_fat_g=food.saturated_fat_g,
+        sugar_g=sugar_g,
+        saturated_fat_g=saturated_fat_g,
         off_levels=food.off_nutrient_levels,
         check=check,
     )
@@ -8075,7 +8284,8 @@ def keep_the_basis_of_numbers_it_fills(current: Food, nxt: Food) -> None:
     has, keeps the basis they are on, so milk per 100 ml stays per 100 ml when its
     missing macros are added: the numbers an agent types have no other basis to name
     (the tool has no field for it), and a food with no number held has none to keep.
-    Any other change to a number resets it, as it always did."""
+    Any other change to a number resets it, as it always did. It holds on every path
+    that edits a food, with ``strict-macros`` on or off."""
     if nxt.nutrition_basis is not None or current.nutrition_basis is None:
         return
     held = [key for key in _PATCH_NUTRIENTS if getattr(current, key) is not None]
@@ -8269,6 +8479,7 @@ async def product_page_score(
             return None
         members = await _rate_members(tx, household_id, None)
     remaining = await _member_remaining(actor, viewer_id, shows_alcohol)
+    sugar_g, saturated_fat_g = _per_100g_sugars_of(food)
     rated = RatedProduct(
         product={
             "food_id": food.id,
@@ -8277,8 +8488,8 @@ async def product_page_score(
             "brand": food.brand,
         },
         quality=quality,
-        sugar_g=food.sugar_g,
-        saturated_fat_g=food.saturated_fat_g,
+        sugar_g=sugar_g,
+        saturated_fat_g=saturated_fat_g,
         off_levels=food.off_nutrient_levels,
         check=product_check_from_food(food),
     )
@@ -8547,46 +8758,24 @@ async def merge_food_pair(
     nxt.nutrition_source = _source_after_pair_picks(keep, drop, nxt, patch)
     if basis_of(nxt) != basis_of(keep):
         nxt.saturated_fat_g = drop.saturated_fat_g
-    _carry_serving_numbers(keep, drop, picks, nxt)
+    nxt.quick_logged = _mark_after_pair_picks(keep, drop, picks)
     await write_food(store, nxt)
     await settle_concept(store, household_id, keep, nxt)
-    return await merge_foods(
-        store,
-        household_id,
-        keep.id,
-        drop.id,
-        picked=True,
-        weight_picked=_weight_picked(keep, drop, picks),
-    )
+    return await merge_foods(store, household_id, keep.id, drop.id, picked=True)
 
 
-def _weight_picked(keep: Food, drop: Food, picks: Mapping[str, str]) -> bool:
-    """Whether the request itself chose between two different weights for one piece."""
-    return "grams_per_each" in picks and "grams_per_each" in merge_pick_conflicts(
-        keep, drop
-    )
-
-
-def _carry_serving_numbers(
-    keep: Food, drop: Food, picks: Mapping[str, str], nxt: Food
-) -> None:
-    """A quick log's numbers are per serving: picked from it (or from the food it is
-    merged into), they come with its mark and its weight for one piece. The weight is
-    part of the numbers, so it follows them in both directions, whichever food is kept
-    and whether the two weights differ; only a pick of the weight itself in the
-    request (``picks``) stands over that, and then it is the food picked."""
+def _mark_after_pair_picks(keep: Food, drop: Food, picks: Mapping[str, str]) -> bool:
+    """The mark of the kept food once the picks are in. A quick log's numbers are per
+    serving, so the mark follows the four macros: a pick of any of them from the other
+    food gives the kept food that food's mark (none when it is an ordinary food). A
+    pick of only fiber, sugar, alcohol or caffeine leaves the mark as it was, whichever
+    food is kept. The weight for one piece does not follow the numbers: the kept
+    food's own stays unless the other's is picked (``merge_foods`` fills an empty
+    one)."""
     conflicts = merge_pick_conflicts(keep, drop)
-    if not any(
-        w in _MERGE_PICK_NUTRITION and picks.get(w) == drop.id for w in conflicts
-    ):
-        return
-    if not (keep.quick_logged or drop.quick_logged):
-        return
-    decided = nxt.grams_per_each
-    nxt.quick_logged = drop.quick_logged
-    nxt.grams_per_each = drop.grams_per_each
-    if _weight_picked(keep, drop, picks):
-        nxt.grams_per_each = decided
+    if any(w in MACRO_KEYS and picks.get(w) == drop.id for w in conflicts):
+        return drop.quick_logged
+    return keep.quick_logged
 
 
 BULK_MAX_IDS = 200

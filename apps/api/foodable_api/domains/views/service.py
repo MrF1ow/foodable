@@ -61,6 +61,27 @@ async def mark_locked(
         meal["locked"] = nutrition.is_locked_meal(held)
 
 
+async def mark_quick_foods(
+    found: Viewer, household_id: str, meals: Sequence[dict[str, Any]]
+) -> None:
+    """Each meal row's ``quick_food_id``: the food of a quick log (``is_quick_log``: one
+    item, its totals typed) while that food is live and still marked ``quick_logged``,
+    else null. Read in one statement for the rows' items."""
+    named = {
+        str(meal["id"]): str(meal["items"][0]["food_id"])
+        for meal in meals
+        if nutrition.is_quick_log(meal.get("items", []))
+        and meal["items"][0].get("food_id")
+    }
+    if not named:
+        return
+    async with run(found.actor) as tx:
+        marked = await foods.quick_logged_among(tx, household_id, set(named.values()))
+    for meal in meals:
+        food_id = named.get(str(meal["id"]))
+        meal["quick_food_id"] = food_id if food_id in marked else None
+
+
 # ---- the badge on each food and product row
 
 
@@ -367,6 +388,7 @@ async def log_history(found: Viewer, query: str, limit: int) -> tuple[bool, list
         recent = True
     if found.household_id is not None:
         await mark_locked(found, found.household_id, found_meals)
+        await mark_quick_foods(found, found.household_id, found_meals)
     return recent, found_meals
 
 

@@ -123,11 +123,12 @@ from foodable_api.core.quantity import (
     canonical_unit_text,
     convert_quantity,
     dimension_of,
-    from_grams,
     is_quantity_unit,
     nutrition_scale_amount,
     placeholder_amount_unit,
     resolve_quantity_unit,
+    shared_amount,
+    shared_factors,
     stored_food_unit,
     to_grams,
 )
@@ -797,12 +798,16 @@ def _usual_of(entry: EffectiveFood | Food | None) -> tuple[str, str] | None:
 
 
 def food_factors(food: Food | None) -> Factors | None:
+    """What a food converts a line with. ``food`` is read as ``effective_food`` leaves
+    it, so ``quick_logged`` there says its own numbers, one serving's, are in use
+    (``per_serving``)."""
     if food is None:
         return None
     return Factors(
         grams_per_each=food.grams_per_each,
         grams_per_ml=food.grams_per_ml,
         nutrition_basis=food.nutrition_basis,
+        per_serving=food.quick_logged,
     )
 
 
@@ -848,9 +853,20 @@ def missing_grams_gap(
     return "missing_grams_per_ml", f"{display_name}: set grams per millilitre"
 
 
+NO_NUTRITION_GAP = "no nutrition — add it, or pick a usual product"
+
+
 def missing_scale_gap(
     display_name: str, unit: str, food: Factors | None
 ) -> tuple[str, str] | None:
+    if food is not None and food.per_serving:
+        # The numbers are one serving's: "each" counts, and a weight or volume of them
+        # is the gap a food with no numbers gives, never a gap of grams to set.
+        if not is_quantity_unit(unit):
+            return "unknown_unit", f"{display_name}: unknown unit"
+        if unit == "each":
+            return None
+        return "no_nutrition", f"{display_name}: {NO_NUTRITION_GAP}"
     if food is None or food.nutrition_basis != "100ml":
         return missing_grams_gap(display_name, unit, food)
     if not is_quantity_unit(unit):
@@ -913,8 +929,7 @@ def ingredient_gaps(
                 f"{ingredient.display_name}: no nutrition — its usual product, "
                 f"{usual[1]}, has none either"
                 if usual
-                else f"{ingredient.display_name}: no nutrition — add it, or pick a "
-                "usual product",
+                else f"{ingredient.display_name}: {NO_NUTRITION_GAP}",
             )
         )
     else:
@@ -931,7 +946,7 @@ def ingredient_gaps(
     grams = missing_scale_gap(
         ingredient.display_name, ingredient.quantity.unit, food_factors(food)
     )
-    if grams:
+    if grams and not any(g.reason == grams[0] for g in gaps):
         gaps.append(gap(grams[0], (), grams[1]))
     return gaps
 
@@ -2833,19 +2848,17 @@ class NeedLine:
     quantity: Quantity | None
 
 
-def _effective(entry: EffectiveFood | Food | None) -> EffectiveFood | None:
-    if entry is None:
-        return None
-    return entry if isinstance(entry, EffectiveFood) else EffectiveFood(entry, None)
-
-
 def family_id_of(food_id: str, catalog: Catalog) -> str:
     food = _food_of(catalog.get(food_id))
     return (food.generic_food_id if food else None) or food_id
 
 
 def _convert_need(
-    amount: float, unit: str, to: str, from_food: Any, to_food: Any
+    amount: float,
+    unit: str,
+    to: str,
+    from_food: EffectiveFood | None,
+    to_food: EffectiveFood | None,
 ) -> float | None:
     if unit == to:
         return amount
@@ -2857,9 +2870,7 @@ def _convert_need(
         and dimension_of(unit) == dimension_of(to)
     ):
         return amount * canonical_factor(unit) / canonical_factor(to)
-    return kitchen.amount_in_unit(
-        amount, unit, to, _effective(from_food), _effective(to_food)
-    )
+    return kitchen.amount_in_unit(amount, unit, to, from_food, to_food)
 
 
 def recipe_needs(
@@ -2870,10 +2881,12 @@ def recipe_needs(
     members: Sequence[MemberPortion],
     total_portions: float,
     recipe_id: str | None = None,
-    catalog: Catalog | None = None,
+    catalog: Mapping[str, EffectiveFood] | None = None,
 ) -> list[NeedLine]:
     """``recipeNeeds``: each member's portions from their version, the rest from the
-    base; one line per ingredient and unit, then one per food where units convert."""
+    base; one line per ingredient and unit, then one per food where units convert. The
+    catalog says which foods' numbers are one serving's (``own_weights_of`` for a
+    listing of rows)."""
     rid = recipe_id or (ingredients[0].recipe_id if ingredients else "")
     member_sum = js_sum(m.portions for m in members)
     base_portions = max(0.0, total_portions - member_sum)
@@ -2943,7 +2956,7 @@ def recipe_needs(
             key=lambda pair: (pair[1].rank, pair[0]),
         )
     ]
-    by_id: Catalog = catalog or {}
+    by_id: Mapping[str, EffectiveFood] = catalog or {}
     merged: list[_Line] = []
     for ln in kept:
         if ln.measured and ln.unit is not None and ln.food_id is not None:
@@ -4174,7 +4187,7 @@ async def _load_cookable(
         members=members,
         total_portions=total_portions,
         recipe_id=recipe.id,
-        catalog={f.id: f for f in listed},
+        catalog=own_weights_of(listed),
     )
     return recipe, lines, total_portions
 
@@ -4407,6 +4420,12 @@ def cook_preview(
     if not _finite(servings) or servings <= 0:
         raise kitchen.StockInputError("Enter portions greater than zero.")
     steps, unmeasured = plan_cook_steps(lines, yield_portions, servings)
+    family = {
+        fid: replace(food, quick_logged=effective[fid].food.quick_logged)
+        if food.quick_logged and fid in effective
+        else food
+        for fid, food in catalog.items()
+    }
     stock = list(items)
     out: list[PreviewLine] = []
     shortfalls: list[CookShortfall] = []
@@ -4422,7 +4441,7 @@ def cook_preview(
         eff = effective.get(step.food_id)
         plan = kitchen.plan_decrement(
             stock,
-            catalog,
+            family,
             food,
             eff.food if eff else food,
             step.food_id,
@@ -7046,9 +7065,34 @@ class MissingLine:
     needed_by: list[MealNeed]
 
 
-def _plain_factors(entry: EffectiveFood | Food | None) -> Factors | None:
-    food = _food_of(entry)
-    return None if food is None else Factors(food.grams_per_each, food.grams_per_ml)
+def own_weights_of(listed: Sequence[Food]) -> dict[str, EffectiveFood]:
+    """Each listed row read by its own weights, as the grocery add and the cook always
+    read them: an ordinary food keeps its own weight whatever its usual product weighs.
+    ``quick_logged`` on what comes back is the mark only while the food's own numbers
+    are in use (``foods.numbers_are_per_serving``), which a row alone does not say:
+    under a usual product with numbers the food converts as any food does. Only a
+    marked food is resolved, and nothing is read from the database."""
+    resolved = foods.effective_foods_from_listed(listed)
+    return {
+        f.id: EffectiveFood(
+            replace(f, quick_logged=resolved[f.id].food.quick_logged)
+            if f.quick_logged
+            else f,
+            None,
+        )
+        for f in listed
+    }
+
+
+def _plain_factors(entry: EffectiveFood | None) -> Factors | None:
+    """What an effective food converts with. Its own row's mark would say nothing about
+    a usual product's numbers, so a row goes through ``own_weights_of`` first."""
+    if entry is None:
+        return None
+    food = entry.food
+    return Factors(
+        food.grams_per_each, food.grams_per_ml, per_serving=food.quick_logged
+    )
 
 
 def _amount_between(
@@ -7063,33 +7107,14 @@ def _amount_between(
             return convert_quantity(amount, unit, to)
         except ValueError:
             pass
-    merged = Factors(
-        row.grams_per_each
-        if row and row.grams_per_each is not None
-        else (need.grams_per_each if need else None),
-        row.grams_per_ml
-        if row and row.grams_per_ml is not None
-        else (need.grams_per_ml if need else None),
-    )
-    grams = to_grams(amount, unit, merged)
-    if grams is None:
-        return None
-    return from_grams(grams, to, need)
+    return shared_amount(amount, unit, to, row, need)
 
 
 def _amount_in(
     amount: float, unit: str, to: str, holder: Factors | None, wanter: Factors | None
 ) -> float | None:
     """``amountIn`` of ``plan-week.ts``: either side may know the factor."""
-    merged = Factors(
-        (holder.grams_per_each if holder else None)
-        if holder and holder.grams_per_each is not None
-        else (wanter.grams_per_each if wanter else None),
-        (holder.grams_per_ml if holder else None)
-        if holder and holder.grams_per_ml is not None
-        else (wanter.grams_per_ml if wanter else None),
-    )
-    return _amount_between(amount, unit, to, holder, merged)
+    return _amount_between(amount, unit, to, holder, shared_factors(holder, wanter))
 
 
 def _unit_kind(unit: str) -> str:
@@ -7171,7 +7196,7 @@ class NeedEntry:
 def missing_from_needs(
     entries: Sequence[NeedEntry],
     stock: Sequence[StockRow],
-    catalog: Mapping[str, EffectiveFood | Food],
+    catalog: Mapping[str, EffectiveFood],
 ) -> list[MissingLine]:
     """The shortfall of ``entries`` beyond the stock, per food family and kind of
     unit (the half of ``missingForPlan`` after each meal's lines are worked out)."""
@@ -7208,6 +7233,8 @@ def missing_from_needs(
                     group.food.grams_per_ml
                     if group.food and group.food.grams_per_ml is not None
                     else factors.grams_per_ml,
+                    per_serving=factors.per_serving
+                    or (group.food is not None and group.food.per_serving),
                 )
             q = ingredient.quantity
             if q is None:
@@ -7334,7 +7361,7 @@ def cover_on_list(
     line: MissingLine,
     food_id: str,
     lines: Sequence[kitchen.Line],
-    foods_by_id: Mapping[str, EffectiveFood | Food],
+    foods_by_id: Mapping[str, EffectiveFood],
 ) -> ListCover:
     """``coverOnList``: whether the list already covers a missing line; the one
     dedupe "add to groceries" and the missing-food notice share."""
@@ -7411,7 +7438,7 @@ async def add_missing_to_groceries(
         if not stores:
             raise kitchen.KitchenInputError("Add a store first.")
         listed = await foods.list_foods(FoodsStore(tx), household_id)
-        foods_by_id: dict[str, EffectiveFood | Food] = {f.id: f for f in listed}
+        foods_by_id = own_weights_of(listed)
         before = await kitchen.list_lines(tx, household_id)
         result = MissingAdded()
         for line in lines:
@@ -7557,7 +7584,7 @@ def plan_missing_notices(
     *,
     missing: Sequence[MissingLine],
     lines: Sequence[kitchen.Line],
-    foods_by_id: Mapping[str, EffectiveFood | Food],
+    foods_by_id: Mapping[str, EffectiveFood],
     today: str,
 ) -> list[Notice]:
     """One notice per food the next days' recipe meals need that is neither held nor
@@ -8496,9 +8523,10 @@ def _food_block(food: Food, effective: EffectiveFood | None = None) -> dict[str,
     the row itself. Numbers typed on a food or a product (one to four macros) are
     shared as typed, with no key, and a food with no numbers says nothing.
     ``quick_logged: true`` keeps a quick log's mark, only where the numbers are the
-    food's own (a usual product or a fallback supplying them is not a quick log's
-    100 g). Without ``effective`` the food's own row is written, with neither
-    ``own_numbers`` nor anything about where it came from."""
+    food's own (a usual product or a fallback supplying them are not a quick log's
+    one serving). Its ``grams_per_each`` is a weight somebody typed: the receiver's food
+    reads it only once its mark is gone. Without ``effective`` the food's own row is
+    written, with neither ``own_numbers`` nor anything about where it came from."""
     nums = effective.food if effective is not None else food
     block: dict[str, Any] = {
         "calories": nums.calories,

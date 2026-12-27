@@ -1623,7 +1623,8 @@ describeDb(
                     carbs_g: 40,
                     fat_g: 10,
                     fiber_g: 4,
-                    grams_per_each: 100,
+                    // The numbers are one serving's: the food stores no weight per piece.
+                    grams_per_each: null,
                     default_unit: "each",
                     quick_logged: true,
                 });

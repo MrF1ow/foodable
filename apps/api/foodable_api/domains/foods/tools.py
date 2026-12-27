@@ -158,10 +158,10 @@ async def get_food(args: GetFoodArgs) -> object:
                     actor.user_id if isinstance(actor, UserActor) else None,
                 )
             ).weights
-            payload = await service.get_food_payload(
+            payload, per_serving = await service.get_food_read(
                 FoodsStore(tx), household_id, args.food_id, dismissed, weights
             )
-        return _text(service.get_food_text(payload), payload)
+        return _text(service.get_food_text(payload, per_serving=per_serving), payload)
 
     return await ctx.analytics("get_food", handle)
 

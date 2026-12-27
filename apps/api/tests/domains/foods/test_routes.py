@@ -37,6 +37,7 @@ from tests.domains.foods.conftest import (
     CHEDDAR,
     CHEESE,
     COLA,
+    EGG_OFF,
     EGGS,
     ELSEWHERE,
     HELD_BARE,
@@ -453,6 +454,31 @@ def _food(real: RealDb, food_id: str) -> tuple[Any, ...]:
     )[0]
 
 
+@pytest.mark.parametrize("strict", [False, True])
+async def test_filling_what_a_drink_lacks_in_the_saved_edit_keeps_its_basis_flag_on_or_off(
+    seeded: RealDb, strict: bool
+) -> None:
+    set_strict_macros(seeded, strict)
+    seeded.execute(
+        "update public.foods set calories = 45, protein_g = null, carbs_g = null, "
+        "fat_g = null, nutrition_basis = '100ml' where id = %s",
+        (LARGE_EGGS,),
+    )
+    res = await call(
+        seeded,
+        MEMBER_ID,
+        "PATCH",
+        f"/api/v1/foods/foods/{LARGE_EGGS}",
+        {"protein_g": 0.5, "carbs_g": 10.4, "fat_g": 0.1},
+    )
+    assert res.status_code == 200, res.text
+    assert seeded.rows(
+        "select calories::float8, protein_g::float8, carbs_g::float8, fat_g::float8, "
+        "nutrition_basis from public.foods where id = %s",
+        (LARGE_EGGS,),
+    ) == [(45.0, 0.5, 10.4, 0.1, "100ml")]
+
+
 async def test_the_saved_edit_changes_only_what_it_sends(seeded: RealDb) -> None:
     path = f"/api/v1/foods/foods/{LARGE_EGGS}"
     nothing = await call(seeded, MEMBER_ID, "PATCH", path, {})
@@ -863,6 +889,46 @@ async def test_a_possible_duplicate_is_kept_separate_by_any_member(
         422,
         "That notice is not open for this household.",
     )
+
+
+async def _duplicate_pairs(seeded: RealDb) -> list[tuple[str, str, str]]:
+    listed = await call(seeded, MEMBER_ID, "GET", "/api/v1/foods/possible-duplicates")
+    assert listed.status_code == 200, listed.text
+    return [
+        (p["subject"]["name"], p["related"]["name"], p["rule"])
+        for p in listed.json()["pairs"]
+    ]
+
+
+async def test_a_quick_logged_food_is_in_no_possible_duplicate_pair_and_back_when_its_mark_goes(
+    seeded: RealDb,
+) -> None:
+    seeded.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, calories) values "
+        "('00000000-0000-4000-8000-0000000d0001', %s, 'food', 'Oat Milk', "
+        "'oat milk', 'ml', 45), "
+        "('00000000-0000-4000-8000-0000000d0002', %s, 'food', 'oat-milk', "
+        "'oat-milk', 'ml', 60)",
+        (HOUSEHOLD_ID, HOUSEHOLD_ID),
+    )
+    everything = await _duplicate_pairs(seeded)
+    # The words one name holds of another, and the same words, are two rules.
+    assert {rule for *_, rule in everything} == {"contains_words", "same_words"}
+    marked = [("Large Eggs",), ("oat-milk",)]
+    for (name,) in marked:
+        seeded.execute(
+            "update public.foods set quick_logged = true where name = %s", (name,)
+        )
+    left = await _duplicate_pairs(seeded)
+    assert left == [
+        pair
+        for pair in everything
+        if not {pair[0], pair[1]} & {"Large Eggs", "oat-milk"}
+    ]
+    assert left, "the other foods still make their pairs"
+    seeded.execute("update public.foods set quick_logged = false")
+    assert await _duplicate_pairs(seeded) == everything
 
 
 async def test_same_named_foods_whose_nutrition_clashes_are_listed_in_full(
@@ -2228,6 +2294,37 @@ async def test_a_catalog_row_never_names_the_fallback_it_reads(held: RealDb) -> 
     farm = json.dumps(rows[HELD_EGGS])
     for named in ("Free Range Eggs", "Happy Hens", "0123456789012"):
         assert named not in farm
+
+
+async def test_every_read_of_a_food_lists_the_allergens_of_the_fallback_its_numbers_come_from(
+    held: RealDb,
+) -> None:
+    document = {**EGG_OFF, "allergens_tags": ["en:milk", "en:gluten", "fr:lait"]}
+    held.execute(
+        "update public.foods set allergens = array['fish', 'milk']::text[], "
+        "fallback_off = %s::jsonb where id = %s",
+        (json.dumps(document), HELD_EGGS),
+    )
+    expected = ["fish", "milk", "wheat"]
+    # The food page and the tool both answer the joined list; the row's own stays its own.
+    detail = await call(held, MEMBER_ID, "GET", f"/api/v1/foods/foods/{HELD_EGGS}")
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["effective"]["allergens"] == expected
+    assert detail.json()["allergens"] == ["fish", "milk"]
+    tool = await call_tool(OWNER, "get_food", {"food_id": HELD_EGGS})
+    assert tool.get("isError") is not True, tool
+    assert tool["structuredContent"]["effective"]["allergens"] == expected
+    assert tool["structuredContent"]["allergens"] == ["fish", "milk"]
+    # The catalog's row, listed or fetched on its own.
+    rows = await _catalog_rows(held)
+    assert rows[HELD_EGGS]["effective"]["allergens"] == expected
+    assert rows[HELD_EGGS]["allergens"] == ["fish", "milk"]
+    # A food with no fallback reads its own list alone, and the fallback's product is never written.
+    assert rows[HELD_OATS]["effective"]["allergens"] == rows[HELD_OATS]["allergens"]
+    stored = held.scalar(
+        "select allergens::text from public.foods where id = %s", (HELD_EGGS,)
+    )
+    assert stored == "{fish,milk}"
 
 
 async def test_a_catalog_row_says_when_a_food_still_needs_its_macros(

@@ -15,7 +15,7 @@ Pure: no database.
 import math
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from foodable_api.core.js_number import math_round, string_to_number
@@ -205,11 +205,48 @@ def convert_quantity(amount: float, unit: str, to: str) -> float:
 
 @dataclass(frozen=True, slots=True)
 class Factors:
-    """What a food offers a quantity conversion."""
+    """What a food offers a quantity conversion.
+
+    ``per_serving`` says the numbers in use are one serving's (a quick log's own, see
+    ``Food.quick_logged``), whatever the basis column says: only "each" scales them,
+    by the count, and no weight or volume is an amount of them. Nothing converts
+    between "each" and a weight either, so the weight per piece a food holds is not
+    read."""
 
     grams_per_each: float | None = None
     grams_per_ml: float | None = None
     nutrition_basis: str | None = None
+    per_serving: bool = False
+
+
+def shared_factors(row: Factors | None, need: Factors | None) -> Factors:
+    """What an amount of one food converts with when another food of its family is
+    asked for: the row's own factors first, then the needed food's. One serving's
+    numbers on either side leave nothing to convert a piece by, whichever of the two is
+    the row: a quick log's piece has no known weight, and it is not a product's piece."""
+    each = row.grams_per_each if row is not None else None
+    per_ml = row.grams_per_ml if row is not None else None
+    if need is not None:
+        each = need.grams_per_each if each is None else each
+        per_ml = need.grams_per_ml if per_ml is None else per_ml
+    return Factors(
+        each,
+        per_ml,
+        per_serving=any(f is not None and f.per_serving for f in (row, need)),
+    )
+
+
+def shared_amount(
+    amount: float, unit: str, to: str, row: Factors | None, need: Factors | None
+) -> float | None:
+    """An amount of ``row``'s food in a unit of ``need``'s, through grams; a missing
+    factor is None."""
+    shared = shared_factors(row, need)
+    grams = to_grams(amount, unit, shared)
+    if grams is None:
+        return None
+    asked = replace(need or Factors(), per_serving=shared.per_serving)
+    return from_grams(grams, to, asked)
 
 
 def _positive(value: float | None) -> bool:
@@ -229,6 +266,8 @@ def to_grams(amount: float, unit: str, food: Factors | None) -> float | None:
         if density is None or not _positive(density):
             return None
         return _round_tenth(convert_quantity(amount, unit, "ml") * density)
+    if food is not None and food.per_serving:
+        return None
     each = food.grams_per_each if food is not None else None
     if each is None or not _positive(each):
         return None
@@ -240,7 +279,13 @@ def nutrition_scale_amount(
 ) -> float | None:
     """The amount a food's per-100 nutrition scales by: grams, or millilitres for a
     food whose columns are per 100 ml (a mass or count reaches ml only through its own
-    ``grams_per_ml``)."""
+    ``grams_per_ml``). A food whose numbers are one serving's (``per_serving``) scales
+    only in "each": the count times the numbers, whatever weight per piece it holds, and
+    any weight or volume is unknown."""
+    if food is not None and food.per_serving:
+        if not math.isfinite(amount) or unit != "each":
+            return None
+        return _round_tenth(amount * 100)
     if food is None or food.nutrition_basis != "100ml":
         return to_grams(amount, unit, food)
     if not math.isfinite(amount) or not is_quantity_unit(unit):
@@ -305,8 +350,13 @@ class ResolvedFactor:
 
 @dataclass(frozen=True, slots=True)
 class ResolvedFactors:
+    """The factors a food converts with. ``per_serving`` says its numbers are one
+    serving's (``Factors.per_serving``): whatever weight per piece it holds is not
+    read, and no count converts to a weight or a volume or back."""
+
     grams_per_ml: ResolvedFactor | None = None
     grams_per_each: ResolvedFactor | None = None
+    per_serving: bool = False
 
 
 _MIN_DENSITY = 0.03
@@ -523,6 +573,16 @@ def convert_amount(
         return Converted(round_for_display(exact), to, exact, steps)
     needs_density = "volume" in (from_dim, to_dim)
     needs_each = "count" in (from_dim, to_dim)
+    if needs_each and factors.per_serving:
+        # Typing a weight per piece would change nothing: only real numbers per 100 g
+        # (which end the mark) let the food convert by weight.
+        return Refused(
+            "missing_grams_per_each",
+            None,
+            f"{food_name}'s numbers are for one serving, so {source} and {to} cannot "
+            "be converted. Nothing converts it by weight until its real numbers per "
+            "100 g are typed.",
+        )
     per_ml = factors.grams_per_ml
     per_each = factors.grams_per_each
     if needs_density and per_ml is None:
