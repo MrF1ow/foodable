@@ -6,7 +6,7 @@
 
 # The chat widgets: Bun assembles packages/widgets into dist/, which /mcp serves as
 # its ui:// resources. Their `@inlinets` markers name TS modules in apps/web/src/view/lib.
-FROM oven/bun:1.4.5 AS widgets
+FROM oven/bun:1.5.0 AS widgets
 WORKDIR /app
 COPY packages/widgets packages/widgets
 COPY apps/web/src apps/web/src
