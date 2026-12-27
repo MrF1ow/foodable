@@ -68,11 +68,11 @@ from foodable_api.core.quantity import (
     Factors,
     canonical_unit_text,
     convert_quantity,
-    from_grams,
     is_quantity_unit,
     placeholder_amount_unit,
+    shared_amount,
+    shared_factors,
     stored_food_unit,
-    to_grams,
 )
 from foodable_api.domains.foods import service as foods
 from foodable_api.domains.foods.repository import FoodLock, FoodsStore
@@ -582,10 +582,20 @@ def round_amount(amount: float) -> float:
     return math_round(amount * 10) / 10
 
 
-def factors_of(food: Food | None) -> Factors:
+def factors_of(food: Food | None, *, per_serving: bool) -> Factors:
+    """A food row's own weights. ``per_serving`` is whether the food's own numbers are
+    the ones in use and one serving's (``foods.per_serving_in_use``, or the mark of its
+    effective food), which the row's mark alone does not say: under a usual product
+    with numbers the mark stands and the product's apply. While it holds, the weight
+    per piece is not read: stock is counted by the each, or by a weight of its own, and
+    nothing converts between the two."""
     if food is None:
         return Factors()
-    return Factors(grams_per_each=food.grams_per_each, grams_per_ml=food.grams_per_ml)
+    return Factors(
+        grams_per_each=food.grams_per_each,
+        grams_per_ml=food.grams_per_ml,
+        per_serving=per_serving,
+    )
 
 
 def convert_stock_amount(
@@ -599,21 +609,26 @@ def _units_compatible(from_unit: str, to_unit: str, factors: Factors) -> bool:
 
 
 def merge_factors(row: Food | None, need: Food | None) -> Factors:
-    """A row's own factors first, then the needed food's."""
-
-    def pick(name: str) -> float | None:
-        mine = getattr(row, name) if row is not None else None
-        if mine is not None:
-            return mine
-        return getattr(need, name) if need is not None else None
-
-    return Factors(
-        grams_per_each=pick("grams_per_each"), grams_per_ml=pick("grams_per_ml")
+    """A row's own factors first, then the needed food's (``shared_factors``). The mark
+    of both is the one in use (an effective food's, or ``foods.foods_by_ids_in_use``),
+    so a quick log under a usual with numbers reads that usual's weights as any food
+    does, and one whose own numbers are in use converts by no weight on either side."""
+    return shared_factors(
+        *(
+            factors_of(food, per_serving=food.quick_logged)
+            if food is not None
+            else None
+            for food in (row, need)
+        )
     )
 
 
 def _factors_equal(a: Factors, b: Factors) -> bool:
-    return a.grams_per_each == b.grams_per_each and a.grams_per_ml == b.grams_per_ml
+    return (
+        a.grams_per_each == b.grams_per_each
+        and a.grams_per_ml == b.grams_per_ml
+        and a.per_serving == b.per_serving
+    )
 
 
 def _today_utc(now: datetime) -> str:
@@ -623,9 +638,12 @@ def _today_utc(now: datetime) -> str:
 # ---- the ledger
 
 
-def ledger_total_in_unit(rows: Sequence[tuple[float, str]], food: Food) -> float:
+def ledger_total_in_unit(
+    rows: Sequence[tuple[float, str]], food: Food, *, per_serving: bool
+) -> float:
     """Rows summed per unit (letter case aside), each sum in the food's default
-    unit; a unit that cannot convert is left out."""
+    unit; a unit that cannot convert is left out. ``per_serving`` is as for
+    ``factors_of``."""
     groups: dict[str, list[Any]] = {}
     for amount, unit in rows:
         key = js_trim(unit).lower()
@@ -636,7 +654,10 @@ def ledger_total_in_unit(rows: Sequence[tuple[float, str]], food: Food) -> float
     total = 0.0
     for unit, amount in groups.values():
         converted = convert_stock_amount(
-            amount, unit, food.default_unit or "g", factors_of(food)
+            amount,
+            unit,
+            food.default_unit or "g",
+            factors_of(food, per_serving=per_serving),
         )
         if converted is not None:
             total += converted
@@ -644,14 +665,22 @@ def ledger_total_in_unit(rows: Sequence[tuple[float, str]], food: Food) -> float
 
 
 def ledger_matches_stock(
-    items: Sequence[Item], movements: Sequence[Movement], food: Food
+    items: Sequence[Item],
+    movements: Sequence[Movement],
+    food: Food,
+    *,
+    per_serving: bool,
 ) -> bool:
     """The food's items add up to its movements, to one decimal place."""
     stock = ledger_total_in_unit(
-        [(i.amount, i.unit) for i in items if i.food_id == food.id], food
+        [(i.amount, i.unit) for i in items if i.food_id == food.id],
+        food,
+        per_serving=per_serving,
     )
     ledger = ledger_total_in_unit(
-        [(m.delta, m.unit) for m in movements if m.food_id == food.id], food
+        [(m.delta, m.unit) for m in movements if m.food_id == food.id],
+        food,
+        per_serving=per_serving,
     )
     return round_amount(stock) == round_amount(ledger)
 
@@ -712,15 +741,16 @@ class DecrementPlan:
 
 
 def _ledger_line_for(
-    item: Item, food: Food | None, before: float, after: float
+    item: Item, food: Food | None, before: float, after: float, *, per_serving: bool
 ) -> tuple[float, str]:
     if food is not None:
         ledger_unit = food.default_unit or "g"
-        b = convert_stock_amount(before, item.unit, ledger_unit, factors_of(food))
+        factors = factors_of(food, per_serving=per_serving)
+        b = convert_stock_amount(before, item.unit, ledger_unit, factors)
         a = (
             0
             if after == 0
-            else convert_stock_amount(after, item.unit, ledger_unit, factors_of(food))
+            else convert_stock_amount(after, item.unit, ledger_unit, factors)
         )
         if b is not None and a is not None:
             return round_amount(a - b), ledger_unit
@@ -770,14 +800,14 @@ def plan_decrement(
     unit_text: str,
     fridge_item_id: str | None,
 ) -> DecrementPlan:
-    """``planDecrement``: what taking ``|delta|`` of the food leaves in each item."""
+    """``planDecrement``: what taking ``|delta|`` of the food leaves in each item.
+    ``family``'s marks are the ones in use (``foods.foods_by_ids_in_use``); the needed
+    food's own is ``effective_need``'s."""
     need = round_amount(abs(delta))
     if not need > 0:
         raise StockInputError("Enter an amount greater than zero.")
     unit = canonical_unit_text(unit_text)
-    raw_need = Factors(
-        grams_per_each=need_food.grams_per_each, grams_per_ml=need_food.grams_per_ml
-    )
+    raw_need = factors_of(need_food, per_serving=effective_need.quick_logged)
     single = True
     remaining = need
     last_item_id: str | None = None
@@ -787,6 +817,8 @@ def plan_decrement(
         if remaining <= 0:
             break
         row_food = family.get(item.food_id) if item.food_id else None
+        if row_food is not None and item.food_id == food_id:
+            row_food = replace(row_food, quick_logged=effective_need.quick_logged)
         factors = merge_factors(row_food, effective_need)
         if item.food_id != food_id or not _factors_equal(factors, raw_need):
             single = False
@@ -808,7 +840,9 @@ def plan_decrement(
         counted = remove or after != item.amount
         ledger: LedgerLine | None = None
         if counted and item.food_id:
-            line_delta, line_unit = _ledger_line_for(item, row_food, item.amount, after)
+            line_delta, line_unit = _ledger_line_for(
+                item, row_food, item.amount, after, per_serving=factors.per_serving
+            )
             if line_delta != 0:
                 ledger = LedgerLine(
                     food_id=item.food_id,
@@ -969,7 +1003,12 @@ async def _increment_into(
         loc.id == location_id for loc in await list_locations(tx, inp.household_id)
     ):
         raise KitchenInputError("Unknown location.")
-    factors = factors_of(food)
+    factors = factors_of(
+        food,
+        per_serving=await foods.per_serving_in_use(
+            FoodsStore(tx), inp.household_id, food
+        ),
+    )
     target: Item | None
     if inp.fridge_item_id:
         target = next(
@@ -1065,7 +1104,7 @@ async def _family_map(
     tx: Tx, household_id: str, items: Sequence[Item], food_id: str
 ) -> dict[str, Food]:
     ids = list(dict.fromkeys([*(i.food_id for i in items if i.food_id), food_id]))
-    return await foods.foods_by_ids(FoodsStore(tx), household_id, ids)
+    return await foods.foods_by_ids_in_use(FoodsStore(tx), household_id, ids)
 
 
 async def _apply_plan(
@@ -1860,7 +1899,7 @@ async def update_quantity(
             store, household_id, [current.food_id]
         )
         need = effective[current.food_id].food if current.food_id in effective else food
-        factors = merge_factors(food, need)
+        factors = merge_factors(replace(food, quick_logged=need.quick_logged), need)
         in_unit = convert_stock_amount(current.amount, current.unit, chosen, factors)
         if in_unit is None:
             raise StockInputError(
@@ -3462,7 +3501,11 @@ def allergen_warning(
 def _factors(eff: EffectiveFood | None) -> Factors | None:
     if eff is None:
         return None
-    return Factors(eff.food.grams_per_each, eff.food.grams_per_ml)
+    return Factors(
+        eff.food.grams_per_each,
+        eff.food.grams_per_ml,
+        per_serving=eff.food.quick_logged,
+    )
 
 
 def _family_id(food_id: str, by_id: Mapping[str, EffectiveFood]) -> str:
@@ -3493,19 +3536,7 @@ def amount_in_unit(
     same = _convert_to_unit(amount, unit, to)
     if same is not None:
         return same
-    row, need = _factors(row_food), _factors(need_food)
-    merged = Factors(
-        grams_per_each=(row.grams_per_each if row else None)
-        if row and row.grams_per_each is not None
-        else (need.grams_per_each if need else None),
-        grams_per_ml=row.grams_per_ml
-        if row and row.grams_per_ml is not None
-        else (need.grams_per_ml if need else None),
-    )
-    grams = to_grams(amount, unit, merged)
-    if grams is None:
-        return None
-    return from_grams(grams, to, need)
+    return shared_amount(amount, unit, to, _factors(row_food), _factors(need_food))
 
 
 def already_have_text(
@@ -6138,6 +6169,10 @@ def _expiring_amount(
     soonest = due[0]
     to_unit = soonest.unit
     total: float | None = 0.0
+    plain_eff = by_id.get(plain.id)
+    per_serving = (
+        plain_eff.food.quick_logged if plain_eff is not None else plain.quick_logged
+    )
     for item in due:
         row = by_id.get(item.food_id) if item.food_id else None
         merged = Factors(
@@ -6147,6 +6182,7 @@ def _expiring_amount(
             grams_per_ml=row.food.grams_per_ml
             if row is not None and row.food.grams_per_ml is not None
             else plain.grams_per_ml,
+            per_serving=per_serving,
         )
         converted = foods.convert_stock_amount(item.amount, item.unit, to_unit, merged)
         if converted is None:

@@ -39,6 +39,7 @@ from foodable_api.core.js_number import number_to_string
 from foodable_api.domains.foods import service as foods_service
 from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.service import EffectiveFood, Food, normalize_food_name
+from foodable_api.domains.kitchen import service as kitchen
 from foodable_api.domains.kitchen.service import Item
 from foodable_api.domains.recipes import service
 from foodable_api.domains.recipes.service import Ingredient, Quantity, Recipe
@@ -2609,6 +2610,342 @@ async def test_a_plan_line_names_no_fridge_item(week: RealDb) -> None:
     assert week.rows(
         "select source, source_fridge_item_id from public.grocery_lines"
     ) == [("plan", None)]
+
+
+# ---- a quick log's mark where the grocery list and a cook read a food's own row
+
+DELI_BURRITO = "00000000-0000-4000-8000-060000000041"
+
+
+def _eggs_as_a_burrito(
+    real: RealDb,
+    *,
+    quick_logged: bool,
+    weight: float | None,
+    usual: bool,
+    usual_weight: float | None = None,
+) -> None:
+    """Eggs read as a burrito: 850 kcal and the other three macros typed on it (one
+    serving's while ``quick_logged``) and ``weight`` a piece. With ``usual``, a deli
+    burrito with numbers of its own and ``usual_weight`` a piece is its usual product."""
+    real.execute(
+        "update public.foods set calories = 850, protein_g = 30, carbs_g = 90, "
+        "fat_g = 35, nutrition_source = 'manual', quick_logged = %s, "
+        "default_unit = 'each', grams_per_each = %s where id = %s",
+        (quick_logged, weight, EGGS),
+    )
+    if usual:
+        real.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "default_unit, generic_food_id, calories, protein_g, carbs_g, fat_g, "
+            "nutrition_source, grams_per_each) values (%s, %s, 'food', 'Deli burrito', "
+            "'deli burrito', 'each', %s, 200, 8, 20, 9, 'manual', %s)",
+            (DELI_BURRITO, HH, EGGS, usual_weight),
+        )
+        real.execute(
+            "update public.foods set usual_product_id = %s where id = %s",
+            (DELI_BURRITO, EGGS),
+        )
+
+
+# What each food reads its pieces by, at the two places that list every food and read a
+# row's own weight: (marked, own weight, a usual with numbers, the usual's weight) and
+# whether a piece then converts to its 340 g. A food that is not a quick log keeps
+# converting by its own row, whatever its usual weighs; a quick log whose own numbers
+# are in use converts nothing; under a usual with numbers it converts as any food does.
+_BURRITO_READINGS = pytest.mark.parametrize(
+    ("quick_logged", "weight", "usual", "usual_weight", "converts"),
+    [
+        (True, 340, True, None, True),
+        (False, 340, True, None, True),
+        (False, 340, True, 100, True),
+        (False, None, True, 50, False),
+        (True, 340, False, None, False),
+    ],
+    ids=[
+        "a quick log under a usual with numbers",
+        "the same food that is not a quick log",
+        "a food whose usual weighs another piece",
+        "a food with no weight whose usual has one",
+        "a quick log whose own numbers are in use",
+    ],
+)
+
+
+@_BURRITO_READINGS
+async def test_a_grocery_add_nets_the_list_s_pieces_by_the_weight_a_burrito_converts_with(
+    week: RealDb,
+    quick_logged: bool,
+    weight: float | None,
+    usual: bool,
+    usual_weight: float | None,
+    converts: bool,
+) -> None:
+    _eggs_as_a_burrito(
+        week,
+        quick_logged=quick_logged,
+        weight=weight,
+        usual=usual,
+        usual_weight=usual_weight,
+    )
+    await _list_by_hand(EGGS, 2, "each")
+    # 6 pieces of 340 g are 2,040 g; the 2 on the list are 680 g where they convert.
+    result = await _add_missing(_week_missing(_needs(1, ("Eggs", EGGS, 2040, "g"))))
+    assert [(ln.amount, ln.unit) for ln in result.added] == [
+        (1360 if converts else 2040, "g")
+    ]
+
+
+_BURRITO_HELD_AS_PIECES = pytest.mark.parametrize(
+    ("quick_logged", "usual", "added"),
+    [(True, True, []), (False, True, []), (True, False, [680.0])],
+    ids=[
+        "a quick log under a usual with numbers",
+        "the same food that is not a quick log",
+        "a quick log whose own numbers are in use",
+    ],
+)
+
+
+@_BURRITO_HELD_AS_PIECES
+async def test_the_add_missing_tool_counts_the_list_s_pieces_of_a_burrito_by_the_weight_in_use(
+    week: RealDb, quick_logged: bool, usual: bool, added: list[float]
+) -> None:
+    """A meal tomorrow needs 680 g of a burrito that weighs 340 g, and 2 each are on the
+    list: the pieces are those 680 g where its usual's numbers are in use or it is no
+    quick log, and no amount of grams where its own, one serving's, are."""
+    _eggs_as_a_burrito(week, quick_logged=quick_logged, weight=340, usual=usual)
+    db = service.Db(OWNER)
+    made = await service.create_recipe(
+        db, household_id=HH, creator_id=ALICE, name="Burrito bowl", yield_portions=1
+    )
+    await service.add_ingredient_by_id(db, HH, made.id, EGGS, amount=680, unit="g")
+    logged = await call_tool(
+        OWNER,
+        "log_recipe_for_people",
+        {
+            "recipe_id": made.id,
+            "date": plan_day(1),
+            "meal_type": "dinner",
+            "member_ids": [ALICE],
+            "portions": 1,
+        },
+    )
+    assert not failed(logged), tool_text(logged)
+    await _list_by_hand(EGGS, 2, "each")
+    result = await call_tool(
+        OWNER, "add_missing_to_groceries", {"from": plan_day(1), "to": plan_day(1)}
+    )
+    assert not failed(result), tool_text(result)
+    assert [
+        row[0]
+        for row in week.rows(
+            "select amount::float8 from public.grocery_lines where source = 'plan'"
+        )
+    ] == added
+
+
+@_BURRITO_HELD_AS_PIECES
+async def test_a_recipe_s_grocery_add_counts_the_fridge_s_pieces_of_a_burrito_by_the_weight_in_use(
+    week: RealDb, quick_logged: bool, usual: bool, added: list[float]
+) -> None:
+    _eggs_as_a_burrito(week, quick_logged=quick_logged, weight=340, usual=usual)
+    db = service.Db(OWNER)
+    made = await service.create_recipe(
+        db, household_id=HH, creator_id=ALICE, name="Burrito bowl", yield_portions=1
+    )
+    await service.add_ingredient_by_id(db, HH, made.id, EGGS, amount=680, unit="g")
+    async with db.tx() as tx:
+        listed = await service.foods.list_foods(service.FoodsStore(tx), HH)
+    stock = [
+        service.kitchen.Item(
+            id="i-eggs",
+            household_id=HH,
+            location_id=FRIDGE,
+            kind="food",
+            display_name="Eggs",
+            amount=2,
+            unit="each",
+            food_id=EGGS,
+        )
+    ]
+    result = await service.add_recipe_to_grocery(
+        OWNER,
+        household_id=HH,
+        recipe_id=made.id,
+        store_id=STORE,
+        portion_counts=[1],
+        total_portions=None,
+        members=[],
+        stock=stock,
+        catalog=service.foods.effective_foods_from_listed(listed),
+    )
+    assert [float(ln.amount or 0) for ln in result.added] == added
+
+
+@_BURRITO_READINGS
+async def test_a_cook_totals_the_pieces_and_the_grams_of_a_burrito_by_the_weight_it_converts_with(
+    week: RealDb,
+    quick_logged: bool,
+    weight: float | None,
+    usual: bool,
+    usual_weight: float | None,
+    converts: bool,
+) -> None:
+    _eggs_as_a_burrito(
+        week,
+        quick_logged=quick_logged,
+        weight=weight,
+        usual=usual,
+        usual_weight=usual_weight,
+    )
+    db = service.Db(OWNER)
+    made = await service.create_recipe(
+        db, household_id=HH, creator_id=ALICE, name="Burrito bowl", yield_portions=1
+    )
+    await service.add_ingredient_by_id(db, HH, made.id, EGGS, amount=2, unit="each")
+    await service.set_recipe_variant(
+        db,
+        household_id=HH,
+        recipe_id=made.id,
+        user_id=BOB,
+        action="add",
+        food_id=EGGS,
+        amount=340,
+        unit="g",
+    )
+    done = await service.cook_recipe(
+        OWNER, HH, made.id, 1, members=[service.MemberPortion(BOB, 1)]
+    )
+    assert [(s.unit, s.amount) for s in done.shortfalls] == (
+        [("each", 3)] if converts else [("each", 2), ("g", 340)]
+    )
+
+
+BIG_BURRITO = "00000000-0000-4000-8000-0f0000000b12"
+
+
+def _a_product_of_the_burrito(week: RealDb) -> None:
+    week.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id, calories, protein_g, carbs_g, fat_g, "
+        "nutrition_source, grams_per_each) values (%s, %s, 'food', 'Big burrito', "
+        "'big burrito', 'g', %s, 300, 9, 30, 10, 'manual', 120)",
+        (BIG_BURRITO, HH, EGGS),
+    )
+
+
+@pytest.mark.parametrize("pieces_first", [True, False])
+@pytest.mark.parametrize("weight", [None, 340.0])
+async def test_a_burrito_s_pieces_and_its_product_s_grams_stay_two_lines_of_a_cook(
+    week: RealDb, weight: float | None, pieces_first: bool
+) -> None:
+    _eggs_as_a_burrito(
+        week, quick_logged=True, weight=weight, usual=False, usual_weight=None
+    )
+    _a_product_of_the_burrito(week)
+    db = service.Db(OWNER)
+    made = await service.create_recipe(
+        db, household_id=HH, creator_id=ALICE, name="Burrito bowl", yield_portions=1
+    )
+    lines = [(EGGS, 2, "each"), (BIG_BURRITO, 300, "g")]
+    for food_id, amount, unit in lines if pieces_first else reversed(lines):
+        await service.add_ingredient_by_id(
+            db, HH, made.id, food_id, amount=amount, unit=unit
+        )
+    done = await service.cook_recipe(OWNER, HH, made.id, 1)
+    assert sorted((s.food_id, s.amount, s.unit) for s in done.shortfalls) == sorted(
+        [(EGGS, 2, "each"), (BIG_BURRITO, 300, "g")]
+    )
+
+
+@pytest.mark.parametrize(
+    ("quick_logged", "usual", "taken"),
+    [(True, False, 0), (True, True, 600), (False, False, 600)],
+    ids=["its own numbers in use", "under a usual with numbers", "an ordinary food"],
+)
+async def test_a_product_s_grams_draw_a_burrito_s_pieces_only_by_a_weight_in_use(
+    week: RealDb, quick_logged: bool, usual: bool, taken: float
+) -> None:
+    _eggs_as_a_burrito(
+        week, quick_logged=quick_logged, weight=340, usual=usual, usual_weight=None
+    )
+    _a_product_of_the_burrito(week)
+    await kitchen.apply_movement(
+        OWNER,
+        kitchen.MovementInput(
+            household_id=HH, food_id=EGGS, delta=2, unit="each", reason="adjust"
+        ),
+    )
+    db = service.Db(OWNER)
+    made = await service.create_recipe(
+        db, household_id=HH, creator_id=ALICE, name="Burrito bowl", yield_portions=1
+    )
+    await service.add_ingredient_by_id(
+        db, HH, made.id, BIG_BURRITO, amount=600, unit="g"
+    )
+    # The preview, the cook and the missing needs give one answer.
+    preview = await service.preview_cook_recipe(db, HH, made.id, 1)
+    done = await service.cook_recipe(OWNER, HH, made.id, 1)
+    short = [] if taken else [(600, "g")]
+    assert [(s.amount, s.unit) for s in preview.shortfalls] == short
+    assert [(s.amount, s.unit) for s in done.shortfalls] == short
+    held = week.rows(
+        "select amount::float8 from public.fridge_items where food_id = %s", (EGGS,)
+    )
+    assert [row[0] for row in held] == ([0.2] if taken else [2])
+
+
+@pytest.mark.parametrize("weight", [None, 340.0])
+def test_a_burrito_s_pieces_on_the_list_cover_no_grams_of_its_product(
+    weight: float | None,
+) -> None:
+    plain = service.foods.Food(
+        id=EGGS,
+        household_id=HH,
+        kind="food",
+        name="Burrito",
+        normalized_name="burrito",
+        calories=850,
+        protein_g=30,
+        carbs_g=90,
+        fat_g=35,
+        quick_logged=True,
+        grams_per_each=weight,
+    )
+    product = dataclasses.replace(
+        plain,
+        id=BIG_BURRITO,
+        generic_food_id=EGGS,
+        quick_logged=False,
+        grams_per_each=120,
+    )
+    needed = service.Quantity(600, "g")
+    cover = service.cover_on_list(
+        service.MissingLine(
+            BIG_BURRITO, "Big burrito", needed, None, needed, False, False, []
+        ),
+        BIG_BURRITO,
+        [
+            kitchen.Line(
+                "l1",
+                HH,
+                STORE,
+                "",
+                "food",
+                "Burrito",
+                2,
+                "each",
+                EGGS,
+                False,
+                "manual",
+                None,
+                None,
+            )
+        ],
+        service.own_weights_of([plain, product]),
+    )
+    assert (cover.covered, cover.amount) == (False, 600)
 
 
 # ----------------------------------------------------------------------------
@@ -5518,7 +5855,9 @@ async def _ledger_true(*family: Food) -> None:
 
     items, movements = await _fridge()
     for food in family:
-        assert kitchen_service.ledger_matches_stock(items, movements, food), food.name
+        assert kitchen_service.ledger_matches_stock(
+            items, movements, food, per_serving=False
+        ), food.name
 
 
 async def _eggs_recipe(amount: float, unit: str, food: Food) -> Recipe:
@@ -8762,6 +9101,42 @@ async def test_a_quick_log_s_mark_is_kept_on_the_receivers_copy(house: RealDb) -
     assert _draft_row(house, "Plain rice")[2] is False
 
 
+async def test_a_shared_quick_log_reads_per_serving_for_the_receiver_and_its_weight_is_a_gap(
+    house: RealDb,
+) -> None:
+    """The receiver's copy keeps the mark with the numbers, so a line of it in each
+    counts them and a line in grams is the gap every quick log has. The weight the
+    sender typed on it is the receiver's to read only once the mark is gone."""
+    await _receive(
+        _draft_shared_doc(
+            _shared_line(
+                "Lunch bowl",
+                2,
+                "each",
+                quick_logged=True,
+                grams_per_each=340,
+                **RICE,
+            ),
+        )
+    )
+    bowl = _id_of(house, "Lunch bowl")
+    read = await _reads(bowl)
+    assert read.food.quick_logged is True
+    lines = _lines((bowl, 2, "each"), (bowl, 300, "g"))
+    catalog = {bowl: read}
+    assert service.ingredient_gaps(lines[0], read) == []
+    assert [g.reason for g in service.ingredient_gaps(lines[1], read)] == [
+        "no_nutrition"
+    ]
+    macros = service.macros_for_person(lines, 1, 1, catalog)
+    assert (macros["calories"], macros["incomplete"]) == (260, True)
+    # Typing a macro on the receiver's copy ends the mark: the sender's weight counts.
+    house.execute("update public.foods set quick_logged = false where id = %s", (bowl,))
+    freed = await _reads(bowl)
+    assert service.ingredient_gaps(lines[1], freed) == []
+    assert service.macros_for_person(lines[1:], 1, 1, {bowl: freed})["calories"] == 390
+
+
 async def test_a_food_the_receiver_already_has_is_matched_and_never_changed(
     house: RealDb,
 ) -> None:
@@ -9389,3 +9764,304 @@ async def test_the_share_document_a_link_serves_carries_both_keys_and_leaves_the
     assert "quick_logged" not in foods["Rice"]
     assert (foods["Onion"]["calories"], foods["Onion"]["own_numbers"]) == (40, False)
     assert foods["Lunch bowl"]["quick_logged"] is True
+
+
+# --- A quick log's numbers are one serving's: only "each" counts ---------------------
+
+_BURRITO = _named_food(
+    "burrito",
+    "Burrito",
+    calories=850,
+    protein_g=30,
+    carbs_g=90,
+    fat_g=35,
+    quick_logged=True,
+)
+_RICE = _named_food("rice", "Rice", calories=130, protein_g=2.7, carbs_g=28, fat_g=0.3)
+_SERVING_CATALOG = {f.id: EffectiveFood(f, None, "custom") for f in (_BURRITO, _RICE)}
+
+
+def _lines(*needs: tuple[str, float, str | None]) -> list[Ingredient]:
+    return [
+        Ingredient(
+            id=f"line-{n}",
+            household_id=H,
+            recipe_id="meal-prep",
+            display_name=food_id.title(),
+            quantity=None if unit is None else Quantity(amount, unit),
+            food_id=food_id,
+            sort_order=n,
+            note=None if unit is not None else "to taste",
+        )
+        for n, (food_id, amount, unit) in enumerate(needs)
+    ]
+
+
+@pytest.mark.parametrize("weight", [None, 340.0])
+def test_a_recipe_line_of_each_of_a_quick_log_counts_its_numbers_whatever_weight_it_holds(
+    weight: float | None,
+) -> None:
+    burrito = dataclasses.replace(_BURRITO, grams_per_each=weight)
+    catalog = {"burrito": EffectiveFood(burrito, None, "custom")}
+    macros = service.macros_for_person(_lines(("burrito", 2, "each")), 2, 2, catalog)
+    assert (macros["calories"], macros["incomplete"]) == (1700, False)
+
+
+@pytest.mark.parametrize("unit", ["g", "kg", "ml", "tbsp", "cup", "pint"])
+def test_a_recipe_line_in_a_weight_or_volume_of_a_quick_log_is_the_no_nutrition_gap_and_counts_nothing(
+    unit: str,
+) -> None:
+    lines = _lines(("burrito", 300, unit), ("rice", 100, "g"))
+    gaps = service.ingredient_gaps(lines[0], _SERVING_CATALOG["burrito"])
+    assert [g.reason for g in gaps] == ["no_nutrition"]
+    assert gaps[0].message == "Burrito: no nutrition — add it, or pick a usual product"
+    macros = service.macros_for_person(lines, 1, 1, _SERVING_CATALOG)
+    # 300 g of the burrito beside 100 g of rice counts only the rice.
+    assert (macros["calories"], macros["incomplete"]) == (130, True)
+
+
+def test_a_quick_log_s_each_line_is_no_gap_and_a_line_with_an_unknown_unit_keeps_its_gap() -> (
+    None
+):
+    each, serving = _lines(("burrito", 2, "each"), ("burrito", 1, "serving"))
+    assert service.ingredient_gaps(each, _SERVING_CATALOG["burrito"]) == []
+    assert [
+        g.reason for g in service.ingredient_gaps(serving, _SERVING_CATALOG["burrito"])
+    ] == ["unknown_unit"]
+
+
+def test_a_draft_s_check_asks_for_nutrition_on_a_quick_log_s_weight_line_and_not_its_each_line() -> (
+    None
+):
+    each, grams = _lines(("burrito", 2, "each"), ("burrito", 300, "g"))
+    entry = _SERVING_CATALOG["burrito"]
+    assert service.ingredient_gap_kinds(each, entry) == []
+    assert service.ingredient_gap_kinds(grams, entry) == ["nutrition"]
+
+
+def test_a_recipe_s_caffeine_counts_a_quick_log_s_each_line_and_no_weight_line() -> (
+    None
+):
+    coffee = dataclasses.replace(_BURRITO, caffeine_mg=80)
+    catalog = {"burrito": EffectiveFood(coffee, None, "custom")}
+    each, grams = _lines(("burrito", 2, "each"), ("burrito", 300, "g"))
+    assert service._recipe_caffeine([each], 1, 1, catalog) == 160  # pyright: ignore[reportPrivateUsage]
+    assert service._recipe_caffeine([grams], 1, 1, catalog) is None  # pyright: ignore[reportPrivateUsage]
+
+
+def _burrito_under_a_usual(usual_weight: float | None) -> EffectiveFood:
+    """What ``effective_food`` makes of the quick-logged burrito filed under a usual
+    product that has numbers (and, perhaps, a weight per piece)."""
+    usual = dataclasses.replace(
+        _named_food(
+            "usual-burrito",
+            "Usual burrito",
+            calories=700,
+            protein_g=25,
+            carbs_g=80,
+            fat_g=30,
+            grams_per_each=usual_weight,
+        ),
+        generic_food_id="burrito",
+    )
+    plain = dataclasses.replace(_BURRITO, usual_product_id="usual-burrito")
+    return foods_service.effective_food(plain, {usual.id: usual})
+
+
+def test_an_each_line_of_a_quick_log_whose_numbers_come_from_a_usual_is_read_as_any_food_s() -> (
+    None
+):
+    """Under a usual product with numbers the food's own are not in use, so its weight
+    per piece and its grams count as for any food."""
+    under = _burrito_under_a_usual(None)
+    line = _lines(("burrito", 2, "each"))[0]
+    assert [g.reason for g in service.ingredient_gaps(line, under)] == [
+        "missing_grams_per_each"
+    ]
+    grams = _lines(("burrito", 300, "g"))[0]
+    assert service.ingredient_gaps(grams, under) == []
+
+
+def test_a_to_taste_line_of_a_quick_log_is_the_no_amount_gap_it_always_was() -> None:
+    (line,) = _lines(("burrito", 0, None))
+    assert [
+        g.reason for g in service.ingredient_gaps(line, _SERVING_CATALOG["burrito"])
+    ] == ["no_amount"]
+
+
+def _burrito_stock(amount: float, unit: str) -> Any:
+    from foodable_api.domains.kitchen import service as kitchen_service
+
+    return kitchen_service.Item(
+        id="held",
+        household_id=H,
+        location_id="l",
+        kind="food",
+        display_name="Burrito",
+        amount=amount,
+        unit=unit,
+        food_id="burrito",
+    )
+
+
+@pytest.mark.parametrize("weight", [None, 340.0, 100.0])
+def test_a_quick_log_in_the_fridge_covers_no_need_given_by_weight(
+    weight: float | None,
+) -> None:
+    burrito = dataclasses.replace(_BURRITO, grams_per_each=weight)
+    catalog = {"burrito": EffectiveFood(burrito, None, "custom")}
+    stock = [_burrito_stock(2, "each")]
+    assert (
+        service.already_have_tag(Quantity(300, "g"), "burrito", stock, catalog) is None
+    )
+    tag = service.already_have_tag(Quantity(2, "each"), "burrito", stock, catalog)
+    assert tag is not None
+    assert tag.cover == "full"
+
+
+def test_a_quick_log_under_a_usual_with_numbers_is_covered_by_the_usual_s_weight() -> (
+    None
+):
+    catalog = {"burrito": _burrito_under_a_usual(50)}
+    tag = service.already_have_tag(
+        Quantity(100, "g"), "burrito", [_burrito_stock(2, "each")], catalog
+    )
+    assert tag is not None
+    assert tag.cover == "full"
+
+
+@pytest.mark.parametrize("weight", [None, 340.0])
+def test_a_quick_log_need_by_weight_is_not_met_by_stock_counted_in_each(
+    weight: float | None,
+) -> None:
+    burrito = dataclasses.replace(_BURRITO, grams_per_each=weight)
+    catalog = {"burrito": EffectiveFood(burrito, None, "custom")}
+    short = service.missing_from_needs(
+        [_burrito_entry(Quantity(300, "g"))],
+        [service.StockRow(Quantity(2, "each"), "burrito")],
+        catalog,
+    )
+    (line,) = short
+    assert line.unknown is True
+    assert line.have is None
+    assert line.need == Quantity(300, "g")
+
+
+def _burrito_and_a_product_of_it(
+    burrito: EffectiveFood, *, burrito_first: bool
+) -> list[service.MissingLine]:
+    """One recipe meal that needs 2 each of the burrito and 300 g of a deli wrap of 50 g
+    an item filed under it: one food family, two kinds of unit, in either order."""
+    wrap = _named_food(
+        "wrap", "Deli wrap", generic_food_id="burrito", grams_per_each=50
+    )
+    catalog = {"burrito": burrito, "wrap": EffectiveFood(wrap, None, "own")}
+    meal = service.MealNeed("m", "p", "P", "2026-11-12", "dinner", 1, None)
+    lines = [
+        service.NeedLine("Burrito", "burrito", Quantity(2, "each")),
+        service.NeedLine("Deli wrap", "wrap", Quantity(300, "g")),
+    ]
+    if not burrito_first:
+        lines.reverse()
+    return service.missing_from_needs([service.NeedEntry(meal, lines, 1)], [], catalog)
+
+
+@pytest.mark.parametrize(
+    ("burrito_first", "together"),
+    [(True, 980), (False, 400)],
+    ids=["the quick log first", "the product first"],
+)
+def test_a_family_with_a_quick_log_in_it_counts_a_product_s_weight_apart_in_either_order(
+    burrito_first: bool, together: float
+) -> None:
+    """The family's group is marked whichever line starts it: 300 g and 2 each are two
+    needs, and 300 g is not made of a weight per piece. The weight a group reads is
+    the first line's that has one (340 g for the burrito first, 50 g for the wrap)."""
+    burrito = dataclasses.replace(_BURRITO, grams_per_each=340)
+    short = _burrito_and_a_product_of_it(
+        EffectiveFood(burrito, None, "custom"), burrito_first=burrito_first
+    )
+    assert [line.need for line in short] == [Quantity(300, "g"), Quantity(2, "each")]
+    # With its own numbers not in use (under a usual with numbers, or not a quick log)
+    # the weight converts, and the two units are one need, as for any food.
+    ordinary = EffectiveFood(
+        dataclasses.replace(burrito, quick_logged=False), None, "custom"
+    )
+    for read in (ordinary, _burrito_under_a_usual(340)):
+        (joined,) = _burrito_and_a_product_of_it(read, burrito_first=burrito_first)
+        assert joined.need == Quantity(together, "g")
+
+
+@pytest.mark.parametrize(
+    ("quick_logged", "usual", "notices"),
+    [(True, False, 1), (True, True, 0), (False, False, 0)],
+    ids=[
+        "a quick log whose own numbers are in use",
+        "a quick log under a usual with numbers",
+        "a food that is no quick log",
+    ],
+)
+def test_the_missing_notice_counts_the_list_s_pieces_of_a_burrito_by_the_weight_in_use(
+    quick_logged: bool, usual: bool, notices: int
+) -> None:
+    """340 g are needed and 2 each of a burrito that weighs 340 g are on the list: the
+    pieces cover it where they convert, and are no amount of grams where the burrito's
+    own numbers are one serving's."""
+    from foodable_api.domains.kitchen import service as kitchen_service
+
+    burrito = dataclasses.replace(
+        _BURRITO,
+        quick_logged=quick_logged,
+        grams_per_each=340,
+        usual_product_id="usual-burrito" if usual else None,
+    )
+    deli = dataclasses.replace(
+        _named_food(
+            "usual-burrito",
+            "Usual burrito",
+            calories=700,
+            protein_g=25,
+            carbs_g=80,
+            fat_g=30,
+        ),
+        generic_food_id="burrito",
+    )
+    listed = [burrito, deli] if usual else [burrito]
+    on_the_list = kitchen_service.Line(
+        id="listed",
+        household_id=H,
+        store_id="store",
+        section_id="section",
+        kind="food",
+        display_name="Burrito",
+        amount=2,
+        unit="each",
+        food_id="burrito",
+        checked=False,
+        source="manual",
+        source_fridge_item_id=None,
+        note=None,
+    )
+    need = service.MealNeed("m", "p", "P", "2026-11-12", "dinner", 1, None)
+    missing = service.MissingLine(
+        "burrito",
+        "Burrito",
+        Quantity(340, "g"),
+        None,
+        Quantity(340, "g"),
+        False,
+        False,
+        [need],
+    )
+    found = service.plan_missing_notices(
+        missing=[missing],
+        lines=[on_the_list],
+        foods_by_id=foods_service.effective_foods_from_listed(listed),
+        today="2026-11-10",
+    )
+    assert len(found) == notices
+
+
+def _burrito_entry(need: Quantity) -> Any:
+    meal = service.MealNeed("m", "p", "P", "2026-11-12", "dinner", 1, None)
+    return service.NeedEntry(meal, [service.NeedLine("Burrito", "burrito", need)], 1)

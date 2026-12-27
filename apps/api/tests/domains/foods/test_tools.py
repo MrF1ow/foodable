@@ -422,6 +422,340 @@ async def test_search_food_while_not_ready_lists_household_foods_only(
     assert "ODbL" not in text(found)
 
 
+TL_BURRITO = "00000000-0000-4000-8000-0f00000000b1"
+TL_WRAP = "00000000-0000-4000-8000-0f00000000b2"
+
+
+def _tl_burrito(real: RealDb) -> None:
+    """A quick-logged burrito: 850 kcal for one serving, in the per 100 g columns."""
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, calories, protein_g, carbs_g, fat_g, nutrition_source, "
+        "quick_logged) values (%s, %s, 'food', 'Burrito', 'burrito', 'each', 850, 30, "
+        "90, 35, 'manual', true)",
+        (TL_BURRITO, HOUSEHOLD_ID),
+    )
+
+
+def _tl_usual(real: RealDb) -> None:
+    """A product filed under the burrito with all four macros, 200 kcal per 100 g, as
+    its usual."""
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "brand, generic_food_id, calories, protein_g, carbs_g, fat_g, "
+        "nutrition_source) values (%s, %s, 'food', 'Deli wrap', 'deli wrap', 'Deli', "
+        "%s, 200, 8, 20, 9, 'manual')",
+        (TL_WRAP, HOUSEHOLD_ID, TL_BURRITO),
+    )
+    real.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (TL_WRAP, TL_BURRITO),
+    )
+
+
+def _tl_line(answer: dict[str, Any], name: str) -> str:
+    (line,) = [x for x in text(answer).splitlines() if x.startswith(name)]
+    return line
+
+
+async def test_search_food_reads_one_serving_for_a_quick_logged_food_and_only_then(
+    seeded: RealDb,
+) -> None:
+    _tl_burrito(seeded)
+    found = await call_tool(OWNER, "search_food", {"query": "burrito"})
+    (hit,) = found["structuredContent"]["foods"]
+    assert (hit["name"], hit["serving"], hit["calories"]) == (
+        "Burrito",
+        "1 serving",
+        850,
+    )
+    assert _tl_line(found, "Burrito").startswith("Burrito · 850 kcal per serving · ")
+    # An ordinary food still reads per 100 g, and says nothing of servings.
+    eggs = await call_tool(OWNER, "search_food", {"query": "eggs"})
+    assert {h["serving"] for h in eggs["structuredContent"]["foods"]} == {"100 g"}
+    assert "per serving" not in text(eggs)
+
+
+async def test_search_food_reads_a_quick_log_under_a_usual_with_numbers_by_the_usual(
+    seeded: RealDb,
+) -> None:
+    _tl_burrito(seeded)
+    _tl_usual(seeded)
+    found = await call_tool(OWNER, "search_food", {"query": "burrito"})
+    burrito = next(
+        h for h in found["structuredContent"]["foods"] if h["food_id"] == TL_BURRITO
+    )
+    # Its own numbers are not the ones in use, so it reads the usual's, per 100 g.
+    assert (burrito["serving"], burrito["calories"]) == ("100 g", 200)
+    assert "per serving" not in text(found)
+    # When the usual goes the food is per serving again.
+    seeded.execute(
+        "update public.foods set archived_at = now() where id = %s", (TL_WRAP,)
+    )
+    gone = await call_tool(OWNER, "search_food", {"query": "burrito"})
+    (hit,) = gone["structuredContent"]["foods"]
+    assert (hit["serving"], hit["calories"]) == ("1 serving", 850)
+    assert "850 kcal per serving" in text(gone)
+
+
+async def test_get_food_says_a_quick_log_s_numbers_are_per_serving_while_they_are_in_use(
+    seeded: RealDb,
+) -> None:
+    _tl_burrito(seeded)
+    alone = await call_tool(OWNER, "get_food", {"food_id": TL_BURRITO})
+    lines = text(alone).splitlines()
+    assert lines[0].startswith("Burrito")
+    assert lines[1] == "Its numbers are per serving, not per 100 g."
+    eggs = await call_tool(OWNER, "get_food", {"food_id": EGGS})
+    assert "per serving" not in text(eggs)
+    # Nothing is added to the answer's structure: the same keys as any food's.
+    assert set(alone["structuredContent"]) == set(eggs["structuredContent"])
+    _tl_usual(seeded)
+    under = await call_tool(OWNER, "get_food", {"food_id": TL_BURRITO})
+    assert "per serving" not in text(under)
+    assert under["structuredContent"]["effective"]["calories"] == 200
+
+
+def _tl_goals(real: RealDb) -> None:
+    """Daily goals for the owner, so a product check has a day to hold a serving to."""
+    real.execute(
+        "insert into public.nutrition_goals (user_id, daily_calories, daily_protein_g, "
+        "daily_carbs_g, daily_fat_g) values (%s, 2000, 100, 250, 70)",
+        (OWNER_ID,),
+    )
+
+
+def _tl_goal_lines(answer: dict[str, Any]) -> dict[str, str]:
+    """The goal line of each nutrient a product check names, by nutrient."""
+    (check,) = answer["structuredContent"]["checks"]
+    return {
+        n["detail"].split(",")[0]: n["detail"]
+        for n in check["notices"]
+        if n["code"] == "food.product_goal"
+    }
+
+
+@pytest.mark.parametrize(
+    "weight", [None, 100.0, 340.0], ids=["no weight", "100 g", "340 g"]
+)
+async def test_rate_product_holds_a_quick_log_to_one_serving_whatever_weight_it_holds(
+    seeded: RealDb, weight: float | None
+) -> None:
+    _tl_burrito(seeded)
+    _tl_goals(seeded)
+    seeded.execute(
+        "update public.foods set grams_per_each = %s where id = %s",
+        (weight, TL_BURRITO),
+    )
+    rated = await call_tool(
+        OWNER, "rate_product", {"food_id": TL_BURRITO, "user_id": OWNER_ID}
+    )
+    lines = _tl_goal_lines(rated)
+    # The numbers are one serving's: 850 kcal is the goal line, not 850 per 100 g
+    # scaled by a weight (2890 for 340 g), and not dropped for want of one.
+    assert lines["850 calories"] == "850 calories, 2000 calories left today"
+    assert [k for k in lines if k.endswith("protein")] == ["30 g protein"]
+    assert [k for k in lines if k.endswith("carbs")] == ["90 g carbs"]
+    assert [k for k in lines if k.endswith("fat")] == ["35 g fat"]
+
+
+async def test_rate_product_reads_a_food_that_is_not_a_quick_log_per_100_g_by_its_weight(
+    seeded: RealDb,
+) -> None:
+    _tl_goals(seeded)
+    rated = await call_tool(
+        OWNER, "rate_product", {"food_id": EGGS, "user_id": OWNER_ID}
+    )
+    # Eggs: 143 kcal per 100 g and 50 g to an item.
+    assert _tl_goal_lines(rated)["71.5 calories"] == (
+        "71.5 calories, 2000 calories left today"
+    )
+
+
+async def test_rate_product_keeps_to_the_quick_log_s_own_numbers_under_a_usual(
+    seeded: RealDb,
+) -> None:
+    _tl_burrito(seeded)
+    _tl_usual(seeded)
+    _tl_goals(seeded)
+    seeded.execute(
+        "update public.foods set grams_per_each = 340 where id = %s", (TL_BURRITO,)
+    )
+    rated = await call_tool(
+        OWNER, "rate_product", {"food_id": TL_BURRITO, "user_id": OWNER_ID}
+    )
+    # The check reads the food's own row, as for any food, so it is still the
+    # serving it was typed for.
+    assert _tl_goal_lines(rated)["850 calories"] == (
+        "850 calories, 2000 calories left today"
+    )
+
+
+async def test_rate_product_reads_no_per_100_g_sugar_for_a_quick_log_s_serving(
+    seeded: RealDb,
+) -> None:
+    _tl_burrito(seeded)
+    seeded.execute(
+        "update public.foods set sugar_g = 12, saturated_fat_g = 9 where id = %s",
+        (TL_BURRITO,),
+    )
+    rated = (await call_tool(OWNER, "rate_product", {"food_id": TL_BURRITO}))[
+        "structuredContent"
+    ]
+    # One serving's sugar is no figure per 100 g, and the level scale is per 100 g.
+    assert [(r["kind"], r["per_100g"], r["level"]) for r in rated["info_rows"]] == [
+        ("sugars", None, None),
+        ("saturated-fat", None, None),
+    ]
+    # The score reads the food's quality only, as before: none, so none.
+    assert (rated["score"], rated["label"]) == (None, "not_enough_data")
+    eggs = (await call_tool(OWNER, "rate_product", {"food_id": EGGS}))[
+        "structuredContent"
+    ]
+    assert [r["kind"] for r in eggs["info_rows"]] == ["sugars", "saturated-fat"]
+
+
+async def test_convert_quantity_of_a_quick_log_converts_nothing_by_weight_unless_a_usual_s_numbers_are_in_use(
+    seeded: RealDb,
+) -> None:
+    _tl_burrito(seeded)
+    seeded.execute(
+        "update public.foods set grams_per_each = 340 where id = %s", (TL_BURRITO,)
+    )
+
+    async def convert(amount: float, unit: str, to_unit: str) -> dict[str, Any]:
+        return (
+            await call_tool(
+                OWNER,
+                "convert_quantity",
+                {
+                    "amount": amount,
+                    "unit": unit,
+                    "to_unit": to_unit,
+                    "food_id": TL_BURRITO,
+                },
+            )
+        )["structuredContent"]
+
+    for amount, unit, to_unit in ((2, "each", "g"), (680, "g", "each")):
+        refused = await convert(amount, unit, to_unit)
+        assert (refused["ok"], refused["amount"]) == (False, None)
+        assert refused["factors_used"] == []
+        # The numbers are one serving's: setting what one weighs would change nothing.
+        assert refused["reason"] == "missing_grams_per_each"
+        assert refused["message"] == (
+            f"Burrito's numbers are for one serving, so {unit} and {to_unit} cannot "
+            "be converted. Nothing converts it by weight until its real numbers per "
+            "100 g are typed."
+        )
+    # A conversion the unit table makes alone, or a density alone, is as for any food.
+    table = await convert(500, "g", "oz")
+    assert (table["ok"], table["amount"]) == (True, 17.6)
+    assert (await convert(2, "each", "each"))["ok"] is True
+    no_density = await convert(100, "g", "ml")
+    assert no_density["reason"] == "missing_grams_per_ml"
+    assert "Set its grams per ml" in no_density["message"]
+    # The weight is read again once a macro is typed and the mark goes.
+    seeded.execute(
+        "update public.foods set quick_logged = false where id = %s", (TL_BURRITO,)
+    )
+    weighed = await convert(2, "each", "g")
+    assert (weighed["ok"], weighed["amount"]) == (True, 680)
+    # Under a usual with numbers its own numbers are not in use: its weights apply as
+    # for any food (the usual has none here, so the weight typed on the food is read).
+    seeded.execute(
+        "update public.foods set quick_logged = true where id = %s", (TL_BURRITO,)
+    )
+    _tl_usual(seeded)
+    under = await convert(2, "each", "g")
+    assert (under["ok"], under["amount"]) == (True, 680)
+    assert [(f["factor"], f["value"], f["source"]) for f in under["factors_used"]] == [
+        ("grams_per_each", 340, "food")
+    ]
+    seeded.execute(
+        "update public.foods set grams_per_each = 50 where id = %s", (TL_WRAP,)
+    )
+    by_usual = await convert(2, "each", "g")
+    assert (by_usual["ok"], by_usual["amount"]) == (True, 100)
+
+
+async def test_convert_quantity_of_a_product_reads_no_weight_of_the_quick_log_it_is_filed_under(
+    seeded: RealDb,
+) -> None:
+    _tl_burrito(seeded)
+    seeded.execute(
+        "update public.foods set grams_per_each = 340, grams_per_ml = 0.5 "
+        "where id = %s",
+        (TL_BURRITO,),
+    )
+    seeded.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+        "values (%s, %s, 'food', 'Deli wrap', 'deli wrap', %s, 200, 8, 20, 9, "
+        "'manual')",
+        (TL_WRAP, HOUSEHOLD_ID, TL_BURRITO),
+    )
+
+    async def convert(amount: float, unit: str, to_unit: str) -> dict[str, Any]:
+        args = {"amount": amount, "unit": unit, "to_unit": to_unit, "food_id": TL_WRAP}
+        return (await call_tool(OWNER, "convert_quantity", args))["structuredContent"]
+
+    for amount, unit, to_unit in ((1, "each", "g"), (300, "g", "each")):
+        refused = await convert(amount, unit, to_unit)
+        assert (refused["ok"], refused["reason"], refused["message"]) == (
+            False,
+            "missing_grams_per_each",
+            # The product is what lacks a weight: one set on the quick log would not do.
+            f"Deli wrap has no grams per item, so {unit} and {to_unit} cannot be "
+            "converted. Set what one weighs.",
+        )
+    # A density is no weight per piece: the plain food's is read as before.
+    assert (await convert(100, "ml", "g"))["amount"] == 50
+    seeded.execute(
+        "update public.foods set grams_per_each = 120 where id = %s", (TL_WRAP,)
+    )
+    assert (await convert(1, "each", "g"))["amount"] == 120
+    # With a usual's numbers in use, or the mark gone, it is as for any plain food.
+    seeded.execute(
+        "update public.foods set grams_per_each = null where id = %s", (TL_WRAP,)
+    )
+    for change in (
+        "update public.foods set usual_product_id = %s where id = %s",
+        "update public.foods set usual_product_id = null, quick_logged = false "
+        "where %s::uuid is not null and id = %s",
+    ):
+        seeded.execute(change, (TL_WRAP, TL_BURRITO))
+        assert (await convert(1, "each", "g"))["amount"] == 340
+
+
+async def test_a_barcode_on_a_quick_log_reads_per_serving_until_a_usual_s_numbers_are_in_use(
+    seeded: RealDb,
+) -> None:
+    _tl_burrito(seeded)
+    seeded.execute(
+        "insert into public.food_barcodes (household_id, barcode, food_id) "
+        "values (%s, '12345678', %s)",
+        (HOUSEHOLD_ID, TL_BURRITO),
+    )
+
+    async def read() -> list[str]:
+        async with run(OWNER) as tx:
+            hit = await service.household_barcode_hit(
+                FoodsStore(tx), HOUSEHOLD_ID, "12345678"
+            )
+        assert hit is not None
+        body = service.format_household_barcode_hit(hit[0], "12345678", None)
+        return body.splitlines()[1:3]
+
+    quick = await read()
+    assert quick[0] == "Serving: 1 serving"
+    assert quick[1].startswith("Calories: 850 kcal")
+    _tl_usual(seeded)
+    under = await read()
+    assert under[0] == "Serving: 100 g"
+    assert under[1].startswith("Calories: 200 kcal")
+
+
 async def test_a_copy_that_cannot_be_read_does_not_say_still_loading(
     seeded: RealDb, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -994,17 +1328,20 @@ async def test_the_catalog_row_a_page_loaded_before_the_release_reads_is_unchang
     scored: RealDb,
 ) -> None:
     """A row keeps every field; the score is two more after them, then the catalog's
-    effective numbers and ``needs_macros`` and the two fields the score reads that are
-    never sent. The model's own defaults are "no score", and ``/food-rows`` answers
-    each row's real badge."""
+    effective numbers and ``needs_macros``, the food's quick-log mark and whether its
+    numbers are per serving, and the two fields the score reads that are never sent.
+    The model's own defaults are "no score", and ``/food-rows`` answers each row's real
+    badge."""
     from foodable_api.domains.foods.schemas import FoodRow
 
     fields = list(FoodRow.model_fields)
-    assert fields[-6:] == [
+    assert fields[-8:] == [
         "score",
         "score_label",
         "effective",
         "needs_macros",
+        "quick_logged",
+        "per_serving",
         "fallback_product_id",
         "fallback_off",
     ]
@@ -1017,7 +1354,7 @@ async def test_the_catalog_row_a_page_loaded_before_the_release_reads_is_unchang
     assert got[BARE] == NOT_ENOUGH
     assert all(set(r) >= {"score", "score_label"} for r in body["foods"])
     assert all(
-        {"effective", "needs_macros"} <= set(r)
+        {"effective", "needs_macros", "quick_logged", "per_serving"} <= set(r)
         and not {"fallback_product_id", "fallback_off"} & set(r)
         for r in body["foods"]
     )

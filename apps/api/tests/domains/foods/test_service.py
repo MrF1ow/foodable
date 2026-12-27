@@ -50,6 +50,7 @@ from foodable_api.core.quantity import (
     ServingLine,
     convert_quantity,
     from_grams,
+    nutrition_scale_amount,
     to_grams,
 )
 from foodable_api.domains.foods import service
@@ -2074,6 +2075,40 @@ def test_a_manual_food_with_only_protein_typed_is_not_relabelled_or_filled() -> 
         assert key not in patch
 
 
+async def test_a_scan_that_lands_on_a_quick_log_adds_no_number_per_100_g(
+    bare: RealDb,
+) -> None:
+    async def scanned(**over: Any) -> service.Food:
+        await _foods(
+            lambda s: service.insert_food(
+                s,
+                new_food(
+                    HH,
+                    "food",
+                    "Half & Half",
+                    calories=850,
+                    protein_g=30,
+                    carbs_g=90,
+                    fat_g=35,
+                    nutrition_source="manual",
+                    **over,
+                ),
+            )
+        )
+        food, created = await _from_hit(_hit(nutrition_basis="100g"))
+        assert created is False
+        return food
+
+    quick = await scanned(quick_logged=True)
+    assert (quick.quick_logged, quick.saturated_fat_g) == (True, None)
+    assert (quick.calories, quick.sugar_g, quick.nutrition_basis) == (850, None, None)
+    # What is no number of the food's still comes from the scan.
+    assert quick.serving == ServingLine("1 portion (30 ml)", 30, "ml")
+    bare.execute("delete from public.foods where id = %s", (quick.id,))
+    # The same food unmarked is per 100 g, and fills as it always did.
+    assert (await scanned()).saturated_fat_g == 6.7
+
+
 def test_a_food_off_made_with_no_nutrition_adopts_the_hit_s_basis_and_fills() -> None:
     empty = new_food(HH, "food", "Cream", nutrition_source="openfoodfacts")
     patch = service.off_nutrition_patch_from_hit(empty, _hit()) or {}
@@ -2528,7 +2563,8 @@ async def test_an_edit_of_a_quick_logged_food_s_numbers_ends_its_mark(
         "update public.foods set quick_logged = true where id = %s", (quick.id,)
     )
     assert (await _edit(quick.id, name="Lunch 2")).quick_logged is True
-    assert (await _edit(quick.id, caffeine_mg=0)).quick_logged is False
+    assert (await _edit(quick.id, caffeine_mg=0)).quick_logged is True
+    assert (await _edit(quick.id, protein_g=0)).quick_logged is False
     again = await _plain_food("Dinner", calories=600, nutrition_source="manual")
     bare.execute(
         "update public.foods set quick_logged = true where id = %s", (again.id,)
@@ -2965,6 +3001,79 @@ def test_low_converts_through_grams_and_a_missing_factor_is_unknown_not_low() ->
     assert _due(food, [_held(900, "g", "other")]) == [("low", "0 left, below 500")]
 
 
+@pytest.mark.parametrize(
+    ("own_numbers_in_use", "due"),
+    [(True, []), (False, [("low", "3 left, below 5")])],
+    ids=["its own numbers in use", "a usual's numbers in use"],
+)
+def test_low_counts_a_weight_in_stock_of_a_quick_log_only_when_its_own_numbers_are_not_in_use(
+    own_numbers_in_use: bool, due: list[tuple[str, str]]
+) -> None:
+    """2 each and 340 g of a burrito that weighs 340 g, added when under 5: the 340 g
+    is one more each when the weight is read, and no amount of it when the numbers are
+    one serving's (the stock is then unknown, not low)."""
+    burrito = _due_usual(
+        restock_when_low=True,
+        restock_low_level=5,
+        default_unit="each",
+        grams_per_each=340,
+        quick_logged=own_numbers_in_use,
+    )
+    assert _due(burrito, [_held(2), _held(340, "g")]) == due
+
+
+@pytest.mark.parametrize(
+    ("quick_logged", "usual", "left"),
+    [
+        (True, True, "0.5 left, below 1"),
+        (False, True, "0.5 left, below 1"),
+        (True, False, None),
+    ],
+    ids=[
+        "a quick log under a usual with numbers",
+        "the same food that is not a quick log",
+        "a quick log whose own numbers are in use",
+    ],
+)
+def test_low_reads_a_burrito_row_by_the_numbers_in_use_whatever_its_own_mark_says(
+    quick_logged: bool, usual: bool, left: str | None
+) -> None:
+    """170 g of a burrito that weighs 340 g, usual amount 4 each (low below 1): half an
+    each where its usual's numbers are in use or it is no quick log; no amount of each
+    when its own numbers, one serving's, are (the stock is then unknown, not low). The
+    row's own mark says the same in all three, so it is read through the effective
+    food."""
+    burrito = replace(
+        new_food(HH, "food", "Burrito"),
+        id="burrito",
+        calories=850,
+        protein_g=30,
+        carbs_g=90,
+        fat_g=35,
+        nutrition_source="manual",
+        quick_logged=quick_logged,
+        grams_per_each=340,
+        default_unit="each",
+        usual_amount=service.UsualAmount(4, "each"),
+        usual_product_id="deli" if usual else None,
+    )
+    deli = replace(
+        new_food(HH, "food", "Deli burrito"),
+        id="deli",
+        generic_food_id="burrito",
+        calories=200,
+        protein_g=8,
+        carbs_g=20,
+        fat_g=9,
+        nutrition_source="manual",
+    )
+    by_id = service.effective_foods_from_listed([burrito, deli])
+    reason = service._low_reason(  # pyright: ignore[reportPrivateUsage]
+        burrito, [_held(170, "g", "burrito")], by_id
+    )
+    assert reason == left
+
+
 def test_stock_of_a_product_counts_toward_its_plain_food() -> None:
     plain = _due_usual(
         restock_when_low=True, restock_low_level=6, usual_amount=(12, "each")
@@ -3389,6 +3498,137 @@ def test_merging_allergens_keeps_the_order_of_first_appearance_and_drops_repeats
     assert service.merge_allergens(plain, []) == ["en:milk", "en:eggs"]
 
 
+def _allergens_of(food: service.Food, *others: service.Food) -> list[str]:
+    return _resolved(food, *others).food.allergens
+
+
+def test_a_food_lists_its_own_allergens_then_its_usual_s_then_its_fallback_s_once_each() -> (
+    None
+):
+    plain = _plain(allergens=["egg", "soy"])
+    usual = _filed(plain, "Usual", allergens=["milk", "egg"])
+    block = _filed(plain, "Block", **_ALL_MACROS, allergens=["soy", "sesame", "milk"])
+    food = replace(plain, usual_product_id=usual.id, fallback_product_id=block.id)
+    # The usual has no nutrients, so the fallback gives the numbers and both add theirs.
+    eff = _resolved(food, usual, block)
+    assert eff.source == "fallback"
+    assert eff.food.allergens == ["egg", "soy", "milk", "sesame"]
+    # Read again, or read from a copy of the rows, it is the same list in the same order.
+    assert _allergens_of(food, block, usual) == ["egg", "soy", "milk", "sesame"]
+    # Nothing is written onto the food: its own list and the products' are as they were.
+    assert (food.allergens, usual.allergens, block.allergens) == (
+        ["egg", "soy"],
+        ["milk", "egg"],
+        ["soy", "sesame", "milk"],
+    )
+
+
+def test_a_fallback_s_allergens_join_only_while_its_numbers_are_the_ones_in_use() -> (
+    None
+):
+    plain = _plain(allergens=["egg"])
+    usual = _filed(plain, "Usual", allergens=["milk"])
+    with_numbers = _filed(plain, "Usual", **_ALL_MACROS, allergens=["soy"])
+    block = _filed(plain, "Block", **_ALL_MACROS, allergens=["sesame"])
+    typed = {**_ALL_MACROS, "nutrition_source": "manual"}
+    held = replace(plain, fallback_product_id=block.id)
+    assert _allergens_of(held, block) == ["egg", "sesame"]
+    # A usual with numbers is where the numbers come from: its allergens, not the fallback's.
+    under_usual = replace(held, usual_product_id=with_numbers.id)
+    assert _allergens_of(under_usual, with_numbers, block) == ["egg", "soy"]
+    # Typed numbers mean no fallback, so it adds none; a usual with no numbers still adds its own.
+    custom = replace(held, **typed, usual_product_id=usual.id)
+    eff = _resolved(custom, usual, block)
+    assert (eff.source, eff.food.allergens) == ("custom", ["egg", "milk"])
+    # The fallback goes (or the product is archived, or filed elsewhere): so do its allergens.
+    gone = replace(held, fallback_product_id=None)
+    assert _allergens_of(gone) == ["egg"]
+    archived = replace(block, archived_at="2026-01-01T00:00:00Z")
+    assert _allergens_of(held, archived) == ["egg"]
+    assert _allergens_of(plain) == ["egg"]
+
+
+_OFF_ALLERGEN_TAGS: list[tuple[str, Any, list[str]]] = [
+    ("milk and gluten", ["en:milk", "en:gluten"], ["milk", "wheat"]),
+    ("a repeat and a synonym", ["en:milk", "en:lactose", "en:milk"], ["milk"]),
+    (
+        "another language and an unknown tag",
+        ["fr:lait", "en:made-up", "en:eggs"],
+        ["egg"],
+    ),
+    (
+        "spaces, case and underscores",
+        [" EN:Tree_Nuts ", "en:sesame-seeds"],
+        ["tree_nut", "sesame"],
+    ),
+    ("odd entries among good ones", [None, 3, {"x": 1}, "en:soy"], ["soy"]),
+    ("not a list", "en:milk", []),
+    ("a number", 5, []),
+    ("an object", {"en:milk": 1}, []),
+    ("null", None, []),
+    ("an empty list", [], []),
+]
+
+
+@pytest.mark.parametrize(
+    ("label", "tags", "expected"),
+    _OFF_ALLERGEN_TAGS,
+    ids=[c[0] for c in _OFF_ALLERGEN_TAGS],
+)
+def test_an_open_food_facts_fallback_adds_the_allergens_a_scan_of_it_would_store(
+    label: str, tags: Any, expected: list[str]
+) -> None:
+    document = {**EGG_OFF, "allergens_tags": tags}
+    plain = _plain(allergens=["fish"], **_off_fallback(document))
+    eff = _resolved(plain)
+    assert eff.source == "fallback"
+    assert eff.food.allergens == ["fish", *(a for a in expected if a != "fish")]
+    # The one mapping a scan reads: the same product scanned stores the same list.
+    scanned = food_source.normalize_off_product(document, EGG_CODE, "")
+    assert service.allergens_of_hit(scanned) == expected
+    assert service.allergens_of_hit(plain.fallback_off or {}) == expected
+
+
+def test_an_open_food_facts_document_without_allergens_adds_none() -> None:
+    plain = _plain(allergens=["fish"], **_off_fallback(EGG_OFF))
+    assert "allergens_tags" not in (plain.fallback_off or {})
+    assert _allergens_of(plain) == ["fish"]
+
+
+def test_a_hit_that_lists_its_own_allergens_is_read_as_a_scan_reads_it() -> None:
+    assert service.allergens_of_hit(
+        {"allergens": ["milk", 7], "allergens_tags": ["en:egg"]}
+    ) == [
+        "milk",
+        "7",
+    ]
+    assert service.allergens_of_hit(
+        {"allergens": "milk", "allergens_tags": ["en:egg"]}
+    ) == ["egg"]
+
+
+async def test_a_scan_stores_the_allergens_a_fallback_of_the_same_product_adds(
+    bare: RealDb,
+) -> None:
+    document = {**EGG_OFF, "allergens_tags": ["en:milk", "en:gluten", "fr:lait"]}
+    hit = food_source.normalize_off_product(document, EGG_CODE, "2026-11-01T00:00:00Z")
+    scanned, created = await _from_hit(hit, EGG_CODE)
+    assert created
+    held = _plain(**_off_fallback(document))
+    assert scanned.allergens == ["milk", "wheat"]
+    assert _allergens_of(held) == scanned.allergens
+
+
+def test_rating_a_product_reads_only_the_food_s_own_allergens_not_its_fallback_s() -> (
+    None
+):
+    document = {**EGG_OFF, "allergens_tags": ["en:milk", "en:eggs"]}
+    plain = _plain(allergens=["fish"], **_off_fallback(document))
+    assert _allergens_of(plain) == ["fish", "milk", "egg"]
+    assert service.allergen_tags_for_food(plain) == ["en:fish"]
+    assert service.product_check_from_food(plain).allergens_tags == ["en:fish"]
+
+
 def _effective_cases() -> dict[
     str, tuple[service.Food, tuple[service.Food, ...], str, float | None, float]
 ]:
@@ -3655,7 +3895,9 @@ async def test_a_merge_keeps_the_numbers_the_rule_says(
 # The same pairs in the web's pair merge with every pick left on the kept food (what
 # the compare page proposes): the picks stand, so no other food's numbers replace the
 # kept food's own, custom or not. A kept food with none still takes what the other has,
-# a quick log's included, with its mark and its weight for one piece.
+# a quick log's included, with its mark and its weight for one piece. A weight the kept
+# food lacks is filled from the other food, a quick log's too (the weight is never part
+# of the numbers picked).
 PAIR_MERGE: dict[tuple[str, str], Cell] = {
     ("none", "none"): NO_NUMBERS,
     ("none", "stray"): STRAY,
@@ -3666,12 +3908,12 @@ PAIR_MERGE: dict[tuple[str, str], Cell] = {
     ("stray", "stray"): STRAY,
     ("stray", "off"): STRAY,
     ("stray", "custom"): (100, None, None, None, "manual", 50, False),
-    ("stray", "quick"): STRAY,
+    ("stray", "quick"): (100, None, None, None, "manual", 100, False),
     ("off", "none"): OFF,
     ("off", "stray"): OFF,
     ("off", "off"): OFF,
     ("off", "custom"): (150, 5, 10, 6, "openfoodfacts", 50, False),
-    ("off", "quick"): OFF,
+    ("off", "quick"): (150, 5, 10, 6, "openfoodfacts", 100, False),
     ("custom", "none"): CUSTOM,
     ("custom", "stray"): CUSTOM,
     ("custom", "off"): CUSTOM,
@@ -3950,7 +4192,7 @@ MACROS = ("calories", "protein_g", "carbs_g", "fat_g")
 NUTRIENTS = (*MACROS, "fiber_g", "sugar_g", "alcohol_g", "caffeine_mg")
 
 
-async def test_numbers_picked_from_a_quick_log_bring_its_mark_and_weight_along(
+async def test_numbers_picked_from_a_quick_log_bring_its_mark_along_and_fill_an_empty_weight(
     bare: RealDb,
 ) -> None:
     keep = await _make_of_kind("Brown rice", "custom", grams_per_each=None)
@@ -3977,10 +4219,10 @@ async def test_the_weight_picked_for_one_piece_stands_over_a_quick_logs_with_its
 @pytest.mark.parametrize(
     ("keep_kind", "drop_kind", "weight_pick", "expected"),
     [
-        # the numbers come from the quick log: its weight comes with them ...
-        ("custom", "quick", None, (250, 12, 30, 9, "manual", 100, True)),
-        # ... and from the ordinary food: its weight does, whichever food is kept
-        ("quick", "custom", None, (200, 10, 20, 8, "manual", 50, False)),
+        # the numbers come from the quick log: the kept food's own weight stays ...
+        ("custom", "quick", None, (250, 12, 30, 9, "manual", 50, True)),
+        # ... and from the ordinary food: the kept quick log's typed weight stays
+        ("quick", "custom", None, (200, 10, 20, 8, "manual", 100, False)),
         # a weight the request picks stands, whichever food it is picked from
         ("custom", "quick", "drop", (250, 12, 30, 9, "manual", 100, True)),
         ("custom", "quick", "keep", (250, 12, 30, 9, "manual", 50, True)),
@@ -3988,7 +4230,7 @@ async def test_the_weight_picked_for_one_piece_stands_over_a_quick_logs_with_its
         ("quick", "custom", "keep", (200, 10, 20, 8, "manual", 100, False)),
     ],
 )
-async def test_the_weight_for_one_piece_follows_the_numbers_picked_unless_the_request_picks_it(
+async def test_the_weight_for_one_piece_stays_with_the_kept_food_unless_the_request_picks_the_other_s(
     bare: RealDb,
     keep_kind: str,
     drop_kind: str,
@@ -3997,7 +4239,8 @@ async def test_the_weight_for_one_piece_follows_the_numbers_picked_unless_the_re
 ) -> None:
     """The compare page posts a pick only for the rows a person clicked, and shows a
     "Grams per each" row when the two weights differ: a person who picks the numbers
-    of one food and leaves the weight alone sends no pick for it."""
+    of one food and leaves the weight alone sends no pick for it, and the kept food's
+    own weight stays: it is never one of the numbers picked."""
     keep = await _make_of_kind("Brown rice", keep_kind)
     drop = await _make_of_kind("Brown-rice", drop_kind)
     picks = {w: drop.id for w in MACROS}
@@ -4009,7 +4252,7 @@ async def test_the_weight_for_one_piece_follows_the_numbers_picked_unless_the_re
     assert _cell(merged) == expected
 
 
-async def test_numbers_picked_from_an_ordinary_food_end_a_quick_logs_mark_and_weight(
+async def test_numbers_picked_from_an_ordinary_food_end_a_quick_logs_mark_and_keep_its_typed_weight(
     bare: RealDb,
 ) -> None:
     keep = await _make_of_kind("Brown rice", "quick")
@@ -4018,7 +4261,7 @@ async def test_numbers_picked_from_an_ordinary_food_end_a_quick_logs_mark_and_we
     merged = await _in(
         lambda s: service.merge_food_pair(s, HH, keep.id, drop.id, picks)
     )
-    assert _cell(merged) == (200, 10, 20, 8, "manual", None, False)
+    assert _cell(merged) == (200, 10, 20, 8, "manual", 100, False)
 
 
 async def test_numbers_picked_from_the_kept_quick_log_leave_its_mark_and_weight(
@@ -4070,8 +4313,281 @@ async def test_a_quick_logs_numbers_and_weight_never_reach_the_food_it_is_merged
     assert (await _reread(quick.id)).archived_at is not None
 
 
-@pytest.mark.parametrize("key", NUTRIENTS)
-async def test_an_edit_of_any_nutrient_ends_a_quick_logs_mark(
+# What a pair merge and an agent's merge leave of the mark, the weight per piece and a
+# nutrient other than the four macros, worked out from the rule rather than read from
+# the code. In the web's pair merge the mark follows the four macros: a pick of any of
+# them from the other food gives the kept food that food's mark (none when it is an
+# ordinary food), a pick of only fiber, sugar, alcohol or caffeine changes no mark. The
+# kept food's weight stays unless the other's is picked, and an empty one is filled from
+# the other food. In an agent's merge the other food never takes a quick log's numbers
+# or weight, and a kept quick log that takes the other's custom numbers loses its mark,
+# takes that food's weight when it has one and otherwise keeps the one it holds.
+# The cell: calories, mark, weight per piece, fiber.
+Result = tuple[float | None, bool, float | None, float | None]
+OTHER_MACROS = ("calories", "protein_g", "carbs_g", "fat_g")
+
+PAIR_PICKS: list[
+    tuple[str, str, str, dict[str, Any], dict[str, Any], dict[str, str], Result]
+] = [
+    # ordinary kept, quick log dropped, its four macros picked
+    (
+        "an ordinary food with no weight takes a quick log's macros and its weight",
+        "custom",
+        "quick",
+        {"grams_per_each": None},
+        {"grams_per_each": 340},
+        dict.fromkeys(OTHER_MACROS, "drop"),
+        (250, True, 340, None),
+    ),
+    (
+        "an ordinary food with 340 g takes a quick log's macros and keeps 340 g",
+        "custom",
+        "quick",
+        {"grams_per_each": 340},
+        {"grams_per_each": None},
+        dict.fromkeys(OTHER_MACROS, "drop"),
+        (250, True, 340, None),
+    ),
+    (
+        "the kept weight stands over the quick log's when the weight is not picked",
+        "custom",
+        "quick",
+        {"grams_per_each": 50},
+        {"grams_per_each": 340},
+        dict.fromkeys(OTHER_MACROS, "drop"),
+        (250, True, 50, None),
+    ),
+    (
+        "the quick log's weight stands when it is picked",
+        "custom",
+        "quick",
+        {"grams_per_each": 50},
+        {"grams_per_each": 340},
+        {**dict.fromkeys(OTHER_MACROS, "drop"), "grams_per_each": "drop"},
+        (250, True, 340, None),
+    ),
+    # quick log kept, ordinary food dropped, its four macros picked
+    (
+        "a quick log with 340 g takes an ordinary food's macros and keeps 340 g",
+        "quick",
+        "custom",
+        {"grams_per_each": 340},
+        {"grams_per_each": None},
+        dict.fromkeys(OTHER_MACROS, "drop"),
+        (200, False, 340, None),
+    ),
+    (
+        "a quick log with no weight takes an ordinary food's macros and its weight",
+        "quick",
+        "custom",
+        {"grams_per_each": None},
+        {"grams_per_each": 60},
+        dict.fromkeys(OTHER_MACROS, "drop"),
+        (200, False, 60, None),
+    ),
+    (
+        "the quick log's own weight stands over the ordinary food's when not picked",
+        "quick",
+        "custom",
+        {"grams_per_each": 340},
+        {"grams_per_each": 60},
+        dict.fromkeys(OTHER_MACROS, "drop"),
+        (200, False, 340, None),
+    ),
+    (
+        "the ordinary food's weight stands when it is picked",
+        "quick",
+        "custom",
+        {"grams_per_each": 340},
+        {"grams_per_each": 60},
+        {**dict.fromkeys(OTHER_MACROS, "drop"), "grams_per_each": "drop"},
+        (200, False, 60, None),
+    ),
+    # one macro is enough
+    *[
+        (
+            f"a pick of only {macro} from a quick log gives the kept food its mark",
+            "custom",
+            "quick",
+            {"grams_per_each": None},
+            {"grams_per_each": None},
+            {macro: "drop"},
+            (250 if macro == "calories" else 200, True, None, None),
+        )
+        for macro in OTHER_MACROS
+    ],
+    *[
+        (
+            f"a pick of only {macro} from an ordinary food takes the quick log's mark away",
+            "quick",
+            "custom",
+            {"grams_per_each": None},
+            {"grams_per_each": None},
+            {macro: "drop"},
+            (200 if macro == "calories" else 250, False, None, None),
+        )
+        for macro in OTHER_MACROS
+    ],
+    # the other nutrients move no mark, whichever food is kept
+    (
+        "calories from the quick log and fiber from the kept food take the quick log's mark",
+        "custom",
+        "quick",
+        {"grams_per_each": None, "fiber_g": 2},
+        {"grams_per_each": None, "fiber_g": 5},
+        {"calories": "drop"},
+        (250, True, None, 2),
+    ),
+    (
+        "fiber from the quick log and calories from the kept food leave the mark",
+        "custom",
+        "quick",
+        {"grams_per_each": None, "fiber_g": 2},
+        {"grams_per_each": None, "fiber_g": 5},
+        {"fiber_g": "drop"},
+        (200, False, None, 5),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("keep_kind", "drop_kind", "keep_over", "drop_over", "picks", "expected"),
+    [case[1:] for case in PAIR_PICKS],
+    ids=[case[0] for case in PAIR_PICKS],
+)
+async def test_a_pair_merge_moves_the_mark_with_the_four_macros_and_keeps_a_typed_weight(
+    bare: RealDb,
+    keep_kind: str,
+    drop_kind: str,
+    keep_over: dict[str, Any],
+    drop_over: dict[str, Any],
+    picks: dict[str, str],
+    expected: Result,
+) -> None:
+    keep = await _make_of_kind("Brown rice", keep_kind, "1000000000001", **keep_over)
+    drop = await _make_of_kind("Brown-rice", drop_kind, "1000000000002", **drop_over)
+    named = {w: drop.id if who == "drop" else keep.id for w, who in picks.items()}
+    merged = await _in(
+        lambda s: service.merge_food_pair(s, HH, keep.id, drop.id, named)
+    )
+    for food in (merged, await _reread(keep.id)):
+        assert (
+            food.calories,
+            food.quick_logged,
+            food.grams_per_each,
+            food.fiber_g,
+        ) == expected
+
+
+@pytest.mark.parametrize("key", ["fiber_g", "sugar_g", "alcohol_g", "caffeine_mg"])
+@pytest.mark.parametrize(
+    ("keep_kind", "drop_kind"), [("custom", "quick"), ("quick", "custom")]
+)
+async def test_a_pair_merge_picking_only_another_nutrient_changes_no_mark_whichever_food_is_kept(
+    bare: RealDb, key: str, keep_kind: str, drop_kind: str
+) -> None:
+    keep = await _make_of_kind(
+        "Brown rice", keep_kind, "1000000000001", calories=250, **{key: 2}
+    )
+    drop = await _make_of_kind("Brown-rice", drop_kind, "1000000000002", **{key: 5})
+    merged = await _in(
+        lambda s: service.merge_food_pair(s, HH, keep.id, drop.id, {key: drop.id})
+    )
+    assert (merged.calories, getattr(merged, key), merged.quick_logged) == (
+        250,
+        5,
+        keep_kind == "quick",
+    )
+    # An ordinary food of 250 kcal per 100 g that takes a quick log's fiber still gives
+    # 750 kcal for 300 g; a quick log that takes an ordinary food's still has no weight.
+    read = service.effective_food(merged, {}).food
+    grams = Factors(per_serving=read.quick_logged)
+    scaled = nutrition_scale_amount(300, "g", grams)
+    assert scaled == (None if keep_kind == "quick" else 300)
+    if scaled is not None:
+        assert merged.calories is not None
+        assert merged.calories * scaled / 100 == 750
+
+
+AGENT_WEIGHTS: list[tuple[str, str, str, dict[str, Any], dict[str, Any], Result]] = [
+    (
+        "a kept quick log with 340 g takes an ordinary food's numbers and keeps 340 g",
+        "quick",
+        "custom",
+        {"grams_per_each": 340},
+        {"grams_per_each": None},
+        (200, False, 340, None),
+    ),
+    (
+        "the other food's weight comes with its numbers when it has one",
+        "quick",
+        "custom",
+        {"grams_per_each": 340},
+        {"grams_per_each": 60},
+        (200, False, 60, None),
+    ),
+    (
+        "an ordinary food never takes a dropped quick log's numbers or weight",
+        "custom",
+        "quick",
+        {"grams_per_each": None},
+        {"grams_per_each": 340},
+        (200, False, None, None),
+    ),
+    (
+        "a kept food with no numbers takes none of a dropped quick log's, nor its weight",
+        "none",
+        "quick",
+        {"grams_per_each": None},
+        {"grams_per_each": 340},
+        (None, False, None, None),
+    ),
+    (
+        "a kept quick log keeps its numbers, mark and weight beside a food with no numbers",
+        "quick",
+        "none",
+        {"grams_per_each": 340},
+        {"grams_per_each": 60},
+        (250, True, 340, None),
+    ),
+    (
+        "a kept quick log with no weight is filled with the weight of a food whose numbers it does not take",
+        "quick",
+        "off",
+        {"grams_per_each": None},
+        {"grams_per_each": 60},
+        (250, True, 60, None),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("keep_kind", "drop_kind", "keep_over", "drop_over", "expected"),
+    [case[1:] for case in AGENT_WEIGHTS],
+    ids=[case[0] for case in AGENT_WEIGHTS],
+)
+async def test_an_agent_s_merge_keeps_a_typed_weight_and_lets_no_food_take_a_quick_log_s(
+    bare: RealDb,
+    keep_kind: str,
+    drop_kind: str,
+    keep_over: dict[str, Any],
+    drop_over: dict[str, Any],
+    expected: Result,
+) -> None:
+    keep = await _make_of_kind("Brown rice", keep_kind, "1000000000001", **keep_over)
+    drop = await _make_of_kind("Brown-rice", drop_kind, "1000000000002", **drop_over)
+    merged = await _in(lambda s: service.merge_foods(s, HH, keep.id, drop.id))
+    for food in (merged, await _reread(keep.id)):
+        assert (
+            food.calories,
+            food.quick_logged,
+            food.grams_per_each,
+            food.fiber_g,
+        ) == expected
+
+
+@pytest.mark.parametrize("key", MACROS)
+async def test_an_edit_of_any_of_the_four_macros_ends_a_quick_logs_mark(
     bare: RealDb, key: str
 ) -> None:
     food = await _make_of_kind("Brown rice", "quick")
@@ -4082,6 +4598,23 @@ async def test_an_edit_of_any_nutrient_ends_a_quick_logs_mark(
     )
     assert edited.quick_logged is False
     assert (await _reread(food.id)).quick_logged is False
+
+
+@pytest.mark.parametrize(
+    "key", ["fiber_g", "sugar_g", "alcohol_g", "caffeine_mg", "grams_per_each"]
+)
+async def test_an_edit_of_only_fiber_sugar_alcohol_caffeine_or_the_weight_leaves_a_quick_logs_mark(
+    bare: RealDb, key: str
+) -> None:
+    food = await _make_of_kind("Brown rice", "quick")
+    edited = await _in(
+        lambda s: service.update_food(
+            s, HH, food.id, service.FoodPatch(**{key: (getattr(food, key) or 0) + 1})
+        )
+    )
+    assert edited.quick_logged is True
+    assert (await _reread(food.id)).quick_logged is True
+    assert _cell(edited)[:5] == QUICK[:5]
 
 
 # ---- the automatic merge's survivor
@@ -12939,10 +13472,9 @@ async def test_filling_what_a_food_lacks_keeps_its_basis_with_the_flag_on(
     assert basis_of(real_db, foods["rice"]) == "100ml"
 
 
-async def test_filling_what_a_food_lacks_drops_its_basis_with_the_flag_off(
+async def test_filling_what_a_food_lacks_keeps_its_basis_with_the_flag_off(
     real_db: RealDb, foods: dict[str, str]
 ) -> None:
-    """As it always did. Passes before."""
     per_100_ml(real_db, foods["rice"], calories=64, protein_g=3.4)
     set_strict_macros(real_db, False)
     await do(
@@ -12950,7 +13482,29 @@ async def test_filling_what_a_food_lacks_drops_its_basis_with_the_flag_off(
             s, HH, foods["rice"], service.FoodPatch(carbs_g=4.8, fat_g=3.6)
         )
     )
-    assert basis_of(real_db, foods["rice"]) is None
+    assert macro_row(real_db, foods["rice"])[:4] == (64, 3.4, 4.8, 3.6)
+    assert basis_of(real_db, foods["rice"]) == "100ml"
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("via", ["upsert_food", "upsert_food by barcode"])
+async def test_filling_what_a_drink_lacks_through_upsert_food_keeps_its_basis_flag_on_or_off(
+    real_db: RealDb, foods: dict[str, str], strict: bool, via: str
+) -> None:
+    per_100_ml(real_db, foods["rice"], calories=45)
+    set_strict_macros(real_db, strict)
+    args: dict[str, Any] = {
+        "food_id": foods["rice"],
+        "protein_g": 0.5,
+        "carbs_g": 10.4,
+        "fat_g": 0.1,
+    }
+    if via == "upsert_food by barcode":
+        args["barcode"] = "5449000000996"
+    res = await call_tool(ME, "upsert_food", args)
+    assert res.get("isError") is not True, text(res)
+    assert macro_row(real_db, foods["rice"])[:4] == (45, 0.5, 10.4, 0.1)
+    assert basis_of(real_db, foods["rice"]) == "100ml"
 
 
 @pytest.mark.parametrize(
@@ -15582,3 +16136,193 @@ async def test_after_any_run_of_events_every_food_reads_what_a_fresh_refresh_cho
         after = {r.id: (r.pick_product, r.pick_off) for r in _walk_rows(events_db)}
         assert await _walk_reading(ids) == reading, done[-6:]
         assert {i: after[i] for i in ids} == stored, done[-6:]
+
+
+# ---- what a quick log reads under a usual product, and when the usual goes
+
+
+def _burrito_with_a_usual(**usual: Any) -> tuple[Food, Food]:
+    """A quick-logged burrito (850 kcal, one serving; a weight of 340 g typed on it) and a
+    product filed under it, which is its usual, with the numbers ``usual`` gives."""
+    burrito = new_food(
+        HH,
+        "food",
+        "Burrito",
+        calories=850,
+        protein_g=30,
+        carbs_g=90,
+        fat_g=35,
+        nutrition_source="manual",
+        quick_logged=True,
+        grams_per_each=340,
+    )
+    product = new_food(
+        HH, "food", "Corner shop burrito", generic_food_id=burrito.id, **usual
+    )
+    burrito.usual_product_id = product.id
+    return burrito, product
+
+
+@pytest.mark.parametrize(
+    ("usual", "numbers_from", "per_serving", "weight_read"),
+    [
+        pytest.param(
+            {
+                "calories": 200,
+                "protein_g": 9,
+                "carbs_g": 30,
+                "fat_g": 5,
+                "grams_per_each": 50,
+            },
+            "usual",
+            False,
+            50,
+            id="a usual with all four macros: its weights apply",
+        ),
+        pytest.param(
+            {"calories": 200, "grams_per_each": 50},
+            "usual",
+            False,
+            50,
+            id="a usual with only some nutrients: its numbers are the ones in use",
+        ),
+        pytest.param(
+            {"grams_per_each": 50},
+            "custom",
+            True,
+            50,
+            id="a usual with no nutrients: the burrito's own numbers stay in use",
+        ),
+        pytest.param(
+            {},
+            "custom",
+            True,
+            340,
+            id="a usual with nothing at all: the burrito's own numbers",
+        ),
+    ],
+)
+def test_a_quick_log_under_a_usual_is_per_serving_only_while_its_own_numbers_are_in_use(
+    usual: dict[str, Any], numbers_from: str, per_serving: bool, weight_read: float
+) -> None:
+    burrito, product = _burrito_with_a_usual(**usual)
+    read = service.effective_food(burrito, {burrito.id: burrito, product.id: product})
+    assert read.source == numbers_from
+    assert read.food.quick_logged is per_serving
+    assert read.food.grams_per_each == weight_read
+    # The row itself keeps its mark, whatever it is read by.
+    assert burrito.quick_logged is True
+
+
+def test_when_the_usual_goes_a_quick_log_is_per_serving_again() -> None:
+    burrito, product = _burrito_with_a_usual(
+        calories=200, protein_g=9, carbs_g=30, fat_g=5, grams_per_each=50
+    )
+    catalog = {burrito.id: burrito, product.id: product}
+    assert service.effective_food(burrito, catalog).food.quick_logged is False
+    for gone in (
+        {burrito.id: burrito},
+        {
+            burrito.id: burrito,
+            product.id: replace(product, archived_at="2026-12-01T00:00:00Z"),
+        },
+    ):
+        again = service.effective_food(burrito, gone)
+        assert (again.source, again.food.quick_logged) == ("custom", True)
+        assert again.food.calories == 850
+
+
+async def test_foods_read_with_the_mark_in_use_keep_their_own_weights(
+    bare: RealDb,
+) -> None:
+    eggs = await _plain_food("Eggs", calories=143)
+    burrito = await _plain_food(
+        "Burrito",
+        calories=850,
+        protein_g=30,
+        carbs_g=90,
+        fat_g=35,
+        nutrition_source="manual",
+        quick_logged=True,
+        grams_per_each=340,
+    )
+
+    async def read(*ids: str) -> tuple[dict[str, tuple[bool, float | None]], int]:
+        async def ask(store: FoodsStore) -> tuple[dict[str, service.Food], int]:
+            with recorded_statements() as seen:
+                found = await service.foods_by_ids_in_use(store, HH, ids)
+            return found, len(seen)
+
+        found, statements = await _foods(ask)
+        return (
+            {k: (f.quick_logged, f.grams_per_each) for k, f in found.items()},
+            statements,
+        )
+
+    # An unmarked food costs the one read it always did.
+    assert await read(eggs.id) == ({eggs.id: (False, None)}, 1)
+    marks, _ = await read(eggs.id, burrito.id)
+    assert marks == {eggs.id: (False, None), burrito.id: (True, 340)}
+    usual = "00000000-0000-4000-8000-0f0000000e02"
+    bare.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source, "
+        "grams_per_each) values (%s, %s, 'food', 'Deli burrito', 'deli burrito', %s, "
+        "200, 8, 20, 9, 'manual', 50)",
+        (usual, HH, burrito.id),
+    )
+    bare.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (usual, burrito.id),
+    )
+    marks, statements = await read(burrito.id)
+    assert (marks, statements) == ({burrito.id: (False, 340)}, 2)
+
+
+async def test_the_mark_in_use_is_read_from_the_catalog_only_for_a_marked_food(
+    bare: RealDb,
+) -> None:
+    eggs = await _plain_food("Eggs", calories=143)
+    burrito = await _plain_food(
+        "Burrito",
+        calories=850,
+        protein_g=30,
+        carbs_g=90,
+        fat_g=35,
+        nutrition_source="manual",
+        quick_logged=True,
+    )
+
+    async def asked(food: service.Food) -> tuple[bool, int]:
+        async def ask(store: FoodsStore) -> tuple[bool, int]:
+            with recorded_statements() as seen:
+                answer = await service.per_serving_in_use(store, HH, food)
+            return answer, len(seen)
+
+        return await _foods(ask)
+
+    # An unmarked food is never per serving and costs no read to say so.
+    assert await asked(eggs) == (False, 0)
+    answer, reads = await asked(burrito)
+    assert (answer, reads > 0) == (True, True)
+    bare.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, calories, protein_g, carbs_g, fat_g, nutrition_source) "
+        "values ('00000000-0000-4000-8000-0f0000000e01', %s, 'food', 'Deli burrito', "
+        "'deli burrito', %s, 200, 8, 20, 9, 'manual')",
+        (HH, burrito.id),
+    )
+    bare.execute(
+        "update public.foods set usual_product_id = "
+        "'00000000-0000-4000-8000-0f0000000e01' where id = %s",
+        (burrito.id,),
+    )
+    # The row's mark stands under a usual with numbers; they are not its own in use.
+    marked = await _get(burrito.id)
+    assert marked.quick_logged is True
+    assert (await asked(marked))[0] is False
+    bare.execute(
+        "update public.foods set archived_at = now() "
+        "where id = '00000000-0000-4000-8000-0f0000000e01'"
+    )
+    assert (await asked(marked))[0] is True

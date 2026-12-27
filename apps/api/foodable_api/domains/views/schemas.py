@@ -362,6 +362,10 @@ class MealRow(BaseModel):
     # ``strict-macros`` is on and the meal has no items: its totals and items cannot
     # change, and it cannot be logged again (``is_locked_meal``). False while it is off.
     locked: bool = False
+    # The log search's rows only: the food of a quick log (one item, its totals typed, on
+    # a food that is still marked ``quick_logged``), else null. Only for matching a
+    # row to its food: it is not ``food_id``, which would make the row a food to pick.
+    quick_food_id: str | None = None
 
 
 class TodayPage(BaseModel):

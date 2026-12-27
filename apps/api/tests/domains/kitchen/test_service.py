@@ -35,7 +35,7 @@ from foodable_api.core.guard import (
 from foodable_api.core.mcp import RecordedTool, SentAsRecorded
 from foodable_api.core.notify import Notify
 from foodable_api.domains.foods import tools as foods_tools
-from foodable_api.domains.foods.service import Food
+from foodable_api.domains.foods.service import Food, effective_food
 from foodable_api.domains.kitchen import repository as repo
 from foodable_api.domains.kitchen import service
 from tests.core.conftest import HOUSEHOLD_ID, OWNER_ID, RealDb
@@ -2448,3 +2448,394 @@ async def test_another_household_s_purchase_and_text_that_is_no_uuid_are_not_rea
     assert await _newest([FOREIGN_FOOD, "not a uuid", ""]) == {}
     assert await _newest([]) == {}
     assert await _newest([EGGS, EGGS]) == {EGGS: datetime(2026, 12, 2, 10, tzinfo=UTC)}
+
+
+# ---- a quick log in the fridge: no weight to a piece while its own numbers stand
+
+
+def _serving_food(
+    gpe: float | None, *, quick_logged: bool = True, unit: str = "each"
+) -> Food:
+    return Food(
+        id="burrito",
+        household_id="h",
+        kind="food",
+        name="Burrito",
+        normalized_name="burrito",
+        default_unit=unit,
+        grams_per_each=gpe,
+        quick_logged=quick_logged,
+    )
+
+
+def _two_each_in_the_fridge() -> list[service.Item]:
+    return [
+        service.Item(
+            id="i1",
+            household_id="h",
+            location_id="l",
+            kind="food",
+            display_name="Burrito",
+            amount=2,
+            unit="each",
+            food_id="burrito",
+        )
+    ]
+
+
+@pytest.mark.parametrize("weight", [None, 340.0, 100.0])
+def test_a_quick_log_in_the_fridge_cannot_be_eaten_by_the_gram_whatever_weight_it_holds(
+    weight: float | None,
+) -> None:
+    food = _serving_food(weight)
+    plan = service.plan_decrement(
+        _two_each_in_the_fridge(),
+        {food.id: food},
+        food,
+        food,
+        food.id,
+        340,
+        "g",
+        None,
+    )
+    assert (plan.applied, plan.shortfall, plan.skipped_for_units) == (0, 340, True)
+    assert [(s.amount_after, s.remove) for s in plan.steps] == []
+
+
+def test_a_quick_log_under_a_usual_with_numbers_is_eaten_by_the_usual_s_weight() -> (
+    None
+):
+    usual = dataclasses.replace(
+        _serving_food(50, quick_logged=False),
+        id="usual",
+        name="Usual burrito",
+        normalized_name="usual burrito",
+        generic_food_id="burrito",
+        calories=700,
+        protein_g=25,
+        carbs_g=80,
+        fat_g=30,
+    )
+    plain = dataclasses.replace(_serving_food(None), usual_product_id="usual")
+    # What ``effective_food`` makes of it: the usual's numbers and weight, so the
+    # mark of "per serving" is off in the copy that is read.
+    effective = effective_food(plain, {usual.id: usual}).food
+    assert (effective.quick_logged, effective.grams_per_each) == (False, 50)
+    plan = service.plan_decrement(
+        _two_each_in_the_fridge(),
+        {plain.id: plain},
+        plain,
+        effective,
+        plain.id,
+        50,
+        "g",
+        None,
+    )
+    assert (plan.applied, plan.shortfall) == (50, 0)
+    assert [(s.amount_after, s.remove) for s in plan.steps] == [(1, False)]
+
+
+def test_a_quick_log_s_each_does_not_merge_into_stock_counted_by_weight() -> None:
+    food = _serving_food(340)
+    assert service.merge_factors(food, food).per_serving is True
+    marked = service.factors_of(food, per_serving=True)
+    assert service.convert_stock_amount(2, "each", "g", marked) is None
+    assert service.convert_stock_amount(340, "g", "each", marked) is None
+    # The same food read as any other, as under a usual with numbers: its weight
+    # converts, whatever the row's own mark says.
+    plain = service.factors_of(food, per_serving=False)
+    assert service.convert_stock_amount(2, "each", "g", plain) == 680
+    assert service.convert_stock_amount(340, "g", "each", plain) == 1
+
+
+async def test_a_quick_log_put_away_by_weight_does_not_join_its_stock_by_the_each(
+    kitchen: RealDb,
+) -> None:
+    kitchen.execute(
+        "update public.foods set quick_logged = true, grams_per_each = 340 "
+        "where id = %s",
+        (EGGS,),
+    )
+    await _api_step({"op": "add", "food": EGGS, "amount": 2, "unit": "each"})
+    await _api_step({"op": "add", "food": EGGS, "amount": 340, "unit": "g"})
+    held = sorted((i.amount, i.unit) for i in await items_of(EGGS))
+    assert held == [(2, "each"), (340, "g")]
+    assert await ledger_holds() == []
+
+
+async def test_a_quick_log_eaten_by_weight_leaves_its_stock_by_the_each_alone(
+    kitchen: RealDb,
+) -> None:
+    kitchen.execute(
+        "update public.foods set quick_logged = true, grams_per_each = 340 "
+        "where id = %s",
+        (EGGS,),
+    )
+    await _api_step({"op": "add", "food": EGGS, "amount": 2, "unit": "each"})
+    await _api_step({"op": "take", "food": EGGS, "amount": 340, "unit": "g"})
+    assert [(i.amount, i.unit) for i in await items_of(EGGS)] == [(2, "each")]
+    await _api_step({"op": "take", "food": EGGS, "amount": 1, "unit": "each"})
+    assert [(i.amount, i.unit) for i in await items_of(EGGS)] == [(1, "each")]
+    assert await ledger_holds() == []
+
+
+# ---- a quick log under a usual with numbers: one answer for every way into stock
+
+
+def _under_a_usual_with_numbers(weight: float | None = 340) -> tuple[Food, Food, Food]:
+    """The burrito (a quick log with ``weight`` typed on it), the usual product filed
+    under it, and the food as it is read: its own numbers are not in use."""
+    usual = dataclasses.replace(
+        _serving_food(None, quick_logged=False),
+        id="usual",
+        name="Usual burrito",
+        normalized_name="usual burrito",
+        generic_food_id="burrito",
+        calories=700,
+        protein_g=25,
+        carbs_g=80,
+        fat_g=30,
+    )
+    plain = dataclasses.replace(_serving_food(weight), usual_product_id="usual")
+    return plain, usual, effective_food(plain, {usual.id: usual}).food
+
+
+def _items_of_burrito(*held: tuple[float, str]) -> list[service.Item]:
+    return [
+        dataclasses.replace(
+            _two_each_in_the_fridge()[0], id=f"i{n}", amount=amount, unit=unit
+        )
+        for n, (amount, unit) in enumerate(held)
+    ]
+
+
+def _eaten(
+    plain: Food,
+    read: Food,
+    held: list[service.Item],
+    amount: float,
+    unit: str,
+) -> service.DecrementPlan:
+    return service.plan_decrement(
+        held, {plain.id: plain}, plain, read, plain.id, amount, unit, None
+    )
+
+
+@pytest.mark.parametrize("held", [(2, "each"), (680, "g")])
+def test_eating_a_quick_log_under_a_usual_with_numbers_is_one_movement_as_for_any_food(
+    held: tuple[float, str],
+) -> None:
+    plain, _, read = _under_a_usual_with_numbers()
+    ordinary = dataclasses.replace(plain, quick_logged=False)
+    marked = _eaten(plain, read, _items_of_burrito(held), 340, "g")
+    unmarked = _eaten(ordinary, read, _items_of_burrito(held), 340, "g")
+    assert (marked.single_movement, marked.applied) == (True, 340)
+    assert (unmarked.single_movement, unmarked.applied) == (True, 340)
+
+
+def test_a_quick_log_under_a_usual_writes_its_ledger_line_in_its_unit_by_its_weight() -> (
+    None
+):
+    plain, _, read = _under_a_usual_with_numbers()
+    ordinary = dataclasses.replace(plain, quick_logged=False)
+    marked = _eaten(plain, read, _items_of_burrito((680, "g")), 340, "g")
+    unmarked = _eaten(ordinary, read, _items_of_burrito((680, "g")), 340, "g")
+    lines = [
+        [(s.amount_after, s.ledger.delta, s.ledger.unit) for s in p.steps if s.ledger]
+        for p in (marked, unmarked)
+    ]
+    # 680 g is two burritos and 340 g one: the line is minus one "each", as for any
+    # food, not minus 340 "g" because the weight was refused.
+    assert lines[0] == lines[1] == [(340, -1, "each")]
+
+
+@pytest.mark.parametrize(
+    ("quick_logged", "usual_live", "held"),
+    [
+        (True, True, [(3, "each")]),
+        (False, True, [(3, "each")]),
+        (True, False, [(2, "each"), (340, "g")]),
+    ],
+    ids=[
+        "a quick log under a usual",
+        "not a quick log",
+        "a quick log whose usual is gone",
+    ],
+)
+async def test_a_fridge_add_by_weight_joins_stock_by_the_each_unless_the_food_s_own_numbers_are_in_use(
+    kitchen: RealDb,
+    quick_logged: bool,
+    usual_live: bool,
+    held: list[tuple[float, str]],
+) -> None:
+    _eggs_with_a_usual(kitchen, quick_logged=quick_logged)
+    if not usual_live:
+        kitchen.execute(
+            "update public.foods set archived_at = now() where generic_food_id = %s",
+            (EGGS,),
+        )
+    await _api_step({"op": "add", "food": EGGS, "amount": 2, "unit": "each"})
+    await _api_step({"op": "add", "food": EGGS, "amount": 340, "unit": "g"})
+    # 340 g is one of the 340 g it weighs, while the usual's numbers are in use; on the
+    # quick log's own numbers (one serving's) it is no amount of "each" at all.
+    assert sorted((i.amount, i.unit) for i in await items_of(EGGS)) == sorted(held)
+    assert await ledger_holds() == []
+
+
+async def test_a_stock_row_its_ledger_line_and_the_later_eat_of_a_quick_log_under_a_usual_agree(
+    kitchen: RealDb,
+) -> None:
+    _eggs_with_a_usual(kitchen, quick_logged=True)
+    await _api_step({"op": "add", "food": EGGS, "amount": 680, "unit": "g"})
+    assert [(i.amount, i.unit) for i in await items_of(EGGS)] == [(680, "g")]
+    assert await ledger_holds() == []
+    await _api_step({"op": "take", "food": EGGS, "amount": 1, "unit": "each"})
+    assert [(i.amount, i.unit) for i in await items_of(EGGS)] == [(340, "g")]
+    assert await ledger_holds() == []
+    movements = kitchen.rows(
+        "select delta::float8, unit from public.stock_movements "
+        "where food_id = %s order by created_at, delta",
+        (EGGS,),
+    )
+    assert movements == [(680, "g"), (-1, "each")]
+    # And with the usual gone, the food's own numbers are in use again: 340 g is no
+    # amount of "each" any more, in the stock or the ledger.
+    kitchen.execute(
+        "update public.foods set archived_at = now() where generic_food_id = %s",
+        (EGGS,),
+    )
+    await _api_step({"op": "add", "food": EGGS, "amount": 340, "unit": "g"})
+    assert sorted((i.amount, i.unit) for i in await items_of(EGGS)) == [(680, "g")]
+
+
+@pytest.mark.parametrize(
+    ("usual_numbers_in_use", "said"),
+    [(False, None), (True, "already have")],
+    ids=["its own numbers in use", "a usual's numbers in use"],
+)
+def test_already_have_counts_a_quick_log_s_pieces_in_grams_only_under_a_usual_with_numbers(
+    usual_numbers_in_use: bool, said: str | None
+) -> None:
+    """340 g wanted of a burrito that weighs 340 g, 2 each in the fridge: the pieces
+    are 680 g where its usual's numbers are in use, and no amount of grams where its
+    own, one serving's, are."""
+    plain, usual, _ = _under_a_usual_with_numbers()
+    catalog = {usual.id: usual} if usual_numbers_in_use else {}
+    by_id = {plain.id: effective_food(plain, catalog)}
+    stock = _items_of_burrito((2, "each"))
+    assert service.already_have_text(340, "g", plain.id, stock, by_id) == said
+
+
+@pytest.mark.parametrize(
+    ("usual_live", "held"),
+    [(True, (1, "each")), (False, None)],
+    ids=["a usual's numbers in use", "its own numbers in use"],
+)
+async def test_setting_a_quick_log_s_stock_to_a_new_unit_converts_it_only_under_a_usual_with_numbers(
+    kitchen: RealDb, usual_live: bool, held: tuple[float, str] | None
+) -> None:
+    """340 g of a burrito that weighs 340 g is one each where its usual's numbers are
+    in use, and cannot be counted in each where its own, one serving's, are."""
+    _eggs_with_a_usual(kitchen, quick_logged=True)
+    if not usual_live:
+        kitchen.execute(
+            "update public.foods set archived_at = now() where generic_food_id = %s",
+            (EGGS,),
+        )
+    await _api_step({"op": "add", "food": EGGS, "amount": 340, "unit": "g"})
+    [item] = await items_of(EGGS)
+    if held is None:
+        with pytest.raises(service.StockInputError, match="cannot be merged"):
+            await service.update_quantity(OWNER, HOUSEHOLD_ID, item.id, 1, "each")
+        assert [(i.amount, i.unit) for i in await items_of(EGGS)] == [(340, "g")]
+    else:
+        moved = await service.update_quantity(OWNER, HOUSEHOLD_ID, item.id, 1, "each")
+        assert moved is not None
+        assert (moved.amount, moved.unit) == held
+    assert await ledger_holds() == []
+
+
+async def test_eating_a_quick_log_by_weight_beside_a_product_of_it_writes_the_ledger_line_in_that_weight(
+    kitchen: RealDb,
+) -> None:
+    """The eat plans one line per row (a product's stock beside it is another food's
+    row), and a quick log's own numbers are in use: its 340 g is no amount of its each,
+    so the line stays in grams, as the stock does."""
+    deli = "00000000-0000-4000-8000-0f0000000002"
+    kitchen.execute(
+        "update public.foods set quick_logged = true, grams_per_each = 340, "
+        "default_unit = 'each', calories = 850, protein_g = 30, carbs_g = 90, "
+        "fat_g = 35, nutrition_source = 'manual' where id = %s",
+        (EGGS,),
+    )
+    kitchen.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id, calories, protein_g, carbs_g, fat_g, "
+        "nutrition_source, grams_per_each) values (%s, %s, 'food', 'Deli eggs', "
+        "'deli eggs', 'each', %s, 200, 8, 20, 9, 'manual', 50)",
+        (deli, HOUSEHOLD_ID, EGGS),
+    )
+    await _api_step(
+        {
+            "op": "add",
+            "food": deli,
+            "amount": 2,
+            "unit": "each",
+            "expires_on": "2026-01-01",
+        }
+    )
+    await _api_step(
+        {
+            "op": "add",
+            "food": EGGS,
+            "amount": 340,
+            "unit": "g",
+            "expires_on": "2027-01-01",
+        }
+    )
+    await _api_step({"op": "take", "food": EGGS, "amount": 440, "unit": "g"})
+    assert kitchen.rows(
+        "select delta::float8, unit from public.stock_movements "
+        "where food_id = %s order by created_at, delta",
+        (EGGS,),
+    ) == [(340, "g"), (-340, "g")]
+    assert await ledger_holds() == []
+
+
+def _eggs_with_a_usual(real: RealDb, *, quick_logged: bool) -> None:
+    """The kitchen's eggs, 340 g to the item, with a usual product that has numbers; a
+    quick log (its own numbers one serving's, so not in use under the usual) or not."""
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "brand, generic_food_id, calories, protein_g, carbs_g, fat_g, "
+        "nutrition_source) values (%s, %s, 'food', 'Deli eggs', 'deli eggs', 'Deli', "
+        "%s, 200, 8, 20, 9, 'manual')",
+        ("00000000-0000-4000-8000-0f0000000001", HOUSEHOLD_ID, EGGS),
+    )
+    real.execute(
+        "update public.foods set usual_product_id = %s, grams_per_each = 340, "
+        "calories = 850, protein_g = 30, carbs_g = 90, fat_g = 35, "
+        "nutrition_source = 'manual', quick_logged = %s where id = %s",
+        ("00000000-0000-4000-8000-0f0000000001", quick_logged, EGGS),
+    )
+
+
+@pytest.mark.parametrize(
+    ("own_numbers_in_use", "expected"),
+    [(True, (2, "each")), (False, (3, "each"))],
+    ids=["its own numbers in use", "a usual's numbers in use"],
+)
+def test_the_expiring_stock_of_a_quick_log_sums_a_weight_only_when_its_own_numbers_are_not_in_use(
+    own_numbers_in_use: bool, expected: tuple[float, str]
+) -> None:
+    """2 each and 340 g of a burrito that weighs 340 g expire together: the restock
+    line is for the 3 each they make, unless the numbers are one serving's, when the
+    340 g is no amount of each and the soonest item's own amount stands."""
+    plain, usual, _ = _under_a_usual_with_numbers()
+    catalog = {} if own_numbers_in_use else {usual.id: usual}
+    read = effective_food(plain, catalog)
+    assert read.food.quick_logged is own_numbers_in_use
+    amount = service._expiring_amount(  # pyright: ignore[reportPrivateUsage]
+        plain, _items_of_burrito((2, "each"), (340, "g")), {plain.id: read}
+    )
+    assert amount == expected

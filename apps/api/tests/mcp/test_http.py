@@ -613,6 +613,44 @@ async def test_a_numeric_get_food_score_meets_the_tool_s_output_schema_over_http
 
 
 @pytest.mark.parametrize("era", ERAS)
+async def test_search_food_and_get_food_say_a_quick_log_s_numbers_are_per_serving_in_both_eras(
+    kitchen: RealDb, era: str
+) -> None:
+    """The text and the one field ``search_food`` already has change for a quick-logged
+    food; the structured answers still meet the output schemas ``tools/list`` gives."""
+    burrito = "00000000-0000-4000-8000-0f00000000c1"
+    kitchen.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, calories, protein_g, carbs_g, fat_g, nutrition_source, "
+        "quick_logged) values (%s, %s, 'food', 'Burrito', 'burrito', 'each', 850, 30, "
+        "90, 35, 'manual', true)",
+        (burrito, HOUSEHOLD_ID),
+    )
+
+    async def caller(_: Request) -> McpViewer:
+        return McpViewer(kind="user", actor=UserActor(OWNER_ID, HOUSEHOLD_ID))
+
+    app = create_app(_settings(kitchen), viewer_resolver=caller)
+    async with served(app, kitchen) as client:
+        listed = await result(client, "tools/list", era=era)
+        schemas = {
+            t["name"]: t["outputSchema"] for t in listed["tools"] if "outputSchema" in t
+        }
+        searched = await _tool(client, era, "search_food", {"query": "burrito"})
+        got = await _tool(client, era, "get_food", {"food_id": burrito})
+        eggs = await _tool(client, era, "search_food", {"query": "eggs"})
+    for name, answer in (("search_food", searched), ("get_food", got)):
+        jsonschema.validate(answer["structuredContent"], schemas[name])
+    (hit,) = searched["structuredContent"]["foods"]
+    assert (hit["serving"], hit["calories"]) == ("1 serving", 850)
+    assert "850 kcal per serving" in searched["content"][0]["text"]
+    assert got["content"][0]["text"].splitlines()[1] == (
+        "Its numbers are per serving, not per 100 g."
+    )
+    assert {h["serving"] for h in eggs["structuredContent"]["foods"]} == {"100 g"}
+
+
+@pytest.mark.parametrize("era", ERAS)
 @pytest.mark.parametrize("user_id", [None, OWNER_ID], ids=["household token", "person"])
 async def test_a_food_and_a_recipe_made_over_mcp_are_marked_and_their_answers_do_not_say_so(
     kitchen: RealDb, era: str, user_id: str | None

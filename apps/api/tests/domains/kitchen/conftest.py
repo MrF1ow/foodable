@@ -256,10 +256,14 @@ async def ledger_holds() -> list[str]:
         ]
         broken: list[str] = []
         for food_id in (EGGS, MILK, FLOUR):
-            food = await service.foods.find_food_by_id(
-                service.FoodsStore(tx), HOUSEHOLD_ID, food_id
+            store = service.FoodsStore(tx)
+            food = await service.foods.find_food_by_id(store, HOUSEHOLD_ID, food_id)
+            per_serving = await service.foods.per_serving_in_use(
+                store, HOUSEHOLD_ID, food
             )
-            if not service.ledger_matches_stock(items, movements, food):
+            if not service.ledger_matches_stock(
+                items, movements, food, per_serving=per_serving
+            ):
                 broken.append(food.name)
     return broken
 

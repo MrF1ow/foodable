@@ -3965,8 +3965,18 @@ export interface components {
             off_quality: components["schemas"]["FoodQualityOut"] | null;
             /** Off Source Id */
             off_source_id: string | null;
+            /**
+             * Per Serving
+             * @default false
+             */
+            per_serving: boolean;
             /** Protein G */
             protein_g: number | null;
+            /**
+             * Quick Logged
+             * @default false
+             */
+            quick_logged: boolean;
             /** Restock Every Weeks */
             restock_every_weeks: number | null;
             /** Restock Low Level */
@@ -5412,6 +5422,8 @@ export interface components {
             notes: string | null;
             /** Protein G */
             protein_g: number | null;
+            /** Quick Food Id */
+            quick_food_id?: string | null;
             /** Servings */
             servings: number | null;
             /** Sugar G */

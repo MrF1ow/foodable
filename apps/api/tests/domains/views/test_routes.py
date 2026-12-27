@@ -1603,3 +1603,194 @@ async def test_the_names_of_the_ingredients_are_read_in_one_statement(
 
     assert len(page["foods"]["foods"]) >= 4
     assert asked == [3]
+
+
+# ---- a quick-logged food in the views: per serving, its mark, its meals
+
+QV_PLAIN = "00000000-0000-4000-8000-0000000d0001"
+QV_USUAL = "00000000-0000-4000-8000-0000000d0002"
+QV_BURRITO = {
+    "meal_type": "lunch",
+    "description": "Burrito",
+    "calories": 850,
+    "protein_g": 30,
+    "carbs_g": 90,
+    "fat_g": 35,
+}
+
+
+async def _qv_send(
+    real: RealDb, method: str, path: str, body: Any = None, user_id: str = OWNER_ID
+) -> Any:
+    async with served(auth_app(real), real) as client:
+        client.cookies.set("nm_session", await create_session(user_id, None, None))
+        res = await client.request(method, path, json=body)
+    assert res.status_code < 300, res.text
+    return res.json() if res.content else None
+
+
+async def _qv_burrito(real: RealDb, logs: int = 1) -> str:
+    """A burrito quick logged ``logs`` times, as the web's quick log posts it: the
+    food it made, one live row."""
+    for n in range(logs):
+        await _qv_send(
+            real,
+            "POST",
+            "/api/v1/nutrition/meals",
+            {**QV_BURRITO, "logged_at": f"2026-12-01T1{n}:00:00.000Z"},
+        )
+    return str(
+        real.scalar(
+            "select id::text from public.foods where name = 'Burrito' and quick_logged"
+        )
+    )
+
+
+def _qv_food_under(real: RealDb, plain: str) -> None:
+    """A product filed under the food with all four macros, its usual: 200 kcal per
+    100 g."""
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "brand, generic_food_id, calories, protein_g, carbs_g, fat_g, "
+        "nutrition_source) values (%s, %s, 'food', 'Deli wrap', 'deli wrap', 'Deli', "
+        "%s, 200, 8, 20, 9, 'manual')",
+        (QV_USUAL, HOUSEHOLD_ID, plain),
+    )
+    real.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (QV_USUAL, plain),
+    )
+
+
+def _qv_ordinary(real: RealDb) -> None:
+    real.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "calories, protein_g, carbs_g, fat_g, nutrition_source) values "
+        "(%s, %s, 'food', 'Rice', 'rice', 130, 2.7, 28, 0.3, 'manual')",
+        (QV_PLAIN, HOUSEHOLD_ID),
+    )
+
+
+def _qv_rows(page: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {row["name"]: row for row in page["foods"]["foods"]}
+
+
+@pytest.mark.parametrize("view", ["saved", "log search"])
+async def test_a_quick_logged_food_s_row_says_it_is_per_serving_and_marked(
+    seeded: RealDb, view: str
+) -> None:
+    _qv_ordinary(seeded)
+    burrito = await _qv_burrito(seeded)
+    rows = _qv_rows(await _page(seeded, PAGES[view]))
+    row = rows["Burrito"]
+    assert row["id"] == burrito
+    assert (row["quick_logged"], row["per_serving"]) == (True, True)
+    # One serving is 850 kcal: the numbers it reads are the numbers it holds.
+    assert row["effective"]["calories"] == 850
+    # An ordinary food is neither.
+    assert (rows["Rice"]["quick_logged"], rows["Rice"]["per_serving"]) == (False, False)
+
+
+@pytest.mark.parametrize("view", ["saved", "log search"])
+async def test_a_quick_logged_food_under_a_usual_with_numbers_is_marked_but_not_per_serving(
+    seeded: RealDb, view: str
+) -> None:
+    burrito = await _qv_burrito(seeded)
+    _qv_food_under(seeded, burrito)
+    row = _qv_rows(await _page(seeded, PAGES[view]))["Burrito"]
+    # The mark is kept for the Edit food sheet; the food reads the usual's per 100 g.
+    assert (row["quick_logged"], row["per_serving"]) == (True, False)
+    assert row["effective"]["calories"] == 200
+    assert row["effective"]["product"]["id"] == QV_USUAL
+
+
+async def test_the_rule_returns_when_the_usual_goes(seeded: RealDb) -> None:
+    burrito = await _qv_burrito(seeded)
+    _qv_food_under(seeded, burrito)
+    seeded.execute(
+        "update public.foods set archived_at = now() where id = %s", (QV_USUAL,)
+    )
+    row = _qv_rows(await _page(seeded, PAGES["saved"]))["Burrito"]
+    assert (row["quick_logged"], row["per_serving"]) == (True, True)
+    assert row["effective"]["calories"] == 850
+
+
+async def test_the_product_page_of_a_quick_logged_food_reads_its_numbers_and_factors(
+    seeded: RealDb,
+) -> None:
+    _qv_ordinary(seeded)
+    burrito = await _qv_burrito(seeded)
+    path = "/api/v1/views/kitchen-pages/products/"
+    alone = (await _page(seeded, path + burrito))["product"]["food"]
+    assert (alone["quick_logged"], alone["per_serving"]) == (True, True)
+    assert alone["effective"]["calories"] == 850
+    # The quick log stored no weight: the factors say so, and a typed one is carried.
+    assert alone["effective"]["grams_per_each"] is None
+    seeded.execute(
+        "update public.foods set grams_per_each = 340 where id = %s", (burrito,)
+    )
+    typed = (await _page(seeded, path + burrito))["product"]["food"]
+    assert typed["effective"]["grams_per_each"] == 340
+    assert (typed["quick_logged"], typed["per_serving"]) == (True, True)
+    # Under a usual with numbers the page reads the usual's, as per 100 g.
+    _qv_food_under(seeded, burrito)
+    under = (await _page(seeded, path + burrito))["product"]["food"]
+    assert (under["quick_logged"], under["per_serving"]) == (True, False)
+    assert under["effective"]["calories"] == 200
+    # An ordinary food carries its numbers and neither flag.
+    ordinary = (await _page(seeded, path + QV_PLAIN))["product"]["food"]
+    assert ordinary["effective"]["calories"] == 130
+    assert (ordinary["quick_logged"], ordinary["per_serving"]) == (False, False)
+
+
+async def test_a_product_page_s_plain_food_carries_the_same_fields(
+    seeded: RealDb,
+) -> None:
+    burrito = await _qv_burrito(seeded)
+    _qv_food_under(seeded, burrito)
+    page = await _page(seeded, f"/api/v1/views/kitchen-pages/products/{QV_USUAL}")
+    plain = page["product"]["plain"]
+    assert plain["id"] == burrito
+    assert (plain["quick_logged"], plain["per_serving"]) == (True, False)
+    assert plain["effective"]["calories"] == 200
+    assert page["product"]["food"]["per_serving"] is False
+
+
+async def test_a_past_meal_s_row_in_the_log_search_names_the_food_of_its_quick_log(
+    seeded: RealDb, at_now: None
+) -> None:
+    _meal(seeded, SOUP, "Tomato soup", "2026-12-01T09:00:00Z")
+    burrito = await _qv_burrito(seeded, logs=3)
+    for query in ("", "?q=burrito"):
+        page = await _page(seeded, RECENT + query)
+        quick = [m for m in page["history"] if m["description"] == "Burrito"]
+        assert len(quick) == 3
+        assert {m["quick_food_id"] for m in quick} == {burrito}
+        # A meal that is no quick log names no food, and is not a food to pick.
+        soup = [m for m in page["history"] if m["id"] == SOUP]
+        assert all(m["quick_food_id"] is None for m in soup)
+        assert all(item["food_id"] == burrito for m in quick for item in m["items"])
+    # One of them edited to two foods is a meal of its own, not the food's quick log.
+    edited = quick[0]["id"]
+    await _qv_send(
+        seeded,
+        "PATCH",
+        f"/api/v1/nutrition/meals/{edited}",
+        {
+            "items": [
+                {"food_id": burrito, "amount": 1, "unit": "each"},
+                {"food_id": burrito, "amount": 2, "unit": "each"},
+            ]
+        },
+    )
+    page = await _page(seeded, RECENT)
+    ids = {m["id"] for m in quick}
+    rows = {m["id"]: m for m in page["history"] if m["id"] in ids}
+    assert [i["typed_totals"] for i in rows[edited]["items"]].count(True) == 1
+    assert {k: m["quick_food_id"] for k, m in rows.items()} == {
+        i: None if i == edited else burrito for i in ids
+    }
+    # The mark going takes it away: the food is then an ordinary one.
+    await _qv_send(seeded, "PATCH", f"/api/v1/foods/foods/{burrito}", {"calories": 250})
+    page = await _page(seeded, RECENT)
+    assert all(m["quick_food_id"] is None for m in page["history"])
