@@ -7,7 +7,8 @@
  * no `for`/`id` pairing to keep in step. The hint or error sits outside it, in
  * the field's `<div>`: inside the label it would join the input's name. Classes
  * are `fd-field*`. An error marks the input
- * `aria-invalid` and is what the input is described by, in place of the hint.
+ * `aria-invalid` and is what the input is described by, in place of the hint
+ * (with `keepHint`, beside it: both, the error first).
  * Styles: `public/app/v2/field.css`.
  */
 import { cls, dataAttrs, esc, raw, type Html } from "./html.js";
@@ -54,6 +55,12 @@ export type FieldOptions = {
     hint?: string;
     error?: string;
     /**
+     * A hint that must stay while an error shows (a sentence the person needs
+     * to read whatever happens): drawn under the error, and the input is
+     * described by both. A script that clears the error leaves the hint.
+     */
+    keepHint?: boolean;
+    /**
      * Keeps the label text as the input's accessible name but draws no label,
      * for a field that sits under a caps label of its own.
      */
@@ -72,11 +79,11 @@ export type FieldOptions = {
 };
 
 export function field(opts: FieldOptions): Html {
-    const describedBy = opts.error
-        ? `${opts.id}-error`
-        : opts.hint
-          ? `${opts.id}-hint`
-          : null;
+    const hint = opts.error && !opts.keepHint ? undefined : opts.hint;
+    const describedBy =
+        [opts.error && `${opts.id}-error`, hint && `${opts.id}-hint`]
+            .filter(Boolean)
+            .join(" ") || null;
     const multiline = opts.rows != null;
     const attrs = [
         `class="${cls("fd-field__input", multiline && "fd-field__input--multi")}"`,
@@ -116,11 +123,13 @@ export function field(opts: FieldOptions): Html {
     const trailing = opts.trailingIcon
         ? `<span class="fd-field__icon" aria-hidden="true">${icon(opts.trailingIcon, 20)}</span>`
         : "";
-    const note = opts.error
-        ? `<span class="fd-field__error" id="${esc(opts.id)}-error">${esc(opts.error)}</span>`
-        : opts.hint
-          ? `<span class="fd-field__hint" id="${esc(opts.id)}-hint">${esc(opts.hint)}</span>`
-          : "";
+    const note =
+        (opts.error
+            ? `<span class="fd-field__error" id="${esc(opts.id)}-error">${esc(opts.error)}</span>`
+            : "") +
+        (hint
+            ? `<span class="fd-field__hint" id="${esc(opts.id)}-hint">${esc(hint)}</span>`
+            : "");
     const label = opts.labelHidden
         ? `<span class="fd-visually-hidden">${esc(opts.label)}</span>`
         : `<span class="fd-field__label">${esc(opts.label)}</span>`;

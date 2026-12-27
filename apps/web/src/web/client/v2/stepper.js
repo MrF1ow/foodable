@@ -22,8 +22,18 @@ function numberOrNull(value) {
     return Number.isFinite(n) ? n : null;
 }
 
+// Where the − button stops: a floor that only the buttons honour
+// (data-fd-button-min), so a typed value below it is kept, or the input's min.
+function floorOf(root, input) {
+    const attr =
+        typeof root.getAttribute === "function"
+            ? root.getAttribute("data-fd-button-min")
+            : null;
+    return numberOrNull(attr) ?? numberOrNull(input.min);
+}
+
 function syncStepper(root, input) {
-    const min = numberOrNull(input.min);
+    const min = floorOf(root, input);
     const max = numberOrNull(input.max);
     const value = numberOrNull(input.value);
     const down = root.querySelector('[data-fd-step="-1"]');
@@ -47,7 +57,7 @@ function buttonStepSize(root, input) {
 }
 
 function step(root, input, direction) {
-    const min = numberOrNull(input.min);
+    const min = floorOf(root, input);
     const max = numberOrNull(input.max);
     const buttonStep = buttonStepSize(root, input);
     if (

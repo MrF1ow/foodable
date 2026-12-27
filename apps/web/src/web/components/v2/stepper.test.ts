@@ -131,6 +131,59 @@ test("inputStep any keeps typed values valid while buttons use step", () => {
     expect(html).toContain(`value="100"`);
 });
 
+test("buttonMin floors the buttons and leaves the input's own min alone", () => {
+    const html = stepper({
+        name: "servings",
+        label: "Servings",
+        value: 1.1,
+        min: 0.01,
+        step: 0.25,
+        inputStep: "any",
+        buttonMin: 0.25,
+    });
+    expect(html).toContain(`data-fd-button-min="0.25"`);
+    expect(html).toContain(`data-fd-button-step="0.25"`);
+    expect(html).toContain(`step="any"`);
+    expect(html).toMatch(/<input[^>]*\smin="0.01"/);
+    expect(html).not.toContain("disabled");
+});
+
+test("minus starts disabled at the button floor and only there", () => {
+    const at = stepper({
+        name: "n",
+        label: "N",
+        value: 0.25,
+        min: 0.01,
+        step: 0.25,
+        inputStep: "any",
+        buttonMin: 0.25,
+    });
+    expect(at).toMatch(/fd-stepper__btn--minus"[^>]*disabled/);
+    const above = stepper({
+        name: "n",
+        label: "N",
+        value: 0.5,
+        min: 0.01,
+        step: 0.25,
+        inputStep: "any",
+        buttonMin: 0.25,
+    });
+    expect(above).not.toContain("disabled");
+});
+
+test("buttonMin without inputStep changes nothing: the minus stops at min", () => {
+    const html = stepper({
+        name: "n",
+        label: "N",
+        value: 0.25,
+        min: 0,
+        step: 0.25,
+        buttonMin: 0.25,
+    });
+    expect(html).not.toContain("data-fd-button-min");
+    expect(html).not.toContain("disabled");
+});
+
 test("non-finite and exponent-form numbers throw instead of rendering", () => {
     expect(() => stepper({ name: "n", label: "N", value: NaN })).toThrow();
     expect(() =>

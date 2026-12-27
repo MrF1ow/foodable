@@ -213,6 +213,18 @@ describe("settings help v2", () => {
         }
     });
 
+    test("Usual products says which meals follow the usual product, word for word", () => {
+        const entry = GLOSSARY.find((e) => e.id === "usual-products")!;
+        // The answer is the paragraph, escaped for the page.
+        expect(entry.answer).toBe(
+            "<p>A plain food like Eggs can have products — the brands you buy, like Kirkland Large Eggs — and one usual product. Recipes, grocery lines and meals from today on use the usual product's nutrition, so switching brands updates every recipe at once. Meals from before today keep their numbers. Pick or change it under Kitchen › Usuals.</p>\n",
+        );
+        // The page draws that text.
+        expect(renderSettingsHelpV2Page({ chrome })).toContain(
+            "Recipes, grocery lines and meals from today on use the usual product's nutrition, so switching brands updates every recipe at once. Meals from before today keep their numbers.",
+        );
+    });
+
     test("the recipe entry speaks of drafts and Save, and no title or answer says unverified", () => {
         const entry = GLOSSARY.find((e) => e.id === "recipe-drafts")!;
         expect(entry.title).toBe("How do I finish an imported recipe?");

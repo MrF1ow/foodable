@@ -396,6 +396,86 @@ describe("the sugar and saturated fat levels", () => {
     });
 });
 
+describe("the score rows of a food whose numbers are one serving's", () => {
+    // `newFood` makes only the columns; the marks come from the api's row.
+    const perServing = (food: ReturnType<typeof scoredFood>) => ({
+        ...food,
+        quickLogged: true,
+        perServing: true,
+    });
+    const api = (infoRows: unknown[]) =>
+        productScoreSectionOf({
+            score: 61,
+            label: "middling",
+            breakdown: [],
+            parts_used: 3,
+            parts_total: 4,
+            missing: ["environment"],
+            preset: "balanced",
+            preset_label: "Balanced",
+            info_rows: infoRows,
+            checks: [],
+        } as unknown as Parameters<typeof productScoreSectionOf>[0]);
+    const rowsFor = (food: ReturnType<typeof scoredFood>, section = api([])) =>
+        rowsOf(renderProductScoreSection(food, section));
+
+    test("a sugar and a saturated fat of one serving are claimed against no per 100 g band", () => {
+        // 12 g of sugar in one serving: by the bands of 100 g it would read
+        // "moderate"; the api sent no figure and no level, so there is no row.
+        const rows = rowsFor(
+            perServing(scoredFood({}, { sugarG: 12, saturatedFatG: 7 })),
+            api([
+                { kind: "sugars", per_100g: null, level: null, status: "good" },
+                {
+                    kind: "saturated-fat",
+                    per_100g: null,
+                    level: null,
+                    status: "good",
+                },
+            ]),
+        );
+        expect(rows.some((r) => r.startsWith("Sugar"))).toBe(false);
+        expect(rows.some((r) => r.startsWith("Saturated fat"))).toBe(false);
+        // The other parts the api scored on are still listed.
+        expect(rows).toContain("Nutri-Score: A");
+    });
+
+    test("not even Open Food Facts' own level on the food is drawn for it", () => {
+        const rows = rowsFor(
+            perServing(
+                scoredFood(
+                    {},
+                    { sugarG: 30, offNutrientLevels: { sugars: "high" } },
+                ),
+            ),
+        );
+        expect(rows.some((r) => r.startsWith("Sugar"))).toBe(false);
+    });
+
+    test("a figure and level the api does send for it are drawn as it said", () => {
+        const rows = rowsFor(
+            perServing(scoredFood({}, { sugarG: 12 })),
+            api([
+                { kind: "sugars", per_100g: 4, level: "low", status: "good" },
+            ]),
+        );
+        expect(rows).toContain("Sugar: 4 g · low");
+    });
+
+    test("any other food still reads its sugar and saturated fat against the bands", () => {
+        const plain = scoredFood({}, { sugarG: 12, saturatedFatG: 7 });
+        const rows = rowsFor(plain, api([]));
+        expect(rows).toContain("Sugar: 12 g · moderate");
+        expect(rows).toContain("Saturated fat: 7 g · high");
+        // The mark alone, without one serving's numbers in use, changes nothing.
+        const marked = {
+            ...scoredFood({}, { sugarG: 12, saturatedFatG: 7 }),
+            quickLogged: true,
+        };
+        expect(rowsFor(marked, api([]))).toEqual(rows);
+    });
+});
+
 describe("what each member is told", () => {
     const sam = (over: Record<string, unknown> = {}) => ({
         id: "u2",

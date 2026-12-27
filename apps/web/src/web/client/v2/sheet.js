@@ -120,6 +120,15 @@ document.addEventListener("turbo:before-morph-element", (event) => {
 
 function focusFirstField(dialog) {
     if (!dialog) return;
+    // A field the server asked to be focused (`data-fd-autofocus`, as stores.js
+    // reads it) wins over the panel and over the first field: a refusal shown
+    // by one field of a sheet that opens on load. Turbo drops `autofocus` from
+    // a page it renders, and this runs after every render and every full load.
+    const asked = dialog.querySelector("[data-fd-autofocus]:not([disabled])");
+    if (asked && typeof asked.focus === "function") {
+        asked.focus();
+        return;
+    }
     if (dialog.dataset?.fdSheetFocus === "panel") {
         const panel = dialog.querySelector(".fd-sheet-panel");
         if (panel && typeof panel.focus === "function") {

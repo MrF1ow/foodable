@@ -74,7 +74,7 @@ const GLOSSARY_COPY: GlossaryCopy[] = [
     {
         id: "usual-products",
         title: "Usual products",
-        body: "A plain food like Eggs can have products — the brands you buy, like Kirkland Large Eggs — and one usual product. Recipes, grocery lines and new meals use the usual product's nutrition, so switching brands updates every recipe at once. Meals you already logged keep their numbers. Pick or change it under Kitchen › Usuals.",
+        body: "A plain food like Eggs can have products — the brands you buy, like Kirkland Large Eggs — and one usual product. Recipes, grocery lines and meals from today on use the usual product's nutrition, so switching brands updates every recipe at once. Meals from before today keep their numbers. Pick or change it under Kitchen › Usuals.",
     },
     {
         id: "fridge-row-actions",

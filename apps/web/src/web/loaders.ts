@@ -20,6 +20,7 @@ import {
     fridgeOf,
     groceryOf,
     scoreSettingsOf,
+    shownFoodsById,
     storeRulesOf,
 } from "../view/kitchen.js";
 import {
@@ -825,10 +826,24 @@ export async function renderSettingsSavedV2Route(
     const householdId = base.member.householdId;
     const catalog = catalogOf(base.page.foods);
     const aliasMap = catalog.aliases;
-    const withAliases = catalog.foods.map((food) => ({
-        ...food,
-        aliases: aliasMap.get(food.id) ?? [],
-    }));
+    // A quick-logged food's row reads the numbers in use; the Edit sheet keeps
+    // the food's own.
+    const shown = shownFoodsById(catalog);
+    const withAliases = catalog.foods.map((food) => {
+        const inUse = food.quickLogged ? shown.get(food.id) : undefined;
+        return {
+            ...food,
+            aliases: aliasMap.get(food.id) ?? [],
+            ...(inUse
+                ? {
+                      shown: {
+                          calories: inUse.calories,
+                          ...(inUse.perServing ? { perServing: true } : {}),
+                      },
+                  }
+                : {}),
+        };
+    });
     const q = opts.q?.trim() ?? "";
     let filteredFoods = withAliases;
     let recipes = await listRecipes(

@@ -9,6 +9,10 @@ import {
     SAVED_EDIT_SHEET_ID,
     SETTINGS_SAVED_MERGE_SHEET_ID,
 } from "./settings-saved.js";
+// By module, so this file loads where this name does not exist yet.
+import * as saved from "./settings-saved.js";
+
+const SAVED_EDIT_QUICK_SHEET_ID = saved.SAVED_EDIT_QUICK_SHEET_ID;
 
 const chrome = {
     theme: "light" as const,
@@ -429,5 +433,219 @@ describe("settings saved v2", () => {
             "f-kirkland",
             "f-milk",
         ]);
+    });
+});
+
+describe("a quick-logged food in Saved foods", () => {
+    // The food's own numbers are one serving's; `shown` is what the api says is
+    // in use (the same, or the usual product's per 100 g).
+    const burrito = (shown?: {
+        calories: number | null;
+        perServing?: boolean;
+    }) => ({
+        ...food("Burrito", "f-burrito"),
+        calories: 850,
+        proteinG: 35,
+        carbsG: 90,
+        fatG: 38,
+        quickLogged: true,
+        ...(shown ? { shown } : {}),
+    });
+    const page = (foods: ReturnType<typeof burrito>[], over = {}) =>
+        renderSettingsSavedV2Page({
+            chrome,
+            foods,
+            recipes: [],
+            searchQuery: "",
+            ...over,
+        });
+    const subtitleOf = (html: string, title: string) =>
+        rowOf(html, title).match(
+            /<span class="fd-item-row__subtitle">([^<]*)<\/span>/,
+        )?.[1];
+
+    test("its row says per serving, not per 100 g", () => {
+        const html = page([burrito({ calories: 850, perServing: true })]);
+        expect(subtitleOf(html, "Burrito")).toBe("850 kcal per serving");
+        expect(rowOf(html, "Burrito")).not.toContain("100 g");
+    });
+
+    test("under a usual product with numbers its row reads the usual's per 100 g", () => {
+        const html = page([burrito({ calories: 200 })]);
+        expect(subtitleOf(html, "Burrito")).toBe("200 kcal / 100 g");
+    });
+
+    test("any other food's row reads as it did, marked or not, whatever is in use", () => {
+        const html = page([
+            { ...food("Eggs", "f-eggs"), shown: { calories: 1 } } as never,
+        ]);
+        expect(subtitleOf(html, "Eggs")).toBe("155 kcal / 100 g");
+    });
+
+    test("its Edit opens a sheet of its own numbers, never the ones in use", () => {
+        const html = page([burrito({ calories: 200 })]);
+        const row = rowOf(html, "Burrito");
+        expect(row).toContain(`commandfor="${SAVED_EDIT_QUICK_SHEET_ID}"`);
+        expect(row).not.toContain(`commandfor="${SAVED_EDIT_SHEET_ID}"`);
+        expect(row).toContain("&quot;calories&quot;:&quot;850&quot;");
+        expect(row).toContain("&quot;protein_g&quot;:&quot;35&quot;");
+        expect(row).not.toContain("&quot;calories&quot;:&quot;200&quot;");
+    });
+
+    test("its sheet says the numbers are per serving and what changing one does", () => {
+        const html = page([burrito({ calories: 850, perServing: true })]);
+        const sheet = html.match(
+            new RegExp(
+                `<dialog[^>]*id="${SAVED_EDIT_QUICK_SHEET_ID}"[\\s\\S]*?</dialog>`,
+            ),
+        )![0];
+        expect(sheet).toContain("Calories per serving");
+        expect(sheet).not.toContain("Calories per 100 g");
+        expect(sheet).toContain(
+            "These numbers are for one serving. Changing calories, protein, carbs or fat makes all four per 100 g, which lets you use the food by weight.",
+        );
+        // It posts every field the household route reads, as the other sheet does.
+        for (const name of [
+            "name",
+            "calories",
+            "protein_g",
+            "carbs_g",
+            "fat_g",
+            "fiber_g",
+            "grams_per_each",
+        ]) {
+            expect(sheet, name).toContain(`name="${name}"`);
+        }
+        expect(sheet).toContain('action="/settings/saved"');
+    });
+
+    test("it says so under a usual product too, because the numbers it holds are still the food's own", () => {
+        const html = page([burrito({ calories: 200 })]);
+        expect(html).toContain("Calories per serving");
+        expect(html).toContain("makes all four per 100 g");
+    });
+
+    test("the other sheet is as it was, and the quick one is there only when a quick-logged food is listed", () => {
+        const plain = page([] as never);
+        const withEggs = renderSettingsSavedV2Page({
+            chrome,
+            foods: [food("Eggs", "f-eggs")],
+            recipes: [],
+            searchQuery: "",
+        });
+        for (const html of [plain, withEggs]) {
+            expect(html).not.toContain(SAVED_EDIT_QUICK_SHEET_ID);
+            expect(html).not.toContain("Calories per serving");
+            expect(html).toContain("Calories per 100 g");
+        }
+        const both = renderSettingsSavedV2Page({
+            chrome,
+            foods: [food("Eggs", "f-eggs"), burrito()],
+            recipes: [],
+            searchQuery: "",
+        });
+        expect(both.match(/<dialog[^>]*id="fd-saved-edit"/g)).toHaveLength(1);
+        expect(
+            both.match(/<dialog[^>]*id="fd-saved-edit-quick"/g),
+        ).toHaveLength(1);
+        expect(rowOf(both, "Eggs")).toContain(
+            `commandfor="${SAVED_EDIT_SHEET_ID}"`,
+        );
+    });
+
+    test("a refused edit of it reopens its own sheet with what was typed", () => {
+        const html = page([burrito({ calories: 850, perServing: true })], {
+            error: "Nutrition values cannot be negative.",
+            openModalId: "food-edit-f-burrito",
+            typed: { calories: "-5" },
+        });
+        const quick = html.match(
+            new RegExp(
+                `<dialog[^>]*id="${SAVED_EDIT_QUICK_SHEET_ID}"[\\s\\S]*?</dialog>`,
+            ),
+        )![0];
+        expect(quick).toContain("data-sheet-open-on-load");
+        expect(quick).toContain("Nutrition values cannot be negative.");
+        expect(quick).toContain('value="-5"');
+        const other = html.match(
+            /<dialog[^>]*id="fd-saved-edit"[\s\S]*?<\/dialog>/,
+        )![0];
+        expect(other).not.toContain("data-sheet-open-on-load");
+        expect(html.split("Nutrition values cannot be negative.")).toHaveLength(
+            2,
+        );
+    });
+
+    const quickSheetOf = (html: string) =>
+        html.match(
+            new RegExp(
+                `<dialog[^>]*id="${SAVED_EDIT_QUICK_SHEET_ID}"[\\s\\S]*?</dialog>`,
+            ),
+        )![0];
+    const SENTENCE =
+        "These numbers are for one serving. Changing calories, protein, carbs or fat makes all four per 100 g, which lets you use the food by weight.";
+    const caloriesInput = (sheet: string) =>
+        /<input[^>]*name="calories"[^>]*>/.exec(sheet)![0];
+
+    test("a refused Calories keeps the sentence under the error, and the input is described by both, the error first", () => {
+        const html = page([burrito({ calories: 850, perServing: true })], {
+            error: "Nutrition values cannot be negative.",
+            openModalId: "food-edit-f-burrito",
+            typed: { calories: "-5" },
+        });
+        const sheet = quickSheetOf(html);
+        expect(sheet).toContain(
+            '<span class="fd-field__error" id="fd-saved-edit-quick-calories-error">Nutrition values cannot be negative.</span><span class="fd-field__hint" id="fd-saved-edit-quick-calories-hint">' +
+                SENTENCE +
+                "</span>",
+        );
+        expect(caloriesInput(sheet)).toContain('aria-invalid="true"');
+        expect(caloriesInput(sheet)).toContain(
+            'aria-describedby="fd-saved-edit-quick-calories-error fd-saved-edit-quick-calories-hint"',
+        );
+    });
+
+    test("the sentence is there with no refusal, or a refusal of another field, and describes the input alone", () => {
+        const quiet = quickSheetOf(page([burrito()]));
+        expect(quiet).toContain(SENTENCE);
+        expect(caloriesInput(quiet)).toContain(
+            'aria-describedby="fd-saved-edit-quick-calories-hint"',
+        );
+        expect(caloriesInput(quiet)).not.toContain("aria-invalid");
+        const elsewhere = quickSheetOf(
+            page([burrito()], {
+                error: "Enter a food name.",
+                openModalId: "food-edit-f-burrito",
+                typed: { name: "" },
+            }),
+        );
+        expect(elsewhere).toContain("fd-saved-edit-quick-name-error");
+        expect(elsewhere.split(SENTENCE)).toHaveLength(2);
+        expect(caloriesInput(elsewhere)).toContain(
+            'aria-describedby="fd-saved-edit-quick-calories-hint"',
+        );
+    });
+
+    test("a refused field of the other sheet that has a hint of its own shows the error alone, as it did", () => {
+        const html = renderSettingsSavedV2Page({
+            chrome,
+            foods: [food("Eggs", "f-eggs")],
+            recipes: [],
+            searchQuery: "",
+            error: "That alias is already used.",
+            openModalId: "food-edit-f-eggs",
+            typed: { alias_lines: "egg" },
+        });
+        const sheet = html.match(
+            /<dialog[^>]*id="fd-saved-edit"[\s\S]*?<\/dialog>/,
+        )![0];
+        expect(sheet).toContain(
+            '<span class="fd-field__error" id="fd-saved-edit-alias_lines-error">That alias is already used.</span></div>',
+        );
+        expect(sheet).toContain(
+            'aria-describedby="fd-saved-edit-alias_lines-error"',
+        );
+        // Its hint is the error's place only while nothing is refused.
+        expect(sheet.split("One per line")).toHaveLength(1);
     });
 });

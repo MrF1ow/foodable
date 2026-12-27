@@ -26,6 +26,12 @@ export type StepperOpts = {
     inputStep?: number | "any";
     min?: number;
     max?: number;
+    /**
+     * A floor for the − button alone, used instead of `min`: a value typed or
+     * stored below it is kept and submitted. What the browser refuses is still
+     * `min`. Needs `inputStep`.
+     */
+    buttonMin?: number;
     /** Shown beside the value ("g", "lb"); also `aria-describedby` of the input. */
     unit?: string;
     /**
@@ -71,10 +77,13 @@ export function stepper(opts: StepperOpts): Html {
               : buttonStep;
     const buttonStepAttr =
         opts.inputStep != null ? ` data-fd-button-step="${buttonStep}"` : "";
+    const buttonMin = opts.inputStep != null ? opts.buttonMin : undefined;
+    const buttonMinAttr = numAttr("data-fd-button-min", buttonMin);
     const value = num("value", opts.value);
     const id = opts.id ?? `fd-stepper-${opts.name}`;
     const unitId = `${id}-unit`;
-    const atMin = opts.min != null && opts.value <= opts.min;
+    const floor = buttonMin ?? opts.min;
+    const atMin = floor != null && opts.value <= floor;
     const atMax = opts.max != null && opts.value >= opts.max;
     const button = (dir: "down" | "up") =>
         actionButton({
@@ -91,6 +100,6 @@ export function stepper(opts: StepperOpts): Html {
         : "";
     const input = `<input class="fd-stepper__input" id="${esc(id)}" type="number" name="${esc(opts.name)}" value="${value}"${numAttr("min", opts.min)}${numAttr("max", opts.max)} step="${inputStep}" inputmode="decimal" aria-label="${esc(opts.label)}"${opts.unit ? ` aria-describedby="${esc(unitId)}"` : ""}>`;
     return raw(
-        `<div class="fd-stepper${opts.className ? ` ${esc(opts.className)}` : ""}" data-fd-stepper${buttonStepAttr} style="--fd-chars:${chars(opts.value)}">${button("down")}<div class="fd-stepper__value">${input}${unit}</div>${button("up")}</div>`,
+        `<div class="fd-stepper${opts.className ? ` ${esc(opts.className)}` : ""}" data-fd-stepper${buttonStepAttr}${buttonMinAttr} style="--fd-chars:${chars(opts.value)}">${button("down")}<div class="fd-stepper__value">${input}${unit}</div>${button("up")}</div>`,
     );
 }

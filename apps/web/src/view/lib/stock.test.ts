@@ -7,9 +7,11 @@ import {
     listExpiring,
     utcTodayFromDate,
     isCookPreviewUnavailable,
+    planDecrement,
     previewCookRecipe,
     StockInputError,
 } from "./stock.js";
+import { amountInUnit } from "./linking.js";
 
 const HH = "hh-1";
 test("expiryLevel uses UTC-day boundaries", () => {
@@ -180,4 +182,122 @@ test("a cook preview reads the conversion factors the api sent for each food", a
     );
     expect(without.lines).toEqual([]);
     expect(without.shortfalls.map((s) => s.unknownFactor)).toEqual([true]);
+});
+
+// One serving's numbers on either side of a family leave nothing to convert a
+// piece by, whichever food is the row and whichever is the need.
+const OTHER = {
+    perServing: { gramsPerEach: null, gramsPerMl: null, perServing: true },
+    ordinary: { gramsPerEach: 250, gramsPerMl: null },
+};
+
+test("an amount of a food's piece reads as a weight through a sibling's weight per piece only when neither is per serving", () => {
+    const each = { amount: 2, unit: "each" };
+    // Both ordinary: the row has no weight, its sibling's 250 g stands.
+    expect(
+        amountInUnit(
+            each,
+            "g",
+            { gramsPerEach: null, gramsPerMl: null },
+            OTHER.ordinary,
+        ),
+    ).toBe(500);
+    // The row is one serving's numbers.
+    expect(
+        amountInUnit(each, "g", OTHER.perServing, OTHER.ordinary),
+    ).toBeNull();
+    // The sibling asked for is one serving's numbers.
+    expect(
+        amountInUnit(each, "g", OTHER.ordinary, OTHER.perServing),
+    ).toBeNull();
+    // And a weight asked for in pieces of it.
+    expect(
+        amountInUnit(
+            { amount: 500, unit: "g" },
+            "each",
+            OTHER.ordinary,
+            OTHER.perServing,
+        ),
+    ).toBeNull();
+    expect(
+        amountInUnit(
+            { amount: 500, unit: "g" },
+            "each",
+            OTHER.perServing,
+            OTHER.ordinary,
+        ),
+    ).toBeNull();
+    // Mass to mass never needed a factor.
+    expect(
+        amountInUnit(
+            { amount: 1, unit: "kg" },
+            "g",
+            OTHER.perServing,
+            OTHER.perServing,
+        ),
+    ).toBe(1000);
+});
+
+test("a decrement of a family's weight leaves a quick log's pieces alone, whichever of the two is the row", () => {
+    const plain = {
+        ...newFood({
+            householdId: HH,
+            kind: "food",
+            name: "Burrito",
+            gramsPerEach: 250,
+        }),
+        id: "f-plain",
+    };
+    const quick = {
+        ...newFood({ householdId: HH, kind: "food", name: "Quick burrito" }),
+        id: "f-quick",
+        genericFoodId: "f-plain",
+        quickLogged: true,
+        perServing: true as const,
+    };
+    const item = (foodId: string) => ({
+        id: "i1",
+        householdId: HH,
+        locationId: "l1",
+        kind: "food" as const,
+        displayName: "Burrito",
+        quantity: { amount: 2, unit: "each" },
+        foodId,
+        expiresOn: null,
+    });
+    const family = new Map([
+        [plain.id, plain],
+        [quick.id, quick],
+    ]);
+    const input = { foodId: plain.id, delta: -300, unit: "g" };
+    // The row is the quick log's piece: a piece of it has no weight.
+    const rowIsQuick = planDecrement(
+        [item(quick.id)],
+        family,
+        plain,
+        { gramsPerEach: 250, gramsPerMl: null },
+        input,
+    );
+    expect(rowIsQuick.applied).toBe(0);
+    expect(rowIsQuick.skippedForUnits).toBe(true);
+    // The row is the plain food's piece, and the food asked for is the quick log.
+    const needIsQuick = planDecrement(
+        [item(plain.id)],
+        family,
+        quick,
+        { gramsPerEach: null, gramsPerMl: null, perServing: true },
+        { ...input, foodId: quick.id },
+    );
+    expect(needIsQuick.applied).toBe(0);
+    expect(needIsQuick.skippedForUnits).toBe(true);
+    // Neither is: the plain food's weight converts, as it always did.
+    const ordinary = planDecrement(
+        [item(plain.id)],
+        family,
+        plain,
+        { gramsPerEach: 250, gramsPerMl: null },
+        input,
+    );
+    expect(ordinary.applied).toBe(300);
+    expect(ordinary.skippedForUnits).toBe(false);
 });

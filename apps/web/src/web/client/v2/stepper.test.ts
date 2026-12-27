@@ -57,7 +57,10 @@ function makeInput(init: {
     return { input, fired };
 }
 
-async function setup(init: Parameters<typeof makeInput>[0]) {
+async function setup(
+    init: Parameters<typeof makeInput>[0],
+    rootAttrs: Record<string, string> = {},
+) {
     const { input, fired } = makeInput(init);
     const minus = el({
         disabled: false,
@@ -70,8 +73,8 @@ async function setup(init: Parameters<typeof makeInput>[0]) {
     const props: Record<string, string> = {};
     const root = el({
         style: { setProperty: (k: string, v: string) => (props[k] = v) },
-        getAttribute: () => null,
-        hasAttribute: () => false,
+        getAttribute: (n: string) => rootAttrs[n] ?? null,
+        hasAttribute: (n: string) => n in rootAttrs,
         contains: () => true,
         querySelector: (sel: string) =>
             sel === "input"
@@ -98,7 +101,7 @@ async function setup(init: Parameters<typeof makeInput>[0]) {
     class FakeEvent {
         constructor(public type: string) {}
     }
-    const src = await Bun.file("./src/web/client/v2/stepper.js").text();
+    const src = await Bun.file(new URL("./stepper.js", import.meta.url)).text();
     new Function("window", "document", "Event", "WeakSet", src)(
         window,
         undefined,
@@ -220,4 +223,52 @@ test("running onLoad again does not bind a second time", async () => {
     s.click(s.plus);
     expect(s.input.value).toBe("2");
     expect(s.fired).toEqual(["input", "change"]);
+});
+
+test("a button floor stops the buttons without bounding the typed value", async () => {
+    const { input, fired, click, plus, minus } = await setup(
+        { value: "0.5", min: "0.01", step: "any" },
+        { "data-fd-button-step": "0.25", "data-fd-button-min": "0.25" },
+    );
+    expect(minus.disabled).toBe(false);
+    click(minus);
+    expect(input.value).toBe("0.25");
+    expect(minus.disabled).toBe(true);
+    click(minus);
+    expect(input.value).toBe("0.25");
+    click(plus);
+    expect(input.value).toBe("0.5");
+    expect(minus.disabled).toBe(false);
+    expect(fired).toEqual(["input", "change", "input", "change"]);
+});
+
+test("below the button floor the minus is off and plus adds one step, rounding nothing", async () => {
+    const { input, click, plus, minus } = await setup(
+        { value: "0.1", min: "0.01", step: "any" },
+        { "data-fd-button-step": "0.25", "data-fd-button-min": "0.25" },
+    );
+    expect(minus.disabled).toBe(true);
+    click(plus);
+    expect(input.value).toBe("0.35");
+});
+
+test("a stored amount off the grid keeps its own precision under a button floor", async () => {
+    const { input, click, plus, minus } = await setup(
+        { value: "1.1", min: "0.01", step: "any" },
+        { "data-fd-button-step": "0.25", "data-fd-button-min": "0.25" },
+    );
+    click(plus);
+    expect(input.value).toBe("1.35");
+    click(minus);
+    click(minus);
+    expect(input.value).toBe("0.85");
+});
+
+test("an empty field starts the buttons from the floor", async () => {
+    const { input, click, plus } = await setup(
+        { value: "", min: "0.01", step: "any" },
+        { "data-fd-button-step": "0.25", "data-fd-button-min": "0.25" },
+    );
+    click(plus);
+    expect(input.value).toBe("0.5");
 });

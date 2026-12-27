@@ -1,4 +1,10 @@
 import { expect, test } from "bun:test";
+import { FIXTURE_APP_CHROME_FLAGS } from "../../../test-support/chrome-flags.js";
+import { newFood } from "../../../view/lib/foods.js";
+import { field } from "../../components/v2/field.js";
+import { renderSettingsSavedV2Page } from "../../pages/v2/settings-saved.js";
+// By module, so this file loads where this name does not exist yet.
+import * as saved from "../../pages/v2/settings-saved.js";
 
 // Just enough of a dialog for the selectors `fillSheet` in menu.js uses.
 class El {
@@ -103,6 +109,198 @@ test("opening a sheet from a row drops the refusal it showed and fills the row's
     expect(invalid.classes.has("fd-field--invalid")).toBe(false);
     expect(input.getAttribute("aria-invalid")).toBeNull();
     expect(input.value).toBe("Milk");
+});
+
+// A field as the server draws it, as the fake DOM the script reads: the
+// wrapper and the input, error and hint inside it, each with the attributes
+// it was rendered with.
+function fieldEl(html: string, id: string): { wrapper: El; input: El } {
+    const attrsOf = (tag: string) =>
+        Object.fromEntries(
+            [...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1]!, m[2]!]),
+        );
+    const tag = (pattern: RegExp) => pattern.exec(html)?.[0] ?? "";
+    const input = new El(
+        attrsOf(tag(new RegExp(`<(?:input|textarea)[^>]*id="${id}"[^>]*>`))),
+    );
+    const kids = [input];
+    for (const kind of ["error", "hint"]) {
+        const span = tag(
+            new RegExp(`<span class="fd-field__${kind}" id="${id}-${kind}">`),
+        );
+        if (span) kids.push(new El(attrsOf(span)));
+    }
+    // The field's own <div>: the last one opened before its input.
+    const upTo = html.slice(0, html.indexOf(`id="${id}"`));
+    const wrapperTag = upTo.slice(upTo.lastIndexOf('<div class="fd-field'));
+    const wrapper = new El(
+        {
+            class: attrsOf(wrapperTag.slice(0, wrapperTag.indexOf(">")))[
+                "class"
+            ]!,
+        },
+        kids,
+    );
+    if (wrapper.getAttribute("class")?.includes("fd-field--invalid")) {
+        wrapper.classes.add("fd-field--invalid");
+    }
+    return { wrapper, input };
+}
+
+const savedChrome = {
+    theme: "light" as const,
+    flags: FIXTURE_APP_CHROME_FLAGS,
+    identity: {
+        viewerName: "Ethan Flow",
+        viewerRole: "owner" as const,
+        householdName: "Flow",
+        memberCount: 2,
+    },
+};
+
+test("a sheet opened again for another food drops the refusal, leaves the quick sheet's sentence and describes the input by it alone", async () => {
+    const fillSheet = await fill();
+    const quick = (name: string, calories: number) => ({
+        ...newFood({
+            householdId: "hh-1",
+            kind: "food",
+            name,
+            defaultUnit: "each",
+            calories,
+        }),
+        id: `f-${name.toLowerCase()}`,
+        aliases: [] as string[],
+        quickLogged: true,
+    });
+    // The Edit food sheet refused Burrito's calories, drawn as the page draws it.
+    const html = renderSettingsSavedV2Page({
+        chrome: savedChrome,
+        foods: [quick("Burrito", 850), quick("Taco", 400)],
+        recipes: [],
+        searchQuery: "",
+        error: "Nutrition values cannot be negative.",
+        openModalId: "food-edit-f-burrito",
+        typed: { calories: "-5" },
+    });
+    const id = `${saved.SAVED_EDIT_QUICK_SHEET_ID}-calories`;
+    const { wrapper, input } = fieldEl(html, id);
+    const [error, hint] = wrapper.kids.slice(1) as [El, El];
+    expect(input.getAttribute("aria-describedby")).toBe(
+        `${id}-error ${id}-hint`,
+    );
+    expect(hint.getAttribute("id")).toBe(`${id}-hint`);
+    // The Edit of Taco, on the same page, fills the same sheet.
+    const taco =
+        /data-fd-menu-set="([^"]*)"[^>]*>(?:(?!<\/li>)[\s\S])*?title="Taco"|title="Taco"[\s\S]*?data-fd-menu-set="([^"]*)"/.exec(
+            html,
+        )!;
+    const spec = (taco[1] ?? taco[2]!)
+        .replace(/&quot;/g, '"')
+        .replace(/&amp;/g, "&");
+    fillSheet(new El({}, [wrapper]), spec);
+    expect(error.removed).toBe(true);
+    expect(wrapper.classes.has("fd-field--invalid")).toBe(false);
+    expect(input.getAttribute("aria-invalid")).toBeNull();
+    // The sentence stays, and is what the input is described by.
+    expect(hint.removed).toBe(false);
+    expect(input.getAttribute("aria-describedby")).toBe(`${id}-hint`);
+    expect(input.value).toBe("400");
+});
+
+test("a refused field with no hint beside its error is described by nothing once the refusal goes", async () => {
+    const fillSheet = await fill();
+    for (const opts of [{}, { hint: "One per line" }]) {
+        const html = String(
+            field({ id: "x", label: "X", name: "x", error: "Taken", ...opts }),
+        );
+        const { wrapper, input } = fieldEl(html, "x");
+        expect(input.getAttribute("aria-describedby")).toBe("x-error");
+        fillSheet(new El({}, [wrapper]), JSON.stringify({ x: "1" }));
+        expect(input.getAttribute("aria-invalid")).toBeNull();
+        expect(input.getAttribute("aria-describedby")).toBeNull();
+    }
+});
+
+// The quick Edit food sheet refusing `error`, drawn as the page draws it, as the
+// fake dialog the script reads: its fields in page order, so "Also called" (with
+// its own hint, "One per line") comes before the refused one.
+function quickDialog(error: string, typed: Record<string, string>) {
+    const html = renderSettingsSavedV2Page({
+        chrome: savedChrome,
+        foods: [
+            {
+                ...newFood({
+                    householdId: "hh-1",
+                    kind: "food",
+                    name: "Burrito",
+                    defaultUnit: "each",
+                    calories: 850,
+                }),
+                id: "f-burrito",
+                aliases: [] as string[],
+                quickLogged: true,
+            },
+        ],
+        recipes: [],
+        searchQuery: "",
+        error,
+        openModalId: "food-edit-f-burrito",
+        typed,
+    });
+    const field = (name: string) =>
+        fieldEl(html, `${saved.SAVED_EDIT_QUICK_SHEET_ID}-${name}`);
+    const fields = {
+        name: field("name"),
+        alias_lines: field("alias_lines"),
+        calories: field("calories"),
+    };
+    return {
+        fields,
+        dialog: new El({}, [
+            fields.name.wrapper,
+            fields.alias_lines.wrapper,
+            fields.calories.wrapper,
+        ]),
+    };
+}
+
+test("a refused field with a hint of its own ends described by that hint, not by the hint of a field before it", async () => {
+    const fillSheet = await fill();
+    const { fields, dialog } = quickDialog(
+        "Nutrition values cannot be negative.",
+        { calories: "-5" },
+    );
+    const id = `${saved.SAVED_EDIT_QUICK_SHEET_ID}-alias_lines`;
+    // The field before it has a hint, and is not refused.
+    expect(fields.alias_lines.input.getAttribute("aria-describedby")).toBe(
+        `${id}-hint`,
+    );
+    expect(fields.calories.wrapper.classes.has("fd-field--invalid")).toBe(true);
+    fillSheet(dialog, JSON.stringify({ calories: "400" }));
+    const own = `${saved.SAVED_EDIT_QUICK_SHEET_ID}-calories-hint`;
+    expect(fields.calories.input.getAttribute("aria-invalid")).toBeNull();
+    expect(fields.calories.input.getAttribute("aria-describedby")).toBe(own);
+    expect(fields.alias_lines.input.getAttribute("aria-describedby")).toBe(
+        `${id}-hint`,
+    );
+});
+
+test("a refused field with no hint ends described by nothing, though a field before it has one", async () => {
+    const fillSheet = await fill();
+    const { fields, dialog } = quickDialog("Enter a food name.", {
+        name: "",
+    });
+    expect(fields.name.wrapper.classes.has("fd-field--invalid")).toBe(true);
+    expect(fields.name.input.getAttribute("aria-describedby")).toBe(
+        `${saved.SAVED_EDIT_QUICK_SHEET_ID}-name-error`,
+    );
+    fillSheet(dialog, JSON.stringify({ name: "Taco" }));
+    expect(fields.name.input.getAttribute("aria-invalid")).toBeNull();
+    expect(fields.name.input.getAttribute("aria-describedby")).toBeNull();
+    // The hint of the other field is untouched.
+    expect(fields.alias_lines.input.getAttribute("aria-describedby")).toBe(
+        `${saved.SAVED_EDIT_QUICK_SHEET_ID}-alias_lines-hint`,
+    );
 });
 
 test("a Merge sets the kept food and hides it from the choices only for the food going in", async () => {

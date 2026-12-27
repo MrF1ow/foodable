@@ -72,6 +72,8 @@ export function servingGramsForFood(food: Food): number | null {
 }
 
 export function servingBasisLabel(food: Food): string | null {
+    // One serving's numbers have no weight: no serving is named by one.
+    if (food.perServing) return null;
     if (food.usualAmount) {
         const { amount, unit } = food.usualAmount;
         return unit === "each" ? `${amount} each` : `${amount} ${unit}`;
@@ -122,6 +124,8 @@ type ServingSource =
     | { kind: "derived"; amount: number; label?: string };
 
 function servingSource(food: Food): ServingSource | null {
+    // The numbers are the serving: there is no other serving to scale to.
+    if (food.perServing) return null;
     const values = perServingFromFood(food);
     if (food.serving != null && values != null) {
         return { kind: "pack", serving: food.serving, values };
@@ -170,7 +174,11 @@ export type ProductNutrition = {
 
 export function productNutrition(food: Food): ProductNutrition {
     const source = servingSource(food);
-    const per100 = food.nutritionBasis === "100ml" ? "Per 100 ml" : "Per 100 g";
+    const per100 = food.perServing
+        ? "Per serving"
+        : food.nutritionBasis === "100ml"
+          ? "Per 100 ml"
+          : "Per 100 g";
     let head: ProductNutritionHead;
     if (source?.kind === "pack") {
         head = {
@@ -250,7 +258,7 @@ export function productNutritionTable(food: Food): ProductNutritionTableData {
             `1 serving · ${source.label ?? `${formatServingAmount(source.amount)} ${basisUnit}`}`,
         );
     }
-    head.push(`100 ${basisUnit}`);
+    head.push(food.perServing ? "1 serving" : `100 ${basisUnit}`);
     // Grams carry their unit in the Table, as the design sets them ("17 g").
     const cell = (value: number | null, unit: "kcal" | "g") => {
         const text = macroText(value, unit);

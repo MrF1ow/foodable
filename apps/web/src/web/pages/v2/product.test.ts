@@ -16,6 +16,7 @@ import {
 } from "./product.js";
 import {
     productNutrition,
+    productNutritionTable,
     servingGramsForFood as servingG,
 } from "./product-nutrition.js";
 
@@ -375,6 +376,91 @@ describe("the nutrition Table", () => {
     });
 });
 
+describe("the nutrition Table of a food whose numbers are one serving's", () => {
+    const burrito = (over: Partial<Food> = {}): Food => ({
+        ...food({
+            name: "Burrito",
+            calories: 850,
+            proteinG: 35,
+            carbsG: 90,
+            fatG: 38,
+            fiberG: 6,
+        }),
+        quickLogged: true,
+        perServing: true,
+        ...over,
+    });
+
+    test("is one column of '1 serving', with no 100 g in it or on the page", () => {
+        const html = page(burrito());
+        expect(nutritionTable(html)).toEqual([
+            ["", "1 serving"],
+            ["Calories", "850"],
+            ["Protein", "35 g"],
+            ["Carbs", "90 g"],
+            ["Fat", "38 g"],
+            ["Fiber", "6 g"],
+            ["Sugar", "–"],
+        ]);
+        expect(html).not.toContain("100 g");
+        expect(html).not.toContain("100 ml");
+        expect(html).not.toContain("Per 100");
+        expect(html).not.toContain("g serving");
+    });
+
+    test("a weight, a pack serving or a usual amount it holds makes no second column or serving line", () => {
+        const html = page(
+            burrito({
+                gramsPerEach: 340,
+                serving: { label: "1 burrito (340 g)", amount: 340, unit: "g" },
+                usualAmount: { amount: 2, unit: "each" },
+                nutritionBasis: "100ml",
+            }),
+            { barcodes: ["0193968379117"] },
+        );
+        expect(nutritionTable(html)[0]).toEqual(["", "1 serving"]);
+        const sub = html.match(
+            /<p class="fd-page-header__subtitle">([^<]*)<\/p>/,
+        )?.[1];
+        expect(sub).toBe("0 193968 379117");
+        expect(html).not.toContain("340 g");
+        expect(html).not.toContain("100 ml");
+    });
+
+    test("under a usual product with numbers it reads as the ordinary food it is shown as", () => {
+        const under = burrito({
+            perServing: undefined,
+            calories: 200,
+            gramsPerEach: 250,
+        });
+        const ordinary: Food = { ...under };
+        delete ordinary.quickLogged;
+        expect(productNutritionTable(under)).toEqual(
+            productNutritionTable(ordinary),
+        );
+        expect(productNutritionTable(under).head).toEqual([
+            "1 serving · 250 g",
+            "100 g",
+        ]);
+    });
+
+    test("a food that is not per serving reads as it always did, beside the same food marked", () => {
+        const plain = food({
+            name: "Yogurt",
+            calories: 59,
+            proteinG: 10,
+            gramsPerEach: 170,
+        });
+        expect(productNutritionTable(plain).head).toEqual([
+            "1 serving · 170 g",
+            "100 g",
+        ]);
+        expect(productNutritionTable({ ...plain, quickLogged: true })).toEqual(
+            productNutritionTable(plain),
+        );
+    });
+});
+
 describe("productStockForFood", () => {
     test("aggregates fridge rows by location", () => {
         const snapshot: FridgeSnapshot = {
@@ -627,6 +713,43 @@ describe("renderProductV2Page", () => {
         expect(eggPick.unit).toBe("g");
         expect(eggPick.amount).toBe(100);
         expect(eggPick.serving).toBeUndefined();
+    });
+
+    test("log pick of a food of one serving's numbers is each from 1, never a 100", () => {
+        const burrito = {
+            ...food({
+                name: "Burrito",
+                calories: 850,
+                proteinG: 35,
+                carbsG: 90,
+                fatG: 38,
+                // A weight and a pack serving the mark makes no use of.
+                gramsPerEach: 340,
+                serving: { label: "1 burrito (340 g)", amount: 340, unit: "g" },
+            }),
+            quickLogged: true,
+            perServing: true,
+        } satisfies Food;
+        const pick = productLogPickPayload(burrito, undefined);
+        expect(pick.unit_hints).toEqual(["each"]);
+        expect(pick.unit).toBe("each");
+        expect(pick.amount).toBe(1);
+        expect(pick.per_serving).toBe(true);
+        expect(pick.kcal_per_100g).toBe(850);
+        // Under a usual product with numbers the food is shown by those: grams, from 100.
+        const usual = productLogPickPayload(
+            {
+                ...burrito,
+                perServing: undefined,
+                calories: 200,
+                gramsPerEach: 250,
+                serving: null,
+            },
+            undefined,
+        );
+        expect(usual.unit_hints).toEqual(["g", "each"]);
+        expect(usual.amount).toBe(100);
+        expect(usual).not.toHaveProperty("per_serving");
     });
 
     test("log pick payload carries food id and per-100 g macros", () => {

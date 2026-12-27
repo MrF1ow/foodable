@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+    foodLogFactors,
     mergeLogResults,
     recentHistoryStart,
     unitHintsForLog,
@@ -223,6 +224,56 @@ describe("unitHintsForLog", () => {
                 { recipe: true },
             ),
         ).toEqual(["portion"]);
+    });
+
+    test("a food whose numbers are one serving's is logged by each alone", () => {
+        const g = { label: "1 slice (28 g)", amount: 28, unit: "g" as const };
+        expect(unitHintsForLog({ per_serving: true })).toEqual(["each"]);
+        // A weight, a density, a pack serving or a basis change nothing.
+        expect(
+            unitHintsForLog({
+                per_serving: true,
+                grams_per_each: 250,
+                grams_per_ml: 1.03,
+                serving: g,
+                basis: "100ml",
+            }),
+        ).toEqual(["each"]);
+        expect(unitHintsForLog({ per_serving: false })).toEqual(["g"]);
+    });
+});
+
+describe("foodLogFactors", () => {
+    const own = {
+        gramsPerEach: null,
+        gramsPerMl: null,
+        nutritionBasis: null,
+        serving: null,
+    } as const;
+    test("carries the one-serving mark only when the numbers in use are one serving's", () => {
+        expect(foodLogFactors({ ...own, perServing: true })).toMatchObject({
+            per_serving: true,
+        });
+        // Its weight, density, basis and pack serving are not carried on.
+        expect(
+            foodLogFactors({
+                ...own,
+                perServing: true,
+                gramsPerEach: 340,
+                gramsPerMl: 1.1,
+                nutritionBasis: "100ml",
+                serving: { label: "1 tub (30 g)", amount: 30, unit: "g" },
+            }),
+        ).toEqual({
+            grams_per_each: null,
+            grams_per_ml: null,
+            per_serving: true,
+        });
+        expect(foodLogFactors({ ...own })).not.toHaveProperty("per_serving");
+        expect(
+            foodLogFactors({ ...own, perServing: false }),
+        ).not.toHaveProperty("per_serving");
+        expect(foodLogFactors(null)).not.toHaveProperty("per_serving");
     });
 });
 
@@ -501,5 +552,153 @@ describe("open target and loggable per kind", () => {
             source: "off",
         });
         expect(item.open).toBe("/foods/by-barcode/a%2Fb%20c");
+    });
+});
+
+describe("a quick-logged food's logged rows", () => {
+    const BURRITO = "food-burrito";
+    const row = (
+        id: string,
+        loggedAt: string,
+        over: Partial<LogSearchSourceItem> = {},
+    ): LogSearchSourceItem => ({
+        kind: "history",
+        id,
+        name: "Burrito",
+        source: "history",
+        meal_id: id,
+        meal_kcal: 850,
+        logged_at: loggedAt,
+        quick_food_id: BURRITO,
+        grams_per_each: null,
+        grams_per_ml: null,
+        ...over,
+    });
+    const burritoFood: LogSearchSourceItem = {
+        kind: "food",
+        id: BURRITO,
+        name: "Burrito",
+        food_id: BURRITO,
+        source: "household",
+        grams_per_each: null,
+        grams_per_ml: null,
+    };
+    const idsOf = (
+        result: ReturnType<typeof mergeLogResults>,
+        kind: LogSearchGroupKind,
+    ) =>
+        result.groups.find((g) => g.kind === kind)?.items.map((i) => i.id) ??
+        [];
+
+    test("three logs of it are one row, the newest, wherever the api put it", () => {
+        const result = mergeLogResults(
+            sources({
+                history: [
+                    row("m-old", "2026-03-01T12:00:00.000Z"),
+                    row("m-new", "2026-03-03T12:00:00.000Z"),
+                    row("m-mid", "2026-03-02T12:00:00.000Z"),
+                ],
+            }),
+            "burrito",
+        );
+        expect(idsOf(result, "history")).toEqual(["m-new"]);
+        expect(result.groups[0]!.items[0]).toMatchObject({
+            meal_id: "m-new",
+            quick_food_id: BURRITO,
+        });
+    });
+
+    test("the empty query lists it once too, newest first among the others", () => {
+        const result = mergeLogResults(
+            sources({
+                history: [
+                    row("m-old", "2026-03-01T12:00:00.000Z"),
+                    row("m-soup", "2026-03-02T12:00:00.000Z", {
+                        name: "Soup",
+                        quick_food_id: null,
+                    }),
+                    row("m-new", "2026-03-03T12:00:00.000Z"),
+                ],
+            }),
+            "",
+        );
+        expect(idsOf(result, "history")).toEqual(["m-new", "m-soup"]);
+    });
+
+    test("two quick foods keep one row each, and ordinary meals are all kept", () => {
+        const result = mergeLogResults(
+            sources({
+                history: [
+                    row("b-new", "2026-03-04T12:00:00.000Z"),
+                    row("w-new", "2026-03-04T11:00:00.000Z", {
+                        name: "Wrap",
+                        quick_food_id: "food-wrap",
+                    }),
+                    row("b-old", "2026-03-01T12:00:00.000Z"),
+                    row("w-old", "2026-03-01T11:00:00.000Z", {
+                        name: "Wrap",
+                        quick_food_id: "food-wrap",
+                    }),
+                    row("e1", "2026-03-02T12:00:00.000Z", {
+                        name: "Eggs",
+                        quick_food_id: null,
+                    }),
+                    row("e2", "2026-03-02T13:00:00.000Z", {
+                        name: "Eggs",
+                        quick_food_id: undefined,
+                    }),
+                ],
+            }),
+            "e",
+        );
+        expect(idsOf(result, "history")).toEqual([
+            "b-new",
+            "w-new",
+            "e1",
+            "e2",
+        ]);
+    });
+
+    test("a food whose mark has gone has every row back, as an ordinary meal's", () => {
+        const result = mergeLogResults(
+            sources({
+                history: [
+                    row("m-new", "2026-03-03T12:00:00.000Z", {
+                        quick_food_id: null,
+                    }),
+                    row("m-old", "2026-03-01T12:00:00.000Z", {
+                        quick_food_id: null,
+                    }),
+                ],
+            }),
+            "burrito",
+        );
+        expect(idsOf(result, "history")).toEqual(["m-new", "m-old"]);
+    });
+
+    test("the food and its stock stay in the merge: the sheet hides them only where the logged row shows", () => {
+        const result = mergeLogResults(
+            sources({
+                food: [burritoFood],
+                stock: [
+                    {
+                        kind: "stock",
+                        id: "stock-burrito",
+                        name: "Burrito",
+                        food_id: BURRITO,
+                        source: "fridge",
+                        grams_per_each: null,
+                        grams_per_ml: null,
+                    },
+                ],
+                history: [
+                    row("m-old", "2026-03-01T12:00:00.000Z"),
+                    row("m-new", "2026-03-03T12:00:00.000Z"),
+                ],
+            }),
+            "burrito",
+        );
+        expect(result.groups.map((g) => g.kind)).toEqual(["food", "history"]);
+        expect(idsOf(result, "history")).toEqual(["m-new"]);
     });
 });
