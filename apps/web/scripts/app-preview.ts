@@ -898,6 +898,25 @@ const UNREADABLE_LINES = [
     },
 ];
 
+/**
+ * One line the api read but found no food for, and one it could not read: the
+ * draft's check names each its own way.
+ */
+const MIXED_LINES = [
+    {
+        message:
+            '"1 lb shrimp, peeled" was not found. Pick a food for it, or add one.',
+        ingredientId: null,
+        line: "1 lb shrimp, peeled",
+        reason: "not_found" as const,
+        name: "shrimp",
+        amount: 1,
+        unit: "lb",
+        note: "peeled",
+    },
+    UNREADABLE_LINES[0]!,
+];
+
 const RECIPE = {
     id: "r1",
     householdId: H,
@@ -1979,6 +1998,8 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
         // An import nobody has saved: the draft bar in place of Log and Cook.
         draft?: Parameters<typeof renderRecipeDetailV2Page>[0]["draft"],
         error?: string,
+        // A sheet that opens on load (an ingredient's, or an import line's Resolve).
+        edit?: { open: string },
     ) => {
         const instructions = [
             "Soak the rice noodles in warm water until pliable, then drain.",
@@ -2071,6 +2092,7 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             editable: true,
             ...(draft ? { draft } : {}),
             ...(error ? { error } : {}),
+            ...(edit ? { edit } : {}),
             mentions: findMissingMentions({
                 instructions,
                 ingredients: ingredients.map((ing) => ({
@@ -2811,6 +2833,26 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
                 leaveGuard: false,
             }),
             `document.querySelector('.fd-recipe-line [command="show-modal"]').click()`,
+        ),
+        // A line that was read but has no food, beside one that could not be read.
+        "recipe-draft-not-found": padSeeEw({
+            problems: [...MIXED_LINES],
+            expiresOn: "2026-12-01",
+            canSave: true,
+            canDiscard: true,
+            leaveGuard: false,
+        }),
+        // Resolve on the not-found line: its sheet is open, with what was read.
+        "recipe-draft-not-found-resolve": padSeeEw(
+            {
+                problems: [...MIXED_LINES],
+                expiresOn: "2026-12-01",
+                canSave: true,
+                canDiscard: true,
+                leaveGuard: false,
+            },
+            undefined,
+            { open: "fd-recipe-line-0" },
         ),
         // `mcp-share-links` off: no Share item in the Detail bar's ⋯.
         "recipe-no-share": recipeV2(cookSheet, false, false),

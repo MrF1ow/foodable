@@ -39,7 +39,7 @@ import {
     type RecipeIngredient,
     type RecipeView,
 } from "../view/lib/recipes.js";
-import { verifyRecipe } from "../view/lib/recipe-import.js";
+import { lineReadOf, verifyRecipe } from "../view/lib/recipe-import.js";
 import { compareVersions, previewReset } from "../view/lib/recipe-variants.js";
 import {
     applyFilters,
@@ -395,7 +395,10 @@ async function recipeMentionsForPage(
 }
 
 /** What the check finds on a draft's base recipe now: a sentence each, and the ingredient or import line it is about. */
-function draftProblems(set: RecipeSet, recipeId: string): RecipeLineProblem[] {
+export function draftProblems(
+    set: RecipeSet,
+    recipeId: string,
+): RecipeLineProblem[] {
     const recipe = set.recipes.find((row) => row.id === recipeId);
     if (!recipe) return [];
     const ingredients = set.ingredients.filter(
@@ -407,6 +410,7 @@ function draftProblems(set: RecipeSet, recipeId: string): RecipeLineProblem[] {
             message: p.message,
             ingredientId: p.ingredientId,
             line: p.line,
+            ...lineReadOf(p),
         }),
     );
 }

@@ -13,6 +13,10 @@
  * own changes (`view.editable` is off there).
  */
 import { FOOD_QUANTITY_UNITS } from "../../../view/lib/quantity.js";
+import {
+    lineReadOf,
+    type RecipeLineRead,
+} from "../../../view/lib/recipe-import.js";
 import type { RecipeGap, RecipeIngredient } from "../../../view/lib/recipes.js";
 import { quantityUnitOptionLabel } from "../../display-quantity.js";
 import {
@@ -42,7 +46,23 @@ export type RecipeLineProblem = {
     message: string;
     ingredientId: string | null;
     line: string | null;
-};
+} & RecipeLineRead;
+
+/**
+ * An import line the check still names: its words, and (when the api read it
+ * but found no food) what it read. The sheets and rows are numbered by this
+ * list's order.
+ */
+export type RecipeImportLine = { line: string } & RecipeLineRead;
+
+/** The lines among a draft's problems, in the order the page numbers them. */
+export function importLinesOf(
+    problems: readonly RecipeLineProblem[],
+): RecipeImportLine[] {
+    return problems.flatMap((p) =>
+        p.line ? [{ line: p.line, ...lineReadOf(p) }] : [],
+    );
+}
 
 /** The ingredient sheet that is open on load, and what it says. */
 export type RecipeIngredientEditState = {
@@ -228,10 +248,16 @@ function unitPulldown(unit: string, emptyLabel: string): Html {
     });
 }
 
-/** A number as the stepper's plain figure. */
+/**
+ * A number as the stepper's plain figure. One that is written with an exponent
+ * (below 0.000001, or from 1e21) is no figure a person typed: the stepper takes
+ * none, so the sheet opens with the fallback.
+ */
 function figure(value: string | number | undefined, fallback: number): number {
     const n = typeof value === "string" ? Number(value) : value;
-    return n != null && Number.isFinite(n) && n >= 0 ? n : fallback;
+    return n != null && Number.isFinite(n) && n >= 0 && !/e/.test(String(n))
+        ? n
+        : fallback;
 }
 
 type LineFields = {
@@ -455,24 +481,48 @@ function addSheet(view: IngredientEditView): string {
     });
 }
 
-/** An unreadable line's Resolve sheet: what food it is, and how much. */
+/**
+ * An import line's Resolve sheet: what food it is, and how much. A line the
+ * api read but found no food for opens with what it read (a note is not
+ * carried: the resolve call takes none); what the person typed wins after a
+ * refusal.
+ */
 function resolveSheet(
     view: IngredientEditView,
-    line: string,
+    { line, ...read }: RecipeImportLine,
     index: number,
 ): string {
     const id = resolveSheetId(index);
     const formId = `${id}-form`;
     const open = view.edit?.open === id;
+    const notFound = read.reason === "not_found";
     const body = `<form id="${esc(formId)}" method="post" action="/recipes/${esc(view.recipeId)}/unresolved/resolve">${memberField(view.member)}<input type="hidden" name="line" value="${esc(line)}">${lineSections(
         {
             id,
-            amount: figure(typedOr(view.edit, id, "amount", "1"), 1),
-            unit: typedOr(view.edit, id, "unit", ""),
+            amount: figure(
+                typedOr(
+                    view.edit,
+                    id,
+                    "amount",
+                    notFound && read.amount != null ? String(read.amount) : "1",
+                ),
+                1,
+            ),
+            unit: typedOr(
+                view.edit,
+                id,
+                "unit",
+                notFound ? (read.unit ?? "") : "",
+            ),
             emptyUnitLabel: "Usual unit",
             food: {
                 label: "Food",
-                value: typedOr(view.edit, id, "food_name", ""),
+                value: typedOr(
+                    view.edit,
+                    id,
+                    "food_name",
+                    notFound ? (read.name ?? "") : "",
+                ),
                 required: true,
             },
         },
@@ -562,7 +612,7 @@ export function renderIngredientSheets(
     view: IngredientEditView,
     ingredients: readonly (EditableIngredient & { foodName?: string })[],
     onList: ReadonlySet<string>,
-    lines: readonly string[],
+    lines: readonly RecipeImportLine[],
 ): string {
     const warnings = ingredientWarnings(view);
     const parts: string[] = [];
@@ -591,51 +641,79 @@ export function renderIngredientSheets(
 }
 
 /**
- * The draft's unreadable lines, each a row of its own: what it said, and
- * Resolve (opens its sheet) and Drop (forgets the line). Without the right to
- * edit the rows only say what the line was.
+ * The draft's import lines that still need settling, as up to two lists: the
+ * lines that could not be read, then the lines that were read but matched no
+ * food ("Not found"). Each row is a line of its own: what it said, and Resolve
+ * (opens its sheet) and Drop (forgets the line). A sheet's id is the line's
+ * place among all the lines, so it stays unique across the two lists. Without
+ * the right to edit the rows only say what the line was.
  */
 export function unreadableLines(
     view: Pick<IngredientEditView, "recipeId" | "editable" | "member">,
-    lines: readonly string[],
+    lines: readonly RecipeImportLine[],
 ): string {
-    if (lines.length === 0) return "";
-    const rows = lines.map((line, index) =>
-        itemRow({
-            title: line,
-            subtitle: "Couldn't be read as an ingredient",
-            ...(view.editable
-                ? {
-                      trailing: {
-                          kind: "control" as const,
-                          html: raw(
-                              `<span class="fd-recipe-line-actions">${button({
-                                  label: "Resolve",
-                                  size: "md",
-                                  attrs: {
-                                      command: "show-modal",
-                                      commandfor: resolveSheetId(index),
-                                  },
-                              })}<form class="fd-inline-form" method="post" action="/recipes/${esc(view.recipeId)}/unresolved/drop">${memberField(view.member)}<input type="hidden" name="line" value="${esc(line)}">${button(
-                                  {
-                                      label: "Drop",
-                                      size: "md",
-                                      type: "submit",
-                                  },
-                              )}</form></span>`,
-                          ),
-                      },
-                  }
-                : {}),
-            // The line is what the person has to read: it wraps, never cut short.
-            className: "fd-recipe-line fd-item-row--wrap",
-        }),
+    const list = (
+        kind: "unreadable" | "not_found",
+        caption: string,
+        subtitle: string,
+    ): string => {
+        const rows = lines.flatMap(({ line, reason }, index) =>
+            (reason === "not_found") === (kind === "not_found")
+                ? [lineRow(view, line, index, subtitle)]
+                : [],
+        );
+        if (rows.length === 0) return "";
+        return `<p class="fd-recipe-caption">${caption}:</p>${String(
+            listGroup({
+                rows,
+                label: caption,
+                className: "fd-recipe-draft__lines",
+            }),
+        )}`;
+    };
+    return (
+        list(
+            "unreadable",
+            "Lines we couldn't read",
+            "Couldn't be read as an ingredient",
+        ) + list("not_found", "Lines we couldn't match", "Not found")
     );
-    return `<p class="fd-recipe-caption">Lines we couldn't read:</p>${String(
-        listGroup({
-            rows,
-            label: "Lines we couldn't read",
-            className: "fd-recipe-draft__lines",
-        }),
-    )}`;
+}
+
+/** One import line's row: its words, and Resolve and Drop when the viewer may edit. */
+function lineRow(
+    view: Pick<IngredientEditView, "recipeId" | "editable" | "member">,
+    line: string,
+    index: number,
+    subtitle: string,
+): Html {
+    return itemRow({
+        title: line,
+        subtitle,
+        ...(view.editable
+            ? {
+                  trailing: {
+                      kind: "control" as const,
+                      html: raw(
+                          `<span class="fd-recipe-line-actions">${button({
+                              label: "Resolve",
+                              size: "md",
+                              attrs: {
+                                  command: "show-modal",
+                                  commandfor: resolveSheetId(index),
+                              },
+                          })}<form class="fd-inline-form" method="post" action="/recipes/${esc(view.recipeId)}/unresolved/drop">${memberField(view.member)}<input type="hidden" name="line" value="${esc(line)}">${button(
+                              {
+                                  label: "Drop",
+                                  size: "md",
+                                  type: "submit",
+                              },
+                          )}</form></span>`,
+                      ),
+                  },
+              }
+            : {}),
+        // The line is what the person has to read: it wraps, never cut short.
+        className: "fd-recipe-line fd-item-row--wrap",
+    });
 }
