@@ -5439,6 +5439,17 @@
             },
             "ImportProblemOut": {
                 "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
                     "code": {
                         "$ref": "#/components/schemas/ProblemCode"
                     },
@@ -5467,6 +5478,51 @@
                     "message": {
                         "title": "Message",
                         "type": "string"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Note"
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "const": "not_found",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Reason"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
                     }
                 },
                 "required": ["code", "message", "ingredient_id", "line"],
@@ -5475,6 +5531,17 @@
             },
             "ImportProblemRow": {
                 "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
                     "code": {
                         "title": "Code",
                         "type": "string"
@@ -5504,6 +5571,51 @@
                     "message": {
                         "title": "Message",
                         "type": "string"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Note"
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "const": "not_found",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Reason"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
                     }
                 },
                 "required": ["code", "message", "ingredient_id", "line"],
@@ -14544,7 +14656,7 @@
                 "type": "object"
             },
             "UnresolvedLineResolve": {
-                "description": "An unreadable import line made an ingredient: a catalog ``food_id``, or a\n``name`` asked about like an add.",
+                "description": "An unresolved import line made an ingredient: a catalog ``food_id``, or a\n``name`` asked about like an add. ``macros`` are the food's four numbers when it\nhas none (and need ``food.edit`` too).",
                 "properties": {
                     "amount": {
                         "anyOf": [
@@ -14572,6 +14684,16 @@
                     "line": {
                         "title": "Line",
                         "type": "string"
+                    },
+                    "macros": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MacrosIn"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "name": {
                         "anyOf": [
@@ -25248,12 +25370,13 @@
                         "description": "The request is not valid"
                     }
                 },
-                "summary": "Drop an unreadable import line: the check stops asking about it",
+                "summary": "Drop an unresolved import line: the check stops asking about it",
                 "tags": ["recipes"]
             }
         },
         "/api/v1/recipes/recipes/{recipe_id}/unresolved-lines/resolve": {
             "post": {
+                "description": "One stored line is cleared, so an equal line stays until it is settled too. The\nfood ends with all four macros while ``strict-macros`` is on (``macros`` give\nthem), or nothing is written and the line stays.",
                 "operationId": "recipes_resolve_unresolved_line",
                 "parameters": [
                     {
@@ -25287,6 +25410,16 @@
                             }
                         },
                         "description": "Successful Response"
+                    },
+                    "400": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The food needs its calories and macros"
                     },
                     "401": {
                         "content": {
@@ -25339,7 +25472,7 @@
                         "description": "The request is not valid"
                     }
                 },
-                "summary": "Make an unreadable import line an ingredient, then clear the line",
+                "summary": "Make an unresolved import line an ingredient, then clear the line",
                 "tags": ["recipes"]
             }
         },

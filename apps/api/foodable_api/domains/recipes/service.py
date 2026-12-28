@@ -141,6 +141,7 @@ from foodable_api.domains.kitchen import service as kitchen
 from foodable_api.domains.nutrition import service as nutrition
 from foodable_api.domains.profile import service as profile
 from foodable_api.domains.recipes import repository as repo
+from foodable_api.domains.recipes.schemas import RESOLVED_LINE_MAX
 from foodable_api.domains.rules import repository as rules_repo
 
 log = logging.getLogger(__name__)
@@ -246,12 +247,57 @@ class Portion:
     portion_count: float
 
 
+NOT_FOUND: Literal["not_found"] = "not_found"
+
+
+@dataclass(frozen=True, slots=True)
+class LineRead:
+    """What an import read a line as: its ``name`` and the ``amount``, ``unit`` and
+    ``note`` it had, each as the import held it (``None`` for one the line did not
+    have). A line no food stands on keeps it beside its words."""
+
+    name: str
+    amount: float | None = None
+    unit: str | None = None
+    note: str | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class Problem:
+    """One thing the check found. ``reason`` is set only on an ``unresolved_lines``
+    problem, and only to ``NOT_FOUND``: the line was read, and no food stands on it.
+    A line left unset could not be read. ``read`` is what a ``NOT_FOUND`` line was
+    read as; it is unset on a line that could not be read, and on one an import
+    stored before it was kept."""
+
     code: str
     message: str
     ingredient_id: str | None
     line: str | None
+    reason: Literal["not_found"] | None = None
+    read: LineRead | None = None
+
+
+def not_found_message(line: str) -> str:
+    return f'"{line}" was not found. Pick a food for it, or add one.'
+
+
+def not_found_problem(line: str, read: LineRead | None = None) -> Problem:
+    trimmed = js_trim(line)
+    return Problem(
+        "unresolved_lines", not_found_message(trimmed), None, trimmed, NOT_FOUND, read
+    )
+
+
+def unreadable_problem(line: str) -> Problem:
+    """What the check says of a line that could not be read as an ingredient."""
+    trimmed = js_trim(line)
+    return Problem(
+        "unresolved_lines",
+        f'"{trimmed}" couldn\'t be read as an ingredient.',
+        None,
+        trimmed,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -384,10 +430,44 @@ def _js_string(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, int | float):
-        return js(value)
+        return js(_as_javascript_number(value))
     if value is None:
         return "null"
     return str(value)
+
+
+def _as_javascript_number(value: int | float) -> float:
+    """A stored JSON number as JavaScript reads it: an integer too large for a float
+    is ``Infinity`` (or ``-Infinity``), as ``JSON.parse`` reads it, and not an error."""
+    try:
+        return float(value)
+    except OverflowError:
+        return math.inf if value > 0 else -math.inf
+
+
+def _amount_read(value: Any) -> float | None:
+    """The amount a stored problem keeps: a number, as a float, when it is a finite
+    one; none for anything else (a boolean, text, an integer too large for a float, an
+    infinity), so no stored value breaks a read."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    amount = _as_javascript_number(value)
+    return amount if math.isfinite(amount) else None
+
+
+def _line_read(row: dict[str, Any]) -> LineRead | None:
+    """What a stored ``not_found`` problem says its line was read as: a row stored
+    before it was kept, or one that is not a string name, has none."""
+    name = row.get("name")
+    if row.get("reason") != NOT_FOUND or not isinstance(name, str):
+        return None
+    amount, unit, note = row.get("amount"), row.get("unit"), row.get("note")
+    return LineRead(
+        name=name,
+        amount=_amount_read(amount),
+        unit=unit if isinstance(unit, str) else None,
+        note=note if isinstance(note, str) else None,
+    )
 
 
 def _problems(value: Any) -> tuple[Problem, ...]:
@@ -412,6 +492,8 @@ def _problems(value: Any) -> tuple[Problem, ...]:
                 message=row["message"],
                 ingredient_id=None if ingredient is None else _js_string(ingredient),
                 line=None if line is None or line == "" else _js_string(line),
+                reason=NOT_FOUND if row.get("reason") == NOT_FOUND else None,
+                read=_line_read(row),
             )
         )
     return tuple(out)
@@ -434,14 +516,35 @@ def import_from_row(row: Mapping[str, Any]) -> RecipeImport:
     )
 
 
-def problem_to_json(p: Problem) -> dict[str, Any]:
-    """A problem as TS's ``JSON.stringify`` writes it into ``recipe_imports``."""
+def line_read_wire(read: LineRead | None) -> dict[str, Any]:
+    """What a line was read as, as the keys it is stored and answered by: the name,
+    and each of the amount, unit and note the line had."""
+    if read is None:
+        return {}
     return {
+        "name": read.name,
+        **({} if read.amount is None else {"amount": read.amount}),
+        **({} if read.unit is None else {"unit": read.unit}),
+        **({} if read.note is None else {"note": read.note}),
+    }
+
+
+def problem_to_json(p: Problem) -> dict[str, Any]:
+    """A problem as TS's ``JSON.stringify`` writes it into ``recipe_imports``; a
+    reason and what the line was read as, which TS never wrote, are further keys only
+    when there are some, so a row of lines that could not be read is written as it
+    always was and code that reads the four keys reads the rest as before."""
+    out: dict[str, Any] = {
         "code": p.code,
         "message": p.message,
         "ingredientId": p.ingredient_id,
         "line": p.line,
     }
+    if p.reason is not None:
+        out["reason"] = p.reason
+        if p.reason == NOT_FOUND and p.read is not None:
+            out.update(line_read_wire(p.read))
+    return out
 
 
 def import_to_row(r: RecipeImport) -> dict[str, Any]:
@@ -1233,6 +1336,21 @@ def _needs_macros_problem(
     return Problem("ingredient_no_macros", f"{lead} {fill}, or {by}.", line.id, None)
 
 
+def _recorded_lines(import_row: RecipeImport) -> dict[str, list[Problem]]:
+    """What the import row recorded of each unresolved line, by the line's trimmed
+    text, in the order recorded: the recorded problems are the only place a line's
+    kind, and what a line not found was read as, are kept, and a row written before
+    kinds existed records none (every such line reads as one that could not be read).
+    The nth line of a text takes the nth recorded problem of that text; equal texts
+    are always the same kind in an import, but two lines read differently can make
+    the same words, so this decides which read is whose."""
+    recorded: dict[str, list[Problem]] = {}
+    for p in import_row.problems:
+        if p.code == "unresolved_lines" and p.line is not None:
+            recorded.setdefault(p.line, []).append(p)
+    return recorded
+
+
 def verify_recipe(
     recipe: Recipe,
     ingredients: Sequence[Ingredient],
@@ -1275,18 +1393,17 @@ def verify_recipe(
                 )
             )
     if import_row:
+        recorded = _recorded_lines(import_row)
         for line in import_row.unresolved_lines:
             trimmed = js_trim(line)
             if not trimmed:
                 continue
-            problems.append(
-                Problem(
-                    "unresolved_lines",
-                    f'"{trimmed}" couldn\'t be read as an ingredient.',
-                    None,
-                    trimmed,
-                )
-            )
+            seen = recorded.get(trimmed)
+            kept = seen.pop(0) if seen else None
+            if kept is not None and kept.reason == NOT_FOUND:
+                problems.append(not_found_problem(trimmed, kept.read))
+                continue
+            problems.append(unreadable_problem(trimmed))
     if not recipe_steps(recipe.instructions):
         problems.append(Problem("no_instructions", "Add the steps.", None, None))
     if short_foods and is_draft(recipe):
@@ -3788,22 +3905,59 @@ async def save_recipe_draft(
     return await with_recipe_lock(db, household_id, recipe_id, body)
 
 
+def _without_one_line_each(
+    import_row: RecipeImport, lines: Sequence[str]
+) -> RecipeImport:
+    """The import row with ONE stored line taken out for each text in ``lines``: the
+    first line of that text, and the first problem recorded for that text, which is the
+    one ``_recorded_lines`` pairs with it. The line that stays keeps its own recorded
+    problem (its kind, what it was read as), as the nth line of a text takes the nth
+    problem of that text."""
+    stored = list(import_row.unresolved_lines)
+    recorded = list(import_row.problems)
+    for text in (js_trim(x) for x in lines):
+        at = next(
+            (i for i, x in enumerate(stored) if text and js_trim(x) == text), None
+        )
+        if at is None:
+            continue
+        del stored[at]
+        for i, p in enumerate(recorded):
+            if p.code == "unresolved_lines" and p.line == text:
+                del recorded[i]
+                break
+    return replace(import_row, unresolved_lines=tuple(stored), problems=tuple(recorded))
+
+
 async def resolve_unresolved_lines(
-    db: Db, household_id: str, recipe_id: str, lines: Sequence[str]
+    db: Db,
+    household_id: str,
+    recipe_id: str,
+    lines: Sequence[str],
+    *,
+    one: bool = False,
 ) -> tuple[list[Problem], Verification, int]:
-    """``resolveUnresolvedLines``: (problems, verification, removed)."""
+    """``resolveUnresolvedLines``: (problems, verification, removed). Every stored line
+    with a given text goes (the agent's ``resolved_lines``, so a second call changes
+    nothing); with ``one``, a person's settling or dropping of a line, one stored line
+    goes for each text sent and an equal line stays until it is settled too."""
 
     async def body() -> tuple[list[Problem], Verification, int]:
         import_row = await db.get_import(household_id, recipe_id)
         removed = 0
         if import_row:
-            done = {js_trim(x) for x in lines if js_trim(x)}
-            remaining = tuple(
-                x for x in import_row.unresolved_lines if js_trim(x) not in done
-            )
+            if one:
+                changed = _without_one_line_each(import_row, lines)
+                remaining = changed.unresolved_lines
+            else:
+                done = {js_trim(x) for x in lines if js_trim(x)}
+                remaining = tuple(
+                    x for x in import_row.unresolved_lines if js_trim(x) not in done
+                )
+                changed = replace(import_row, unresolved_lines=remaining)
             removed = len(import_row.unresolved_lines) - len(remaining)
             if removed > 0:
-                await db.upsert_import(replace(import_row, unresolved_lines=remaining))
+                await db.upsert_import(changed)
         problems, verification = await recheck_recipe(db, household_id, recipe_id)
         return problems, verification, removed
 
@@ -5682,13 +5836,19 @@ def draft_wire(
     }
 
 
-def problems_wire(problems: Iterable[Problem]) -> list[dict[str, Any]]:
+def problems_wire(
+    problems: Iterable[Problem], *, with_reason: bool = False
+) -> list[dict[str, Any]]:
+    """The problems as the tools answer them. ``with_reason`` (REST only) adds each
+    problem's ``reason`` and, for a line not found, what it was read as; a tool's
+    answer never carries either, its message says it."""
     return [
         {
             "code": p.code,
             "message": p.message,
             "ingredient_id": p.ingredient_id,
             "line": p.line,
+            **({"reason": p.reason, **line_read_wire(p.read)} if with_reason else {}),
         }
         for p in problems
     ]
@@ -6532,6 +6692,61 @@ class ImportLine:
     new_food: bool | None = None
 
 
+def _by_name(line: ImportLine) -> bool:
+    """Whether a line names no food of its own (no ``food_id``, no barcode): the match
+    by its name decides it."""
+    return not line.food_id and not line.barcode
+
+
+def _one_line(text: str | None) -> str:
+    """Every run of white space (a line break included) one space, the ends trimmed:
+    a form sends a line break as CRLF, so a line that held one could not be matched
+    to the text it was shown by."""
+    text = text or ""
+    text = JS_SPACE_RUN.sub(" ", text)
+    text = js_trim(text)
+    return text
+
+
+def import_line_read(line: ImportLine) -> LineRead:
+    """What an agent's line says, as the words it is shown by are made of."""
+    return LineRead(
+        name=_one_line(line.name),
+        amount=None if line.amount is None else float(line.amount),
+        unit=_one_line(line.unit) or None,
+        note=_one_line(line.note) or None,
+    )
+
+
+def import_line_text(line: ImportLine) -> str:
+    """An agent's line as the one text a person reads it by ("2 each Avocado, ripe"):
+    the form the lines a page could not read have, which settling a line
+    (``resolve_unresolved_lines``) and the recipe's page show as they are. It is one
+    line of single spaces, and never longer than ``verify_recipe`` takes a line in
+    ``resolved_lines``: the end is cut (the amount and unit stay) and what the cut
+    leaves is trimmed."""
+    read = import_line_read(line)
+    parts = [
+        *([] if read.amount is None else [js(read.amount)]),
+        *([] if read.unit is None else [read.unit]),
+        read.name,
+    ]
+    text = " ".join(parts)
+    if read.note:
+        text = f"{text}, {read.note}"
+    return cut_to_a_line_the_check_takes(text)
+
+
+def cut_to_a_line_the_check_takes(text: str) -> str:
+    """A line an import keeps unresolved, never longer than ``verify_recipe`` takes a
+    line in ``resolved_lines`` (``RESOLVED_LINE_MAX``): the end is cut and what the cut
+    leaves is trimmed. The one cut, for the line of an agent and the line of a page or
+    a caption, read or not, alike. A line that is cut is told apart from the others by
+    what comes before the cut, so cut after the lines are put in the order they were
+    given (``in_given_order``)."""
+    return js_trim_end(text[:RESOLVED_LINE_MAX])
+
+
 @dataclass(frozen=True, slots=True)
 class TextImport:
     recipe: Recipe
@@ -6615,19 +6830,54 @@ async def import_recipe_from_text(
                 raise RecipeInputError("Unknown barcode.")
             hits[normalized] = hit
     filled: list[str] = []
+    # Read once, before the transaction, so the import's second look at its lines
+    # (``hold_resolved_foods``) cannot answer otherwise than the first.
+    strict = await foods.strict_macros_on(household_id)
     async with run(actor) as tx:
         db = Db(actor, tx)
         store = FoodsStore(tx)
+        made = foods.ImportMade()
 
         async def resolve_lines() -> list[
-            tuple[int, Food, Quantity | None, str | None]
+            tuple[int, Food | None, Quantity | None, str | None]
         ]:
-            return [await resolve_line(index, line) for index, line in enumerate(lines)]
+            named = [
+                None if _by_name(line) else await resolve_named_line(line)
+                for line in lines
+            ]
+            wanted = [index for index, line in enumerate(lines) if _by_name(line)]
+            try:
+                by_name = await foods.resolve_import_foods(
+                    store,
+                    household_id,
+                    [
+                        foods.ImportWant(
+                            lines[index].name,
+                            strict and validated[index][0] is not None,
+                        )
+                        for index in wanted
+                    ],
+                    made,
+                    strict=strict,
+                )
+            except foods.FoodsInputError as err:
+                raise _wrap_foods(err) from err
+            found = dict(zip(wanted, by_name, strict=True))
+            out: list[tuple[int, Food | None, Quantity | None, str | None]] = []
+            for index, line in enumerate(lines):
+                quantity, note = validated[index]
+                food = found[index] if index in found else named[index]
+                stored = (
+                    None
+                    if quantity is None or food is None
+                    else Quantity(
+                        quantity.amount, stored_food_unit(line.unit, food.default_unit)
+                    )
+                )
+                out.append((index, food, stored, note))
+            return out
 
-        async def resolve_line(
-            index: int, line: ImportLine
-        ) -> tuple[int, Food, Quantity | None, str | None]:
-            quantity, note = validated[index]
+        async def resolve_named_line(line: ImportLine) -> Food:
             try:
                 if line.food_id:
                     food = await foods.find_food_by_id(
@@ -6635,42 +6885,40 @@ async def import_recipe_from_text(
                     )
                     if food.kind != "food":
                         raise RecipeInputError("That catalog item is a supply.")
-                elif line.barcode:
-                    normalized = food_source.normalize_barcode(line.barcode)
-                    if not normalized:
-                        raise RecipeInputError("Enter a valid barcode.")
-                    hit = hits.get(normalized)
-                    if not hit:
-                        raise RecipeInputError("Unknown barcode.")
-                    (
-                        food,
-                        _created,
-                    ) = await foods.find_or_create_food_by_barcode_from_hit(
-                        store, household_id, normalized, hit, filled=filled
-                    )
-                else:
-                    food = await foods.find_or_create_manual_food_for_recipe_import(
-                        store, household_id, "food", line.name, on_similar="create"
-                    )
+                    return food
+                normalized = food_source.normalize_barcode(line.barcode or "")
+                if not normalized:
+                    raise RecipeInputError("Enter a valid barcode.")
+                hit = hits.get(normalized)
+                if not hit:
+                    raise RecipeInputError("Unknown barcode.")
+                food, _created = await foods.find_or_create_food_by_barcode_from_hit(
+                    store, household_id, normalized, hit, filled=filled
+                )
+                return food
             except foods.FoodsInputError as err:
                 raise _wrap_foods(err) from err
-            stored = (
-                None
-                if quantity is None
-                else Quantity(
-                    quantity.amount, stored_food_unit(line.unit, food.default_unit)
-                )
-            )
-            return (index, food, stored, note)
 
         await hold_import_names(
             tx,
             household_id,
-            (line.name for line in lines if not line.food_id and not line.barcode),
+            (line.name for line in lines if _by_name(line)),
         )
         resolved = await hold_resolved_foods(
-            tx, household_id, resolve_lines, lambda got: (f.id for _, f, _, _ in got)
+            tx,
+            household_id,
+            resolve_lines,
+            lambda got: (f.id for _, f, _, _ in got if f is not None),
         )
+        # With ``strict-macros`` on, a measured line no food stands on is not added: it
+        # waits in the draft as the words it came in, for a person or an agent to settle.
+        not_placed = [lines[index] for index, food, _, _ in resolved if food is None]
+        unresolved = tuple(import_line_text(line) for line in not_placed)
+        placed = [
+            (food, quantity, note)
+            for _, food, quantity, note in resolved
+            if food is not None
+        ]
         body = (
             parse_optional_text(instructions, "Instructions", 20_000)
             if instructions_given
@@ -6701,14 +6949,18 @@ async def import_recipe_from_text(
                 source_text_origin="pasted",
                 transcript=None,
                 credit=None,
-                unresolved_lines=(),
-                problems=(),
+                unresolved_lines=unresolved,
+                problems=tuple(
+                    not_found_problem(text, import_line_read(line))
+                    for text, line in zip(unresolved, not_placed, strict=True)
+                ),
                 dismissed_mentions=(),
                 imported_at=now_iso(),
             )
         )
         imported: list[Ingredient] = []
-        for index, food, quantity, note in resolved:
+        # Numbered with no gap, so a waiting line that is settled later comes last.
+        for position, (food, quantity, note) in enumerate(placed):
             imported.append(
                 await db.insert_ingredient(
                     Ingredient(
@@ -6718,7 +6970,7 @@ async def import_recipe_from_text(
                         display_name=food.name,
                         quantity=quantity,
                         food_id=food.id,
-                        sort_order=index,
+                        sort_order=position,
                         note=note,
                     )
                 )
@@ -8866,13 +9118,16 @@ type _SharedPlanned = tuple[float | None, str | None, tuple[str, str, str]]
 type _SharedNewFood = tuple[str, str, Mapping[str, Any]]
 
 
-async def _insert_import_food(store: FoodsStore, food: Food) -> Food:
-    """A shared import's new food. Another import of the same name waits on the
-    name lock and matches it, but a one-food write by name (an ingredient add)
-    can commit the same name in between: the import is then refused as a lost
-    race ("Try again", nothing saved), and the retry matches that food."""
+async def _insert_import_food(
+    store: FoodsStore, food: Food, pick: foods.Fallback
+) -> Food:
+    """A shared import's new food, made holding the product chosen for it before it
+    was written. Another import of the same name waits on the name lock and matches
+    it, but a one-food write by name (an ingredient add) can commit the same name in
+    between: the import is then refused as a lost race ("Try again", nothing saved),
+    and the retry matches that food."""
     try:
-        return await foods.insert_food(store, food)
+        return await foods.insert_food(store, food, pick=pick)
     except DatabaseError as err:
         if foods.is_name_taken(err):
             raise ApiError(Code.conflict, CONCURRENT_CHANGE) from err
@@ -8943,45 +9198,60 @@ async def import_shared_document(
     name = unique_recipe_name(doc["name"], [r.name for r in [*saved, *drafts]])
     renamed_from = None if name == doc["name"] else doc["name"]
 
-    created: dict[str, tuple[str, str]] = {}
+    built: list[tuple[str, Food]] = []
     for key, food_name, n in new_foods:
         shipped = _has_shipped_nutrition(n)
         borrowed = shipped and not n.get("own_numbers", True)
+        built.append(
+            (
+                key,
+                foods.new_food(
+                    household_id,
+                    "food",
+                    food_name,
+                    calories=n["calories"],
+                    protein_g=n["protein_g"],
+                    carbs_g=n["carbs_g"],
+                    fat_g=n["fat_g"],
+                    fiber_g=n["fiber_g"],
+                    sugar_g=n["sugar_g"],
+                    saturated_fat_g=n["saturated_fat_g"],
+                    alcohol_g=n["alcohol_g"],
+                    caffeine_mg=n["caffeine_mg"],
+                    # Borrowed numbers keep the basis they have (per 100 g when the
+                    # document names none), so no later scan takes them for Open Food
+                    # Facts' own and relabels them; typed ones keep none, as they did.
+                    nutrition_basis=(
+                        n.get("nutrition_basis") or ("100g" if borrowed else None)
+                        if shipped
+                        else None
+                    ),
+                    grams_per_ml=n["grams_per_ml"],
+                    grams_per_each=n["grams_per_each"],
+                    # Numbers the sender typed are typed here too. Numbers its food only
+                    # read (a usual product, a fallback, Open Food Facts) arrive as
+                    # ``openfoodfacts`` with no code of its own: never custom, so a
+                    # product bought later comes before them.
+                    nutrition_source=(
+                        None
+                        if not shipped
+                        else "openfoodfacts"
+                        if borrowed
+                        else "manual"
+                    ),
+                    quick_logged=n.get("quick_logged", False),
+                    created_by=creator_id,
+                ),
+            )
+        )
+    # Each new food that has no numbers of its own to keep is matched to the copy
+    # before any is written, by the function a recipe import's lines are (the ones
+    # with typed numbers read what was typed and always win).
+    picks = await foods.pick_for_new_foods(store, household_id, [f for _, f in built])
+    created: dict[str, tuple[str, str]] = {}
+    for key, candidate in built:
         food = await _insert_import_food(
-            store,
-            foods.new_food(
-                household_id,
-                "food",
-                food_name,
-                calories=n["calories"],
-                protein_g=n["protein_g"],
-                carbs_g=n["carbs_g"],
-                fat_g=n["fat_g"],
-                fiber_g=n["fiber_g"],
-                sugar_g=n["sugar_g"],
-                saturated_fat_g=n["saturated_fat_g"],
-                alcohol_g=n["alcohol_g"],
-                caffeine_mg=n["caffeine_mg"],
-                # Borrowed numbers keep the basis they have (per 100 g when the
-                # document names none), so no later scan takes them for Open Food
-                # Facts' own and relabels them; typed ones keep none, as they did.
-                nutrition_basis=(
-                    n.get("nutrition_basis") or ("100g" if borrowed else None)
-                    if shipped
-                    else None
-                ),
-                grams_per_ml=n["grams_per_ml"],
-                grams_per_each=n["grams_per_each"],
-                # Numbers the sender typed are typed here too. Numbers its food only
-                # read (a usual product, a fallback, Open Food Facts) arrive as
-                # ``openfoodfacts`` with no code of its own: never custom, so a
-                # product bought later comes before them.
-                nutrition_source=(
-                    None if not shipped else "openfoodfacts" if borrowed else "manual"
-                ),
-                quick_logged=n.get("quick_logged", False),
-                created_by=creator_id,
-            ),
+            store, candidate, picks.get(candidate.id, foods.Fallback())
         )
         created[key] = (food.id, food.name)
 
@@ -9315,10 +9585,25 @@ class ParsedIngredient:
     section: str | None
 
 
+def parsed_line_read(item: ParsedIngredient) -> LineRead:
+    """What a page's line was read as: its name and note, and the amount and unit
+    when it had them."""
+    quantity = item.quantity
+    return LineRead(
+        name=item.name,
+        amount=None if quantity is None else float(quantity.amount),
+        unit=None if quantity is None else quantity.unit,
+        note=item.note,
+    )
+
+
 @dataclass(frozen=True)
 class ParsedIngredientLines:
     items: list[ParsedIngredient]
     unresolved: list[str]
+    # Every line that was given, in the order it was given (a section header
+    # included), so lines kept in two lists can be put back in order.
+    sequence: list[str] = field(default_factory=list[str])
 
 
 _COUNT_UNITS = frozenset(
@@ -9515,12 +9800,14 @@ def parse_ingredient_lines(lines: Sequence[str]) -> ParsedIngredientLines:
     its section header, or unresolved when it cannot be read with confidence."""
     items: list[ParsedIngredient] = []
     unresolved: list[str] = []
+    sequence: list[str] = []
     section: str | None = None
 
     for raw_line in lines:
         line = js_trim(raw_line)
         if not line:
             continue
+        sequence.append(raw_line)
         if line_looks_run_together(line):
             unresolved.append(raw_line)
             continue
@@ -9609,7 +9896,7 @@ def parse_ingredient_lines(lines: Sequence[str]) -> ParsedIngredientLines:
             )
         )
 
-    return ParsedIngredientLines(items, unresolved)
+    return ParsedIngredientLines(items, unresolved, sequence)
 
 
 @dataclass(frozen=True)
@@ -9620,6 +9907,7 @@ class ParsedRecipeText:
     unresolved: list[str]
     has_recipe: bool
     yield_portions: float | None
+    sequence: list[str] = field(default_factory=list[str])
 
 
 _PICTO = ranges_class(EXTENDED_PICTOGRAPHIC)
@@ -10016,6 +10304,7 @@ def parse_recipe_text(text: str, fallback_name: str | None = None) -> ParsedReci
         unresolved=list(parsed.unresolved),
         has_recipe=len(ingredients) + len(parsed.unresolved) > 0,
         yield_portions=yield_portions,
+        sequence=parsed.sequence,
     )
 
 
@@ -11216,6 +11505,25 @@ class PreparedImport:
     cook_minutes: float | None
     items: list[ParsedIngredient]
     unresolved: list[str]
+    # The lines as they were given, to put the unresolved ones back in order.
+    sequence: tuple[str, ...] = ()
+
+
+def in_given_order[T](
+    items: Sequence[T], sequence: Sequence[str], line_of: Callable[[T], str]
+) -> list[T]:
+    """``items`` in the order ``sequence`` has their lines (the nth item whose line is
+    a text takes the nth place that text has); an item whose line it does not have
+    comes last, as it came."""
+    places: dict[str, list[int]] = {}
+    for index, given in enumerate(sequence):
+        places.setdefault(given, []).append(index)
+    keyed: list[tuple[int, int, T]] = []
+    for n, item in enumerate(items):
+        left = places.get(line_of(item))
+        keyed.append((left.pop(0) if left else len(sequence), n, item))
+    keyed.sort(key=lambda entry: entry[:2])
+    return [item for _, _, item in keyed]
 
 
 def prepare_imported_recipe(
@@ -11270,6 +11578,7 @@ def prepare_imported_recipe(
         cook_minutes=_bounded_minutes(cook_minutes),
         items=items,
         unresolved=unresolved,
+        sequence=tuple(parsed.sequence),
     )
 
 
@@ -11299,28 +11608,55 @@ async def _save_imported_recipe(
     """``saveImportedRecipe``: the draft, its import row and its lines in one
     transaction, then the check. A rule the input breaks is ``no_recipe_on_page``
     and leaves nothing behind."""
+    # Read once, before the transaction (see ``import_recipe_from_text``).
+    strict = await foods.strict_macros_on(household_id)
     try:
         async with run(actor) as tx:
             db = Db(actor, tx)
             store = FoodsStore(tx)
 
-            async def resolve_items() -> list[tuple[Any, Food]]:
-                return [
-                    (
-                        item,
-                        await foods.find_or_create_manual_food_for_recipe_import(
-                            store, household_id, "food", item.name
-                        ),
-                    )
-                    for item in prepared.items
-                ]
+            made = foods.ImportMade()
+
+            async def resolve_items() -> list[tuple[Any, Food | None]]:
+                found = await foods.resolve_import_foods(
+                    store,
+                    household_id,
+                    [
+                        foods.ImportWant(
+                            item.name, strict and item.quantity is not None
+                        )
+                        for item in prepared.items
+                    ],
+                    made,
+                    strict=strict,
+                )
+                return list(zip(prepared.items, found, strict=True))
 
             await hold_import_names(
                 tx, household_id, (item.name for item in prepared.items)
             )
             resolved = await hold_resolved_foods(
-                tx, household_id, resolve_items, lambda got: (f.id for _, f in got)
+                tx,
+                household_id,
+                resolve_items,
+                lambda got: (f.id for _, f in got if f is not None),
             )
+            # With ``strict-macros`` on, a measured line no food stands on stays as the
+            # text it came as, with the lines the page could not read. Each line comes
+            # with what it was (the line as the page gave it, and what it was read as
+            # when it was read). When there is a not-found line they go in the page's
+            # order, by the line as given; without one the unreadable lines stay in the
+            # order they were read in. Only then is a line cut, so two lines that are
+            # cut to one text are still two lines, each with its own kind and read.
+            not_found = [item for item, food in resolved if food is None]
+            kept: list[tuple[str, Any]] = [
+                *((line, None) for line in prepared.unresolved),
+                *((item.line, item) for item in not_found),
+            ]
+            if not_found:
+                kept = in_given_order(kept, prepared.sequence, lambda entry: entry[0])
+            unresolved = tuple(cut_to_a_line_the_check_takes(line) for line, _ in kept)
+            resolved = [(item, food) for item, food in resolved if food is not None]
             recipe = await create_recipe(
                 db,
                 household_id=household_id,
@@ -11344,8 +11680,13 @@ async def _save_imported_recipe(
                     source_text_origin=meta.source_text_origin,
                     transcript=meta.transcript,
                     credit=meta.credit,
-                    unresolved_lines=tuple(prepared.unresolved),
-                    problems=(),
+                    unresolved_lines=unresolved,
+                    problems=tuple(
+                        unreadable_problem(text)
+                        if item is None
+                        else not_found_problem(text, parsed_line_read(item))
+                        for text, (_, item) in zip(unresolved, kept, strict=True)
+                    ),
                     dismissed_mentions=(),
                     imported_at=now_iso(),
                 )
@@ -11379,7 +11720,7 @@ async def _save_imported_recipe(
         draft_expires_at=recipe.draft_expires_at,
         problems=tuple(problems),
         source=source,
-        unresolved_lines=tuple(prepared.unresolved),
+        unresolved_lines=unresolved,
     )
 
 
@@ -11400,7 +11741,9 @@ def _prepare_caption(parsed: ParsedRecipeText, fallback: str) -> PreparedImport:
         steps=parsed.steps,
         prep_minutes=None,
         cook_minutes=None,
-        parsed=ParsedIngredientLines(parsed.ingredients, parsed.unresolved),
+        parsed=ParsedIngredientLines(
+            parsed.ingredients, parsed.unresolved, parsed.sequence
+        ),
     )
 
 
@@ -11772,14 +12115,17 @@ async def recipe_import_fetcher(household_id: str) -> safe_fetch.SafeFetcher:
 _DISABLED_FETCHER = safe_fetch.DisabledFetcher()
 
 
-def import_outcome_wire(outcome: ImportOutcome) -> dict[str, Any]:
-    """The outcome's fields as the tool and REST answer them."""
+def import_outcome_wire(
+    outcome: ImportOutcome, *, with_reason: bool = False
+) -> dict[str, Any]:
+    """The outcome's fields as the tool and REST answer them (``with_reason``: see
+    ``problems_wire``)."""
     return {
         "status": outcome.status,
         "recipe_id": outcome.recipe_id,
         "recipe_name": outcome.recipe_name,
         "verification": outcome.verification,
-        "problems": problems_wire(outcome.problems),
+        "problems": problems_wire(outcome.problems, with_reason=with_reason),
         "source": None
         if outcome.source is None
         else {
@@ -12134,9 +12480,52 @@ async def resolve_line_as_ingredient(
     amount: float | None,
     unit: str | None,
     on_similar: OnSimilar,
+    check_numbers: bool = False,
+    macros: foods.MacroFields | None = None,
 ) -> Ingredient:
-    """``resolveLineAsIngredient``: an unreadable import line, added as the food named,
-    then cleared and the check run again; one transaction under the recipe's lock."""
+    """``resolveLineAsIngredient``: an unresolved import line, added as the food named,
+    then ONE stored line cleared and the check run again; one transaction under the
+    recipe's lock. With ``check_numbers`` (a person's settling), while ``strict-macros``
+    is on or when ``macros`` come with it, the food ends with all four macros or
+    nothing is written (no food, no line, the unresolved line stays), as an
+    ingredient add does; the recipes follow the saved numbers once it has committed."""
+    numbers = (
+        FoodNumbers(macros)
+        if check_numbers
+        and (macros is not None or await foods.strict_macros_on(household_id))
+        else None
+    )
+    try:
+        return await _resolve_line_as_ingredient(
+            actor,
+            household_id,
+            recipe_id,
+            line,
+            food_id=food_id,
+            name=name,
+            amount=amount,
+            unit=unit,
+            on_similar=on_similar,
+            numbers=numbers,
+        )
+    finally:
+        if numbers is not None:
+            await recipe_follow.after_food_write(actor, household_id, [])
+
+
+async def _resolve_line_as_ingredient(
+    actor: Actor,
+    household_id: str,
+    recipe_id: str,
+    line: str,
+    *,
+    food_id: str | None,
+    name: str | None,
+    amount: float | None,
+    unit: str | None,
+    on_similar: OnSimilar,
+    numbers: FoodNumbers | None,
+) -> Ingredient:
     wanted = js_trim(line)
     async with run(actor) as tx:
         db = Db(actor, tx)
@@ -12151,7 +12540,13 @@ async def resolve_line_as_ingredient(
                 raise RecipeInputError("That line is already handled.")
             if food_id is not None:
                 added = await add_ingredient_by_id(
-                    db, household_id, recipe_id, food_id, amount=amount, unit=unit
+                    db,
+                    household_id,
+                    recipe_id,
+                    food_id,
+                    amount=amount,
+                    unit=unit,
+                    numbers=numbers,
                 )
             else:
                 added = await add_manual_ingredient(
@@ -12162,11 +12557,31 @@ async def resolve_line_as_ingredient(
                     amount=amount,
                     unit=unit,
                     on_similar=on_similar,
+                    numbers=numbers,
                 )
-            await resolve_unresolved_lines(db, household_id, recipe_id, [wanted])
+            await resolve_unresolved_lines(
+                db, household_id, recipe_id, [wanted], one=True
+            )
             return added
 
-        return await with_recipe_lock(db, household_id, recipe_id, body)
+        async def named_food() -> list[str]:
+            if food_id is not None:
+                return [food_id]
+            found = await with_foods(
+                db,
+                lambda store: foods.find_manual_food(
+                    store, household_id, "food", name or ""
+                ),
+            )
+            return [] if found is None else [found.id]
+
+        return await with_recipe_lock(
+            db,
+            household_id,
+            recipe_id,
+            body,
+            check_foods=None if numbers is None else named_food,
+        )
 
 
 async def list_fetch_refusals(actor: Actor, household_id: str) -> list[str]:

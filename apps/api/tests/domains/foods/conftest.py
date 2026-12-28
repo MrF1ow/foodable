@@ -2,7 +2,7 @@
 its tools as a given bearer, and a small seeded catalog."""
 
 import json
-from collections.abc import Generator
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any, LiteralString, cast
 
@@ -281,6 +281,91 @@ def recorded_statements() -> Generator[list[str]]:
         yield seen
     finally:
         setattr(psycopg.AsyncConnection, "execute", original)  # noqa: B010
+
+
+def seed_import_copy(
+    real: RealDb,
+    products: Mapping[str, Sequence[tuple[str, str]]],
+    *,
+    whole: bool = True,
+) -> None:
+    """A copy of Open Food Facts a recipe import can read: for each ingredient
+    (``{"en:basil": [(code, product name), ...]}``) its rows, each with four macros
+    and an energy near the others', so the row named closest to a food is the pick; the
+    ingredients as the sync reads the taxonomy file (so a food named for one is matched
+    to it); and the sync's state, whole (ready, of the version and region the sync is
+    set to, the first match done) or, with ``whole`` off, the first match not done."""
+    from foodable_api.core import off_sync
+
+    body: dict[str, object] = {
+        f"en:filler-{n}": {"name": {"en": f"filler {n}"}, "parents": []}
+        for n in range(off_sync.MIN_TAXONOMY_ENTRIES)
+    }
+    for concept_id in products:
+        label = concept_id.removeprefix("en:").replace("-", " ").capitalize()
+        body[concept_id] = {"name": {"en": label}, "parents": []}
+    parsed = [
+        c
+        for c in off_sync.parse_taxonomy(json.dumps(body).encode())
+        if not c.id.startswith("en:filler-")
+    ]
+    real.execute("delete from public.off_concepts")
+    for c in parsed:
+        real.execute(
+            "insert into public.off_concepts (id, name_en, folded, folded_slug, parents) "
+            "values (%s, %s, %s, %s, '{}')",
+            (c.id, c.name_en, c.folded, c.folded_slug),
+        )
+    real.execute("truncate public.off_products, public.off_import_seen")
+    for concept_id, rows in products.items():
+        for index, (code, name) in enumerate(rows):
+            document = {
+                "product_name": name,
+                "nutriments": {
+                    "energy-kcal_100g": 400 + 5 * index,
+                    "proteins_100g": 10,
+                    "carbohydrates_100g": 20,
+                    "fat_100g": 5,
+                },
+            }
+            real.execute(
+                "insert into public.off_products "
+                "(code, product, last_modified_t, concept) values (%s, %s::jsonb, 1, %s)",
+                (code, json.dumps(document), concept_id),
+            )
+    real.execute(
+        "insert into public.off_sync_state "
+        "(id, region, ready, kept_version, concepts_assigned_at, row_count) "
+        "values (1, %s, true, %s, case when %s then now() end, %s) "
+        "on conflict (id) do update set region = excluded.region, ready = true, "
+        "kept_version = excluded.kept_version, "
+        "concepts_assigned_at = excluded.concepts_assigned_at, "
+        "row_count = excluded.row_count",
+        (
+            off_sync.current_region(),
+            off_sync.KEPT_VERSION,
+            whole,
+            sum(len(rows) for rows in products.values()),
+        ),
+    )
+
+
+# Each of these takes one part away from "the copy is whole now" (the first match has
+# finished, the copy is ready, of the version and the region the sync is set to, and
+# the sync has a state): no recipe import reads a copy short of one.
+COPY_NOT_WHOLE = {
+    "the first match has not finished": (
+        "update public.off_sync_state set concepts_assigned_at = null"
+    ),
+    "the copy is not ready": "update public.off_sync_state set ready = false",
+    "a rewrite is owed": (
+        "update public.off_sync_state set kept_version = kept_version - 1"
+    ),
+    "the region changed": (
+        "update public.off_sync_state set region = region || '-elsewhere'"
+    ),
+    "the sync has no state": "delete from public.off_sync_state",
+}
 
 
 def set_strict_macros(real: RealDb, on: bool, household_id: str = HOUSEHOLD_ID) -> None:

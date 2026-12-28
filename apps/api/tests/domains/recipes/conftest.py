@@ -39,6 +39,21 @@ __all__ = [
 OWNER = UserActor(OWNER_ID, HOUSEHOLD_ID)
 
 
+async def household_has_foods(*names: str, household_id: str = HOUSEHOLD_ID) -> None:
+    """The household's own food for each name, as a person made them before an import:
+    an import finds a food a line names, and makes none for a measured line unless a
+    product of the copy gives it numbers (``resolve_import_foods``)."""
+    from foodable_api.core.db import run
+    from foodable_api.domains.foods import service as foods_service
+    from foodable_api.domains.foods.repository import FoodsStore
+
+    async with run(UserActor(OWNER_ID, household_id)) as tx:
+        for name in names:
+            await foods_service.find_or_create_manual_food(
+                FoodsStore(tx), household_id, "food", name
+            )
+
+
 def plan_day(days_ahead: int = 2) -> str:
     """A day ``days_ahead`` after today on the test's clock (pinned by
     ``tests/conftest.py`` to the day TypeScript's answers were recorded)."""
