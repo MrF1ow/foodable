@@ -1407,5 +1407,219 @@ describeDb(
                 expect(kcalTile(res.html)).toBe("400");
             });
         });
+
+        describe("a line the api read but found no food for", () => {
+            const NOT_FOUND_LINE = "1 lb shrimp";
+            const UNREADABLE_LINE = "a pinch of luck";
+
+            async function strictMacrosOn(): Promise<void> {
+                await getCtx()
+                    .sql`insert into public.feature_flag_values (household_id, name, value) values (${householdId}, 'strict-macros', 'true'::jsonb)`;
+            }
+
+            /** A draft holding one line that was not found and one that could not be read. */
+            async function notFoundDraft(): Promise<string> {
+                const id = await draft();
+                const problem = (line: string, extra: object = {}) => ({
+                    code: "unresolved_lines",
+                    message: `"${line}" couldn't be read as an ingredient.`,
+                    ingredientId: null,
+                    line,
+                    ...extra,
+                });
+                await getCtx().sql`
+                    update public.recipe_imports
+                    set unresolved_lines = ${[NOT_FOUND_LINE, UNREADABLE_LINE]},
+                        problems = ${[
+                            problem(NOT_FOUND_LINE, {
+                                reason: "not_found",
+                                name: "shrimp",
+                                amount: 1,
+                                unit: "lb",
+                            }),
+                            problem(UNREADABLE_LINE),
+                        ]}::jsonb
+                    where recipe_id = ${id}
+                `;
+                return id;
+            }
+
+            async function linesOf(id: string): Promise<string[]> {
+                const [row] = await rows<{ unresolved_lines: string[] }>(
+                    `select unresolved_lines from public.recipe_imports where recipe_id = '${id}'`,
+                );
+                return row!.unresolved_lines;
+            }
+
+            const resolveForm = (food_name: string) => ({
+                line: NOT_FOUND_LINE,
+                food_name,
+                amount: "3",
+                unit: "kg",
+            });
+
+            test("the draft lists it as not found, apart from the line that could not be read", async () => {
+                const id = await notFoundDraft();
+                const res = await get(owner, `/recipes/${id}`);
+                expect(res.status).toBe(200);
+                const matched = res.html.indexOf("Lines we couldn't match:");
+                const unread = res.html.indexOf("Lines we couldn't read:");
+                expect(matched).toBeGreaterThan(-1);
+                expect(unread).toBeGreaterThan(-1);
+                expect(res.html.indexOf("Not found", matched)).toBeGreaterThan(
+                    matched,
+                );
+                expect(res.html.indexOf(NOT_FOUND_LINE, matched)).toBeLessThan(
+                    unread > matched ? unread : Infinity,
+                );
+            });
+
+            test("with strict-macros on, a new food with no numbers is refused in the line's sheet, with what was typed, and nothing is written", async () => {
+                await strictMacrosOn();
+                const id = await notFoundDraft();
+                const before = await ingredientIds(id);
+                const foodsBefore = await rows(
+                    "select id from public.foods order by id",
+                );
+                const res = await post(
+                    owner,
+                    `/recipes/${id}/unresolved/resolve`,
+                    resolveForm("Prawn"),
+                );
+                expect(res.status).toBeGreaterThanOrEqual(400);
+                expect(res.status).toBeLessThan(500);
+                const sheet = res.html.match(
+                    /<dialog [^>]*id="fd-recipe-line-0"[\s\S]*?<\/dialog>/,
+                )![0];
+                expect(sheet).toContain("data-sheet-open-on-load");
+                const message =
+                    /<p class="fd-recipe-sheet-error"[^>]*>([^<]*)<\/p>/.exec(
+                        sheet,
+                    )?.[1];
+                expect(message).toBe(
+                    "Prawn is new to your household, so it needs calories, protein, carbs and fat.",
+                );
+                expect(sheet).toContain('value="Prawn"');
+                expect(sheet).toContain('value="3"');
+                expect(sheet).toContain('name="unit" value="kg"');
+                expect(await ingredientIds(id)).toEqual(before);
+                expect(
+                    await rows("select id from public.foods order by id"),
+                ).toEqual(foodsBefore);
+                expect(await linesOf(id)).toEqual([
+                    NOT_FOUND_LINE,
+                    UNREADABLE_LINE,
+                ]);
+            });
+
+            test("with strict-macros on, a food with its four numbers settles the line and the other line stays", async () => {
+                await strictMacrosOn();
+                const id = await notFoundDraft();
+                const prawn = await seedFood(getCtx().sql, householdId, {
+                    name: "Prawn",
+                });
+                await getCtx()
+                    .sql`update public.foods set calories = 99, protein_g = 24, carbs_g = 0, fat_g = 0.3 where id = ${prawn}`;
+                const before = await ingredientIds(id);
+                const res = await post(
+                    owner,
+                    `/recipes/${id}/unresolved/resolve`,
+                    {
+                        line: NOT_FOUND_LINE,
+                        food_id: prawn,
+                        amount: "1",
+                        unit: "lb",
+                    },
+                );
+                expect(res.status).toBe(303);
+                expect(await linesOf(id)).toEqual([UNREADABLE_LINE]);
+                expect(await ingredientIds(id)).toHaveLength(before.length + 1);
+                const page = await get(owner, `/recipes/${id}`);
+                expect(page.html).not.toContain("Lines we couldn't match:");
+                expect(page.html).toContain("Lines we couldn't read:");
+            });
+
+            test.each([true, false])(
+                "two equal lines take two: resolving or dropping one from the page leaves the other (strict-macros %p)",
+                async (strict) => {
+                    if (strict) await strictMacrosOn();
+                    const id = await notFoundDraft();
+                    const problem = (note: string) => ({
+                        code: "unresolved_lines",
+                        message: `"${NOT_FOUND_LINE}" couldn't be read as an ingredient.`,
+                        ingredientId: null,
+                        line: NOT_FOUND_LINE,
+                        reason: "not_found",
+                        name: "shrimp",
+                        amount: 1,
+                        unit: "lb",
+                        note,
+                    });
+                    const prawn = await seedFood(getCtx().sql, householdId, {
+                        name: "Prawn",
+                    });
+                    await getCtx()
+                        .sql`update public.foods set calories = 99, protein_g = 24, carbs_g = 0, fat_g = 0.3 where id = ${prawn}`;
+                    const equalLines = async () => {
+                        await getCtx().sql`
+                            update public.recipe_imports
+                            set unresolved_lines = ${[NOT_FOUND_LINE, NOT_FOUND_LINE]},
+                                problems = ${[problem("peeled"), problem("cooked")]}::jsonb
+                            where recipe_id = ${id}
+                        `;
+                    };
+                    const listed = async () =>
+                        (await get(owner, `/recipes/${id}`)).html.split(
+                            'action="/recipes/' + id + '/unresolved/drop"',
+                        ).length - 1;
+                    const settle = (how: "resolve" | "drop") =>
+                        post(
+                            owner,
+                            `/recipes/${id}/unresolved/${how}`,
+                            how === "drop"
+                                ? { line: NOT_FOUND_LINE }
+                                : {
+                                      line: NOT_FOUND_LINE,
+                                      food_id: prawn,
+                                      amount: "1",
+                                      unit: "lb",
+                                  },
+                        );
+                    for (const how of ["resolve", "drop"] as const) {
+                        await equalLines();
+                        expect(await listed()).toBe(2);
+                        const before = (await ingredientIds(id)).length;
+                        const added = how === "resolve" ? 1 : 0;
+                        expect((await settle(how)).status).toBe(303);
+                        expect(await linesOf(id)).toEqual([NOT_FOUND_LINE]);
+                        expect(await listed()).toBe(1);
+                        expect(await ingredientIds(id)).toHaveLength(
+                            before + added,
+                        );
+                        expect((await settle(how)).status).toBe(303);
+                        expect(await linesOf(id)).toEqual([]);
+                        expect(await listed()).toBe(0);
+                    }
+                },
+            );
+
+            test("with strict-macros off, the same new food settles the line", async () => {
+                const id = await notFoundDraft();
+                const before = await ingredientIds(id);
+                const res = await post(
+                    owner,
+                    `/recipes/${id}/unresolved/resolve`,
+                    resolveForm("Prawn"),
+                );
+                expect(res.status).toBe(303);
+                expect(await linesOf(id)).toEqual([UNREADABLE_LINE]);
+                expect(await ingredientIds(id)).toHaveLength(before.length + 1);
+                expect(
+                    await rows(
+                        "select id from public.foods where name = 'Prawn'",
+                    ),
+                ).toHaveLength(1);
+            });
+        });
     },
 );

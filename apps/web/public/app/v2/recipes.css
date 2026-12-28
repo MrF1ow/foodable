@@ -255,7 +255,7 @@
     gap: var(--space-xs);
 }
 
-/* An unreadable import line: its words, then Resolve and Drop. */
+/* An import line that still needs a food (unreadable, or read but not found): its words, then Resolve and Drop. */
 .fd-recipe-draft__lines .fd-item-row__subtitle {
     color: var(--text-secondary);
 }

@@ -534,6 +534,231 @@ describe("a draft's unreadable lines", () => {
     });
 });
 
+describe("a draft's lines that still need a food", () => {
+    const UNREAD = {
+        message: '"a pinch of love" couldn\'t be read as an ingredient.',
+        ingredientId: null,
+        line: "a pinch of love",
+    };
+    const SHRIMP = {
+        message:
+            '"1 lb shrimp, peeled" was not found. Pick a food for it, or add one.',
+        ingredientId: null,
+        line: "1 lb shrimp, peeled",
+        reason: "not_found" as const,
+        name: "shrimp",
+        amount: 1.5,
+        unit: "lb",
+        note: "peeled",
+    };
+    const draftOf = (problems: (typeof UNREAD | typeof SHRIMP)[]) => ({
+        problems,
+        expiresOn: null,
+        canSave: true,
+        canDiscard: true,
+        leaveGuard: false,
+    });
+    const card = (html: string) =>
+        first(html, /<section class="fd-recipe-draft"[\s\S]*?<\/section>/);
+    const render = (
+        problems: (typeof UNREAD | typeof SHRIMP)[],
+        more: Record<string, unknown> = {},
+    ) =>
+        renderRecipeDetailBody({
+            ...viewBase,
+            recipe: DRAFT,
+            draft: draftOf(problems),
+            ...more,
+        });
+
+    test("a not-found line says Not found, in a list of its own that says we couldn't match it", () => {
+        const html = card(render([SHRIMP]));
+        const found = row(html, "1 lb shrimp, peeled");
+        expect(found).toContain(">Not found<");
+        expect(found).toContain(`commandfor="${resolveSheetId(0)}"`);
+        expect(found).toContain(">Drop<");
+        expect(html).not.toContain("Couldn't be read as an ingredient");
+        expect(html).toContain(
+            '<p class="fd-recipe-caption">Lines we couldn\'t match:</p>',
+        );
+        expect(html).toContain('aria-label="Lines we couldn\'t match"');
+        expect(html).not.toContain("Lines we couldn't read");
+        expect(html).not.toContain("still need a food");
+    });
+
+    test("an unreadable line alone keeps today's words", () => {
+        const html = card(render([UNREAD]));
+        expect(row(html, "a pinch of love")).toContain(
+            "Couldn't be read as an ingredient",
+        );
+        expect(html).toContain(
+            '<p class="fd-recipe-caption">Lines we couldn\'t read:</p>',
+        );
+        expect(html).toContain('aria-label="Lines we couldn\'t read"');
+        expect(html).not.toContain("couldn't match");
+        expect(html).not.toContain("Not found");
+    });
+
+    test("both kinds together: two lists, the unreadable one first, each row with its own words and its own sheet", () => {
+        // The not-found line comes first in the draft, the list still follows.
+        const html = card(render([SHRIMP, UNREAD]));
+        const read = html.indexOf("Lines we couldn't read:");
+        const match = html.indexOf("Lines we couldn't match:");
+        expect(read).toBeGreaterThan(-1);
+        expect(match).toBeGreaterThan(read);
+        const unread = row(html, "a pinch of love");
+        const found = row(html, "1 lb shrimp, peeled");
+        expect(unread).toContain("Couldn't be read as an ingredient");
+        expect(found).toContain(">Not found<");
+        expect(html.indexOf("a pinch of love")).toBeLessThan(match);
+        expect(html.indexOf("1 lb shrimp, peeled")).toBeGreaterThan(match);
+        // The sheets are numbered by place among all the lines.
+        expect(found).toContain(`commandfor="${resolveSheetId(0)}"`);
+        expect(unread).toContain(`commandfor="${resolveSheetId(1)}"`);
+        expect(html).not.toContain("still need a food");
+    });
+
+    test("a draft from before the api said which has no reason: every line reads as before", () => {
+        const html = card(render([UNREAD, { ...UNREAD, line: "a dash" }]));
+        expect(html).toContain("Lines we couldn't read:");
+        expect(html).not.toContain("couldn't match");
+        expect(html).not.toContain("Not found");
+    });
+
+    test("the sheet of a not-found line opens with the name, amount and unit it read", () => {
+        const html = render([UNREAD, SHRIMP]);
+        const sheet = dialog(html, resolveSheetId(1));
+        expect(sheet).toContain('name="food_name" type="text" value="shrimp"');
+        expect(sheet).toContain('value="1.5"');
+        expect(sheet).toContain('value="lb" data-fd-menu-field');
+        // The unreadable line's sheet stays as it was.
+        const other = dialog(html, resolveSheetId(0));
+        expect(other).not.toContain('value="shrimp"');
+        expect(other).not.toContain('value="lb" data-fd-menu-field');
+        expect(other).toContain('name="food_name" type="text" value=""');
+    });
+
+    test("an amount no person would type (an exponent) opens the sheet with 1, and the page still draws", () => {
+        for (const amount of [1e-7, 1e21]) {
+            const sheet = dialog(
+                render([{ ...SHRIMP, amount }]),
+                resolveSheetId(0),
+            );
+            expect(sheet).toContain('type="number" name="amount" value="1"');
+            expect(sheet).toContain('value="shrimp"');
+        }
+        expect(
+            dialog(render([{ ...SHRIMP, amount: 0.0001 }]), resolveSheetId(0)),
+        ).toContain('type="number" name="amount" value="0.0001"');
+    });
+
+    test("two lines with the same words each open with their own read", () => {
+        const twin = (name: string, amount: number, unit: string) => ({
+            ...SHRIMP,
+            line: "1 cup rice",
+            name,
+            amount,
+            unit,
+        });
+        const html = render([
+            twin("short grain rice", 1, "cup"),
+            twin("basmati", 2, "g"),
+        ]);
+        const a = dialog(html, resolveSheetId(0));
+        const b = dialog(html, resolveSheetId(1));
+        expect(a).toContain(
+            'name="food_name" type="text" value="short grain rice"',
+        );
+        expect(a).not.toContain("basmati");
+        expect(b).toContain('name="food_name" type="text" value="basmati"');
+        expect(b).not.toContain("short grain rice");
+        expect(b).toContain('value="g" data-fd-menu-field');
+    });
+
+    test("two equal lines, one of each kind: each list's Resolve opens its own line's sheet", () => {
+        const plain = { ...UNREAD, line: "1 cup rice" };
+        const found = { ...SHRIMP, line: "1 cup rice", name: "basmati" };
+        const html = render([plain, found]);
+        const rows = html.split('<li class="fd-item-row').slice(1);
+        const ids = rows
+            .filter((r) => r.includes('title="1 cup rice"'))
+            .map((r) => r.match(/commandfor="([^"]+)"/)![1]);
+        expect(ids).toEqual([resolveSheetId(0), resolveSheetId(1)]);
+        expect(new Set(ids).size).toBe(2);
+        expect(dialog(html, resolveSheetId(0))).toContain(
+            'name="food_name" type="text" value=""',
+        );
+        expect(dialog(html, resolveSheetId(1))).toContain(
+            'name="food_name" type="text" value="basmati"',
+        );
+    });
+
+    test("two equal lines of the same kind each open with their own read, in the list they are in", () => {
+        const twin = (name: string) => ({
+            ...SHRIMP,
+            line: "1 cup rice",
+            name,
+        });
+        const html = card(render([twin("short grain rice"), twin("basmati")]));
+        expect(html.match(/Lines we couldn't match:/g)).toHaveLength(1);
+        const ids = html
+            .split('<li class="fd-item-row')
+            .slice(1)
+            .map((r) => r.match(/commandfor="([^"]+)"/)![1]);
+        expect(ids).toEqual([resolveSheetId(0), resolveSheetId(1)]);
+    });
+
+    test("what was typed after a refusal wins over what was read, only in the sheet that was refused", () => {
+        const html = render([UNREAD, SHRIMP], {
+            edit: {
+                open: resolveSheetId(1),
+                error: "Nope.",
+                typed: { amount: "3", unit: "oz", food_name: "Prawns" },
+            },
+        });
+        const sheet = dialog(html, resolveSheetId(1));
+        expect(sheet).toContain('name="food_name" type="text" value="Prawns"');
+        expect(sheet).toContain('value="3"');
+        expect(sheet).toContain('value="oz" data-fd-menu-field');
+        expect(sheet).not.toContain('value="shrimp"');
+        expect(sheet).not.toContain('value="1.5"');
+        expect(sheet).not.toContain('value="lb" data-fd-menu-field');
+    });
+
+    test("a name with quotes and brackets is escaped in the sheet and the row", () => {
+        const line = '2 "big" <ripe> shrimp';
+        const html = render([{ ...SHRIMP, line, name: 'big "ripe" <shrimp>' }]);
+        const sheet = dialog(html, resolveSheetId(0));
+        expect(sheet).toContain(
+            'name="food_name" type="text" value="big &quot;ripe&quot; &lt;shrimp&gt;"',
+        );
+        expect(sheet).not.toContain("<shrimp>");
+        expect(sheet).not.toContain("<ripe>");
+        expect(card(html)).not.toContain("<ripe>");
+    });
+
+    test("without the right to edit the lines say Not found and have no buttons or sheets", () => {
+        const html = render([UNREAD, SHRIMP], { editable: false });
+        const c = card(html);
+        expect(row(c, "1 lb shrimp, peeled")).toContain(">Not found<");
+        expect(c).toContain("Lines we couldn't read:");
+        expect(c).toContain("Lines we couldn't match:");
+        expect(c).not.toContain(">Resolve<");
+        expect(c).not.toContain(">Drop<");
+        expect(html).not.toContain(resolveSheetId(0));
+        expect(html).not.toContain('value="shrimp"');
+    });
+
+    test("an unreadable-only draft renders as it did: no trace of the new words", () => {
+        const html = render([UNREAD]);
+        expect(html).not.toContain("Not found");
+        expect(html).not.toContain("couldn't match");
+        expect(dialog(html, resolveSheetId(0))).toContain(
+            'name="food_name" type="text" value=""',
+        );
+    });
+});
+
 describe("a refused ingredient write", () => {
     const refused = {
         open: ingredientSheetId("ing1"),

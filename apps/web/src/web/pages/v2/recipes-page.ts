@@ -50,6 +50,7 @@ import {
     editableIngredientRow,
     ingredientWarnings,
     INGREDIENT_ADD_SHEET_ID,
+    importLinesOf,
     renderIngredientSheets,
     unreadableLines,
     warningButton,
@@ -740,7 +741,7 @@ function draftCard(
 ): string {
     const day = draftDayLabel(draft.expiresOn);
     const expires = day ? ` It is deleted on ${day} unless you save it.` : "";
-    const lines = draft.problems.flatMap((p) => (p.line ? [p.line] : []));
+    const lines = importLinesOf(draft.problems);
     const rest = draft.problems.filter((p) => !p.line && !p.ingredientId);
     const marked = draft.problems.some((p) => p.ingredientId);
     const left =
@@ -894,7 +895,7 @@ ${String(layout)}
 ${view.cook && !view.draft ? renderCookSheet(view.cook) : ""}
 ${view.log && !view.draft ? renderRecipeLogSheet(view.log) : ""}
 ${view.draft?.leaveGuard && view.draft.canDiscard ? leaveSheet(recipe.id, view.draft.expiresOn) : ""}
-${renderIngredientSheets(ingredientEditView(view), view.ingredients, new Set(view.onList ?? []), view.draft?.problems.flatMap((p) => (p.line ? [p.line] : [])) ?? [])}
+${renderIngredientSheets(ingredientEditView(view), view.ingredients, new Set(view.onList ?? []), importLinesOf(view.draft?.problems ?? []))}
 ${
     view.share && !view.draft
         ? renderShareSheet({

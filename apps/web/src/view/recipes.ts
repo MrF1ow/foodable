@@ -8,6 +8,7 @@ import type { ApiSchemas } from "@foodable/contract";
 import type { EffectiveFood, Food, FoodReads } from "./lib/foods.js";
 import type { FridgeItem, FridgeSnapshot, FridgeReads } from "./lib/fridge.js";
 import type { RecipesListPrefetch } from "./lib/notices-for.js";
+import { lineReadOf } from "./lib/recipe-import.js";
 import type {
     RecipeImport,
     RecipeProblemCode,
@@ -113,6 +114,7 @@ export function importOf(row: ApiSchemas["ImportRow"]): RecipeImport {
             message: p.message,
             ingredientId: p.ingredient_id ?? null,
             line: p.line ?? null,
+            ...lineReadOf(p),
         })),
         dismissedMentions: row.dismissed_mentions,
         importedAt: row.imported_at,
