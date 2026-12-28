@@ -2025,7 +2025,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Drop an unreadable import line: the check stops asking about it */
+        /** Drop an unresolved import line: the check stops asking about it */
         post: operations["recipes_drop_unresolved_line"];
         delete?: never;
         options?: never;
@@ -2042,7 +2042,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Make an unreadable import line an ingredient, then clear the line */
+        /**
+         * Make an unresolved import line an ingredient, then clear the line
+         * @description One stored line is cleared, so an equal line stays until it is settled too. The
+         *     food ends with all four macros while ``strict-macros`` is on (``macros`` give
+         *     them), or nothing is written and the line stays.
+         */
         post: operations["recipes_resolve_unresolved_line"];
         delete?: never;
         options?: never;
@@ -4682,6 +4687,8 @@ export interface components {
         };
         /** ImportProblemOut */
         ImportProblemOut: {
+            /** Amount */
+            amount?: number | null;
             code: components["schemas"]["ProblemCode"];
             /** Ingredient Id */
             ingredient_id: string | null;
@@ -4689,9 +4696,19 @@ export interface components {
             line: string | null;
             /** Message */
             message: string;
+            /** Name */
+            name?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Reason */
+            reason?: "not_found" | null;
+            /** Unit */
+            unit?: string | null;
         };
         /** ImportProblemRow */
         ImportProblemRow: {
+            /** Amount */
+            amount?: number | null;
             /** Code */
             code: string;
             /** Ingredient Id */
@@ -4700,6 +4717,14 @@ export interface components {
             line: string | null;
             /** Message */
             message: string;
+            /** Name */
+            name?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Reason */
+            reason?: "not_found" | null;
+            /** Unit */
+            unit?: string | null;
         };
         /**
          * ImportRow
@@ -7733,8 +7758,9 @@ export interface components {
         };
         /**
          * UnresolvedLineResolve
-         * @description An unreadable import line made an ingredient: a catalog ``food_id``, or a
-         *     ``name`` asked about like an add.
+         * @description An unresolved import line made an ingredient: a catalog ``food_id``, or a
+         *     ``name`` asked about like an add. ``macros`` are the food's four numbers when it
+         *     has none (and need ``food.edit`` too).
          */
         UnresolvedLineResolve: {
             /** Amount */
@@ -7743,6 +7769,7 @@ export interface components {
             food_id?: string | null;
             /** Line */
             line: string;
+            macros?: components["schemas"]["MacrosIn"] | null;
             /** Name */
             name?: string | null;
             /**
@@ -15792,6 +15819,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngredientOut"];
+                };
+            };
+            /** @description The food needs its calories and macros */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in required */

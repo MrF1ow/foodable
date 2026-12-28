@@ -1023,7 +1023,7 @@ async def add_meal_missing(
 def _outcome(
     outcome: service.ImportOutcome, message: str | None = None
 ) -> ImportOutcomeOut:
-    wire = service.import_outcome_wire(outcome)
+    wire = service.import_outcome_wire(outcome, with_reason=True)
     return ImportOutcomeOut(
         status=wire["status"],
         recipe_id=wire["recipe_id"],
@@ -1361,6 +1361,8 @@ def _import_row(row: service.RecipeImport) -> ImportRow:
                 message=p.message,
                 ingredient_id=p.ingredient_id,
                 line=p.line,
+                reason=p.reason,
+                **service.line_read_wire(p.read),
             )
             for p in row.problems
         ],
@@ -1477,16 +1479,25 @@ async def create_mention_dismissal(
 @router.post(
     "/recipes/{recipe_id}/unresolved-lines/resolve",
     operation_id="recipes_resolve_unresolved_line",
-    summary="Make an unreadable import line an ingredient, then clear the line",
+    summary="Make an unresolved import line an ingredient, then clear the line",
     status_code=201,
     responses=problem_responses(
-        *_ERRORS, Code.forbidden, Code.not_found, Code.conflict, Code.invalid_input
+        *_ERRORS,
+        Code.forbidden,
+        Code.not_found,
+        Code.conflict,
+        Code.invalid_input,
+        Code.needs_macros,
     ),
 )
 async def resolve_unresolved_line(
     recipe_id: UUID, body: UnresolvedLineResolve, found: Viewer = _EDITOR
 ) -> IngredientOut:
+    """One stored line is cleared, so an equal line stays until it is settled too. The
+    food ends with all four macros while ``strict-macros`` is on (``macros`` give
+    them), or nothing is written and the line stays."""
     await _require(found, recipe_id)
+    foods.require_food_edit_for_macros(found.user_id, found.role, body.macros)
     if body.food_id is None and not js_trim(body.name or ""):
         raise ApiError(Code.invalid_input, "Enter a food name.")
     try:
@@ -1500,6 +1511,8 @@ async def resolve_unresolved_line(
             amount=body.amount,
             unit=body.unit,
             on_similar="create" if body.new_food else "ask",
+            check_numbers=True,
+            macros=body.macros,
         )
     except foods.SimilarFoodsError as err:
         raise _similar(err) from err
@@ -1510,7 +1523,7 @@ async def resolve_unresolved_line(
 @router.post(
     "/recipes/{recipe_id}/unresolved-lines/drop",
     operation_id="recipes_drop_unresolved_line",
-    summary="Drop an unreadable import line: the check stops asking about it",
+    summary="Drop an unresolved import line: the check stops asking about it",
     status_code=204,
     responses=problem_responses(
         *_ERRORS, Code.forbidden, Code.not_found, Code.invalid_input
@@ -1521,7 +1534,7 @@ async def drop_unresolved_line(
 ) -> Response:
     await _require(found, recipe_id)
     await service.resolve_unresolved_lines(
-        _db(found), _household(found), str(recipe_id), [body.line]
+        _db(found), _household(found), str(recipe_id), [body.line], one=True
     )
     return Response(status_code=204)
 
