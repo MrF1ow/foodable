@@ -967,6 +967,14 @@ _DERIVED_COLUMNS: Mapping[str, tuple[str, ...]] = MappingProxyType(
 _PICK_COLUMNS = ("fallback_product_id", "fallback_off_code")
 
 
+# The numbers a food needs before it reads its own (``foods.service.MACRO_KEYS``).
+_FOOD_MACROS = ("calories", "protein_g", "carbs_g", "fat_g")
+
+
+def _has_four_macros(food: Mapping[str, Any]) -> bool:
+    return all(food.get(c) is not None for c in _FOOD_MACROS)
+
+
 def _without_derived(table: str, row: Mapping[str, Any]) -> Row:
     kept = _without_bookkeeping(row)
     for column in _DERIVED_COLUMNS.get(table, ()):
@@ -2074,9 +2082,9 @@ class _Undoer:
     # Foods the rows this undo wrote name, with the table of the first.
     food_refs: dict[str, str] = field(default_factory=lambda: {})
     # The food rows whose stored fallback this undo may put back, once every row is
-    # back: ``(row key, the fallback columns the action found, those it left)``, the
-    # last ``None`` when the action never moved them (a merge moves them only in the
-    # follow-up after it commits).
+    # back: ``(row key, the food as the action found it, the fallback columns it
+    # left)``, the last ``None`` when the action never moved them (a merge moves them
+    # only in the follow-up after it commits).
     fallbacks: list[tuple[Mapping[str, str], Row, Row | None]] = field(
         default_factory=lambda: []
     )
@@ -2589,7 +2597,7 @@ async def _replay_change(undoer: _Undoer, change: Change) -> None:
             undoer.fallbacks.append(
                 (
                     key,
-                    _derived_of(table, row),
+                    row,
                     _derived_of(table, change.after)
                     if moved and change.after is not None
                     else None,
@@ -2638,13 +2646,24 @@ async def _put_back_fallbacks(undoer: _Undoer) -> None:
       chooses again, and a live product still wins; a pick held now (a sync stored a
       better one) is left alone.
 
+    An Open Food Facts pair never goes back to a food that has all four macros now and
+    had not when the action found it: a scan or an edit since gave it numbers, and
+    those ended the pick (``let_go_of_a_pick_over_numbers`` in the foods service).
+
     Otherwise all three stay as they are. So the action's own columns never wait on a
     sync or a new product, and the row never holds a mix of two picks or a product
     that is gone."""
     tx = undoer.tx
-    for key, found, left in undoer.fallbacks:
+    for key, before, left in undoer.fallbacks:
+        found = _derived_of("foods", before)
         current = await read_rows(tx, "foods", [key], lock=True)
         if not current:
+            continue
+        if (
+            found["fallback_off_code"] is not None
+            and _has_four_macros(current[0])
+            and not _has_four_macros(before)
+        ):
             continue
         if left is not None and all(
             canonical(current[0].get(c)) == canonical(left[c]) for c in _PICK_COLUMNS
@@ -2661,7 +2680,7 @@ async def _put_back_fallbacks(undoer: _Undoer) -> None:
                 is not None
             )
             if live:
-                await _replace_columns(tx, "foods", key, RestorePatch(dict(found), {}))
+                await _replace_columns(tx, "foods", key, RestorePatch(found, {}))
                 continue
         if found["fallback_off_code"] is None:
             continue

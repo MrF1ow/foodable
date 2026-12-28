@@ -1483,6 +1483,56 @@ async def test_the_fallback_columns_go_back_whole_with_the_off_row_they_held(
     assert _fallback_columns(kitchen) == before
 
 
+@pytest.mark.parametrize("moved", [False, True], ids=["merge", "pick moved"])
+@pytest.mark.parametrize(
+    ("had", "since", "goes_back"),
+    [
+        pytest.param(None, 3, False, id="numbers it got since"),
+        pytest.param(None, None, True, id="no numbers since"),
+        pytest.param(3, 4, True, id="four numbers it held the pick over"),
+    ],
+)
+async def test_an_off_pick_does_not_go_back_over_numbers_the_food_got_since(
+    kitchen: RealDb,
+    no_refresh: None,
+    moved: bool,
+    had: float | None,
+    since: float | None,
+    goes_back: bool,
+) -> None:
+    """A food read its ingredient's pick with a macro short; an agent's action left it
+    so, and a scan then gave it the last one, which ended the pick. The undo puts back
+    what the action did and not the pick: the food reads its own numbers. A pick held
+    over four numbers already (a shared recipe's food) goes back as before."""
+    kitchen.execute(
+        "update public.foods set calories = 23, protein_g = 3, carbs_g = 3, "
+        "fat_g = %s, nutrition_source = 'openfoodfacts' where id = %s",
+        (had, FOOD_ID),
+    )
+    _store_off_pick(kitchen, "0000000000001")
+    before = _fallback_columns(kitchen)
+    drop = (
+        "update public.foods set fallback_off_code = null, fallback_off = null "
+        "where id = %s"
+    )
+
+    async def write(rec: SnapshotRecorder) -> None:
+        await rec.capture_by_ids("foods", [FOOD_ID], "updated")
+        await rec.tx.execute(
+            "update public.foods set name = 'Renamed milk' where id = %s", (FOOD_ID,)
+        )
+        if moved:
+            await rec.tx.execute(drop, (FOOD_ID,))
+
+    _, entry = await with_agent_action(OWNER, "merge_foods", "x", write)
+    kitchen.execute(
+        "update public.foods set fat_g = %s where id = %s", (since, FOOD_ID)
+    )
+    kitchen.execute(drop, (FOOD_ID,))
+    assert (await undo_now(entry.id)).status == "undone"
+    assert _fallback_columns(kitchen) == (before if goes_back else (None, None, None))
+
+
 async def _a_product_with_a_pick(
     real: RealDb, rec: SnapshotRecorder
 ) -> tuple[str, str]:

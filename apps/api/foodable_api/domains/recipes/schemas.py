@@ -198,10 +198,15 @@ class ImportRecipeFromTextArgs(ToolArgs):
     on_similar: OnSimilar | None = None
 
 
+# The longest line ``verify_recipe`` takes in ``resolved_lines``, in characters: the
+# unresolved lines an import keeps are cut to it, so each one can be handed back.
+RESOLVED_LINE_MAX = 2000
+
+
 class VerifyRecipeArgs(ToolArgs):
     recipe_id: Str
-    resolved_lines: list[Annotated[str, ZodString(max=2000)]] | None = Field(
-        default=None, max_length=200
+    resolved_lines: list[Annotated[str, ZodString(max=RESOLVED_LINE_MAX)]] | None = (
+        Field(default=None, max_length=200)
     )
 
 
@@ -5062,6 +5067,16 @@ class ImportProblemOut(BaseModel):
     message: str
     ingredient_id: str | None
     line: str | None
+    # Set on an unresolved line the server read and found no food for; unset on a
+    # line it could not read.
+    reason: Literal["not_found"] | None = None
+    # What that line was read as, when the import kept it: the name, and the amount,
+    # unit and note the line had. Unset on a line it could not read and on a draft
+    # imported before they were kept.
+    name: str | None = None
+    amount: float | None = None
+    unit: str | None = None
+    note: str | None = None
 
 
 class ImportSourceOut(BaseModel):
@@ -5347,6 +5362,12 @@ class ImportProblemRow(BaseModel):
     message: str
     ingredient_id: str | None
     line: str | None
+    reason: Literal["not_found"] | None = None
+    # What a line not found was read as (see ``ImportProblemOut``).
+    name: str | None = None
+    amount: float | None = None
+    unit: str | None = None
+    note: str | None = None
 
 
 class ImportRow(BaseModel):
@@ -5398,8 +5419,9 @@ class MentionAdd(MentionKey):
 
 
 class UnresolvedLineResolve(BaseModel):
-    """An unreadable import line made an ingredient: a catalog ``food_id``, or a
-    ``name`` asked about like an add."""
+    """An unresolved import line made an ingredient: a catalog ``food_id``, or a
+    ``name`` asked about like an add. ``macros`` are the food's four numbers when it
+    has none (and need ``food.edit`` too)."""
 
     line: str
     food_id: UUID | None = None
@@ -5408,6 +5430,7 @@ class UnresolvedLineResolve(BaseModel):
     unit: str | None = None
     new_food: bool = False
     remember_alias: str | None = None
+    macros: MacrosIn | None = None
 
 
 class UnresolvedLineDrop(BaseModel):

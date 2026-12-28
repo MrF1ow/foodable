@@ -41,6 +41,7 @@ from tests.core.conftest import (
     auth_app,
     served,
 )
+from tests.domains.foods.conftest import set_strict_macros
 from tests.domains.kitchen.conftest import (
     DAIRY,
     EGGS,
@@ -1007,6 +1008,75 @@ async def test_recipe_rows_are_the_households_recipes_or_one(kitchen: RealDb) ->
     assert (await call(kitchen, LONER_ID, "GET", "/recipe-rows")).status_code == 403
 
 
+async def test_rest_says_which_kind_an_unresolved_line_is_and_tools_do_not(
+    kitchen: RealDb,
+) -> None:
+    """A line the server read and found no food for carries ``reason: "not_found"``
+    in the REST answers (the import's, and the import row's); a line it could not
+    read carries none. The words say it either way."""
+    # With ``strict-macros`` on, and the household's foods whole, so the eggs line is
+    # not held for numbers and the problems are the two lines that were not placed.
+    kitchen.execute(
+        "update public.foods set calories = 100, protein_g = 1, carbs_g = 1, "
+        "fat_g = 1, nutrition_source = 'manual'"
+    )
+    set_strict_macros(kitchen, True)
+    text = (
+        "Quinoa bowl\nIngredients\n4 eggs\n100 g quinoa\n200g flour 100g sugar\n1. Stir"
+    )
+    made = await call(kitchen, MEMBER_ID, "POST", "/imports/text", {"text": text})
+    assert made.status_code == 200, made.text
+    outcome = made.json()
+    found = '"100 g quinoa" was not found. Pick a food for it, or add one.'
+    unreadable = '"200g flour 100g sugar" couldn\'t be read as an ingredient.'
+    assert [
+        (p["line"], p["message"], p.get("reason")) for p in outcome["problems"]
+    ] == [
+        ("100 g quinoa", found, "not_found"),
+        ("200g flour 100g sugar", unreadable, None),
+    ]
+    rows = (
+        await call(
+            kitchen, MEMBER_ID, "GET", f"/recipe-rows?recipe_id={outcome['recipe_id']}"
+        )
+    ).json()
+    [row] = rows["imports"]
+    assert [(p["line"], p["message"], p.get("reason")) for p in row["problems"]] == [
+        ("100 g quinoa", found, "not_found"),
+        ("200g flour 100g sugar", unreadable, None),
+    ]
+    assert row["unresolved_lines"] == ["100 g quinoa", "200g flour 100g sugar"]
+
+
+async def test_rest_answers_what_a_line_not_found_was_read_as_and_nothing_for_one_not_read(
+    kitchen: RealDb,
+) -> None:
+    """A line no food stands on carries its ``name`` and the ``amount``, ``unit`` and
+    ``note`` it had, in the import's answer and the import row's alike; a line the
+    server could not read carries none of them."""
+    set_strict_macros(kitchen, True)
+    text = (
+        "Quinoa bowl\nIngredients\n4 eggs\n100 g quinoa, rinsed\n"
+        "200g flour 100g sugar\n1. Stir"
+    )
+    made = await call(kitchen, MEMBER_ID, "POST", "/imports/text", {"text": text})
+    assert made.status_code == 200, made.text
+    outcome = made.json()
+    rows = (
+        await call(
+            kitchen, MEMBER_ID, "GET", f"/recipe-rows?recipe_id={outcome['recipe_id']}"
+        )
+    ).json()
+    [row] = rows["imports"]
+    read = {"name": "quinoa", "amount": 100, "unit": "g", "note": "rinsed"}
+    for problems in (outcome["problems"], row["problems"]):
+        by_line = {p["line"]: p for p in problems}
+        found = by_line["100 g quinoa, rinsed"]
+        assert {k: found.get(k) for k in read} == read
+        unread = by_line["200g flour 100g sugar"]
+        assert {k: unread.get(k) for k in read} == dict.fromkeys(read)
+
+
 async def test_the_star_is_set_either_way_and_never_on_a_draft(kitchen: RealDb) -> None:
     rid = (await omelette(kitchen))["id"]
     star = f"/recipes/{rid}/favourites/me"
@@ -1076,6 +1146,50 @@ async def test_an_unresolved_line_is_resolved_or_dropped(kitchen: RealDb) -> Non
         (did,),
     )
     assert left == "[]"
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_resolving_or_dropping_a_line_clears_one_of_two_equal_lines(
+    kitchen: RealDb, strict: bool
+) -> None:
+    did = await draft(kitchen)
+    kitchen.execute(
+        "update public.recipe_imports set unresolved_lines = "
+        """'["chives", "chives", "salt", "salt"]'::jsonb where recipe_id = %s""",
+        (did,),
+    )
+    set_strict_macros(kitchen, strict)
+    kitchen.execute(
+        "update public.foods set calories = 100, protein_g = 1, carbs_g = 1, "
+        "fat_g = 1, nutrition_source = 'manual'"
+    )
+    path = f"/recipes/{did}/unresolved-lines"
+
+    def left() -> str:
+        return str(
+            kitchen.scalar(
+                "select unresolved_lines::text from public.recipe_imports "
+                "where recipe_id = %s",
+                (did,),
+            )
+        )
+
+    resolved = await call(
+        kitchen,
+        MEMBER_ID,
+        "POST",
+        f"{path}/resolve",
+        {"line": "chives", "food_id": EGGS, "amount": 1, "unit": "each"},
+    )
+    assert resolved.status_code == 201, resolved.text
+    assert json.loads(left()) == ["chives", "salt", "salt"]
+    dropped = await call(kitchen, MEMBER_ID, "POST", f"{path}/drop", {"line": "salt"})
+    assert dropped.status_code == 204, dropped.text
+    assert json.loads(left()) == ["chives", "salt"]
+    for line in ("chives", "salt", "salt"):
+        done = await call(kitchen, MEMBER_ID, "POST", f"{path}/drop", {"line": line})
+        assert done.status_code == 204, done.text
+    assert json.loads(left()) == []
 
 
 async def test_blocked_links_are_cleared_by_a_manager(kitchen: RealDb) -> None:

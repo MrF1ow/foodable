@@ -22,9 +22,10 @@ import ast
 import asyncio
 import contextvars
 import dataclasses
+import itertools
 import json
 import random
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -34,6 +35,7 @@ import pytest
 
 from foodable_api.core import flags, food_source, recipe_follow, safe_fetch
 from foodable_api.core.auth.site_sessions import create_session
+from foodable_api.core.db import run
 from foodable_api.core.errors import ApiError, Code
 from foodable_api.core.js_number import number_to_string
 from foodable_api.domains.foods import service as foods_service
@@ -41,7 +43,7 @@ from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.service import EffectiveFood, Food, normalize_food_name
 from foodable_api.domains.kitchen import service as kitchen
 from foodable_api.domains.kitchen.service import Item
-from foodable_api.domains.recipes import service
+from foodable_api.domains.recipes import schemas, service
 from foodable_api.domains.recipes.service import Ingredient, Quantity, Recipe
 from tests.core.conftest import (
     ADMIN_ID,
@@ -54,12 +56,19 @@ from tests.core.conftest import (
     seed_household,
     served,
 )
-from tests.domains.foods.conftest import EGG_OFF, set_strict_macros, table_state
+from tests.domains.foods.conftest import (
+    COPY_NOT_WHOLE,
+    EGG_OFF,
+    seed_import_copy,
+    set_strict_macros,
+    table_state,
+)
 from tests.domains.kitchen.conftest import EGGS, FLOUR, FRIDGE, MILK, ROLL, STORE
 from tests.domains.recipes.conftest import (
     OWNER,
     Twins,
     api_step,
+    household_has_foods,
     plan_day,
     recipe_rows,
     today,
@@ -1489,6 +1498,13 @@ _SOUP_PAGE = (
     + "</script>"
 )
 _TIKTOK = "https://www.tiktok.com/@chef/video/123"
+# The subtitles the TikTok fixture's page points at, and the transcript they make.
+_TIKTOK_SUBTITLES = "https://v16-webapp.tiktokcdn.com/foo/tiktok.vtt"
+_TIKTOK_VTT = (
+    "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\nBoil the pasta\n\n"
+    "2\n00:00:03.000 --> 00:00:05.000\nToss it with butter\n"
+)
+_TIKTOK_TRANSCRIPT = "Boil the pasta\nToss it with butter"
 _PAGES: dict[str, Any] = {
     "https://soup.example/recipe": {"ok": True, "body": _SOUP_PAGE},
     "https://refuses.example/r": {
@@ -1523,6 +1539,7 @@ _IMPORTS: list[dict[str, Any]] = [
     {"url": "https://www.instagram.com/p/NOPE/"},
     {"url": "not a link"},
 ]
+
 
 _TS_IMPORT = """
 const I = await import(src + "/domain/recipe-import.ts");
@@ -1639,6 +1656,15 @@ def _tiktok_page() -> Iterator[None]:
     _PAGES[_TIKTOK] = {"ok": True, "body": None}
 
 
+@pytest.fixture
+def _tiktok_subtitles(_tiktok_page: None) -> Iterator[None]:
+    """The TikTok page with the subtitles it points at, so the import reads a
+    transcript (the twins' recorded run has none)."""
+    _PAGES[_TIKTOK_SUBTITLES] = {"ok": True, "body": _TIKTOK_VTT}
+    yield
+    del _PAGES[_TIKTOK_SUBTITLES]
+
+
 @pytest.mark.usefixtures("_tiktok_page")
 async def test_link_imports_split_between_the_servers_leave_typescripts_rows(
     twins: Twins, tmp_path: Path
@@ -1728,6 +1754,202 @@ return out;
         _memory_rows(twins.mixed.owner_url)["import_rows"]
         == _memory_rows(twins.ts_owner_url)["import_rows"]
     )
+
+
+def _strict_with_numbers(real: RealDb) -> None:
+    """``strict-macros`` on, and the household's foods with all four macros: a line a
+    food stands on is not held for numbers, so what is left to say is the lines that
+    were not found."""
+    real.execute(
+        "update public.foods set calories = 100, protein_g = 1, carbs_g = 1, "
+        "fat_g = 1, nutrition_source = 'manual'"
+    )
+    set_strict_macros(real, True)
+
+
+# What each step of ``_IMPORTS`` answers: status, recipe name, verification, from
+# memory, no remembered-until, source, reader failure, unresolved lines, the problems'
+# codes and the message, with ``strict-macros`` on. Eggs and Milk are the household's,
+# so the lines that name them are placed; a measured line no food of the household
+# stands on (and the household has no copy of Open Food Facts here) is left in the
+# draft as not found, and a draft with no line left to place has no ingredient.
+_ANSWERS: list[list[Any]] = [
+    ['unverified_needs_review', 'Tomato & Egg Soup', 'unverified', False, True, ['website', 'https://soup.example/recipe', 'soup.example'], None, ['200g flour 100g sugar'], ['unresolved_lines'], 'Imported as a draft: 1 line needs checking.'],
+    ['duplicate', 'Tomato & Egg Soup', 'unverified', False, True, ['website', 'https://soup.example/recipe', 'soup.example'], None, [], ['unresolved_lines'], 'You already imported this.'],
+    ['site_refused', None, None, False, True, ['website', 'https://refuses.example/r', 'refuses.example'], None, [], [], 'The site refused the request. Paste the recipe instead.'],
+    ['site_refused', None, None, True, False, ['website', 'https://refuses.example/r', 'refuses.example'], None, [], [], 'This site refused Foodable recently. Paste the recipe instead.'],
+    ['not_found', None, None, False, True, ['website', 'https://gone.example/r', 'gone.example'], None, [], [], "That page doesn't exist anymore."],
+    ['not_found', None, None, True, False, ['website', 'https://gone.example/r', 'gone.example'], None, [], [], "That page doesn't exist anymore."],
+    ['not_found', None, None, False, True, ['website', 'https://gone.example/forever', 'gone.example'], None, [], [], "That page doesn't exist anymore."],
+    ['unverified_needs_review', 'Fried rice', 'unverified', False, True, ['instagram', 'https://www.instagram.com/p/ABC', 'Instagram'], None, ['1 cup rice'], ['unresolved_lines', 'no_instructions'], 'Imported as a draft: 1 line needs checking.'],
+    ['unverified_needs_review', 'Garlic butter pasta', 'unverified', False, True, ['tiktok', 'https://www.tiktok.com/@chef/video/123', 'TikTok'], None, ['2 cups pasta', '2 tbsp butter'], ['no_ingredients', 'unresolved_lines', 'unresolved_lines'], 'Imported as a draft: 2 lines need checking.'],
+    ['unverified_needs_review', 'Toast', 'unverified', False, True, ['website', 'https://refuses.example/r', 'refuses.example'], None, ['2 slices bread'], ['no_ingredients', 'unresolved_lines', 'no_instructions'], 'Imported as a draft: 1 line needs checking.'],
+    ['paste_needed', None, None, False, True, ['instagram', 'https://www.instagram.com/p/NOPE', 'Instagram'], None, [], [], 'Paste the Instagram caption below.'],
+    ['invalid_link', None, None, False, True, None, None, [], [], "That doesn't look like a web link."],
+]  # fmt: skip
+
+
+@pytest.mark.usefixtures("_tiktok_subtitles")
+async def test_link_imports_answer_in_the_order_given_and_remember_what_refused_them(
+    kitchen: RealDb,
+) -> None:
+    _strict_with_numbers(kitchen)
+    answers = [await _api_import(step) for step in _IMPORTS]
+    assert answers == _ANSWERS
+    assert [o[0] for o in answers] == [
+        "unverified_needs_review", "duplicate", "site_refused", "site_refused",
+        "not_found", "not_found", "not_found", "unverified_needs_review",
+        "unverified_needs_review", "unverified_needs_review", "paste_needed",
+        "invalid_link",
+    ]  # fmt: skip
+    assert [o[3] for o in answers][2:6] == [False, True, False, True]
+    memory = _memory_rows(kitchen.owner_url)
+    # A refusal is remembered on the host that refused and the link's own; 404 for
+    # 30 days, 410 for good; the TikTok reader's read is recorded.
+    assert [r[:3] for r in memory["refusals"]] == [
+        ("cdn.refuses.example", 403, 7), ("refuses.example", 403, 7)
+    ]  # fmt: skip
+    assert [(r[1], r[2], r[3]) for r in memory["dead"]] == [
+        ("https://gone.example/forever", 410, None), ("https://gone.example/r", 404, 30)
+    ]  # fmt: skip
+    assert memory["readers"] == [("tiktok", True, False, None)]
+
+
+@pytest.mark.usefixtures("_tiktok_subtitles")
+async def test_link_imports_leave_the_recipes_lines_and_import_rows_they_made(
+    kitchen: RealDb,
+) -> None:
+    _strict_with_numbers(kitchen)
+    for step in _IMPORTS:
+        await _api_import(step)
+    owner = OWNER_ID
+    assert recipe_rows(kitchen.owner_url) == {
+        "recipes": [
+            ("Fried rice", 1.0, "unverified", [], owner, 7),
+            ("Garlic butter pasta", 1.0, "unverified", [], owner, 7),
+            ("Toast", 1.0, "unverified", [], owner, 7),
+            ("Tomato & Egg Soup", 4.0, "unverified", [], owner, 7),
+        ],
+        # Eggs and Milk are placed; "salt to taste" has no amount, so it makes a food;
+        # the other measured lines (rice, pasta, butter, bread) are in the drafts'
+        # unresolved lines, not here, and no food was made for them.
+        "ingredients": [
+            ("Fried rice", "Eggs", 2.0, "each", "Eggs", 0, None),
+            ("Tomato & Egg Soup", "Eggs", 2.0, "each", "Eggs", 0, None),
+            ("Tomato & Egg Soup", "Milk", 250.0, "ml", "Milk", 1, None),
+            ("Tomato & Egg Soup", "salt", None, None, "salt", 2, "to taste"),
+        ],
+        "portions": [],
+        "versions": [],
+        "imports": [
+            (
+                "Fried rice",
+                "instagram",
+                "https://www.instagram.com/p/ABC",
+                "Fried rice\n2 eggs\n1 cup rice",
+            ),
+            (
+                "Garlic butter pasta",
+                "tiktok",
+                "https://www.tiktok.com/@chef/video/123",
+                "Garlic butter pasta\n\nIngredients:\n2 cups pasta\n2 tbsp butter\n\n"
+                "Directions:\n1. Boil pasta\n2. Toss with butter",
+            ),
+            (
+                "Toast",
+                "website",
+                "https://refuses.example/r",
+                "Toast\n2 slices bread",
+            ),
+            ("Tomato & Egg Soup", "website", "https://soup.example/recipe", None),
+        ],
+    }
+    assert [
+        (
+            r[0],
+            r[4],
+            r[5],
+            json.loads(r[7]),
+            [(p["code"], p.get("reason")) for p in json.loads(r[8])],
+        )
+        for r in _memory_rows(kitchen.owner_url)["import_rows"]
+    ] == [
+        (
+            "Fried rice",
+            "pasted",
+            None,
+            ["1 cup rice"],
+            [("unresolved_lines", "not_found"), ("no_instructions", None)],
+        ),
+        (
+            "Garlic butter pasta",
+            "read",
+            _TIKTOK_TRANSCRIPT,
+            ["2 cups pasta", "2 tbsp butter"],
+            [
+                ("no_ingredients", None),
+                ("unresolved_lines", "not_found"),
+                ("unresolved_lines", "not_found"),
+            ],
+        ),
+        (
+            "Toast",
+            "pasted",
+            None,
+            ["2 slices bread"],
+            [
+                ("no_ingredients", None),
+                ("unresolved_lines", "not_found"),
+                ("no_instructions", None),
+            ],
+        ),
+        (
+            "Tomato & Egg Soup",
+            None,
+            None,
+            ["200g flour 100g sugar"],
+            [("unresolved_lines", None)],
+        ),
+    ]
+
+
+async def test_shared_text_imports_a_recipe_and_leaves_the_line_it_did_not_find(
+    kitchen: RealDb,
+) -> None:
+    _strict_with_numbers(kitchen)
+    texts = ["Shakshuka\n4 eggs\n1 can tomatoes\n1. Simmer", "just words", "  "]
+    by_api: list[list[Any]] = []
+    for text in texts:
+        o = await service.import_recipe_from_shared_text(
+            OWNER,
+            household_id=HOUSEHOLD_ID,
+            creator_id=OWNER_ID,
+            text=text,
+            credit="Amy",
+        )
+        by_api.append([o.status, o.recipe_name, service.import_outcome_message(o)])
+    # The eggs are the household's; no food of the household and no copy of Open Food
+    # Facts stands on "1 can tomatoes", so the draft keeps that line as not found.
+    words = (
+        "This caption doesn't contain a recipe. If it's in the photos, type it in or "
+        "send a screenshot to your agent."
+    )
+    assert by_api == [
+        ["unverified_needs_review", "Shakshuka", "Imported as a draft: 1 line needs checking."],
+        ["no_recipe_in_text", None, words],
+        ["no_recipe_in_text", None, words],
+    ]  # fmt: skip
+    rows = recipe_rows(kitchen.owner_url)
+    assert rows["recipes"] == [("Shakshuka", 1.0, "unverified", [], OWNER_ID, 7)]
+    assert rows["ingredients"] == [("Shakshuka", "Eggs", 4.0, "each", "Eggs", 0, None)]
+    assert rows["imports"] == [
+        ("Shakshuka", "text", None, "Shakshuka\n4 eggs\n1 can tomatoes\n1. Simmer")
+    ]
+    [row] = _memory_rows(kitchen.owner_url)["import_rows"]
+    assert (row[4], row[6], json.loads(row[7])) == ("shared", "Amy", ["1 can tomatoes"])
+    assert [(p["code"], p["reason"]) for p in json.loads(row[8])] == [
+        ("unresolved_lines", "not_found")
+    ]
 
 
 @pytest.mark.parametrize(
@@ -7848,6 +8070,16 @@ def house(real_db: RealDb) -> RealDb:
 
 
 async def _draft(*lines: service.ImportLine, name: str = "Imported soup") -> str:
+    """A draft of these lines (Leek by default), on foods the household already has:
+    these tests turn ``strict-macros`` on first, and then an import finds a food for a
+    measured line or leaves it unresolved."""
+    await household_has_foods(
+        *(
+            i.name
+            for i in lines or (service.ImportLine("Leek"),)
+            if not i.food_id and not i.barcode
+        )
+    )
     made = await service.import_recipe_from_text(
         OWNER,
         household_id=HOUSEHOLD_ID,
@@ -9667,12 +9899,16 @@ def _columns(real: RealDb, food_id: str) -> tuple[Any, ...]:
 
 
 @pytest.mark.parametrize(
-    "numbers",
-    [RICE, {"calories": 130}],
-    ids=["all four macros", "one macro"],
+    ("numbers", "wanted_pick"),
+    [
+        # Four borrowed numbers are the food's own columns: no refresh gives such a food
+        # a pick (the one match is made when its recipe arrives).
+        pytest.param(RICE, (None, None), id="all four macros"),
+        pytest.param({"calories": 130}, (None, "3333333333333"), id="one macro"),
+    ],
 )
-async def test_neither_the_daily_open_food_facts_refresh_nor_the_fallback_refresh_changes_borrowed_numbers(
-    house: RealDb, numbers: dict[str, Any]
+async def test_neither_the_daily_open_food_facts_refresh_nor_the_fallback_refresh_changes_borrowed_numbers_or_gives_four_of_them_a_pick(
+    house: RealDb, numbers: dict[str, Any], wanted_pick: tuple[str | None, str | None]
 ) -> None:
     from foodable_api.core import off_sync
     from foodable_api.core.flags import configure_overlay
@@ -9684,14 +9920,14 @@ async def test_neither_the_daily_open_food_facts_refresh_nor_the_fallback_refres
     before = _process_state()
     off_sync.configure("us", AGENT)
     try:
-        await _refreshes_leave_numbers_alone(house, numbers)
+        await _refreshes_leave_numbers_alone(house, numbers, wanted_pick)
     finally:
         off_sync.configure(*before)
         configure_overlay({})
 
 
 async def _refreshes_leave_numbers_alone(
-    house: RealDb, numbers: dict[str, Any]
+    house: RealDb, numbers: dict[str, Any], wanted_pick: tuple[str | None, str | None]
 ) -> None:
     from foodable_api.core import off_sync
     from foodable_api.core.actor import SystemActor
@@ -9719,10 +9955,9 @@ async def _refreshes_leave_numbers_alone(
         followed = await off_sync.follow_off_changes(tx)
         await off_sync.refresh_off_fallbacks(tx, followed)
     assert _columns(house, oats) == held  # no number, source, basis or mark moved
-    pick = _stored_fallback(house, oats)
-    # With all four macros of its own the food keeps them and holds no pick; with
-    # fewer it is given the concept's row as a pick, beside the numbers it keeps.
-    assert pick == ((None, None) if len(numbers) == 4 else (None, "3333333333333"))
+    # The numbers stay as they arrived. A food short of a macro is given the concept's
+    # row as a pick beside them; four borrowed numbers read the food's own columns.
+    assert _stored_fallback(house, oats) == wanted_pick
 
 
 async def test_the_share_document_a_link_serves_carries_both_keys_and_leaves_them_out_otherwise(
@@ -10065,3 +10300,3316 @@ def test_the_missing_notice_counts_the_list_s_pieces_of_a_burrito_by_the_weight_
 def _burrito_entry(need: Quantity) -> Any:
     meal = service.MealNeed("m", "p", "P", "2026-11-12", "dinner", 1, None)
     return service.NeedEntry(meal, [service.NeedLine("Burrito", "burrito", need)], 1)
+
+
+# ============================================================================
+# What a recipe import does with a line that names no food of the caller's
+#
+# What a recipe import does with a line that names no food of the caller's.
+#
+# Three outcomes, in this order, for every way in (a website link, a pasted caption, text
+# pasted through the web, an agent's text import and a shared recipe):
+#
+# - a food of the household that the line's name stands for is used, whatever numbers it
+#   has;
+# - else, when the name has an ingredient and the copy of Open Food Facts gives a product
+#   for it, a new plain food that reads that product, measured line or not;
+# - else a measured line makes no food and waits in the draft as the words it came in; a
+#   line with no amount makes a plain food as it always did.
+#
+# A line with no amount (``to taste``, ``a pinch``, ``some``, ``optional``, no note at
+# all) is the line with no quantity: the same test the numbers check
+# (``ingredient_no_macros``) uses to leave it alone.
+# ============================================================================
+
+
+BASIL_ROWS = [
+    ("0000000000101", "Basil"),
+    ("0000000000102", "Basil, fresh herbs"),
+    ("0000000000103", "Dried basil flakes"),
+]
+EGG_ROWS = [
+    ("0000000000201", "Eggs"),
+    ("0000000000202", "Large eggs"),
+    ("0000000000203", "Free range eggs"),
+]
+BASIL_CODE = "0000000000101"
+NOT_FOUND_QUINOA_RINSED = (
+    '"100 g Quinoa, rinsed" was not found. Pick a food for it, or add one.'
+)
+_IMP_STEPS = "1. Stir"
+_IMP_FOUR = {"calories": 130, "protein_g": 2.7, "carbs_g": 28, "fat_g": 0.3}
+
+
+@pytest.fixture
+def import_house(real_db: RealDb) -> RealDb:
+    """A household with ``strict-macros`` on, and a whole copy that has rows for basil
+    and eggs only: a measured line no food or product answers is not found."""
+    seed_household(real_db)
+    seed_import_copy(real_db, {"en:basil": BASIL_ROWS, "en:egg": EGG_ROWS})
+    set_strict_macros(real_db, True)
+    return real_db
+
+
+async def _imp_text(
+    *lines: service.ImportLine, name: str = "Pesto", **over: Any
+) -> service.TextImport:
+    """The agent's ``import_recipe_from_text`` with these lines."""
+    fields: dict[str, Any] = {"instructions": _IMP_STEPS, "instructions_given": True}
+    fields.update(over)
+    return await service.import_recipe_from_text(
+        OWNER,
+        household_id=HOUSEHOLD_ID,
+        creator_id=OWNER_ID,
+        text="pasted",
+        name=name,
+        lines=lines,
+        **fields,
+    )
+
+
+async def _imp_web(text: str) -> service.ImportOutcome:
+    """Text pasted into the household's page."""
+    return await service.import_recipe_from_shared_text(
+        OWNER,
+        household_id=HOUSEHOLD_ID,
+        creator_id=OWNER_ID,
+        text=text,
+        text_origin="pasted",
+    )
+
+
+def _imp_foods(real: RealDb, household_id: str = HOUSEHOLD_ID) -> list[tuple[str, Any]]:
+    """Each live food as ``(name, fallback_off_code)``, by name."""
+    return [
+        (str(name), code)
+        for name, code in real.rows(
+            "select name, fallback_off_code from public.foods "
+            "where household_id = %s order by name",
+            (household_id,),
+        )
+    ]
+
+
+def _imp_lines(real: RealDb, recipe_id: str) -> list[tuple[str, str | None]]:
+    """The recipe's lines as ``(display name, note)``, in order."""
+    return [
+        (str(name), note)
+        for name, note in real.rows(
+            "select display_name, note from public.recipe_ingredients "
+            "where recipe_id = %s order by sort_order",
+            (recipe_id,),
+        )
+    ]
+
+
+def _imp_unresolved(real: RealDb, recipe_id: str) -> list[str]:
+    return list(
+        real.scalar(
+            "select unresolved_lines from public.recipe_imports where recipe_id = %s",
+            (recipe_id,),
+        )
+        or []
+    )
+
+
+async def _imp_calories(real: RealDb, name: str) -> Any:
+    """What the food named so reads (``effective_foods_by_ids``)."""
+    food_id = str(real.scalar("select id from public.foods where name = %s", (name,)))
+    async with run(OWNER) as tx:
+        got = await foods_service.effective_foods_by_ids(
+            FoodsStore(tx), HOUSEHOLD_ID, [food_id]
+        )
+    return got[food_id].food.calories
+
+
+# ---- a measured line nothing answers, while strict-macros is off
+
+
+async def _imp_through(entry: str) -> tuple[str, list[str]]:
+    """``100 g Quinoa`` imported by an agent's text (``entry`` "agent") or as text
+    pasted into the page ("page"): the draft's id and the codes of its problems."""
+    if entry == "agent":
+        made = await _imp_text(service.ImportLine("Quinoa", 100, "g"))
+        return made.recipe.id, [p.code for p in made.problems]
+    outcome = await _imp_web("Pesto\nIngredients\n100 g Quinoa\nSteps\n1. Stir")
+    assert outcome.recipe_id is not None
+    return outcome.recipe_id, [p.code for p in outcome.problems]
+
+
+def _imp_amounts(real: RealDb, recipe_id: str) -> list[tuple[str, float, str]]:
+    return [
+        (str(name), float(amount), str(unit))
+        for name, amount, unit in real.rows(
+            "select display_name, amount, unit from public.recipe_ingredients "
+            "where recipe_id = %s order by sort_order",
+            (recipe_id,),
+        )
+    ]
+
+
+@pytest.mark.parametrize("entry", ["agent", "page"])
+async def test_a_measured_line_nothing_answers_is_a_plain_food_while_strict_macros_is_off(
+    import_house: RealDb, entry: str
+) -> None:
+    set_strict_macros(import_house, False)
+    recipe_id, codes = await _imp_through(entry)
+    assert _imp_foods(import_house) == [("Quinoa", None)]
+    assert _imp_amounts(import_house, recipe_id) == [("Quinoa", 100.0, "g")]
+    assert _imp_unresolved(import_house, recipe_id) == []
+    assert "unresolved_lines" not in codes
+    saved, _, problems, _ = await service.save_recipe_draft(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id
+    )
+    assert saved, [p.code for p in problems]
+
+
+@pytest.mark.parametrize("entry", ["agent", "page"])
+async def test_the_same_line_is_not_found_while_strict_macros_is_on(
+    import_house: RealDb, entry: str
+) -> None:
+    set_strict_macros(import_house, True)
+    recipe_id, codes = await _imp_through(entry)
+    assert _imp_foods(import_house) == []
+    assert _imp_amounts(import_house, recipe_id) == []
+    assert _imp_unresolved(import_house, recipe_id) == ["100 g Quinoa"]
+    assert "unresolved_lines" in codes
+    assert await _imp_blocked(recipe_id) == ["no_ingredients", "unresolved_lines"]
+
+
+@pytest.mark.parametrize("entry", ["agent", "page"])
+@pytest.mark.parametrize("strict", [False, True])
+async def test_the_flag_is_read_once_per_import_so_the_two_looks_at_the_lines_agree(
+    import_house: RealDb, monkeypatch: pytest.MonkeyPatch, entry: str, strict: bool
+) -> None:
+    """The import looks at its lines, holds the foods it found and looks again. The
+    flag is turned over between the two looks: the answer is still the first's."""
+    set_strict_macros(import_house, strict)
+    hold = service.hold_resolved_foods
+
+    async def turning_it_over(
+        tx: Any, household_id: str, resolve: Any, food_ids: Any
+    ) -> Any:
+        looks: list[None] = []
+
+        async def look() -> Any:
+            got = await resolve()
+            looks.append(None)
+            if len(looks) == 1:
+                set_strict_macros(import_house, not strict)
+            return got
+
+        return await hold(tx, household_id, look, food_ids)
+
+    monkeypatch.setattr(service, "hold_resolved_foods", turning_it_over)
+    recipe_id, _ = await _imp_through(entry)
+    assert (_imp_unresolved(import_house, recipe_id) == ["100 g Quinoa"]) is strict
+    assert (_imp_amounts(import_house, recipe_id) == []) is strict
+    assert _imp_foods(import_house) == ([] if strict else [("Quinoa", None)])
+
+
+# ---- the order of the lines changes nothing, whoever gave them
+
+
+class _DraftedError(Exception):
+    """What an import made, carried out of a transaction that is rolled back, so that
+    every order of the same lines starts from the same household."""
+
+
+async def _imp_drafted(
+    entry: str, lines: tuple[tuple[str, bool], ...]
+) -> tuple[Any, ...]:
+    """These ``(name, measured)`` lines imported in this order, by an agent's text
+    (``entry`` "agent") or as text pasted into the page ("page"): the recipe's lines as
+    ``(amount, unit, note, the food's identity key)``, the lines it kept as unresolved,
+    and the foods the household holds after it, sorted, in a transaction that is rolled
+    back."""
+    try:
+        async with run(OWNER) as tx:
+            if entry == "agent":
+                drafted = await _imp_text(
+                    *(
+                        service.ImportLine(
+                            name,
+                            1 if measured else None,
+                            "cup" if measured else None,
+                            None if measured else "to taste",
+                        )
+                        for name, measured in lines
+                    )
+                )
+                recipe_id = drafted.recipe.id
+            else:
+                body = "\n".join(
+                    f"1 cup {name}" if measured else f"{name}, to taste"
+                    for name, measured in lines
+                )
+                outcome = await _imp_web(f"Pesto\nIngredients\n{body}\nSteps\n1. Stir")
+                assert outcome.recipe_id is not None
+                recipe_id = outcome.recipe_id
+            placed = await tx.fetch(
+                "select i.amount, i.unit, i.note, f.normalized_name from "
+                "public.recipe_ingredients i join public.foods f on f.id = i.food_id "
+                "where i.recipe_id = %s order by 4, 1, 2, 3",
+                (recipe_id,),
+            )
+            kept = await tx.fetch(
+                "select unresolved_lines from public.recipe_imports where recipe_id = %s",
+                (recipe_id,),
+            )
+            held = await tx.fetch(
+                "select normalized_name, fallback_off_code from public.foods order by 1"
+            )
+            raise _DraftedError(
+                [tuple(row.values()) for row in placed],
+                sorted(kept[0]["unresolved_lines"] or []),
+                [tuple(row.values()) for row in held],
+            )
+    except _DraftedError as drafted_it:
+        return drafted_it.args
+
+
+@pytest.mark.parametrize("entry", ["agent", "page"])
+@pytest.mark.parametrize(
+    ("lines", "not_found", "foods"),
+    [
+        pytest.param(
+            [("chopped basil", True), ("chopped basil", False), ("Basil", True)],
+            [],
+            [("basil", BASIL_CODE), ("salt", None)],
+            id="a pick's prepared form, measured and to taste, and the name",
+        ),
+        pytest.param(
+            [("chopped zzyzx", False), ("Zzyzx", False)],
+            [],
+            [("salt", None), ("zzyzx", None)],
+            id="two names with no amount, one narrowing to the other",
+        ),
+        pytest.param(
+            [("chopped zzyzx", True), ("Zzyzx", False), ("chopped zzyzx", False)],
+            ["1 cup chopped zzyzx"],
+            [("salt", None), ("zzyzx", None)],
+            id="a name nothing knows, measured, and two lines with no amount",
+        ),
+        pytest.param(
+            [
+                ("chopped basil", True),
+                ("Basil", False),
+                ("chopped zzyzx", False),
+                ("Zzyzx", True),
+            ],
+            ["1 cup Zzyzx"],
+            [("basil", BASIL_CODE), ("chopped zzyzx", None), ("salt", None)],
+            id="two names and their prepared forms",
+        ),
+    ],
+)
+async def test_the_same_lines_in_any_order_make_the_same_draft_whether_an_agent_or_a_page_gave_them(
+    import_house: RealDb,
+    entry: str,
+    lines: list[tuple[str, bool]],
+    not_found: list[str],
+    foods: list[tuple[str, str | None]],
+) -> None:
+    await household_has_foods("Salt")
+    for order in itertools.permutations(lines):
+        placed, unresolved, held = await _imp_drafted(entry, order)
+        assert len(placed) + len(unresolved) == len(lines), order
+        assert unresolved == not_found, order
+        assert held == foods, order
+
+
+@pytest.mark.parametrize("entry", ["agent", "page"])
+async def test_a_prepared_form_of_a_name_with_a_pick_stands_on_the_food_that_holds_it_in_any_order(
+    import_house: RealDb, entry: str
+) -> None:
+    """ "1 cup chopped basil", "chopped basil, to taste" and "1 cup Basil": the one food,
+    Basil, with the pick, and no line left to settle."""
+    lines = (("chopped basil", True), ("chopped basil", False), ("Basil", True))
+    for order in itertools.permutations(lines):
+        placed, unresolved, foods = await _imp_drafted(entry, order)
+        assert unresolved == []
+        assert [food for *_, food in placed] == ["basil", "basil", "basil"]
+        assert foods == [("basil", BASIL_CODE)]
+
+
+@pytest.mark.parametrize("entry", ["agent", "page"])
+async def test_a_prepared_form_alone_is_not_found_while_the_name_it_narrows_to_has_no_food(
+    import_house: RealDb, entry: str
+) -> None:
+    placed, unresolved, foods = await _imp_drafted(entry, (("chopped basil", True),))
+    assert placed == []
+    assert unresolved == ["1 cup chopped basil"]
+    assert foods == []
+
+
+# ---- a food another write makes while an import waits
+
+
+async def test_a_name_another_write_takes_between_the_look_and_the_write_is_the_household_s_food_both_lines_stand_on(
+    import_house: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ "Pepper, to taste" and "1 tsp Pepper" are looked up, and no household food has
+    the name; before the import writes, another person adds "Pepper". The import's
+    write loses the name and goes on in the same transaction: that food is the
+    household's, whatever numbers it has, so the measured line stands on it too, and
+    nothing is made twice."""
+    write = foods_service.insert_food
+    taken: list[str] = []
+
+    async def another_adds_pepper_first(
+        store: FoodsStore, food: foods_service.Food, **fields: Any
+    ) -> foods_service.Food:
+        if food.name == "Pepper" and not taken:
+            taken.append("")  # before the other write's own insert comes through here
+
+            async def add_pepper() -> None:
+                async with run(OWNER) as tx:
+                    other = await foods_service.find_or_create_manual_food(
+                        FoodsStore(tx), HOUSEHOLD_ID, "food", "Pepper"
+                    )
+                    taken[0] = other.id
+
+            # In a context of its own: its own transaction, committed before this one
+            # writes.
+            await asyncio.get_running_loop().create_task(
+                add_pepper(), context=contextvars.Context()
+            )
+        return await write(store, food, **fields)
+
+    monkeypatch.setattr(foods_service, "insert_food", another_adds_pepper_first)
+    drafted = await _imp_text(
+        service.ImportLine("Pepper", None, None, "to taste"),
+        service.ImportLine("Pepper", 1, "tsp"),
+    )
+    assert taken[0] != ""
+    assert [i.food_id for i in drafted.ingredients] == [taken[0]] * 2
+    assert _imp_unresolved(import_house, drafted.recipe.id) == []
+    assert _imp_foods(import_house) == [("Pepper", None)]
+
+
+# ---- an agent's text import
+
+
+async def test_an_agent_import_uses_a_household_food_reads_the_copy_and_leaves_the_rest_unresolved(
+    import_house: RealDb,
+) -> None:
+    await household_has_foods("Eggs")
+    made = await _imp_text(
+        service.ImportLine("Eggs", 2, "each"),
+        service.ImportLine("Basil", 5, "g"),
+        service.ImportLine("Quinoa", 100, "g", "rinsed"),
+        service.ImportLine("Salt", None, None, "to taste"),
+        service.ImportLine("Pepper", 1, "pinch"),
+    )
+    assert _imp_lines(import_house, made.recipe.id) == [
+        ("Eggs", None),
+        ("Basil", None),
+        ("Salt", "to taste"),
+    ]
+    # No food for a measured line nothing answers; the plain foods are Eggs (the
+    # household's own), Basil (reads a product) and Salt (a line with no amount).
+    assert _imp_foods(import_house) == [
+        ("Basil", BASIL_CODE),
+        ("Eggs", "0000000000201"),
+        ("Salt", None),
+    ]
+    assert _imp_unresolved(import_house, made.recipe.id) == [
+        "100 g Quinoa, rinsed",
+        "1 pinch Pepper",
+    ]
+    assert [(p.code, p.line) for p in made.problems] == [
+        ("unresolved_lines", "100 g Quinoa, rinsed"),
+        ("unresolved_lines", "1 pinch Pepper"),
+    ]
+    assert made.verification == "unverified"
+    assert await _imp_calories(import_house, "Basil") == 400
+
+
+@pytest.mark.parametrize(
+    ("line", "text"),
+    [
+        (service.ImportLine("Avocado", 2, "each", "ripe"), "2 each Avocado, ripe"),
+        (service.ImportLine("Avocado", 2.5, "cup"), "2.5 cup Avocado"),
+        (service.ImportLine("Avocado", 3), "3 Avocado"),
+        (service.ImportLine(" Avocado ", 1, " ", " sliced "), "1 Avocado, sliced"),
+    ],
+)
+async def test_an_agent_s_unresolved_line_keeps_its_amount_unit_name_and_note_as_one_text(
+    import_house: RealDb, line: service.ImportLine, text: str
+) -> None:
+    made = await _imp_text(line)
+    assert _imp_unresolved(import_house, made.recipe.id) == [text]
+    assert made.ingredients == []
+
+
+@pytest.mark.parametrize("break_it", COPY_NOT_WHOLE.values(), ids=COPY_NOT_WHOLE.keys())
+async def test_an_agent_import_finds_no_product_while_the_copy_is_not_whole(
+    import_house: RealDb, break_it: str
+) -> None:
+    await household_has_foods("Eggs")
+    import_house.execute(break_it)
+    made = await _imp_text(
+        service.ImportLine("Eggs", 2, "each"),
+        service.ImportLine("Basil", 5, "g"),
+        service.ImportLine("Salt", None, None, "to taste"),
+    )
+    assert [name for name, _ in _imp_lines(import_house, made.recipe.id)] == [
+        "Eggs",
+        "Salt",
+    ]
+    assert _imp_unresolved(import_house, made.recipe.id) == ["5 g Basil"]
+    assert [name for name, _ in _imp_foods(import_house)] == ["Eggs", "Salt"]
+
+
+async def test_a_line_with_a_food_id_places_that_food_whatever_numbers_it_has(
+    import_house: RealDb,
+) -> None:
+    await household_has_foods("Quinoa")
+    food_id = str(import_house.scalar("select id from public.foods"))
+    made = await _imp_text(service.ImportLine("grain", 100, "g", food_id=food_id))
+    assert _imp_unresolved(import_house, made.recipe.id) == []
+    assert [i.food_id for i in made.ingredients] == [food_id]
+
+
+async def test_new_food_and_on_similar_decide_only_whether_similar_foods_are_asked_about(
+    import_house: RealDb,
+) -> None:
+    """``new_food`` keeps no food of its own making: a measured line nothing answers
+    stays unresolved with it or without. What it still says is that the person has
+    answered the question about similar foods, so a line with it is not asked about."""
+    await household_has_foods("Quinoa flour")
+    asked = service.ImportLine("Quinoa", 100, "g")
+    with pytest.raises(foods_service.SimilarFoodsError):
+        await _imp_text(asked, on_similar="ask")
+    confirmed = service.ImportLine("Quinoa", 100, "g", new_food=True)
+    made = await _imp_text(confirmed, on_similar="ask")
+    assert _imp_unresolved(import_house, made.recipe.id) == ["100 g Quinoa"]
+    assert [n for n, _ in _imp_foods(import_house)] == ["Quinoa flour"]
+
+
+async def test_two_lines_of_one_new_name_make_one_food_in_an_agent_import(
+    import_house: RealDb,
+) -> None:
+    made = await _imp_text(
+        service.ImportLine("Basil", 5, "g"),
+        service.ImportLine("basil", 1, "cup"),
+        service.ImportLine("Salt", None, None, "to taste"),
+        service.ImportLine("salt", None, None, "a pinch"),
+    )
+    assert _imp_foods(import_house) == [("Basil", BASIL_CODE), ("Salt", None)]
+    assert len({i.food_id for i in made.ingredients}) == 2
+
+
+@pytest.mark.parametrize("measured_first", [True, False])
+async def test_a_measured_line_does_not_stand_on_the_plain_food_a_line_with_no_amount_made(
+    import_house: RealDb, measured_first: bool
+) -> None:
+    lines = [
+        service.ImportLine("Quinoa", 100, "g"),
+        service.ImportLine("Quinoa", None, None, "to taste"),
+    ]
+    if not measured_first:
+        lines.reverse()
+    made = await _imp_text(*lines)
+    assert _imp_unresolved(import_house, made.recipe.id) == ["100 g Quinoa"]
+    assert [n for n, _ in _imp_lines(import_house, made.recipe.id)] == ["Quinoa"]
+    assert _imp_foods(import_house) == [("Quinoa", None)]
+
+
+async def test_an_agent_import_that_fails_after_its_foods_were_chosen_makes_nothing(
+    import_house: RealDb,
+) -> None:
+    with pytest.raises(service.RecipeInputError):
+        await _imp_text(
+            service.ImportLine("Basil", 5, "g"),
+            service.ImportLine("Salt", None, None, "to taste"),
+            instructions="x" * 20_001,
+        )
+    assert _imp_foods(import_house) == []
+    assert import_house.scalar("select count(*) from public.recipes") == 0
+
+
+@pytest.mark.parametrize("to_taste", [False, True])
+async def test_two_agent_imports_at_once_of_one_new_name_make_one_food(
+    import_house: RealDb, to_taste: bool
+) -> None:
+    line = (
+        service.ImportLine("Salt", None, None, "to taste")
+        if to_taste
+        else service.ImportLine("Basil", 5, "g")
+    )
+    first, second = await asyncio.gather(
+        _imp_text(line, name="One"), _imp_text(line, name="Two")
+    )
+    assert len(_imp_foods(import_house)) == 1
+    assert first.ingredients[0].food_id == second.ingredients[0].food_id
+
+
+# ---- text pasted through the web and a link
+
+
+_PASTED = """Basil pasta
+Ingredients
+2 eggs
+5 g basil
+100 g quinoa
+salt, to taste
+1 pinch pepper
+1. Stir everything."""
+
+
+async def test_text_pasted_through_the_web_files_its_lines_the_same_three_ways(
+    import_house: RealDb,
+) -> None:
+    await household_has_foods("Eggs")
+    out = await _imp_web(_PASTED)
+    assert out.status == "unverified_needs_review"
+    assert out.unresolved_lines == ("100 g quinoa",)
+    assert out.recipe_id is not None
+    assert [n for n, _ in _imp_lines(import_house, out.recipe_id)] == [
+        "Eggs",
+        "basil",
+        "salt",
+        "pepper",
+    ]
+    assert _imp_unresolved(import_house, out.recipe_id) == ["100 g quinoa"]
+    assert [(p.code, p.line) for p in out.problems] == [
+        ("unresolved_lines", "100 g quinoa")
+    ]
+    assert service.import_outcome_message(out) == (
+        "Imported as a draft: 1 line needs checking."
+    )
+    assert dict(_imp_foods(import_house))["basil"] == BASIL_CODE
+
+
+async def test_two_lines_of_one_new_name_in_pasted_text_make_one_food(
+    import_house: RealDb,
+) -> None:
+    out = await _imp_web("Pesto\n5 g basil\nbasil, to taste\n1. Stir")
+    assert out.recipe_id is not None
+    assert [n for n, _ in _imp_foods(import_house)] == ["basil"]
+    assert [n for n, _ in _imp_lines(import_house, out.recipe_id)] == ["basil", "basil"]
+
+
+@pytest.mark.parametrize("break_it", COPY_NOT_WHOLE.values(), ids=COPY_NOT_WHOLE.keys())
+async def test_pasted_text_finds_no_product_while_the_copy_is_not_whole(
+    import_house: RealDb, break_it: str
+) -> None:
+    import_house.execute(break_it)
+    out = await _imp_web("Pesto\n5 g basil\nsalt, to taste\n1. Stir")
+    assert out.unresolved_lines == ("5 g basil",)
+    assert _imp_foods(import_house) == [("salt", None)]
+
+
+async def test_a_pasted_import_that_fails_later_makes_no_food(
+    import_house: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class LaterError(Exception): ...
+
+    async def failing(*_a: Any, **_k: Any) -> Any:
+        raise LaterError
+
+    monkeypatch.setattr(service, "create_recipe", failing)
+    with pytest.raises(LaterError):
+        await _imp_web("Pesto\n5 g basil\nsalt, to taste\n1. Stir")
+    assert _imp_foods(import_house) == []
+
+
+_CAPTION = "Pesto\n5 g basil\n100 g quinoa\nsalt, to taste\n1. Stir\n2. Serve."
+
+
+async def test_a_pasted_caption_of_a_linked_post_names_the_lines_it_did_not_find(
+    import_house: RealDb,
+) -> None:
+    got = await call_tool(
+        OWNER,
+        "import_recipe_from_url",
+        {
+            "url": "https://www.tiktok.com/@cook/video/7000000000000000009",
+            "text": _CAPTION,
+        },
+    )
+    assert not failed(got), tool_text(got)
+    out = got["structuredContent"]
+    assert out["unresolved_lines"] == ["100 g quinoa"]
+    assert [(p["code"], p.get("line")) for p in out["problems"]] == [
+        ("unresolved_lines", "100 g quinoa")
+    ]
+    assert out["message"] == "Imported as a draft: 1 line needs checking."
+    assert dict(_imp_foods(import_house))["basil"] == BASIL_CODE
+
+
+_PAGE = """<html><head><script type="application/ld+json">%s</script></head></html>"""
+_RECIPE_LD = {
+    "@context": "https://schema.org",
+    "@type": "Recipe",
+    "name": "Pesto",
+    "recipeIngredient": ["5 g basil", "100 g quinoa", "salt, to taste"],
+    "recipeInstructions": ["Stir.", "Serve."],
+}
+
+
+class _ImpFetcher(safe_fetch.SafeFetcher):
+    async def robots_allows(self, url: str) -> bool:
+        return True
+
+    async def fetch_page(self, url: str, **_: Any) -> safe_fetch.FetchOutcome:
+        return safe_fetch.FetchOk(url, 200, "text/html", _PAGE % json.dumps(_RECIPE_LD))
+
+
+async def test_a_recipe_website_s_lines_are_filed_the_same_three_ways(
+    import_house: RealDb,
+) -> None:
+    out = await service.import_recipe_from_url(
+        OWNER,
+        household_id=HOUSEHOLD_ID,
+        creator_id=OWNER_ID,
+        url="https://example.com/pesto",
+        fetcher=_ImpFetcher(),
+        readers={"tiktok": False, "facebook": False},
+    )
+    assert out.unresolved_lines == ("100 g quinoa",)
+    assert out.recipe_id is not None
+    assert [n for n, _ in _imp_lines(import_house, out.recipe_id)] == ["basil", "salt"]
+    assert dict(_imp_foods(import_house))["basil"] == BASIL_CODE
+
+
+@pytest.mark.parametrize("break_it", COPY_NOT_WHOLE.values(), ids=COPY_NOT_WHOLE.keys())
+async def test_a_pasted_caption_of_a_linked_post_finds_no_product_while_the_copy_is_not_whole(
+    import_house: RealDb, break_it: str
+) -> None:
+    import_house.execute(break_it)
+    got = await call_tool(
+        OWNER,
+        "import_recipe_from_url",
+        {
+            "url": "https://www.tiktok.com/@cook/video/7000000000000000009",
+            "text": _CAPTION,
+        },
+    )
+    assert not failed(got), tool_text(got)
+    out = got["structuredContent"]
+    assert out["unresolved_lines"] == ["5 g basil", "100 g quinoa"]
+    assert [p["line"] for p in out["problems"] if p["code"] == "unresolved_lines"] == [
+        "5 g basil",
+        "100 g quinoa",
+    ]
+    assert out["message"] == "Imported as a draft: 2 lines need checking."
+    assert _imp_foods(import_house) == [("salt", None)]
+
+
+@pytest.mark.parametrize("break_it", COPY_NOT_WHOLE.values(), ids=COPY_NOT_WHOLE.keys())
+async def test_a_recipe_website_finds_no_product_while_the_copy_is_not_whole(
+    import_house: RealDb, break_it: str
+) -> None:
+    import_house.execute(break_it)
+    out = await service.import_recipe_from_url(
+        OWNER,
+        household_id=HOUSEHOLD_ID,
+        creator_id=OWNER_ID,
+        url="https://example.com/pesto",
+        fetcher=_ImpFetcher(),
+        readers={"tiktok": False, "facebook": False},
+    )
+    assert out.unresolved_lines == ("5 g basil", "100 g quinoa")
+    assert out.recipe_id is not None
+    assert [n for n, _ in _imp_lines(import_house, out.recipe_id)] == ["salt"]
+    assert _imp_foods(import_house) == [("salt", None)]
+
+
+class _OrderFetcher(_ImpFetcher):
+    def __init__(self, lines: list[str]) -> None:
+        self.lines = lines
+
+    async def fetch_page(self, url: str, **_: Any) -> safe_fetch.FetchOutcome:
+        ld = {**_RECIPE_LD, "recipeIngredient": self.lines}
+        return safe_fetch.FetchOk(url, 200, "text/html", _PAGE % json.dumps(ld))
+
+
+async def _imp_by(way: str, lines: list[str]) -> service.ImportOutcome:
+    """The same ingredient lines through a caption with its link, text shared with no
+    link, or a website's page."""
+    if way == "website":
+        return await service.import_recipe_from_url(
+            OWNER,
+            household_id=HOUSEHOLD_ID,
+            creator_id=OWNER_ID,
+            url="https://example.com/bowl",
+            fetcher=_OrderFetcher(lines),
+            readers={"tiktok": False, "facebook": False},
+        )
+    text = "Quinoa bowl\nIngredients\n" + "\n".join(lines) + "\n1. Stir."
+    if way == "shared":
+        return await _imp_web(text)
+    return await service.import_recipe_from_url(
+        OWNER,
+        household_id=HOUSEHOLD_ID,
+        creator_id=OWNER_ID,
+        url="https://www.tiktok.com/@cook/video/7000000000000000009",
+        fetcher=_ImpFetcher(),
+        readers={"tiktok": False, "facebook": False},
+        text=text,
+    )
+
+
+@pytest.mark.parametrize("way", ["caption", "shared", "website"])
+@pytest.mark.parametrize(
+    ("strict", "extra", "order"),
+    [
+        # Nothing is "not found" with the switch off: the lines the page could not read
+        # stay in the order they were read in, the same as before the switch existed.
+        (False, [], ["200g flour 100g sugar", "0 g salt"]),
+        # A line no food stands on joins them in the page's order.
+        (
+            True,
+            ["100 g quinoa"],
+            ["0 g salt", "100 g quinoa", "200g flour 100g sugar"],
+        ),
+    ],
+)
+async def test_the_unresolved_lines_keep_their_order_unless_a_line_is_not_found(
+    import_house: RealDb, way: str, strict: bool, extra: list[str], order: list[str]
+) -> None:
+    set_strict_macros(import_house, strict)
+    lines = [
+        "0 g salt",
+        *extra,
+        "200g flour 100g sugar",
+        "5 g basil",
+    ]
+    out = await _imp_by(way, lines)
+    assert out.recipe_id is not None
+    assert list(out.unresolved_lines) == order
+    assert _imp_unresolved(import_house, out.recipe_id) == order
+    assert [p.line for p in out.problems if p.code == "unresolved_lines"] == order
+    stored = json.loads(
+        str(
+            import_house.scalar(
+                "select problems::text from public.recipe_imports where recipe_id = %s",
+                (out.recipe_id,),
+            )
+        )
+    )
+    assert [p["line"] for p in stored if p["code"] == "unresolved_lines"] == order
+
+
+# ---- what the agent's answers say
+
+
+async def test_the_agent_s_import_answer_names_each_line_that_was_not_found(
+    import_house: RealDb,
+) -> None:
+    got = await call_tool(
+        OWNER,
+        "import_recipe_from_text",
+        {
+            "text": "Pesto\n5 g basil\n100 g quinoa\nBasil pasta",
+            "name": "Pesto",
+            "yield_portions": 2,
+            "instructions": "Stir.",
+            "ingredients": [
+                {"name": "Basil", "amount": 5, "unit": "g"},
+                {"name": "Quinoa", "amount": 100, "unit": "g", "note": "rinsed"},
+            ],
+            "on_similar": "create",
+        },
+    )
+    assert not failed(got), tool_text(got)
+    out = got["structuredContent"]
+    assert [(p["code"], p.get("line")) for p in out["problems"]] == [
+        ("unresolved_lines", "100 g Quinoa, rinsed")
+    ]
+    assert out["ready_to_save"] is False
+    assert [i["display_name"] for i in out["ingredients"]] == ["Basil"]
+    assert NOT_FOUND_QUINOA_RINSED in tool_text(got)
+    assert "couldn't be read" not in tool_text(got)
+
+
+# ---- settling a line that was not found
+
+
+async def _imp_draft(real: RealDb) -> str:
+    """A draft with one line a household food answers (Eggs) and one it did not
+    (``100 g Quinoa``). Made while ``strict-macros`` is on, which is what leaves the
+    line not found; the flag is turned off after, so settling it is about the line and
+    not about the numbers of the food picked."""
+    await household_has_foods("Eggs")
+    made = await _imp_text(
+        service.ImportLine("Eggs", 2, "each"), service.ImportLine("Quinoa", 100, "g")
+    )
+    assert _imp_unresolved(real, made.recipe.id) == ["100 g Quinoa"]
+    set_strict_macros(real, False)
+    return made.recipe.id
+
+
+async def _imp_blocked(recipe_id: str) -> list[str]:
+    saved, _, problems, _ = await service.save_recipe_draft(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id
+    )
+    assert not saved
+    return [p.code for p in problems]
+
+
+async def test_an_unresolved_line_blocks_the_check_and_the_save_until_it_is_settled(
+    import_house: RealDb,
+) -> None:
+    recipe_id = await _imp_draft(import_house)
+    assert await _imp_blocked(recipe_id) == ["unresolved_lines"]
+    checked = await call_tool(OWNER, "verify_recipe", {"recipe_id": recipe_id})
+    assert [p["code"] for p in checked["structuredContent"]["problems"]] == [
+        "unresolved_lines"
+    ]
+    assert checked["structuredContent"]["ready_to_save"] is False
+
+
+async def _imp_variant(recipe_id: str) -> None:
+    """A person's version of the draft: more eggs."""
+    db = service.Db(OWNER)
+    [line] = [
+        i for i in await db.list_ingredients(HOUSEHOLD_ID, recipe_id) if i.quantity
+    ]
+    await service.set_recipe_variant(
+        db,
+        household_id=HOUSEHOLD_ID,
+        recipe_id=recipe_id,
+        user_id=OWNER_ID,
+        action="amount",
+        ingredient_id=line.id,
+        amount=3,
+        unit="each",
+    )
+
+
+@pytest.mark.parametrize("with_variant", [False, True])
+async def test_a_person_settles_a_line_by_the_food_they_pick(
+    import_house: RealDb, with_variant: bool
+) -> None:
+    recipe_id = await _imp_draft(import_house)
+    if with_variant:
+        await _imp_variant(recipe_id)
+    await household_has_foods("Quinoa")
+    quinoa = str(
+        import_house.scalar("select id from public.foods where name = 'Quinoa'")
+    )
+    added = await service.resolve_line_as_ingredient(
+        OWNER,
+        HOUSEHOLD_ID,
+        recipe_id,
+        "100 g Quinoa",
+        food_id=quinoa,
+        name=None,
+        amount=100,
+        unit="g",
+        on_similar="ask",
+    )
+    assert added.food_id == quinoa
+    assert _imp_unresolved(import_house, recipe_id) == []
+    saved, _, problems, _ = await service.save_recipe_draft(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id
+    )
+    assert saved
+    assert problems == []
+
+
+@pytest.mark.parametrize("with_variant", [False, True])
+async def test_a_person_settles_a_line_by_naming_it_the_usual_way(
+    import_house: RealDb, with_variant: bool
+) -> None:
+    recipe_id = await _imp_draft(import_house)
+    if with_variant:
+        await _imp_variant(recipe_id)
+    added = await service.resolve_line_as_ingredient(
+        OWNER,
+        HOUSEHOLD_ID,
+        recipe_id,
+        "100 g Quinoa",
+        food_id=None,
+        name="Quinoa",
+        amount=100,
+        unit="g",
+        on_similar="create",
+    )
+    assert added.display_name == "Quinoa"
+    assert _imp_unresolved(import_house, recipe_id) == []
+    set_strict_macros(import_house, False)
+    assert (
+        await service.save_recipe_draft(service.Db(OWNER), HOUSEHOLD_ID, recipe_id)
+    )[0]
+
+
+@pytest.mark.parametrize("with_variant", [False, True])
+async def test_a_person_settles_a_line_by_dropping_it(
+    import_house: RealDb, with_variant: bool
+) -> None:
+    recipe_id = await _imp_draft(import_house)
+    if with_variant:
+        await _imp_variant(recipe_id)
+    _, _, removed = await service.resolve_unresolved_lines(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id, ["100 g Quinoa"]
+    )
+    assert removed == 1
+    assert (
+        await service.save_recipe_draft(service.Db(OWNER), HOUSEHOLD_ID, recipe_id)
+    )[0]
+
+
+@pytest.mark.parametrize("with_variant", [False, True])
+@pytest.mark.parametrize("how", ["by id", "by dropping"])
+async def test_an_agent_settles_a_line_with_the_check(
+    import_house: RealDb, with_variant: bool, how: str
+) -> None:
+    recipe_id = await _imp_draft(import_house)
+    if with_variant:
+        await _imp_variant(recipe_id)
+    if how == "by id":
+        await household_has_foods("Quinoa")
+        quinoa = str(
+            import_house.scalar("select id from public.foods where name = 'Quinoa'")
+        )
+        added = await call_tool(
+            OWNER,
+            "add_recipe_ingredient",
+            {"recipe_id": recipe_id, "food_id": quinoa, "amount": 100, "unit": "g"},
+        )
+        assert not failed(added), tool_text(added)
+    got = await call_tool(
+        OWNER,
+        "verify_recipe",
+        {"recipe_id": recipe_id, "resolved_lines": ["100 g Quinoa"]},
+    )
+    assert not failed(got), tool_text(got)
+    assert got["structuredContent"]["problems"] == []
+    assert got["structuredContent"]["ready_to_save"] is True
+
+
+async def test_a_line_that_is_still_unresolved_is_not_cleared_by_another_one_s_name(
+    import_house: RealDb,
+) -> None:
+    recipe_id = await _imp_draft(import_house)
+    got = await call_tool(
+        OWNER,
+        "verify_recipe",
+        {"recipe_id": recipe_id, "resolved_lines": ["100 g Millet"]},
+    )
+    assert [p["code"] for p in got["structuredContent"]["problems"]] == [
+        "unresolved_lines"
+    ]
+
+
+# ---- the kind of a line that is not placed: read and found no food, or not read
+
+
+def _not_found(line: str) -> str:
+    return f'"{line}" was not found. Pick a food for it, or add one.'
+
+
+def _unreadable(line: str) -> str:
+    return f'"{line}" couldn\'t be read as an ingredient.'
+
+
+def _imp_stored(real: RealDb, recipe_id: str) -> list[dict[str, Any]]:
+    """The import row's problems exactly as they are stored."""
+    return list(
+        real.scalar(
+            "select problems from public.recipe_imports where recipe_id = %s",
+            (recipe_id,),
+        )
+        or []
+    )
+
+
+async def _imp_messages(recipe_id: str) -> list[str]:
+    """What the agent's check says of the draft's unresolved lines now."""
+    got = await call_tool(OWNER, "verify_recipe", {"recipe_id": recipe_id})
+    assert not failed(got), tool_text(got)
+    return [
+        p["message"]
+        for p in got["structuredContent"]["problems"]
+        if p["code"] == "unresolved_lines"
+    ]
+
+
+_MIXED = """Quinoa bowl
+Ingredients
+100 g quinoa
+200g flour 100g sugar
+5 g basil
+1 cup millet
+1. Stir."""
+_MIXED_MESSAGES = [
+    _not_found("100 g quinoa"),
+    _unreadable("200g flour 100g sugar"),
+    _not_found("1 cup millet"),
+]
+
+
+async def _imp_mixed_draft(real: RealDb) -> str:
+    """A pasted draft whose lines were: not found, not readable, placed, not found."""
+    out = await _imp_web(_MIXED)
+    assert out.recipe_id is not None
+    return out.recipe_id
+
+
+async def test_a_line_no_food_stands_on_is_not_found_and_one_that_could_not_be_read_says_so(
+    import_house: RealDb,
+) -> None:
+    out = await _imp_web(_MIXED)
+    assert [(p.message, p.reason) for p in out.problems] == [
+        (_MIXED_MESSAGES[0], "not_found"),
+        (_MIXED_MESSAGES[1], None),
+        (_MIXED_MESSAGES[2], "not_found"),
+    ]
+    assert out.recipe_id is not None
+    assert await _imp_messages(out.recipe_id) == _MIXED_MESSAGES
+    got = await call_tool(OWNER, "get_recipe", {"id": out.recipe_id})
+    for message in _MIXED_MESSAGES:
+        assert message in tool_text(got)
+
+
+async def test_unresolved_lines_keep_the_order_the_page_gave_them(
+    import_house: RealDb,
+) -> None:
+    """A line it could not read and a line it did not find stand where the page had
+    them (the lines it could not read used to come first)."""
+    recipe_id = await _imp_mixed_draft(import_house)
+    assert _imp_unresolved(import_house, recipe_id) == [
+        "100 g quinoa",
+        "200g flour 100g sugar",
+        "1 cup millet",
+    ]
+    assert [p["line"] for p in _imp_stored(import_house, recipe_id)] == [
+        "100 g quinoa",
+        "200g flour 100g sugar",
+        "1 cup millet",
+    ]
+
+
+async def test_a_website_s_unresolved_lines_keep_the_order_the_page_gave_them(
+    import_house: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ordered = {
+        **_RECIPE_LD,
+        "recipeIngredient": [
+            "100 g quinoa",
+            "200g flour 100g sugar",
+            "5 g basil",
+            "1 cup millet",
+        ],
+    }
+    monkeypatch.setitem(globals(), "_RECIPE_LD", ordered)
+    out = await service.import_recipe_from_url(
+        OWNER,
+        household_id=HOUSEHOLD_ID,
+        creator_id=OWNER_ID,
+        url="https://example.com/pesto",
+        fetcher=_ImpFetcher(),
+        readers={"tiktok": False, "facebook": False},
+    )
+    assert out.unresolved_lines == (
+        "100 g quinoa",
+        "200g flour 100g sugar",
+        "1 cup millet",
+    )
+    assert [p.message for p in out.problems if p.code == "unresolved_lines"] == (
+        _MIXED_MESSAGES
+    )
+
+
+async def test_the_agent_s_answers_carry_the_words_and_never_the_kind(
+    import_house: RealDb,
+) -> None:
+    got = await call_tool(
+        OWNER,
+        "import_recipe_from_text",
+        {
+            "text": "Pesto\n5 g basil\n100 g quinoa",
+            "name": "Pesto",
+            "yield_portions": 2,
+            "instructions": "Stir.",
+            "ingredients": [
+                {"name": "Basil", "amount": 5, "unit": "g"},
+                {"name": "Quinoa", "amount": 100, "unit": "g"},
+            ],
+            "on_similar": "create",
+        },
+    )
+    assert not failed(got), tool_text(got)
+    recipe_id = got["structuredContent"]["recipe"]["id"]
+    checked = await call_tool(OWNER, "verify_recipe", {"recipe_id": recipe_id})
+    fetched = await call_tool(OWNER, "get_recipe", {"id": recipe_id})
+    for answer in (got, checked):
+        [problem] = answer["structuredContent"]["problems"]
+        assert set(problem) == {"code", "message", "ingredient_id", "line"}
+        assert problem["message"] == _not_found("100 g Quinoa")
+    assert _not_found("100 g Quinoa") in tool_text(got)
+    assert _not_found("100 g Quinoa") in tool_text(checked)
+    assert _not_found("100 g Quinoa") in tool_text(fetched)
+    assert "reason" not in json.dumps(fetched["structuredContent"])
+
+
+async def test_a_draft_stored_before_kinds_existed_keeps_todays_words(
+    import_house: RealDb,
+) -> None:
+    """A row as the code before this wrote it: the problem with its four keys, and the
+    line's words as they were."""
+    recipe_id = await _imp_draft(import_house)
+    import_house.execute(
+        "update public.recipe_imports set problems = %s::jsonb where recipe_id = %s",
+        (
+            json.dumps(
+                [
+                    {
+                        "code": "unresolved_lines",
+                        "message": _unreadable("100 g Quinoa"),
+                        "ingredientId": None,
+                        "line": "100 g Quinoa",
+                    }
+                ]
+            ),
+            recipe_id,
+        ),
+    )
+    assert await _imp_messages(recipe_id) == [_unreadable("100 g Quinoa")]
+    assert _imp_stored(import_house, recipe_id) == [
+        {
+            "code": "unresolved_lines",
+            "message": _unreadable("100 g Quinoa"),
+            "ingredientId": None,
+            "line": "100 g Quinoa",
+        }
+    ]
+    import_house.execute(
+        "update public.recipe_imports set problems = '[]'::jsonb where recipe_id = %s",
+        (recipe_id,),
+    )
+    assert await _imp_messages(recipe_id) == [_unreadable("100 g Quinoa")]
+
+
+async def test_every_write_of_the_problems_keeps_each_line_s_kind(
+    import_house: RealDb,
+) -> None:
+    """The kind lives in the import row's problems, so each thing that works them out
+    again must put it back: the check, an edit that checks, settling one line and
+    leaving another, dropping one, and the save that is refused."""
+    recipe_id = await _imp_mixed_draft(import_house)
+    # The lines were not found while the flag was on; settling one by a name makes a
+    # food with no numbers, which the flag would refuse.
+    set_strict_macros(import_house, False)
+
+    def stored() -> list[tuple[str, Any]]:
+        return [
+            (p["line"], p.get("reason")) for p in _imp_stored(import_house, recipe_id)
+        ]
+
+    kinds = [
+        ("100 g quinoa", "not_found"),
+        ("200g flour 100g sugar", None),
+        ("1 cup millet", "not_found"),
+    ]
+    assert stored() == kinds
+    # the check, an edit that checks (a note on a line), the refused save
+    await service.recheck_recipe(service.Db(OWNER), HOUSEHOLD_ID, recipe_id)
+    assert stored() == kinds
+    db = service.Db(OWNER)
+    [basil] = await db.list_ingredients(HOUSEHOLD_ID, recipe_id)
+    await service.set_recipe_variant(
+        db,
+        household_id=HOUSEHOLD_ID,
+        recipe_id=recipe_id,
+        user_id=OWNER_ID,
+        action="amount",
+        ingredient_id=basil.id,
+        amount=7,
+        unit="g",
+    )
+    assert stored() == kinds
+    saved, _, _, _ = await service.save_recipe_draft(db, HOUSEHOLD_ID, recipe_id)
+    assert not saved
+    assert stored() == kinds
+    assert await _imp_messages(recipe_id) == _MIXED_MESSAGES
+    # settling the first by naming it leaves the other two as they were
+    await service.resolve_line_as_ingredient(
+        OWNER,
+        HOUSEHOLD_ID,
+        recipe_id,
+        "100 g quinoa",
+        food_id=None,
+        name="Quinoa",
+        amount=100,
+        unit="g",
+        on_similar="create",
+    )
+    assert stored() == kinds[1:]
+    assert await _imp_messages(recipe_id) == _MIXED_MESSAGES[1:]
+    # dropping the one that could not be read leaves the one not found
+    await service.resolve_unresolved_lines(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id, ["200g flour 100g sugar"]
+    )
+    assert stored() == kinds[2:]
+    assert await _imp_messages(recipe_id) == _MIXED_MESSAGES[2:]
+
+
+@pytest.mark.parametrize("tool", ["discard_recipe_draft", "remove_recipe_ingredient"])
+async def test_an_undo_brings_the_kind_back_with_the_row(
+    import_house: RealDb, tool: str
+) -> None:
+    from foodable_api.core.guard import undo_agent_action
+
+    import_house.execute("update public.household_members set agents_can_delete = true")
+    recipe_id = await _imp_mixed_draft(import_house)
+    before = _imp_stored(import_house, recipe_id)
+    assert [p.get("reason") for p in before] == ["not_found", None, "not_found"]
+    if tool == "discard_recipe_draft":
+        args = {"recipe_id": recipe_id}
+    else:
+        [basil] = await service.Db(OWNER).list_ingredients(HOUSEHOLD_ID, recipe_id)
+        args = {"recipe_id": recipe_id, "ingredient_id": basil.id}
+    done = await call_tool(OWNER, tool, args)
+    assert not failed(done), tool_text(done)
+    action = import_house.scalar(
+        "select id::text from public.agent_actions where tool = %s", (tool,)
+    )
+    undone = await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, str(action))
+    assert undone.status == "undone", undone.message
+    assert _imp_stored(import_house, recipe_id) == before
+    assert await _imp_messages(recipe_id) == _MIXED_MESSAGES
+
+
+async def test_two_equal_lines_keep_their_kinds_one_each_in_the_order_stored(
+    import_house: RealDb,
+) -> None:
+    """Equal text is always one kind in an import (the same words are read and looked
+    for the same way), so this only decides a row made by hand: the nth line of a text
+    takes the nth kind stored for that text, a line with no kind stored being one that
+    could not be read."""
+    recipe_id = await _imp_draft(import_house)
+    import_house.execute(
+        "update public.recipe_imports set unresolved_lines = %s::jsonb, "
+        "problems = %s::jsonb where recipe_id = %s",
+        (
+            json.dumps(["x", "x", "x"]),
+            json.dumps(
+                [
+                    {
+                        "code": "unresolved_lines",
+                        "line": "x",
+                        "message": "",
+                        "reason": r,
+                    }
+                    for r in ("not_found", None)
+                ]
+            ),
+            recipe_id,
+        ),
+    )
+    assert await _imp_messages(recipe_id) == [
+        _not_found("x"),
+        _unreadable("x"),
+        _unreadable("x"),
+    ]
+    await service.recheck_recipe(service.Db(OWNER), HOUSEHOLD_ID, recipe_id)
+    assert [p.get("reason") for p in _imp_stored(import_house, recipe_id)] == [
+        "not_found",
+        None,
+        None,
+    ]
+    _, _, removed = await service.resolve_unresolved_lines(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id, ["x"]
+    )
+    assert removed == 3
+    assert _imp_stored(import_house, recipe_id) == []
+
+
+async def test_two_equal_lines_in_one_import_are_both_not_found_and_settled_together(
+    import_house: RealDb,
+) -> None:
+    made = await _imp_text(
+        service.ImportLine("Quinoa", 100, "g"), service.ImportLine("Quinoa", 100, "g")
+    )
+    assert await _imp_messages(made.recipe.id) == [_not_found("100 g Quinoa")] * 2
+    assert [
+        p.get("reason")
+        for p in _imp_stored(import_house, made.recipe.id)
+        if p["code"] == "unresolved_lines"
+    ] == ["not_found", "not_found"]
+    _, _, removed = await service.resolve_unresolved_lines(
+        service.Db(OWNER), HOUSEHOLD_ID, made.recipe.id, ["100 g Quinoa"]
+    )
+    assert removed == 2
+
+
+async def test_a_row_with_a_kind_is_still_read_as_one_with_four_keys(
+    import_house: RealDb,
+) -> None:
+    """For a roll back: the code before kinds reads a problem's ``code``, ``message``,
+    ``ingredientId`` and ``line`` and nothing else, so a kind is one more key beside
+    those, and a line that could not be read has the four keys it always had."""
+    recipe_id = await _imp_mixed_draft(import_house)
+    keys = [set(p) for p in _imp_stored(import_house, recipe_id)]
+    base = {"code", "message", "ingredientId", "line"}
+    found = base | {"reason", "name", "amount", "unit"}
+    assert keys == [found, base, found]
+    for stored in _imp_stored(import_house, recipe_id):
+        assert {k: stored[k] for k in base} == {
+            "code": "unresolved_lines",
+            "message": stored["message"],
+            "ingredientId": None,
+            "line": stored["line"],
+        }
+
+
+# ---- what a line that was not found was read as
+
+_READ_KEYS = ("name", "amount", "unit", "note")
+_QUINOA_READ = {"name": "quinoa", "amount": 100, "unit": "g"}
+
+
+def _quinoa_line_read() -> service.LineRead:
+    return service.LineRead("quinoa", 100, "g")
+
+
+_MILLET_READ = {"name": "millet", "amount": 1, "unit": "cup"}
+_MIXED_READS: list[tuple[str, dict[str, Any]]] = [
+    ("100 g quinoa", _QUINOA_READ),
+    ("200g flour 100g sugar", {}),
+    ("1 cup millet", _MILLET_READ),
+]
+
+
+def _imp_reads(real: RealDb, recipe_id: str) -> list[tuple[str, dict[str, Any]]]:
+    """Each stored unresolved-line problem as ``(line, what it was read as)``: the
+    ``name``, ``amount``, ``unit`` and ``note`` keys it has."""
+    return [
+        (p["line"], {k: p[k] for k in _READ_KEYS if k in p})
+        for p in _imp_stored(real, recipe_id)
+        if p["code"] == "unresolved_lines"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("line", "read"),
+    [
+        (
+            service.ImportLine("Quinoa", 100, "g", "rinsed"),
+            {"name": "Quinoa", "amount": 100, "unit": "g", "note": "rinsed"},
+        ),
+        (service.ImportLine("Rice", 2), {"name": "Rice", "amount": 2}),
+        (
+            service.ImportLine(" Brown \n rice ", 1.5, " cup ", " very\r\nwell "),
+            {"name": "Brown rice", "amount": 1.5, "unit": "cup", "note": "very well"},
+        ),
+    ],
+    ids=["all four", "a name and an amount", "as the words are put in the text"],
+)
+async def test_a_line_not_found_keeps_the_amount_unit_name_and_note_the_agent_gave(
+    import_house: RealDb, line: service.ImportLine, read: dict[str, Any]
+) -> None:
+    made = await _imp_text(line)
+    [text] = _imp_unresolved(import_house, made.recipe.id)
+    assert [
+        p for p in _imp_stored(import_house, made.recipe.id) if p["line"] is not None
+    ] == [
+        {
+            "code": "unresolved_lines",
+            "message": _not_found(text),
+            "ingredientId": None,
+            "line": text,
+            "reason": "not_found",
+            **read,
+        }
+    ]
+    assert [(p.line, p.read) for p in made.problems if p.line is not None] == [
+        (text, service.LineRead(**read))
+    ]
+
+
+@pytest.mark.parametrize("way", ["pasted text", "a recipe website", "a caption"])
+async def test_every_way_in_keeps_what_a_line_not_found_was_read_as(
+    import_house: RealDb, way: str
+) -> None:
+    if way == "pasted text":
+        out = await _imp_web("Pesto\n5 g basil\n100 g quinoa\n1. Stir")
+    else:
+        out = await service.import_recipe_from_url(
+            OWNER,
+            household_id=HOUSEHOLD_ID,
+            creator_id=OWNER_ID,
+            url=(
+                "https://example.com/pesto"
+                if way == "a recipe website"
+                else "https://www.instagram.com/p/ABC/"
+            ),
+            fetcher=_ImpFetcher(),
+            readers={"tiktok": False, "facebook": False},
+            text=None if way == "a recipe website" else _CAPTION,
+        )
+    assert out.recipe_id is not None
+    assert _imp_reads(import_house, out.recipe_id) == [("100 g quinoa", _QUINOA_READ)]
+    assert [p.read for p in out.problems] == [_quinoa_line_read()]
+
+
+async def test_a_note_a_page_gave_a_line_not_found_is_kept_with_it(
+    import_house: RealDb,
+) -> None:
+    out = await _imp_web("Pesto\n5 g basil\n100 g quinoa, rinsed\n1. Stir")
+    assert out.recipe_id is not None
+    assert _imp_reads(import_house, out.recipe_id) == [
+        ("100 g quinoa, rinsed", {**_QUINOA_READ, "note": "rinsed"})
+    ]
+
+
+async def test_every_write_of_the_problems_keeps_what_each_not_found_line_was_read_as(
+    import_house: RealDb,
+) -> None:
+    """What a line was read as lives in the import row's problems beside its kind, so
+    each thing that works them out again puts it back: the check, an edit that
+    checks, the save that is refused, the agent's check, settling one line and
+    leaving the others, and dropping one."""
+    recipe_id = await _imp_mixed_draft(import_house)
+    assert _imp_reads(import_house, recipe_id) == _MIXED_READS
+    await service.recheck_recipe(service.Db(OWNER), HOUSEHOLD_ID, recipe_id)
+    assert _imp_reads(import_house, recipe_id) == _MIXED_READS
+    db = service.Db(OWNER)
+    [basil] = await db.list_ingredients(HOUSEHOLD_ID, recipe_id)
+    await service.set_recipe_variant(
+        db,
+        household_id=HOUSEHOLD_ID,
+        recipe_id=recipe_id,
+        user_id=OWNER_ID,
+        action="amount",
+        ingredient_id=basil.id,
+        amount=7,
+        unit="g",
+    )
+    assert _imp_reads(import_house, recipe_id) == _MIXED_READS
+    saved, _, _, _ = await service.save_recipe_draft(db, HOUSEHOLD_ID, recipe_id)
+    assert not saved
+    assert _imp_reads(import_house, recipe_id) == _MIXED_READS
+    assert await _imp_messages(recipe_id) == _MIXED_MESSAGES
+    assert _imp_reads(import_house, recipe_id) == _MIXED_READS
+    await service.resolve_line_as_ingredient(
+        OWNER,
+        HOUSEHOLD_ID,
+        recipe_id,
+        "100 g quinoa",
+        food_id=None,
+        name="Quinoa",
+        amount=100,
+        unit="g",
+        on_similar="create",
+    )
+    assert _imp_reads(import_house, recipe_id) == _MIXED_READS[1:]
+    await service.resolve_unresolved_lines(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id, ["200g flour 100g sugar"]
+    )
+    assert _imp_reads(import_house, recipe_id) == _MIXED_READS[2:]
+
+
+@pytest.mark.parametrize("tool", ["discard_recipe_draft", "remove_recipe_ingredient"])
+async def test_an_undo_brings_what_a_line_was_read_as_back_with_the_row(
+    import_house: RealDb, tool: str
+) -> None:
+    from foodable_api.core.guard import undo_agent_action
+
+    import_house.execute("update public.household_members set agents_can_delete = true")
+    recipe_id = await _imp_mixed_draft(import_house)
+    before = _imp_stored(import_house, recipe_id)
+    assert _imp_reads(import_house, recipe_id) == _MIXED_READS
+    if tool == "discard_recipe_draft":
+        args = {"recipe_id": recipe_id}
+    else:
+        [basil] = await service.Db(OWNER).list_ingredients(HOUSEHOLD_ID, recipe_id)
+        args = {"recipe_id": recipe_id, "ingredient_id": basil.id}
+    done = await call_tool(OWNER, tool, args)
+    assert not failed(done), tool_text(done)
+    action = import_house.scalar(
+        "select id::text from public.agent_actions where tool = %s", (tool,)
+    )
+    undone = await undo_agent_action(HOUSEHOLD_ID, OWNER_ID, str(action))
+    assert undone.status == "undone", undone.message
+    assert _imp_stored(import_house, recipe_id) == before
+    # the next check works the problems out again from the row the undo brought back
+    assert await _imp_messages(recipe_id) == _MIXED_MESSAGES
+    assert _imp_reads(import_house, recipe_id) == _MIXED_READS
+
+
+async def test_two_equal_lines_keep_what_each_was_read_as_one_each_in_the_order_stored(
+    import_house: RealDb,
+) -> None:
+    """``g Quinoa`` with an amount of 100 and ``Quinoa`` in grams are two lines read
+    differently that make the same words, so the words alone do not say which read
+    belongs to which: the nth line of a text takes the nth read stored for it."""
+    made = await _imp_text(
+        service.ImportLine("g Quinoa", 100), service.ImportLine("Quinoa", 100, "g")
+    )
+    reads = [
+        ("100 g Quinoa", {"name": "g Quinoa", "amount": 100}),
+        ("100 g Quinoa", {"name": "Quinoa", "amount": 100, "unit": "g"}),
+    ]
+    assert _imp_reads(import_house, made.recipe.id) == reads
+    await service.recheck_recipe(service.Db(OWNER), HOUSEHOLD_ID, made.recipe.id)
+    assert _imp_reads(import_house, made.recipe.id) == reads
+    assert await _imp_messages(made.recipe.id) == [_not_found("100 g Quinoa")] * 2
+    assert _imp_reads(import_house, made.recipe.id) == reads
+    _, _, removed = await service.resolve_unresolved_lines(
+        service.Db(OWNER), HOUSEHOLD_ID, made.recipe.id, ["100 g Quinoa"]
+    )
+    assert removed == 2
+    assert _imp_reads(import_house, made.recipe.id) == []
+
+
+async def test_a_draft_stored_before_reads_were_kept_has_none_and_keeps_its_words(
+    import_house: RealDb,
+) -> None:
+    """A row as the code before this wrote it: the kind and no read."""
+    recipe_id = await _imp_draft(import_house)
+    old = [
+        {
+            "code": "unresolved_lines",
+            "message": _not_found("100 g Quinoa"),
+            "ingredientId": None,
+            "line": "100 g Quinoa",
+            "reason": "not_found",
+        }
+    ]
+    import_house.execute(
+        "update public.recipe_imports set problems = %s::jsonb where recipe_id = %s",
+        (json.dumps(old), recipe_id),
+    )
+    row = await service.Db(OWNER).get_import(HOUSEHOLD_ID, recipe_id)
+    assert row is not None
+    assert [(p.reason, p.read) for p in row.problems] == [("not_found", None)]
+    assert await _imp_messages(recipe_id) == [_not_found("100 g Quinoa")]
+    assert _imp_stored(import_house, recipe_id) == old
+
+
+async def test_the_agent_s_answers_say_nothing_of_what_a_line_was_read_as(
+    import_house: RealDb,
+) -> None:
+    got = await call_tool(
+        OWNER,
+        "import_recipe_from_text",
+        {
+            "text": "Pesto\n100 g quinoa, rinsed",
+            "name": "Pesto",
+            "instructions": "Stir.",
+            "ingredients": [
+                {"name": "Quinoa", "amount": 100, "unit": "g", "note": "rinsed"},
+            ],
+            "on_similar": "create",
+        },
+    )
+    assert not failed(got), tool_text(got)
+    recipe_id = got["structuredContent"]["recipe"]["id"]
+    assert _imp_reads(import_house, recipe_id) == [
+        (
+            "100 g Quinoa, rinsed",
+            {"name": "Quinoa", "amount": 100, "unit": "g", "note": "rinsed"},
+        )
+    ]
+    checked = await call_tool(OWNER, "verify_recipe", {"recipe_id": recipe_id})
+    fetched = await call_tool(OWNER, "get_recipe", {"id": recipe_id})
+    for answer in (got, checked):
+        problem = next(
+            p
+            for p in answer["structuredContent"]["problems"]
+            if p["code"] == "unresolved_lines"
+        )
+        assert set(problem) == {"code", "message", "ingredient_id", "line"}
+        assert problem["message"] == _not_found("100 g Quinoa, rinsed")
+    for answer in (got, checked, fetched):
+        assert '"name": "Quinoa"' not in json.dumps(answer["structuredContent"])
+
+
+# ---- the text an agent's line is kept as: one line, no padding, and a length the
+# agent's check takes
+
+
+def _as_a_form_posts_it(text: str) -> str:
+    """A browser form sends every line break of a field as CRLF."""
+    return text.replace("\r\n", "\n").replace("\n", "\r\n")
+
+
+_BROKEN_LINES = [
+    (service.ImportLine("Quinoa\nflour", 100, "g"), "100 g Quinoa flour"),
+    (service.ImportLine("Quinoa\r\nflour", 100, "g"), "100 g Quinoa flour"),
+    (
+        service.ImportLine("Quinoa", 100, "g", "rinsed\nwell"),
+        "100 g Quinoa, rinsed well",
+    ),
+    (service.ImportLine("Quinoa", 100, "g\r\n", "rinsed"), "100 g Quinoa, rinsed"),
+    (service.ImportLine("Quinoa", 100, "  g  "), "100 g Quinoa"),
+    (
+        service.ImportLine("Quinoa \t\u00a0 flour", 100, "g\u2028", "  a\n\n b  "),
+        "100 g Quinoa flour, a b",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("line", "text"),
+    _BROKEN_LINES,
+    ids=[
+        "a break in the name",
+        "a CRLF in the name",
+        "a break in the note",
+        "a CRLF after the unit",
+        "a padded unit",
+        "runs of white space",
+    ],
+)
+async def test_an_agent_s_line_is_one_line_of_single_spaces_and_a_form_settles_it(
+    import_house: RealDb, line: service.ImportLine, text: str
+) -> None:
+    made = await _imp_text(line)
+    assert _imp_unresolved(import_house, made.recipe.id) == [text]
+    assert [p.line for p in made.problems if p.line is not None] == [text]
+    posted = _as_a_form_posts_it(text)
+    assert posted == text
+    await household_has_foods("Quinoa")
+    quinoa = str(
+        import_house.scalar("select id from public.foods where name = 'Quinoa'")
+    )
+    added = await service.resolve_line_as_ingredient(
+        OWNER,
+        HOUSEHOLD_ID,
+        made.recipe.id,
+        posted,
+        food_id=quinoa,
+        name=None,
+        amount=100,
+        unit="g",
+        on_similar="ask",
+    )
+    assert added.food_id == quinoa
+    assert _imp_unresolved(import_house, made.recipe.id) == []
+
+
+@pytest.mark.parametrize(
+    ("line", "text"),
+    _BROKEN_LINES,
+    ids=[
+        "a break in the name",
+        "a CRLF in the name",
+        "a break in the note",
+        "a CRLF after the unit",
+        "a padded unit",
+        "runs of white space",
+    ],
+)
+async def test_an_agent_s_line_is_dropped_by_the_text_a_form_posts_for_it(
+    import_house: RealDb, line: service.ImportLine, text: str
+) -> None:
+    made = await _imp_text(line)
+    assert _imp_unresolved(import_house, made.recipe.id) == [text]
+    _, _, removed = await service.resolve_unresolved_lines(
+        service.Db(OWNER),
+        HOUSEHOLD_ID,
+        made.recipe.id,
+        [_as_a_form_posts_it(text)],
+    )
+    assert removed == 1
+    assert _imp_unresolved(import_house, made.recipe.id) == []
+
+
+@pytest.mark.parametrize("name", ["q" * 2500, "a " * 1500], ids=["one word", "words"])
+async def test_an_agent_s_line_is_never_longer_than_the_check_takes_a_line_to_be(
+    import_house: RealDb, name: str
+) -> None:
+    made = await _imp_text(service.ImportLine(name, 100, "g"))
+    [text] = _imp_unresolved(import_house, made.recipe.id)
+    assert len(text) <= schemas.RESOLVED_LINE_MAX
+    assert text == text.strip()
+    assert text.startswith("100 g ")
+    # the amount and the unit stay and the end is cut
+    assert text.startswith(f"100 g {name[:50].strip()}")
+    got = await call_tool(
+        OWNER,
+        "verify_recipe",
+        {"recipe_id": made.recipe.id, "resolved_lines": [text]},
+    )
+    assert not failed(got), tool_text(got)
+    assert [p["code"] for p in got["structuredContent"]["problems"]] == [
+        "no_ingredients"
+    ]
+    assert _imp_unresolved(import_house, made.recipe.id) == []
+
+
+async def test_a_line_cut_to_the_limit_ends_where_the_limit_falls(
+    import_house: RealDb,
+) -> None:
+    made = await _imp_text(service.ImportLine("q" * 2500, 100, "g"))
+    [text] = _imp_unresolved(import_house, made.recipe.id)
+    assert text == "100 g " + "q" * (schemas.RESOLVED_LINE_MAX - len("100 g "))
+    assert len(text) == schemas.RESOLVED_LINE_MAX
+
+
+async def test_a_line_cut_to_the_limit_keeps_no_white_space_at_its_end(
+    import_house: RealDb,
+) -> None:
+    # "100 g " is 6 characters, so the 2,000th falls on the space after an "a"
+    made = await _imp_text(service.ImportLine("a " * 1500, 100, "g"))
+    [text] = _imp_unresolved(import_house, made.recipe.id)
+    assert len(text) == schemas.RESOLVED_LINE_MAX - 1
+    assert text.endswith(" a")
+
+
+async def test_two_lines_cut_to_the_same_text_behave_as_two_equal_lines(
+    import_house: RealDb,
+) -> None:
+    made = await _imp_text(
+        service.ImportLine("q" * 2500, 100, "g"),
+        service.ImportLine("q" * 2600, 100, "g"),
+    )
+    [first, second] = _imp_unresolved(import_house, made.recipe.id)
+    assert first == second
+    assert len(first) == schemas.RESOLVED_LINE_MAX
+    assert [
+        len(read["name"]) for _, read in _imp_reads(import_house, made.recipe.id)
+    ] == [
+        2500,
+        2600,
+    ]
+    assert await _imp_messages(made.recipe.id) == [_not_found(first)] * 2
+    _, _, removed = await service.resolve_unresolved_lines(
+        service.Db(OWNER), HOUSEHOLD_ID, made.recipe.id, [first]
+    )
+    assert removed == 2
+
+
+# ---- how many lines of the import fixtures find a food
+
+# The four texts and the agent's lines the recorded imports carry (15 lines in five
+# imports), run one after another in one household that starts with no foods, so a
+# food an earlier import made is one a later line finds.
+_COUNT_TEXTS = (
+    "Garlic butter shrimp\n1 lb shrimp\n4 cloves garlic\n2 tbsp butter\n"
+    "Sear the shrimp, add garlic and butter.",
+    "Lemony pasta (serves 2\u20133)\n\u00bd lb spaghetti\n1-2 lemons\n"
+    "1\u20132 cloves garlic\n1 cup (240 ml) cream\n2 tbsp butter \u2013 softened\n"
+    "salt to taste\n\nBoil. Toss.",
+    "Fried rice\n2 eggs\n1 cup rice",
+    "Toast\n2 slices bread",
+)
+_COUNT_AGENT = (("Avocado", 2, "each"), ("Lime", 1, "each"), ("Salt", 1, "pinch"))
+_COUNT_CONCEPTS = (
+    "shrimp",
+    "garlic",
+    "butter",
+    "lemon",
+    "cream",
+    "salt",
+    "egg",
+    "rice",
+    "avocado",
+    "lime",
+)
+_HAD = "a food the household already had"
+_PRODUCT = "a new food that reads a product"
+_BARE = "a new food with no numbers"
+_MISSING = "not found"
+
+
+@pytest.mark.parametrize(
+    ("copy", "counts"),
+    [
+        pytest.param(
+            "whole",
+            {_HAD: 3, _PRODUCT: 10, _BARE: 0, _MISSING: 2},
+            id="the copy is whole",
+        ),
+        pytest.param(
+            "none",
+            {_HAD: 1, _PRODUCT: 0, _BARE: 1, _MISSING: 13},
+            id="there is no copy",
+        ),
+    ],
+)
+async def test_fifteen_lines_of_the_import_fixtures_find_a_food_by_the_copy_there_is(
+    real_db: RealDb, copy: str, counts: dict[str, int]
+) -> None:
+    """The pull request's counts, with ``strict-macros`` on: of the 15 lines, 2 are not
+    found with a whole copy
+    (``\u00bd lb spaghetti``, ``2 slices bread``: no ingredient of the copy stands for
+    them) and 13 with none, where only the line with no amount (``salt to taste``)
+    makes a food. Before the change the same 15 lines made 12 foods with no numbers
+    when there was no copy, and none was ever not found (as it is with the flag off)."""
+    seed_household(real_db)
+    set_strict_macros(real_db, True)
+    if copy == "whole":
+        seed_import_copy(
+            real_db,
+            {
+                f"en:{name}": [
+                    (f"{number:03d}{row:010d}", name.capitalize()) for row in range(3)
+                ]
+                for number, name in enumerate(_COUNT_CONCEPTS)
+            },
+        )
+    got = dict.fromkeys(counts, 0)
+
+    def count(recipe_id: str, had: set[str]) -> None:
+        for food_id, code in real_db.rows(
+            "select i.food_id, f.fallback_off_code from public.recipe_ingredients i "
+            "join public.foods f on f.id = i.food_id where i.recipe_id = %s",
+            (recipe_id,),
+        ):
+            got[_HAD if str(food_id) in had else _PRODUCT if code else _BARE] += 1
+        got[_MISSING] += len(_imp_unresolved(real_db, recipe_id))
+
+    for text in _COUNT_TEXTS:
+        had = {str(i) for (i,) in real_db.rows("select id from public.foods")}
+        imported = await _imp_web(text)
+        assert imported.recipe_id is not None
+        count(imported.recipe_id, had)
+    had = {str(i) for (i,) in real_db.rows("select id from public.foods")}
+    made = await _imp_text(
+        *(service.ImportLine(n, a, u, new_food=True) for n, a, u in _COUNT_AGENT),
+        name="Quick guac",
+    )
+    count(made.recipe.id, had)
+    assert sum(got.values()) == 15
+    assert got == counts
+
+
+# ---- a shared recipe
+
+
+def _shared_food(**fields: Any) -> dict[str, Any]:
+    return {
+        **dict.fromkeys(
+            [
+                "calories",
+                "protein_g",
+                "carbs_g",
+                "fat_g",
+                "fiber_g",
+                "sugar_g",
+                "saturated_fat_g",
+                "alcohol_g",
+                "caffeine_mg",
+                "grams_per_ml",
+                "grams_per_each",
+            ]
+        ),
+        **fields,
+    }
+
+
+def _imp_shared_doc(*lines: tuple[str, float | None, dict[str, Any]]) -> dict[str, Any]:
+    return service.validate_share_document(
+        {
+            "version": service.SHARE_DOCUMENT_VERSION,
+            "name": "Lentil soup",
+            "portions": 4,
+            "instructions": _IMP_STEPS,
+            "tags": [],
+            "ingredients": [
+                {
+                    "food_name": name,
+                    "amount": amount,
+                    "unit": None if amount is None else "g",
+                    "food": _shared_food(**food),
+                }
+                for name, amount, food in lines
+            ],
+        }
+    )
+
+
+async def _imp_receive(
+    doc: dict[str, Any], household_id: str = HOUSEHOLD_ID
+) -> service.SharedImportResult:
+    async with run(OWNER) as tx:
+        return await service.import_shared_document(tx, household_id, OWNER_ID, doc)
+
+
+def _imp_columns(real: RealDb, name: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select nutrition_source, off_source_id, quick_logged, fallback_off_code "
+        "from public.foods where household_id = %s and name = %s",
+        (HOUSEHOLD_ID, name),
+    )[0]
+
+
+async def test_a_shared_recipe_s_new_foods_with_no_numbers_are_matched_to_the_copy_before_any_is_written(
+    import_house: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order: list[str] = []
+    searched = foods_service.load_off_rows
+    inserted = foods_service.insert_food
+
+    async def searching(
+        store: Any, concepts: Any, foods: Any, *a: Any, **k: Any
+    ) -> Any:
+        order.append(f"search {len(foods)}")
+        return await searched(store, concepts, foods, *a, **k)
+
+    async def writing(*a: Any, **k: Any) -> Any:
+        order.append("write")
+        return await inserted(*a, **k)
+
+    monkeypatch.setattr(foods_service, "load_off_rows", searching)
+    monkeypatch.setattr(foods_service, "insert_food", writing)
+    result = await _imp_receive(
+        _imp_shared_doc(("Basil", 5, {}), ("Eggs", 2, {}), ("Quinoa", 100, {}))
+    )
+    assert result.created == 3
+    # One search for the two foods that have an ingredient, then the three writes.
+    assert order == ["search 2", "write", "write", "write"]
+    assert _imp_columns(import_house, "Basil")[3] == BASIL_CODE
+    assert _imp_columns(import_house, "Eggs")[3] == "0000000000201"
+    assert _imp_columns(import_house, "Quinoa")[3] is None
+    assert await _imp_calories(import_house, "Basil") == 400
+
+
+async def test_a_shared_recipe_uses_the_household_food_first_and_searches_nothing(
+    import_house: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await household_has_foods("Basil")
+    held = _imp_columns(import_house, "Basil")[3]
+    original = foods_service.load_off_rows
+    searched: list[object] = []
+
+    async def counting(*a: Any, **k: Any) -> Any:
+        searched.append(a)
+        return await original(*a, **k)
+
+    monkeypatch.setattr(foods_service, "load_off_rows", counting)
+    result = await _imp_receive(_imp_shared_doc(("Basil", 5, {})))
+    assert (result.matched, result.created) == (1, 0)
+    assert searched == []
+    assert _imp_columns(import_house, "Basil")[3] == held
+
+
+async def test_a_shared_recipe_s_borrowed_numbers_are_read_under_by_the_copy_s_product(
+    import_house: RealDb,
+) -> None:
+    result = await _imp_receive(
+        _imp_shared_doc(("Basil", 5, {**_IMP_FOUR, "own_numbers": False}))
+    )
+    assert result.created == 1
+    source, code, quick, fallback = _imp_columns(import_house, "Basil")
+    assert (source, code, quick) == ("openfoodfacts", None, False)
+    assert fallback == BASIL_CODE
+    # The borrowed numbers stay on the food as they arrived; what it reads is the pick's.
+    assert (
+        import_house.scalar(
+            "select calories::float8 from public.foods where name = 'Basil'"
+        )
+        == _IMP_FOUR["calories"]
+    )
+    assert await _imp_calories(import_house, "Basil") == 400
+
+
+_IMP_EVENTS = ("a refresh", "a sync file", "a taxonomy reload")
+
+
+async def _imp_after(event: str, food_id: str) -> None:
+    """What happens to a household's foods after a shared recipe arrived: a write's
+    refresh, an Open Food Facts file (the follow step and the choice again), and the
+    pass that matches the taxonomy again."""
+    from foodable_api.core import off_sync
+    from foodable_api.core.actor import SystemActor
+    from tests.core.test_off_sync import (
+        AGENT,
+        _process_state,  # pyright: ignore[reportPrivateUsage]
+    )
+
+    before = _process_state()
+    off_sync.configure("us", AGENT)
+    try:
+        if event == "a refresh":
+            async with run(OWNER) as tx:
+                await foods_service.refresh_for_event(
+                    FoodsStore(tx), HOUSEHOLD_ID, [food_id]
+                )
+        elif event == "a sync file":
+            async with run(SystemActor()) as tx:
+                followed = await off_sync.follow_off_changes(tx)
+                await off_sync.refresh_off_fallbacks(tx, followed)
+        else:
+            assert await off_sync.assign_concepts_and_fallbacks_all()
+    finally:
+        off_sync.configure(*before)
+
+
+@pytest.mark.parametrize("event", _IMP_EVENTS)
+async def test_the_pick_a_shared_recipe_s_borrowed_numbers_arrived_with_is_kept_by_every_later_refresh(
+    import_house: RealDb, event: str
+) -> None:
+    await _imp_receive(
+        _imp_shared_doc(("Basil", 5, {**_IMP_FOUR, "own_numbers": False}))
+    )
+    basil = str(import_house.scalar("select id from public.foods where name = 'Basil'"))
+    assert _imp_columns(import_house, "Basil")[3] == BASIL_CODE
+    await _imp_after(event, basil)
+    await _imp_after(event, basil)
+    assert _imp_columns(import_house, "Basil")[3] == BASIL_CODE
+    assert await _imp_calories(import_house, "Basil") == 400
+
+
+@pytest.mark.parametrize("event", _IMP_EVENTS)
+async def test_borrowed_numbers_that_arrived_while_the_copy_was_not_whole_are_given_no_pick_once_it_is(
+    import_house: RealDb, event: str
+) -> None:
+    import_house.execute(COPY_NOT_WHOLE["the first match has not finished"])
+    await _imp_receive(
+        _imp_shared_doc(("Basil", 5, {**_IMP_FOUR, "own_numbers": False}))
+    )
+    basil = str(import_house.scalar("select id from public.foods where name = 'Basil'"))
+    assert _imp_columns(import_house, "Basil")[3] is None
+    seed_import_copy(import_house, {"en:basil": BASIL_ROWS, "en:egg": EGG_ROWS})
+    await _imp_after(event, basil)
+    await _imp_after(event, basil)
+    # The match is made once, when the recipe arrives: nothing after it gives the food
+    # a pick, so it reads the numbers it arrived with.
+    assert _imp_columns(import_house, "Basil")[3] is None
+    assert await _imp_calories(import_house, "Basil") == _IMP_FOUR["calories"]
+
+
+async def test_a_shared_recipe_s_typed_numbers_always_win(
+    import_house: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = foods_service.load_off_rows
+    searched: list[object] = []
+
+    async def counting(*a: Any, **k: Any) -> Any:
+        searched.append(a)
+        return await original(*a, **k)
+
+    monkeypatch.setattr(foods_service, "load_off_rows", counting)
+    await _imp_receive(_imp_shared_doc(("Basil", 5, dict(_IMP_FOUR))))
+    # Numbers typed on the food are not even looked up in the copy.
+    assert searched == []
+    source, _, _, fallback = _imp_columns(import_house, "Basil")
+    assert (source, fallback) == ("manual", None)
+    assert await _imp_calories(import_house, "Basil") == _IMP_FOUR["calories"]
+
+
+async def test_a_shared_quick_log_keeps_its_mark_and_is_matched_to_nothing(
+    import_house: RealDb,
+) -> None:
+    await _imp_receive(
+        _imp_shared_doc(
+            ("Basil", 1, {**_IMP_FOUR, "quick_logged": True, "own_numbers": False})
+        )
+    )
+    _, _, quick, fallback = _imp_columns(import_house, "Basil")
+    assert (quick, fallback) == (True, None)
+
+
+async def test_a_product_bought_later_comes_before_the_product_a_shared_food_reads(
+    import_house: RealDb,
+) -> None:
+    await _imp_receive(_imp_shared_doc(("Basil", 5, {})))
+    basil = str(import_house.scalar("select id from public.foods where name = 'Basil'"))
+    import_house.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "generic_food_id, brand, calories, protein_g, carbs_g, fat_g, "
+        "nutrition_source) values (%s, %s, 'food', 'Garden basil', 'garden basil', "
+        "%s, 'Garden', 35, 3, 5, 1, 'manual')",
+        ("00000000-0000-4000-8000-0f0000000a01", HOUSEHOLD_ID, basil),
+    )
+    import_house.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        ("00000000-0000-4000-8000-0f0000000a01", basil),
+    )
+    # The plain food reads the product's numbers, not the pick's 400.
+    assert await _imp_calories(import_house, "Basil") == 35
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_a_shared_measured_line_whose_food_has_no_numbers_is_a_draft_only_with_strict_macros(
+    import_house: RealDb, strict: bool
+) -> None:
+    set_strict_macros(import_house, strict)
+    result = await _imp_receive(_imp_shared_doc(("Quinoa", 100, {})))
+    expected = "unverified" if strict else "verified"
+    assert result.recipe.verification == expected
+    assert [p.code for p in result.problems] == (
+        ["ingredient_no_macros"] if strict else []
+    )
+
+
+async def test_a_shared_measured_line_the_copy_gives_numbers_to_is_not_a_draft_under_strict_macros(
+    import_house: RealDb,
+) -> None:
+    set_strict_macros(import_house, True)
+    result = await _imp_receive(_imp_shared_doc(("Basil", 100, {})))
+    assert result.recipe.verification == "verified"
+    assert result.problems == ()
+
+
+async def test_a_document_with_neither_key_and_one_that_is_not_a_boolean_are_read_as_before(
+    import_house: RealDb,
+) -> None:
+    older = _imp_shared_doc(("Basil", 5, dict(_IMP_FOUR)))
+    assert "own_numbers" not in older["ingredients"][0]["food"]
+    await _imp_receive(older)
+    assert _imp_columns(import_house, "Basil")[0] == "manual"
+    with pytest.raises(service.ShareDocumentError):
+        service.validate_share_document(
+            {
+                **older,
+                "ingredients": [
+                    {
+                        **older["ingredients"][0],
+                        "food": {**older["ingredients"][0]["food"], "own_numbers": 0},
+                    }
+                ],
+            }
+        )
+
+
+@pytest.mark.parametrize("break_it", COPY_NOT_WHOLE.values(), ids=COPY_NOT_WHOLE.keys())
+async def test_a_shared_recipe_finds_no_product_while_the_copy_is_not_whole(
+    import_house: RealDb, break_it: str
+) -> None:
+    import_house.execute(break_it)
+    result = await _imp_receive(
+        _imp_shared_doc(
+            ("Basil", 5, {}),
+            ("Eggs", 2, {}),
+            ("Tea", 1, {**_IMP_FOUR, "own_numbers": False}),
+        )
+    )
+    assert result.created == 3
+    assert [_imp_columns(import_house, n)[3] for n in ("Basil", "Eggs", "Tea")] == [
+        None,
+        None,
+        None,
+    ]
+    # Unknown stays unknown, never zero; numbers a sender lent stay what they were.
+    assert await _imp_calories(import_house, "Basil") is None
+    assert await _imp_calories(import_house, "Tea") == _IMP_FOUR["calories"]
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_a_shared_measured_line_with_no_copy_is_a_draft_only_with_strict_macros(
+    import_house: RealDb, strict: bool
+) -> None:
+    import_house.execute(COPY_NOT_WHOLE["the sync has no state"])
+    set_strict_macros(import_house, strict)
+    result = await _imp_receive(_imp_shared_doc(("Basil", 5, {})))
+    assert result.recipe.verification == ("unverified" if strict else "verified")
+    assert [p.code for p in result.problems] == (
+        ["ingredient_no_macros"] if strict else []
+    )
+
+
+# ---- every line an import keeps is one the check takes back, and a read never breaks
+
+_READ_LONG = "100 g quinoa " + "q" * 2500
+_UNREAD_LONG = "200g flour 100g sugar " + "x" * 2500
+_ZERO_LONG = "0 g flour " + "y" * 2500
+# Cut to the same 2,000 characters; one is read and found no food, the other could not
+# be read (a second amount after the cut).
+_CUT_ALIKE_READ = "100 g quinoa " + "q" * 2500
+_CUT_ALIKE_UNREAD = "100 g quinoa " + "q" * 2000 + " 200g flour 100g sugar"
+
+
+def _page_text(*lines: str) -> str:
+    return "Pesto\nIngredients\n" + "\n".join(lines) + "\n1. Stir"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [_READ_LONG, _UNREAD_LONG, _ZERO_LONG],
+    ids=["not found", "could not be read", "an amount of nothing"],
+)
+async def test_a_line_a_page_gave_is_kept_no_longer_than_the_check_takes_a_line_to_be(
+    import_house: RealDb, line: str
+) -> None:
+    out = await _imp_web(_page_text(line))
+    assert out.recipe_id is not None
+    [text] = _imp_unresolved(import_house, out.recipe_id)
+    assert text == line[: schemas.RESOLVED_LINE_MAX]
+    assert out.unresolved_lines == (text,)
+    got = await call_tool(
+        OWNER,
+        "verify_recipe",
+        {"recipe_id": out.recipe_id, "resolved_lines": [text]},
+    )
+    assert not failed(got), tool_text(got)
+    assert _imp_unresolved(import_house, out.recipe_id) == []
+
+
+@pytest.mark.parametrize(
+    "way",
+    ["text pasted into the page", "a pasted caption", "a recipe website"],
+)
+async def test_every_way_in_keeps_a_line_no_longer_than_the_check_takes_a_line_to_be(
+    import_house: RealDb, monkeypatch: pytest.MonkeyPatch, way: str
+) -> None:
+    if way == "text pasted into the page":
+        out = await _imp_web(_page_text(_UNREAD_LONG, _READ_LONG))
+    else:
+        monkeypatch.setitem(
+            globals(),
+            "_RECIPE_LD",
+            {**_RECIPE_LD, "recipeIngredient": [_UNREAD_LONG, _READ_LONG]},
+        )
+        out = await service.import_recipe_from_url(
+            OWNER,
+            household_id=HOUSEHOLD_ID,
+            creator_id=OWNER_ID,
+            url=(
+                "https://example.com/pesto"
+                if way == "a recipe website"
+                else "https://www.instagram.com/p/ABC/"
+            ),
+            fetcher=_ImpFetcher(),
+            readers={"tiktok": False, "facebook": False},
+            text=None
+            if way == "a recipe website"
+            else _page_text(_UNREAD_LONG, _READ_LONG),
+        )
+    assert out.recipe_id is not None
+    assert _imp_unresolved(import_house, out.recipe_id) == [
+        _UNREAD_LONG[: schemas.RESOLVED_LINE_MAX],
+        _READ_LONG[: schemas.RESOLVED_LINE_MAX],
+    ]
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [(_CUT_ALIKE_READ, _CUT_ALIKE_UNREAD), (_CUT_ALIKE_UNREAD, _CUT_ALIKE_READ)],
+    ids=["not found, then not read", "not read, then not found"],
+)
+async def test_two_lines_a_page_gave_that_are_cut_to_one_text_stay_two_lines_each_with_its_kind_and_read(
+    import_house: RealDb, lines: tuple[str, str]
+) -> None:
+    out = await _imp_web(_page_text(*lines))
+    assert out.recipe_id is not None
+    cut = _CUT_ALIKE_READ[: schemas.RESOLVED_LINE_MAX]
+    assert cut == _CUT_ALIKE_UNREAD[: schemas.RESOLVED_LINE_MAX]
+    assert _imp_unresolved(import_house, out.recipe_id) == [cut, cut]
+    found_first = lines[0] == _CUT_ALIKE_READ
+    kinds = ["not_found", None] if found_first else [None, "not_found"]
+    messages = [_not_found(cut), _unreadable(cut)]
+    if not found_first:
+        messages.reverse()
+    for _ in range(2):
+        # as made, then after a check, which reads the stored lines again
+        stored = _imp_stored(import_house, out.recipe_id)
+        assert [p.get("reason") for p in stored if p["code"] == "unresolved_lines"] == (
+            kinds
+        )
+        reads = [p for p in stored if p.get("reason") == "not_found"]
+        assert [(p["amount"], p["unit"]) for p in reads] == [(100, "g")]
+        assert reads[0]["name"].startswith("quinoa qqq")
+        assert [
+            p.message for p in out.problems if p.code == "unresolved_lines"
+        ] == messages
+        assert await _imp_messages(out.recipe_id) == messages
+
+
+def _stored_problem(**over: Any) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "code": "unresolved_lines",
+        "message": "m",
+        "ingredientId": None,
+        "line": "100 g quinoa",
+        "reason": "not_found",
+        "name": "quinoa",
+        **over,
+    }
+    return {k: v for k, v in row.items() if v is not _GONE}
+
+
+_GONE: Any = object()
+
+
+def _import_row(*problems: dict[str, Any], lines: list[Any] | None = None) -> Any:
+    return service.import_from_row(
+        {
+            "recipe_id": "r",
+            "household_id": "h",
+            "source_kind": "text",
+            "imported_at": "2026-01-01T00:00:00Z",
+            "problems": list(problems),
+            "unresolved_lines": lines or [],
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("amount", "read"),
+    [
+        (100, 100.0),
+        (0.5, 0.5),
+        (10**400, None),
+        (-(10**400), None),
+        (True, None),
+        (False, None),
+        ("100", None),
+        (float("inf"), None),
+        (float("nan"), None),
+        ([1], None),
+        (None, None),
+    ],
+    ids=[
+        "a number",
+        "a fraction",
+        "an integer too large for a float",
+        "a negative one",
+        "a boolean",
+        "false",
+        "text",
+        "an infinity",
+        "not a number",
+        "a list",
+        "none",
+    ],
+)
+def test_a_stored_amount_is_read_as_a_finite_number_or_as_none(
+    amount: Any, read: float | None
+) -> None:
+    [problem] = _import_row(_stored_problem(amount=amount)).problems
+    assert problem.read == service.LineRead(name="quinoa", amount=read)
+
+
+def test_a_stored_line_that_is_a_number_too_large_for_a_float_reads_as_javascript_does() -> (
+    None
+):
+    imported = _import_row(
+        _stored_problem(line=10**400, ingredientId=-(10**400)), lines=[10**400]
+    )
+    [problem] = imported.problems
+    assert (problem.line, problem.ingredient_id) == ("Infinity", "-Infinity")
+    assert imported.unresolved_lines == ("Infinity",)
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"reason": _GONE},
+        {"reason": "other"},
+        {"reason": None},
+        {"reason": _GONE, "amount": 5, "unit": "g", "note": "rinsed"},
+        {"name": 5},
+        {"name": None},
+        {"name": _GONE},
+    ],
+    ids=[
+        "no reason",
+        "another reason",
+        "a reason of none",
+        "no reason, with a read's keys",
+        "a name that is a number",
+        "a name of none",
+        "no name",
+    ],
+)
+def test_a_stored_problem_that_is_not_a_line_not_found_with_a_name_has_no_read(
+    over: dict[str, Any],
+) -> None:
+    [problem] = _import_row(_stored_problem(**over)).problems
+    assert problem.read is None
+
+
+def test_a_read_is_stored_with_only_the_keys_it_has() -> None:
+    only_a_name = service.not_found_problem("quinoa", service.LineRead("quinoa"))
+    assert service.problem_to_json(only_a_name) == {
+        "code": "unresolved_lines",
+        "message": _not_found("quinoa"),
+        "ingredientId": None,
+        "line": "quinoa",
+        "reason": "not_found",
+        "name": "quinoa",
+    }
+    whole = service.not_found_problem(
+        "100 g quinoa, rinsed", service.LineRead("quinoa", 100, "g", "rinsed")
+    )
+    assert service.problem_to_json(whole) == {
+        "code": "unresolved_lines",
+        "message": _not_found("100 g quinoa, rinsed"),
+        "ingredientId": None,
+        "line": "100 g quinoa, rinsed",
+        "reason": "not_found",
+        "name": "quinoa",
+        "amount": 100,
+        "unit": "g",
+        "note": "rinsed",
+    }
+
+
+@pytest.mark.parametrize("stored", [10**400, -(10**400)], ids=["above", "below"])
+async def test_a_stored_amount_too_large_for_a_float_breaks_no_read_of_the_draft(
+    import_house: RealDb, stored: int
+) -> None:
+    made = await _imp_text(service.ImportLine("Quinoa", 100, "g"))
+    rows = _imp_stored(import_house, made.recipe.id)
+    for row in rows:
+        if row["code"] == "unresolved_lines":
+            row["amount"] = stored
+    import_house.execute(
+        "update public.recipe_imports set problems = %s::jsonb where recipe_id = %s",
+        (json.dumps(rows), made.recipe.id),
+    )
+    for tool, args in (
+        ("get_recipe", {"id": made.recipe.id}),
+        ("verify_recipe", {"recipe_id": made.recipe.id}),
+    ):
+        got = await call_tool(OWNER, tool, args)
+        assert not failed(got), tool_text(got)
+    assert await _imp_messages(made.recipe.id) == [_not_found("100 g Quinoa")]
+
+
+def test_an_agent_s_line_is_made_of_the_white_space_javascript_knows() -> None:
+    # U+0085 and U+001C are white space to Python but not to JavaScript, U+FEFF the
+    # other way round: the text is what the JavaScript server made of the line.
+    line = service.ImportLine("a\u0085b\u001cc\ufeffd", 100, "g")
+    assert service.import_line_text(line) == "100 g a\u0085b\u001cc d"
+    # And at its ends: ``trim`` takes U+FEFF off them and leaves U+0085 and U+001C,
+    # which Python's ``strip`` would take off as well.
+    ends = service.ImportLine("\ufeff\u0085a\u001c\ufeff", 100, "g")
+    assert service.import_line_text(ends) == "100 g \u0085a\u001c"
+
+
+def test_an_agent_s_line_is_cut_after_its_note_is_added() -> None:
+    line = service.ImportLine("n" * 1990, 100, "g", "x" * 50)
+    text = service.import_line_text(line)
+    assert text == ("100 g " + "n" * 1990 + ", " + "x" * 50)[:2000]
+    assert len(text) == schemas.RESOLVED_LINE_MAX
+    assert text.endswith(", xx")
+
+
+# ---- an import with ``strict-macros`` off and on
+#
+# One grid on a real Postgres: the switch (off, on) by the copy of Open Food Facts
+# (loaded, empty) by every way in (an agent's text import, the same with ``new_food``, a
+# web page and a pasted caption) by the order the lines come in. Each case asserts which
+# food every line stands on and where its numbers come from, which lines were not found
+# and how the problem says it, whether the check lets the draft be saved, and that no
+# food is left that no line uses.
+#
+# The rule:
+#
+# 1. the household's food by the line's name;
+# 2. else a new plain food that holds the Open Food Facts pick for that name, when the
+#    copy has one;
+# 3. else, with the switch off, a new plain food without numbers; with it on, a measured
+#    line has no food and stays in the draft as the words it came in (a line with no
+#    amount always gets a food, whatever ``new_food`` says).
+#
+# With the switch on the order of the lines never matters. With it off, plain foods are
+# made in the order of the lines, as an import always made them.
+
+# What ``seed_import_copy`` gives its first row of each ingredient: the pick's calories.
+_SW_BASIL_CALORIES = 400.0
+_SW_EGGS_CALORIES = 100.0
+# Two products of eggs are too few for a pick: Eggs is only the household's own food.
+_SW_COPIES: dict[str, dict[str, list[tuple[str, str]]]] = {
+    "loaded": {"en:basil": BASIL_ROWS, "en:egg": EGG_ROWS[:2]},
+    "empty": {},
+}
+_SW_FOUR_MACROS = (
+    "update public.foods set calories = 100, protein_g = 1, carbs_g = 1, fat_g = 1, "
+    "nutrition_source = 'manual' "
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _SwLine:
+    """One line of the recipe, as an agent gives it and as a page writes it."""
+
+    key: str
+    name: str
+    amount: float | None
+    unit: str | None
+    note: str | None
+
+    @property
+    def text(self) -> str:
+        if self.amount is None:
+            return f"{self.name}, {self.note}"
+        number = int(self.amount)
+        # A count has no unit in the words ("2 Eggs"): the import reads it as "each".
+        return (
+            f"{number} {self.name}"
+            if self.unit == "each"
+            else (f"{number} {self.unit} {self.name}")
+        )
+
+    @property
+    def not_found_message(self) -> str:
+        return f'"{self.text}" was not found. Pick a food for it, or add one.'
+
+
+_SW_EGGS = _SwLine("eggs", "Eggs", 2, "each", None)
+_SW_BASIL = _SwLine("basil", "Basil", 1, "cup", None)
+_SW_QUINOA = _SwLine("quinoa", "Quinoa", 100, "g", None)
+_SW_QUINOA_TO_TASTE = _SwLine("quinoa to taste", "Quinoa", None, None, "to taste")
+_SW_MILLET = _SwLine("millet", "Millet", 1, "cup", None)
+_SW_MILLET_FORM = _SwLine(
+    "chopped millet to taste", "chopped Millet", None, None, "to taste"
+)
+# A household food; a name with a pick; a name with none (measured); the same name to
+# taste; and two forms of one name (the wider one measured, the narrower to taste).
+_SW_LINES = (
+    _SW_EGGS,
+    _SW_BASIL,
+    _SW_QUINOA,
+    _SW_QUINOA_TO_TASTE,
+    _SW_MILLET,
+    _SW_MILLET_FORM,
+)
+
+# A line's food as ``(name, Open Food Facts code it holds)``, or ``None``: no food.
+_SwStands = tuple[str, str | None] | None
+
+
+def _sw_expected_foods(strict: bool, copy: str, order: str) -> dict[str, _SwStands]:
+    """What the rule says each line stands on."""
+    has_pick = copy == "loaded"
+    return {
+        "eggs": ("eggs", None),
+        "basil": ("basil", BASIL_CODE if has_pick else None)
+        if has_pick or not strict
+        else None,
+        "quinoa": None if strict else ("quinoa", None),
+        "quinoa to taste": ("quinoa", None),
+        "millet": None if strict else ("millet", None),
+        # Off, the prepared form stands on the narrower name's food when that line came
+        # first, else each makes its own; on, the measured line has none of its own and
+        # the other line makes the food it is.
+        "chopped millet to taste": ("chopped millet", None)
+        if strict or order == "reversed"
+        else ("millet", None),
+    }
+
+
+def _sw_expected_calories(food: tuple[str, str | None]) -> float | None:
+    """The numbers a food reads: the household's own (Eggs), the product it holds, or
+    none."""
+    name, code = food
+    if name == "eggs":
+        return _SW_EGGS_CALORIES
+    return _SW_BASIL_CALORIES if code == BASIL_CODE else None
+
+
+# ---- the ways in
+
+
+def _sw_jsonld(lines: Sequence[_SwLine]) -> str:
+    return (
+        '<script type="application/ld+json">'
+        + json.dumps(
+            {
+                "@context": "https://schema.org",
+                "@type": "Recipe",
+                "name": "Grain bowl",
+                "recipeYield": "2 servings",
+                "recipeIngredient": [w.text for w in lines],
+                "recipeInstructions": [{"@type": "HowToStep", "text": "1. Stir"}],
+            }
+        )
+        + "</script>"
+    )
+
+
+class _SwPage(safe_fetch.SafeFetcher):
+    """A fetcher that answers every address with one page."""
+
+    def __init__(self, body: str) -> None:
+        super().__init__()
+        self._body = body
+
+    async def robots_allows(self, url: str) -> bool:
+        return True
+
+    async def fetch_page(self, url: str, **_: Any) -> safe_fetch.FetchOutcome:
+        return safe_fetch.FetchOk(url, 200, "text/html", self._body)
+
+
+@dataclass(frozen=True, slots=True)
+class _SwMade:
+    recipe_id: str
+    problems: tuple[service.Problem, ...]
+
+
+async def _sw_make(entry: str, lines: Sequence[_SwLine]) -> _SwMade:
+    """The draft of these lines, imported the way ``entry`` says."""
+    if entry in ("agent", "agent with new_food"):
+        made = await service.import_recipe_from_text(
+            OWNER,
+            household_id=HOUSEHOLD_ID,
+            creator_id=OWNER_ID,
+            text="pasted",
+            name="Grain bowl",
+            lines=[
+                service.ImportLine(
+                    w.name,
+                    w.amount,
+                    w.unit,
+                    w.note,
+                    new_food=True if entry == "agent with new_food" else None,
+                )
+                for w in lines
+            ],
+            instructions="1. Stir",
+            instructions_given=True,
+            on_similar="create",
+        )
+        return _SwMade(made.recipe.id, tuple(made.problems))
+    if entry == "page":
+        outcome = await service.import_recipe_from_url(
+            OWNER,
+            household_id=HOUSEHOLD_ID,
+            creator_id=OWNER_ID,
+            url="https://grid.example/recipe",
+            fetcher=_SwPage(_sw_jsonld(lines)),
+            readers={"tiktok": True, "facebook": False},
+        )
+    else:
+        caption = "Grain bowl\nIngredients\n" + "\n".join(w.text for w in lines)
+        outcome = await service.import_recipe_from_url(
+            OWNER,
+            household_id=HOUSEHOLD_ID,
+            creator_id=OWNER_ID,
+            url="https://www.instagram.com/p/GRID/",
+            fetcher=_SwPage(""),
+            readers={"tiktok": True, "facebook": False},
+            text=caption + "\nSteps\n1. Stir",
+        )
+    assert outcome.recipe_id is not None, outcome.status
+    return _SwMade(outcome.recipe_id, outcome.problems)
+
+
+# ---- what a draft holds
+
+
+def _sw_stands_on(
+    real: RealDb, recipe_id: str
+) -> list[tuple[str, str | None, Any, Any, Any]]:
+    """The recipe's lines as ``(food, its product code, amount, unit, note)``, by line
+    order."""
+    return [
+        (str(name).lower(), code, amount, unit, note)
+        for name, code, amount, unit, note in real.rows(
+            "select f.name, f.fallback_off_code, i.amount, i.unit, i.note "
+            "from public.recipe_ingredients i join public.foods f on f.id = i.food_id "
+            "where i.recipe_id = %s order by i.sort_order",
+            (recipe_id,),
+        )
+    ]
+
+
+def _sw_foods_used(real: RealDb, recipe_id: str) -> tuple[set[str], set[str]]:
+    """The household's food ids, and the ones this recipe's lines stand on."""
+    foods = {str(i) for (i,) in real.rows("select id from public.foods")}
+    used = {
+        str(i)
+        for (i,) in real.rows(
+            "select food_id from public.recipe_ingredients where recipe_id = %s",
+            (recipe_id,),
+        )
+    }
+    return foods, used
+
+
+async def _sw_calories(real: RealDb) -> dict[str, float | None]:
+    """What each food reads, by lowercased name (``effective_foods_by_ids``)."""
+    rows = {
+        str(i): str(n).lower()
+        for i, n in real.rows("select id, name from public.foods")
+    }
+    async with run(OWNER) as tx:
+        got = await foods_service.effective_foods_by_ids(
+            FoodsStore(tx), HOUSEHOLD_ID, list(rows)
+        )
+    return {rows[i]: eff.food.calories for i, eff in got.items()}
+
+
+async def _sw_import_row(recipe_id: str) -> service.RecipeImport:
+    row = await service.Db(OWNER).get_import(HOUSEHOLD_ID, recipe_id)
+    assert row is not None
+    return row
+
+
+async def _sw_settle(real: RealDb, recipe_id: str, want: _SwLine) -> None:
+    """A person gives a not-found line a food (one with numbers), and takes the line
+    out of the draft's unresolved lines."""
+    await household_has_foods(want.name)
+    real.execute(
+        _SW_FOUR_MACROS + "where household_id = %s and name = %s",
+        (HOUSEHOLD_ID, want.name),
+    )
+    food_id = str(
+        real.scalar(
+            "select id from public.foods where household_id = %s and name = %s",
+            (HOUSEHOLD_ID, want.name),
+        )
+    )
+    db = service.Db(OWNER)
+    await service.add_ingredient_by_id(
+        db, HOUSEHOLD_ID, recipe_id, food_id, amount=want.amount, unit=want.unit
+    )
+    _, _, removed = await service.resolve_unresolved_lines(
+        db, HOUSEHOLD_ID, recipe_id, [want.text]
+    )
+    assert removed == 1
+
+
+async def _sw_save(recipe_id: str) -> tuple[bool, list[str]]:
+    saved, _, problems, _ = await service.save_recipe_draft(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id
+    )
+    return saved, [p.code for p in problems]
+
+
+def _sw_house(real: RealDb, copy: str, strict: bool) -> None:
+    """A household with one food of its own (Eggs, with numbers), a copy of Open Food
+    Facts and the switch."""
+    seed_household(real)
+    seed_import_copy(real, _SW_COPIES[copy])
+    set_strict_macros(real, strict)
+
+
+async def _sw_household_eggs(real: RealDb) -> None:
+    await household_has_foods("Eggs")
+    real.execute(_SW_FOUR_MACROS + "where name = 'Eggs'")
+
+
+# ---- the grid
+
+
+@pytest.mark.parametrize("order", ["given", "reversed"])
+@pytest.mark.parametrize("entry", ["agent", "agent with new_food", "page", "caption"])
+@pytest.mark.parametrize("copy", ["loaded", "empty"])
+@pytest.mark.parametrize("strict", [False, True], ids=["off", "on"])
+async def test_each_line_stands_on_the_food_the_rule_gives_it_with_the_switch_off_and_on(
+    real_db: RealDb, strict: bool, copy: str, entry: str, order: str
+) -> None:
+    _sw_house(real_db, copy, strict)
+    await _sw_household_eggs(real_db)
+    lines = _SW_LINES if order == "given" else _SW_LINES[::-1]
+    made = await _sw_make(entry, lines)
+    stands = _sw_expected_foods(strict, copy, order)
+
+    # Which food each line stands on, and the product it holds.
+    placed = [w for w in lines if stands[w.key] is not None]
+    assert [(f, c) for f, c, *_ in _sw_stands_on(real_db, made.recipe_id)] == [
+        stands[w.key] for w in placed
+    ]
+    assert [(a, u, n) for *_, a, u, n in _sw_stands_on(real_db, made.recipe_id)] == [
+        (w.amount, w.unit, w.note) for w in placed
+    ]
+
+    # Where the numbers come from: the household's own food, the pick, or nothing.
+    got = await _sw_calories(real_db)
+    assert got == {
+        food[0]: _sw_expected_calories(food)
+        for food in {s for s in stands.values() if s is not None}
+    }
+
+    # Which lines were not found, and how the draft says it.
+    lost = [w for w in lines if stands[w.key] is None]
+    row = await _sw_import_row(made.recipe_id)
+    assert list(row.unresolved_lines) == [w.text for w in lost]
+    assert [(p.code, p.message, p.reason, p.line) for p in made.problems] == [
+        ("unresolved_lines", w.not_found_message, "not_found", w.text) for w in lost
+    ]
+    # REST says what each was read as; a tool's answer carries neither that nor the
+    # reason (its message says it).
+    rest = service.problems_wire(made.problems, with_reason=True)
+    assert [
+        (p["reason"], p["name"], p["amount"], p["unit"], p.get("note")) for p in rest
+    ] == [("not_found", w.name, w.amount, w.unit, w.note) for w in lost]
+    tool = service.problems_wire(made.problems)
+    assert all(set(p) == {"code", "message", "ingredient_id", "line"} for p in tool)
+
+    # No food is left that no line stands on.
+    foods, used = _sw_foods_used(real_db, made.recipe_id)
+    assert foods == used
+
+    # The check: off, the draft is saved at once; on, a line not found refuses it until
+    # it has a food.
+    if not strict:
+        assert made.problems == ()
+        assert await _sw_save(made.recipe_id) == (True, [])
+        return
+    assert lost
+    assert await _sw_save(made.recipe_id) == (False, ["unresolved_lines"] * len(lost))
+    for w in lost:
+        await _sw_settle(real_db, made.recipe_id, w)
+    assert await _sw_save(made.recipe_id) == (True, [])
+    foods, used = _sw_foods_used(real_db, made.recipe_id)
+    assert foods == used
+
+
+@pytest.mark.parametrize("entry", ["agent", "caption"])
+@pytest.mark.parametrize(
+    ("plurals", "names", "made_as"),
+    [
+        # A measured line and one to taste, in this order: the foods made, by line.
+        (False, ("All-purpose flour", "all purpose flour"), ("All-purpose flour",) * 2),
+        (False, ("all purpose flour", "All-purpose flour"), ("all purpose flour",) * 2),
+        (False, ("chopped Millet", "Millet"), ("chopped Millet", "Millet")),
+        (False, ("Millet", "chopped Millet"), ("Millet", "Millet")),
+        (False, ("Tomatoes", "tomato"), ("Tomatoes", "tomato")),
+        (True, ("Tomatoes", "tomato"), ("Tomatoes", "Tomatoes")),
+        (True, ("tomato", "Tomatoes"), ("tomato", "tomato")),
+    ],
+)
+async def test_with_the_switch_off_plain_foods_are_named_and_made_in_the_order_of_the_lines(
+    real_db: RealDb,
+    entry: str,
+    plurals: bool,
+    names: tuple[str, str],
+    made_as: tuple[str, str],
+) -> None:
+    _sw_house(real_db, "empty", False)
+    real_db.execute("update public.households set plurals_same_food = %s", (plurals,))
+    made = await _sw_make(
+        entry,
+        (
+            _SwLine("measured", names[0], 1, "cup", None),
+            _SwLine("to taste", names[1], None, None, "to taste"),
+        ),
+    )
+    assert made.problems == ()
+    assert [
+        name
+        for (name,) in real_db.rows(
+            "select f.name from public.recipe_ingredients i "
+            "join public.foods f on f.id = i.food_id "
+            "where i.recipe_id = %s order by i.sort_order",
+            (made.recipe_id,),
+        )
+    ] == list(made_as)
+    foods, used = _sw_foods_used(real_db, made.recipe_id)
+    assert foods == used
+
+
+@pytest.mark.parametrize("names", [("Basils", "Basil"), ("Basil", "Basils")])
+async def test_the_first_line_s_spelling_names_the_food_that_holds_a_pick(
+    real_db: RealDb, names: tuple[str, str]
+) -> None:
+    _sw_house(real_db, "loaded", False)
+    real_db.execute("update public.households set plurals_same_food = true")
+    await _sw_make(
+        "agent",
+        (
+            _SwLine("measured", names[0], 1, "cup", None),
+            _SwLine("to taste", names[1], None, None, "to taste"),
+        ),
+    )
+    assert real_db.rows("select name, fallback_off_code from public.foods") == [
+        (names[0], BASIL_CODE)
+    ]
+
+
+@pytest.mark.parametrize("entry", ["agent", "page", "caption"])
+async def test_a_waiting_line_leaves_no_gap_and_comes_last_once_it_is_settled(
+    real_db: RealDb, entry: str
+) -> None:
+    _sw_house(real_db, "empty", True)
+    await _sw_household_eggs(real_db)
+    pepper = _SwLine("pepper", "Pepper", None, None, "to taste")
+    made = await _sw_make(entry, (_SW_QUINOA, _SW_EGGS, pepper))
+
+    def numbered() -> list[tuple[str, int]]:
+        return [
+            (str(name), int(at))
+            for name, at in real_db.rows(
+                "select display_name, sort_order from public.recipe_ingredients "
+                "where recipe_id = %s order by sort_order, display_name",
+                (made.recipe_id,),
+            )
+        ]
+
+    assert numbered() == [("Eggs", 0), ("Pepper", 1)]
+    await _sw_settle(real_db, made.recipe_id, _SW_QUINOA)
+    assert numbered() == [("Eggs", 0), ("Pepper", 1), ("Quinoa", 2)]
+
+
+# ---- a draft keeps what the switch said when it was made
+
+
+async def test_a_draft_made_with_the_switch_on_keeps_its_not_found_lines_after_it_goes_off(
+    real_db: RealDb,
+) -> None:
+    """The lines are stored on the draft's import row, and the check reads that row:
+    turning the switch off changes nothing about them (the switch only stops the check
+    from asking for numbers)."""
+    _sw_house(real_db, "empty", True)
+    await _sw_household_eggs(real_db)
+    made = await _sw_make("agent", (_SW_EGGS, _SW_QUINOA))
+    row = await _sw_import_row(made.recipe_id)
+    assert list(row.unresolved_lines) == [_SW_QUINOA.text]
+    set_strict_macros(real_db, False)
+
+    kept = await _sw_import_row(made.recipe_id)
+    assert list(kept.unresolved_lines) == [_SW_QUINOA.text]
+    db = service.Db(OWNER)
+    recipe = await db.get_recipe(HOUSEHOLD_ID, made.recipe_id)
+    assert recipe is not None
+    shown = await service.problems_to_show(
+        db,
+        HOUSEHOLD_ID,
+        recipe,
+        await db.list_ingredients(HOUSEHOLD_ID, made.recipe_id),
+        kept,
+    )
+    assert [(p.code, p.message, p.reason) for p in shown] == [
+        ("unresolved_lines", _SW_QUINOA.not_found_message, "not_found")
+    ]
+    assert shown[0].read == service.LineRead("Quinoa", 100.0, "g", None)
+    assert await _sw_save(made.recipe_id) == (False, ["unresolved_lines"])
+    # No food was made for it, and it still has none after the switch went off.
+    assert [f for f, *_ in _sw_stands_on(real_db, made.recipe_id)] == ["eggs"]
+    await _sw_settle(real_db, made.recipe_id, _SW_QUINOA)
+    assert await _sw_save(made.recipe_id) == (True, [])
+
+
+async def test_a_draft_made_with_the_switch_off_is_held_to_the_numbers_check_once_it_goes_on(
+    real_db: RealDb,
+) -> None:
+    """A draft made with the switch off holds a plain food without numbers for its
+    measured line and no unresolved line. It is not rewritten when the switch goes on:
+    it is checked as any draft is (``verify_loaded_recipe``), and its measured line is
+    refused as short of numbers until its food has them. A line with no amount is left
+    alone either way."""
+    _sw_house(real_db, "empty", False)
+    await _sw_household_eggs(real_db)
+    salt = _SwLine("salt", "Salt", None, None, "to taste")
+    made = await _sw_make("agent", (_SW_EGGS, _SW_QUINOA, salt))
+    assert _sw_stands_on(real_db, made.recipe_id) == [
+        ("eggs", None, 2.0, "each", None),
+        ("quinoa", None, 100.0, "g", None),
+        ("salt", None, None, None, "to taste"),
+    ]
+    assert list((await _sw_import_row(made.recipe_id)).unresolved_lines) == []
+
+    set_strict_macros(real_db, True)
+    assert await _sw_save(made.recipe_id) == (False, ["ingredient_no_macros"])
+    # The draft is as it was made: the line still stands on its food, none is lost.
+    assert [f for f, *_ in _sw_stands_on(real_db, made.recipe_id)] == [
+        "eggs",
+        "quinoa",
+        "salt",
+    ]
+    assert list((await _sw_import_row(made.recipe_id)).unresolved_lines) == []
+
+    real_db.execute(_SW_FOUR_MACROS + "where name = 'Quinoa'")
+    assert await _sw_save(made.recipe_id) == (True, [])
+
+
+# ---- settling a line that was not found: the numbers of its food, and one line at a time
+
+
+def _fill_numbers(real: RealDb, *names: str) -> None:
+    for name in names:
+        real.execute(
+            "update public.foods set calories = 130, protein_g = 2.7, carbs_g = 28, "
+            "fat_g = 0.3, nutrition_source = 'manual' where name = %s",
+            (name,),
+        )
+
+
+def _imp_food_id(real: RealDb, name: str) -> str:
+    return str(real.scalar("select id from public.foods where name = %s", (name,)))
+
+
+async def _settle(recipe_id: str, **over: Any) -> Ingredient:
+    """A person's settling of ``100 g Quinoa`` (the route's call)."""
+    args: dict[str, Any] = {
+        "food_id": None,
+        "name": None,
+        "amount": 100,
+        "unit": "g",
+        "on_similar": "create",
+        "check_numbers": True,
+        "macros": None,
+    }
+    args.update(over)
+    return await service.resolve_line_as_ingredient(
+        OWNER, HOUSEHOLD_ID, recipe_id, "100 g Quinoa", **args
+    )
+
+
+def _macros() -> Any:
+    from foodable_api.domains.foods.service import MacroInput
+
+    return MacroInput(**FLOUR_MACROS)
+
+
+async def _flag_draft(real: RealDb, strict: bool) -> str:
+    """The draft whose ``100 g Quinoa`` was not found, with ``strict-macros`` as asked
+    now (it was on when the draft was made) and the foods the draft holds whole."""
+    recipe_id = await _imp_draft(real)
+    _fill_numbers(real, "Eggs")
+    set_strict_macros(real, strict)
+    return recipe_id
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_a_not_found_line_is_settled_by_a_food_with_its_numbers(
+    import_house: RealDb, strict: bool
+) -> None:
+    recipe_id = await _flag_draft(import_house, strict)
+    await household_has_foods("Quinoa")
+    _fill_numbers(import_house, "Quinoa")
+    added = await _settle(recipe_id, food_id=_imp_food_id(import_house, "Quinoa"))
+    assert added.display_name == "Quinoa"
+    assert _imp_unresolved(import_house, recipe_id) == []
+    assert (await _imp_save(recipe_id))[0]
+
+
+async def _imp_save(recipe_id: str) -> tuple[bool, list[str]]:
+    saved, _, problems, _ = await service.save_recipe_draft(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id
+    )
+    return saved, [p.code for p in problems]
+
+
+@pytest.mark.parametrize("pick", ["a short food", "a new name"])
+async def test_a_not_found_line_settled_without_numbers_is_refused_and_nothing_is_written(
+    import_house: RealDb, pick: str
+) -> None:
+    recipe_id = await _flag_draft(import_house, True)
+    over: dict[str, Any] = {"name": "Quinoa"}
+    if pick == "a short food":
+        await household_has_foods("Quinoa")
+        over = {"food_id": _imp_food_id(import_house, "Quinoa")}
+    before = table_state(import_house)
+    with pytest.raises(ApiError) as refused:
+        await _settle(recipe_id, **over)
+    assert refused.value.code == Code.needs_macros
+    assert refused.value.ext["missing"] == FOUR
+    after = table_state(import_house)
+    assert after == before
+    assert _imp_unresolved(import_house, recipe_id) == ["100 g Quinoa"]
+    assert [
+        i.display_name
+        for i in await service.Db(OWNER).list_ingredients(HOUSEHOLD_ID, recipe_id)
+    ] == ["Eggs"]
+    assert import_house.scalar(
+        "select count(*) from public.foods where name = 'Quinoa'"
+    ) == (1 if pick == "a short food" else 0)
+
+
+@pytest.mark.parametrize("pick", ["a short food", "a new name"])
+async def test_a_not_found_line_is_settled_without_numbers_once_the_flag_is_off(
+    import_house: RealDb, pick: str
+) -> None:
+    recipe_id = await _flag_draft(import_house, False)
+    over: dict[str, Any] = {"name": "Quinoa"}
+    if pick == "a short food":
+        await household_has_foods("Quinoa")
+        over = {"food_id": _imp_food_id(import_house, "Quinoa")}
+    added = await _settle(recipe_id, **over)
+    assert added.food_id is not None
+    assert numbers(import_house, added.food_id) == (None, None, None, None, None)
+    assert _imp_unresolved(import_house, recipe_id) == []
+
+
+@pytest.mark.parametrize("strict", [True, False])
+@pytest.mark.parametrize("pick", ["a short food", "a new name"])
+async def test_a_not_found_line_settled_with_macros_saves_them_on_the_food(
+    import_house: RealDb, strict: bool, pick: str
+) -> None:
+    recipe_id = await _flag_draft(import_house, strict)
+    over: dict[str, Any] = {"name": "Quinoa"}
+    if pick == "a short food":
+        await household_has_foods("Quinoa")
+        over = {"food_id": _imp_food_id(import_house, "Quinoa")}
+    added = await _settle(recipe_id, macros=_macros(), **over)
+    assert added.food_id is not None
+    assert numbers(import_house, added.food_id) == (364, 10, 76, 1, "manual")
+    assert _imp_unresolved(import_house, recipe_id) == []
+    assert (await _imp_save(recipe_id))[0]
+
+
+@pytest.mark.parametrize("strict", [True, False])
+async def test_a_not_found_line_with_no_amount_is_settled_like_a_to_taste_line(
+    import_house: RealDb, strict: bool
+) -> None:
+    """A line with no amount is not checked for numbers, as in an ingredient add."""
+    recipe_id = await _flag_draft(import_house, strict)
+    added = await _settle(recipe_id, name="Quinoa", amount=None, unit=None)
+    assert (added.quantity, added.note) == (None, "to taste")
+    assert added.food_id is not None
+    assert numbers(import_house, added.food_id) == (None, None, None, None, None)
+    assert _imp_unresolved(import_house, recipe_id) == []
+
+
+async def _twin_draft(
+    real: RealDb, strict: bool, reads: tuple[Any, Any] | None = None
+) -> tuple[str, list[service.Problem]]:
+    """The draft with ``100 g Quinoa`` twice in its unresolved lines, each with its own
+    recorded problem (by default both not found, read differently)."""
+    recipe_id = await _flag_draft(real, strict)
+    first, second = reads or (
+        service.not_found_problem(
+            "100 g Quinoa", service.LineRead("quinoa", 100, "g", "rinsed")
+        ),
+        service.not_found_problem(
+            "100 g Quinoa", service.LineRead("quinoa grain", 100, "g")
+        ),
+    )
+    real.execute(
+        "update public.recipe_imports set unresolved_lines = %s::jsonb, "
+        "problems = %s::jsonb where recipe_id = %s",
+        (
+            json.dumps(["100 g Quinoa", "100 g Quinoa"]),
+            json.dumps([service.problem_to_json(p) for p in (first, second)]),
+            recipe_id,
+        ),
+    )
+    return recipe_id, [first, second]
+
+
+def _stored_for_quinoa(real: RealDb, recipe_id: str) -> list[dict[str, Any]]:
+    return [p for p in _imp_stored(real, recipe_id) if p["line"] == "100 g Quinoa"]
+
+
+@pytest.mark.parametrize("strict", [True, False])
+@pytest.mark.parametrize("how", ["resolve", "drop"])
+async def test_settling_or_dropping_one_of_two_equal_lines_leaves_the_other(
+    import_house: RealDb, strict: bool, how: str
+) -> None:
+    recipe_id, _ = await _twin_draft(import_house, strict)
+    await household_has_foods("Quinoa")
+    _fill_numbers(import_house, "Quinoa")
+    quinoa = _imp_food_id(import_house, "Quinoa")
+
+    async def settle_one() -> None:
+        if how == "resolve":
+            await _settle(recipe_id, food_id=quinoa)
+        else:
+            await service.resolve_unresolved_lines(
+                service.Db(OWNER), HOUSEHOLD_ID, recipe_id, ["100 g Quinoa"], one=True
+            )
+
+    await settle_one()
+    assert _imp_unresolved(import_house, recipe_id) == ["100 g Quinoa"]
+    assert await _imp_save(recipe_id) == (False, ["unresolved_lines"])
+    await settle_one()
+    assert _imp_unresolved(import_house, recipe_id) == []
+    assert (await _imp_save(recipe_id))[0]
+
+
+@pytest.mark.parametrize("strict", [True, False])
+@pytest.mark.parametrize("how", ["resolve", "drop"])
+@pytest.mark.parametrize("kinds", ["both found", "first read", "second read"])
+async def test_the_line_that_stays_keeps_its_own_read_and_kind(
+    import_house: RealDb, strict: bool, how: str, kinds: str
+) -> None:
+    unreadable = service.unreadable_problem("100 g Quinoa")
+    found = service.not_found_problem(
+        "100 g Quinoa", service.LineRead("quinoa", 100, "g", "rinsed")
+    )
+    other = service.not_found_problem(
+        "100 g Quinoa", service.LineRead("quinoa grain", 100, "g")
+    )
+    reads = {
+        "both found": (found, other),
+        "first read": (found, unreadable),
+        "second read": (unreadable, other),
+    }[kinds]
+    recipe_id, (_, second) = await _twin_draft(import_house, strict, reads)
+    await household_has_foods("Quinoa")
+    _fill_numbers(import_house, "Quinoa")
+    if how == "resolve":
+        await _settle(recipe_id, food_id=_imp_food_id(import_house, "Quinoa"))
+    else:
+        await service.resolve_unresolved_lines(
+            service.Db(OWNER), HOUSEHOLD_ID, recipe_id, ["100 g Quinoa"], one=True
+        )
+    assert _imp_unresolved(import_house, recipe_id) == ["100 g Quinoa"]
+    assert _stored_for_quinoa(import_house, recipe_id) == [
+        service.problem_to_json(second)
+    ]
+
+
+async def test_an_agent_clears_every_line_with_the_text_and_a_second_call_changes_nothing(
+    import_house: RealDb,
+) -> None:
+    recipe_id, _ = await _twin_draft(import_house, True)
+    _fill_numbers(import_house, "Eggs")
+    args = {"recipe_id": recipe_id, "resolved_lines": ["100 g Quinoa"]}
+    first = await call_tool(OWNER, "verify_recipe", args)
+    assert not failed(first), tool_text(first)
+    assert _imp_unresolved(import_house, recipe_id) == []
+    assert _stored_for_quinoa(import_house, recipe_id) == []
+    assert [
+        p
+        for p in first["structuredContent"]["problems"]
+        if p["code"] == "unresolved_lines"
+    ] == []
+    before = table_state(import_house)
+    second = await call_tool(OWNER, "verify_recipe", args)
+    assert not failed(second), tool_text(second)
+    assert second["structuredContent"] == first["structuredContent"]
+    assert table_state(import_house) == before
+
+
+async def test_a_line_already_settled_is_still_told_so_and_a_missing_drop_is_quiet(
+    import_house: RealDb,
+) -> None:
+    recipe_id = await _flag_draft(import_house, True)
+    with pytest.raises(
+        service.RecipeInputError, match=r"^That line is already handled\.$"
+    ):
+        await service.resolve_line_as_ingredient(
+            OWNER,
+            HOUSEHOLD_ID,
+            recipe_id,
+            "5 g basil",
+            food_id=None,
+            name="Basil",
+            amount=5,
+            unit="g",
+            on_similar="create",
+            check_numbers=True,
+        )
+    before = table_state(import_house)
+    _, _, removed = await service.resolve_unresolved_lines(
+        service.Db(OWNER), HOUSEHOLD_ID, recipe_id, ["5 g basil"], one=True
+    )
+    assert removed == 0
+    assert table_state(import_house) == before
+
+
+async def test_macros_on_a_settled_line_need_the_right_to_edit_foods_and_the_flag_refuses_over_http(
+    import_house: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from foodable_api.core import permissions
+
+    recipe_id = await _flag_draft(import_house, True)
+    again = await _flag_draft(import_house, True)
+    path = api(f"/recipes/{recipe_id}/unresolved-lines/resolve")
+    token = await signed_in(MEMBER_ID)
+    body = {"line": "100 g Quinoa", "name": "Quinoa", "amount": 100, "unit": "g"}
+    before = table_state(import_house)
+    refused = await call(import_house, "POST", path, body, token)
+    assert (refused.status_code, refused.json()["code"]) == (400, "needs_macros")
+    assert table_state(import_house) == before
+    saved = await call(
+        import_house, "POST", path, {**body, "macros": FLOUR_MACROS}, token
+    )
+    assert saved.status_code == 201, saved.text
+    assert _imp_unresolved(import_house, recipe_id) == []
+    monkeypatch.setattr(
+        permissions,
+        "ROLE_ACTIONS",
+        {
+            role: tuple(a for a in actions if a != "food.edit")
+            for role, actions in permissions.ROLE_ACTIONS.items()
+        },
+    )
+    before = table_state(import_house)
+    denied = await call(
+        import_house,
+        "POST",
+        api(f"/recipes/{again}/unresolved-lines/resolve"),
+        {**body, "macros": FLOUR_MACROS},
+        token,
+    )
+    assert (denied.status_code, denied.json()["code"]) == (403, "forbidden")
+    assert table_state(import_house) == before

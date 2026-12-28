@@ -30,7 +30,7 @@ from collections.abc import (
 )
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
 from decimal import Context, Decimal
 from fractions import Fraction
@@ -2071,6 +2071,55 @@ def _own_off_code(food: Food) -> str | None:
     return None if digits is None else food_source.off_key(digits)
 
 
+def holds_pick_over_borrowed_numbers(food: Food) -> bool:
+    """Whether the food holds an Open Food Facts pick over four macros that are not its
+    own: they are marked ``openfoodfacts`` and it has no code of its own to read them
+    from, as a shared recipe's food arrives (``own_numbers: false``). That match is made
+    once, when the food is made (``pick_for_new_foods``), and kept like any held pick;
+    no refresh makes it for a food that holds none, and a write that gives a food these
+    numbers lets the pick go (``let_go_of_a_pick_over_numbers``). Read from the columns
+    alone: the food may be plain, filed under another food or archived when it is
+    asked, and the answer is the same."""
+    return (
+        has_all_macros(food)
+        and food.nutrition_source == "openfoodfacts"
+        and _own_off_code(food) is None
+        and food.fallback_off_code is not None
+    )
+
+
+# Every field a held pick sets on a food: the product, the Open Food Facts code, the
+# row it was read as and the document it was read from. Found by name, so a field
+# added to ``Food`` later is cleared with the rest.
+_PICK_FIELDS = tuple(f.name for f in fields(Food) if f.name.startswith("fallback_"))
+
+
+def without_fallback(food: Food) -> Food:
+    """``food`` holding no pick: every ``fallback_`` field unset (pure)."""
+    return replace(food, **dict.fromkeys(_PICK_FIELDS))
+
+
+async def let_go_of_a_pick_over_numbers(
+    store: FoodsStore, before: Food, after: Food
+) -> Food:
+    """``after``, the food as a write left it, without the pick it holds when the write
+    gave it four numbers it has no code of its own for (``holds_pick_over_borrowed_numbers``)
+    and ``before`` did not hold one over them: the numbers it was given are the ones it
+    reads, as a refresh read them before such a pick could be held. Whatever the food is
+    when the write gives it the numbers (plain, filed under another food or archived):
+    taken out of that, or put back, it reads them still. For the writes that can give a
+    food numbers marked ``openfoodfacts``: an edit, a merge, and a scan filling a food's
+    last macro. The food it answers is the one stored: the pick is cleared from the row
+    and from every field of the food that holds it. A food that held the pick before
+    keeps it."""
+    if holds_pick_over_borrowed_numbers(after) and not holds_pick_over_borrowed_numbers(
+        before
+    ):
+        await store.write_fallbacks(after.household_id, [(after.id, None, None, None)])
+        return without_fallback(after)
+    return after
+
+
 def _kept_off(food: Food) -> Fallback:
     """The Open Food Facts pick the food holds, as it holds it (none if it holds a
     product or nothing)."""
@@ -2097,7 +2146,10 @@ def pair_that_goes_with_the_numbers(
     its own (a pair or a product pick), and only to one that stays a plain food that
     reads a fallback: not to a product (a kept food that is one, or becomes one by the
     merge, reads its own columns), nor to one that ends with all four macros, which
-    covers custom numbers, and which a refresh clears a pair from. A quick log gives
+    covers custom numbers, and which a refresh clears a pair from. The exception is the
+    dropped food that reads its pick over four borrowed numbers
+    (``holds_pick_over_borrowed_numbers``): the pick goes with them to a kept food that
+    holds it the same way, which one with a code of its own does not. A quick log gives
     none. The kept food never takes the dropped food's code (``off_source_id``): the
     pair is the whole of it, and the sync follows the pair by its code."""
     held = _kept_off(drop)
@@ -2111,7 +2163,12 @@ def pair_that_goes_with_the_numbers(
         return None
     if merged.generic_food_id is not None:
         return None
-    if has_all_macros(merged):
+    if has_all_macros(merged) and not (
+        holds_pick_over_borrowed_numbers(drop)
+        and holds_pick_over_borrowed_numbers(
+            replace(merged, fallback_off_code=held.off_code)
+        )
+    ):
         return None
     return held
 
@@ -2125,7 +2182,9 @@ def _decided_without_a_search(
     A food whose source is still ``openfoodfacts`` and that has a code of its own reads
     its own row while it qualifies; else the document it already holds, only if that is
     from its own code. Then, with a code or without, nothing when its own columns have
-    all four macros (a pick made from its concept never outranks them); else the
+    all four macros (a pick made from its concept never outranks them), unless it holds
+    a pick over four numbers it has no code of its own for
+    (``holds_pick_over_borrowed_numbers``), which are kept like any held pick; else the
     concept. There a pick it holds is kept when there is no concept to search by, or its
     row still qualifies in the same concept, with the row's document as it is now, and
     stays possible (``off_row_is_possible``): it is let go only when its row is gone,
@@ -2139,8 +2198,19 @@ def _decided_without_a_search(
             return Fallback(off_code=own, off=dict(found.document))
         if held.off_code == own:
             return held
+    if holds_pick_over_borrowed_numbers(food):
+        return _by_the_pick_it_holds(food, held, rows)
     if has_all_macros(food):
         return Fallback()
+    return _by_the_pick_it_holds(food, held, rows)
+
+
+def _by_the_pick_it_holds(
+    food: Food, held: Fallback, rows: Mapping[str, OffRow]
+) -> Fallback | None:
+    """The part of step 2 the pick a food holds decides: that pick again when it is to
+    be kept (see ``_decided_without_a_search``), else ``None`` and the concept is
+    searched."""
     stored = None if held.off_code is None else rows.get(held.off_code)
     kept = (
         stored is not None and off_row_qualifies(stored) and off_row_is_possible(stored)
@@ -2170,7 +2240,9 @@ def pick_fallback(
     whose source is still ``openfoodfacts`` and that has a code of its own: its own
     row while it qualifies (``off_row_qualifies``); else the document it holds, only if
     that is from its own code. Then, for any food, none when its own columns have all
-    four macros; else the concept. A pick it holds from its concept is kept while its
+    four macros (but the pick of a food that holds one over numbers it has no code of
+    its own for, ``holds_pick_over_borrowed_numbers``, is kept like any held pick); else
+    the concept. A pick it holds from its concept is kept while its
     row still qualifies in the same concept and stays possible; else the row
     ``pick_from_ingredient`` reads from the rows of the food's concept: the ones that
     can be a food's, the ones near the middle of their energy, then the closest name,
@@ -2266,6 +2338,14 @@ async def load_off_rows(
         if loaded is not None:
             found.setdefault(str(record["food_id"]), []).append(loaded)
     return OffRows(by_code, found)
+
+
+async def household_score(store: FoodsStore, household_id: str) -> ScoreSettings:
+    """The weights a pick from the copy is scored by: the household's default choice,
+    else Balanced (a person's own settings never decide which row a food reads)."""
+    return ps.parse_score_choice(
+        await repo.household_score_default(store.tx, household_id)
+    ) or ScoreSettings(ps.DEFAULT_SCORE_PRESET, None)
 
 
 @dataclass(slots=True)
@@ -2408,12 +2488,10 @@ async def refresh_fallback(
         searching = searching[: room.left]
         room.left -= len(searching)
     score = (
-        ps.parse_score_choice(
-            await repo.household_score_default(store.tx, household_id)
-        )
+        await household_score(store, household_id)
         if searching
-        else None
-    ) or ScoreSettings(ps.DEFAULT_SCORE_PRESET, None)
+        else ScoreSettings(ps.DEFAULT_SCORE_PRESET, None)
+    )
     searched = OffRows({}, {})
     # One statement searches at most ``OFF_SEARCH_BATCH`` foods: a food takes 55 to 65
     # ms of it (an ingredient of 20,000 rows, 1 KB documents, the second similarity
@@ -2641,19 +2719,32 @@ def concept_eligible(food: Food) -> bool:
     return is_plain_food_row(food)
 
 
-async def insert_food(store: FoodsStore, food: Food) -> Food:
+async def insert_food(
+    store: FoodsStore, food: Food, *, pick: Fallback | None = None
+) -> Food:
     """Makes the food row. Every food is made here, so a plain food whose name folds to
     one ingredient (``assign_concept``) is made with it, and reads the numbers of that
-    ingredient in the same transaction (``read_ingredient_numbers``)."""
+    ingredient in the same transaction (``read_ingredient_numbers``).
+
+    ``pick`` is for a caller that chose before it wrote (``pick_for_new_foods``): the
+    product it found, or ``Fallback()`` for none. The food is then made holding it and
+    the ingredient is not searched again."""
     row = food_to_row(food)
     matched = await assign_concept(store, food.name) if concept_eligible(food) else None
     if matched is not None:
         row = {**row, "concept": matched, "concept_source": "name"}
     made = food_from_row(await store.insert_food(row))
     _MADE.setdefault(store.tx, set()).add(made.id)
-    if matched is not None:
-        made = await read_ingredient_numbers(store, made)
-    return made
+    if matched is None:
+        return made
+    if pick is None:
+        return await read_ingredient_numbers(store, made)
+    if pick.off_code is None:
+        return made
+    await store.write_fallbacks(
+        made.household_id, [(made.id, None, pick.off_code, pick.off)]
+    )
+    return await get_food(store, made.household_id, made.id) or made
 
 
 @dataclass(frozen=True, slots=True)
@@ -2759,6 +2850,230 @@ async def read_ingredient_numbers(store: FoodsStore, food: Food) -> Food:
     keep a worse row for good)."""
     changed = await refresh_for_event(store, food.household_id, [food.id])
     return await fresh(store, food.household_id, food, changed)
+
+
+async def pick_for_new_foods(
+    store: FoodsStore, household_id: str, candidates: Sequence[Food]
+) -> dict[str, Fallback]:
+    """The Open Food Facts product each of these foods would read once made, chosen
+    before any of them is written (reads only), from the rows of its ingredient as a
+    food already made chooses (``pick_from_ingredient``): the ones that have an
+    ingredient by their name (``assign_concept``) and no numbers typed on them,
+    searched one concept at a time (``load_off_rows``, ``OFF_SEARCH_BATCH`` foods to a
+    statement), and only while the copy is whole (``off_concepts_assigned``: a search
+    of a half-filled copy could settle on a worse row for good). A new food holds no
+    product and no pick, so the numbers it carries do not decide it: a shared recipe's
+    food that arrives with numbers it borrowed (``own_numbers: false``) is matched
+    here, once, and no refresh gives such a food a pick later. A food in no answer has
+    no pick: no ingredient, no row to choose, or a copy not whole. The answer is by
+    food id; the foods are not changed."""
+    wanting: list[Food] = []
+    for food in candidates:
+        if not concept_eligible(food) or has_custom_numbers(food):
+            continue
+        concept = await assign_concept(store, food.name)
+        if concept is not None:
+            wanting.append(replace(food, concept=concept, concept_source="name"))
+    if not wanting or not await off_concepts_assigned():
+        return {}
+    score = await household_score(store, household_id)
+    found: dict[str, list[OffRow]] = {}
+    for start in range(0, len(wanting), OFF_SEARCH_BATCH):
+        batch = wanting[start : start + OFF_SEARCH_BATCH]
+        rows = await load_off_rows(
+            store, [], [(f.id, cast("str", f.concept), f.name) for f in batch]
+        )
+        found.update(rows.found)
+    picks: dict[str, Fallback] = {}
+    for food in wanting:
+        rows = [
+            r
+            for r in found.get(food.id, ())
+            if r.concept == food.concept and off_row_qualifies(r)
+        ]
+        chosen = pick_from_ingredient(rows, score)
+        if chosen is not None:
+            picks[food.id] = Fallback(off_code=chosen.code, off=dict(chosen.document))
+    return picks
+
+
+@dataclass(frozen=True, slots=True)
+class ImportWant:
+    """A recipe line's food as the line names it, and whether the line needs numbers: it
+    has an amount and ``strict-macros`` is on, so no plain food without numbers is made
+    for it. A line without an amount ("to taste"), or any line while the flag is off,
+    does not."""
+
+    name: str
+    needs_numbers: bool
+
+
+@dataclass(slots=True)
+class ImportMade:
+    """What one import has decided for the names no household food answers (by
+    ``normalize_food_name``): the food it would make and the product that food would
+    read. Kept for the import's second look at the same lines (``hold_resolved_foods``
+    resolves them again once the foods are held), so no ingredient is searched twice.
+    ``bare`` is the foods the import made for lines that need no numbers and have no
+    product to read: a line that needs numbers never stands on one of those, and goes
+    on to the next narrower name's food (``household_food_for_import``'s ``skip``)."""
+
+    decided: dict[str, tuple[Food, Fallback]] = field(default_factory=lambda: {})
+    bare: set[str] = field(default_factory=lambda: set())
+
+
+async def resolve_import_foods(
+    store: FoodsStore,
+    household_id: str,
+    wanted: Sequence[ImportWant],
+    made: ImportMade,
+    *,
+    strict: bool = True,
+) -> list[Food | None]:
+    """The food each recipe line stands on, one answer per line in order:
+
+    1. a food of the household that the line's name stands for (``household_food_for_import``:
+       its narrowed names, aliases and the plurals setting), whatever numbers it has;
+    2. else, when the name has an ingredient and the copy gives a product for it
+       (``pick_for_new_foods``), a new plain food made with that product as its
+       fallback, whether the line needs numbers or not;
+    3. else, for a line that needs none, a new plain food as it always was;
+    4. else ``None``: nothing is made for a line that needs numbers, and the caller
+       leaves the line in the draft's unresolved lines. A food this import made for a
+       line that needs none and has no product to read is not one a line that needs
+       numbers stands on (``ImportMade.bare``), and it does not hide the food of a
+       wider or narrower name that would be.
+
+    Whether a line is not found is decided by the set of lines and never by their
+    order, and every choice is made before the first food is written, so a food is never
+    made and left with no use. The foods are made in three steps: first those that hold
+    a product (one per name, the narrowest name first), then every line that has no food
+    yet looks in the household again, so a prepared form ("chopped basil") finds the
+    food of its narrower name ("basil") whichever line came first, and only then the
+    plain foods without a product. With ``strict`` (``strict-macros`` on) these are made
+    the narrowest name first too: of two such names where one narrows to the other
+    ("chopped zzyzx", "zzyzx") that makes one food, the narrower name's, and the other
+    line stands on it. Without it they are made in the order of the lines, the foods an
+    import has always made. Of names that stand for one food the first line's spelling
+    names it. ``made`` remembers the choices of a first pass, so a second look at the
+    same lines answers what the first did."""
+    answers = [await _line_food(store, household_id, want, made) for want in wanted]
+    open_lines = [index for index, food in enumerate(answers) if food is None]
+    keys = {
+        index: normalize_food_name(js_trim(wanted[index].name)) for index in open_lines
+    }
+    fresh_names: dict[str, Food] = {}
+    for index in open_lines:
+        key = keys[index]
+        if key not in made.decided and key not in fresh_names:
+            fresh_names[key] = new_food(
+                household_id, "food", js_trim(wanted[index].name)
+            )
+    picks = await pick_for_new_foods(store, household_id, list(fresh_names.values()))
+    for key, candidate in fresh_names.items():
+        made.decided[key] = (candidate, picks.get(candidate.id, Fallback()))
+    wrote = False
+    lost = False
+    names = list(dict.fromkeys(keys.values()))
+    for key in await _narrowest_first(store, household_id, made, names):
+        candidate, pick = made.decided[key]
+        if pick.off_code is None:
+            continue
+        # The food of an earlier name in this step may already stand for this one.
+        stands = await household_food_for_import(
+            store, household_id, "food", candidate.name, skip=made.bare
+        )
+        if stands is not None:
+            continue
+        _, ours = await _make_import_food(store, household_id, candidate, pick)
+        wrote = True
+        lost = lost or not ours
+    if wrote:
+        for index in open_lines:
+            answers[index] = await _line_food(store, household_id, wanted[index], made)
+        open_lines = [index for index in open_lines if answers[index] is None]
+    to_taste: dict[str, list[int]] = {}
+    for index in open_lines:
+        if wanted[index].needs_numbers:
+            continue
+        to_taste.setdefault(keys[index], []).append(index)
+    plain = list(to_taste)
+    if strict:
+        plain = await _narrowest_first(store, household_id, made, plain)
+    for key in plain:
+        candidate, pick = made.decided[key]
+        food = await household_food_for_import(
+            store, household_id, "food", candidate.name
+        )
+        if food is None:
+            food, ours = await _make_import_food(store, household_id, candidate, pick)
+            lost = lost or not ours
+            if ours and pick.off_code is None:
+                made.bare.add(food.id)
+        for index in to_taste[key]:
+            answers[index] = food
+    open_lines = [index for index in open_lines if answers[index] is None]
+    if lost:
+        # Another write made a food while this one waited: it is the household's
+        # food now, whatever numbers it has, and a line that needs numbers may stand
+        # on it.
+        for index in open_lines:
+            answers[index] = await _line_food(store, household_id, wanted[index], made)
+    return answers
+
+
+async def _line_food(
+    store: FoodsStore, household_id: str, want: ImportWant, made: ImportMade
+) -> Food | None:
+    """The household's food a recipe line stands on now (``household_food_for_import``);
+    a line that needs numbers passes over the foods this import made with no product to
+    read (``ImportMade.bare``) and goes on to the next narrower name."""
+    return await household_food_for_import(
+        store,
+        household_id,
+        "food",
+        want.name,
+        skip=made.bare if want.needs_numbers else (),
+    )
+
+
+async def _narrowest_first(
+    store: FoodsStore, household_id: str, made: ImportMade, names: list[str]
+) -> list[str]:
+    """The names an import decided on, the narrowest first (a name that has fewer
+    narrowed names to try before it runs out, so "zzyzx" before "chopped zzyzx"), so
+    the food a line stands on does not depend on the order the lines came in. Names
+    with as many stay in the order given: neither narrows to the other, or they are two
+    spellings of one food ("Eggs", "egg"), which the first line names."""
+    if len(names) < 2:
+        return names
+    plurals = await store.plurals_same_food(household_id)
+    return sorted(
+        names,
+        key=lambda key: len(
+            ingredient_lookup_variants(made.decided[key][0].name, plurals=plurals)
+        ),
+    )
+
+
+async def _make_import_food(
+    store: FoodsStore, household_id: str, candidate: Food, pick: Fallback
+) -> tuple[Food, bool]:
+    """``find_or_create_manual_food``'s making of a food, with the product chosen for
+    it, and whether this write made it: a savepoint, so losing the name to another
+    write made at once leaves the transaction usable and the food that write made is
+    the answer (not this import's: it is a food of the household, whatever numbers it
+    has)."""
+    try:
+        async with store.tx.connection.transaction():
+            return await insert_food(store, candidate, pick=pick), True
+    except DatabaseError as err:
+        if not is_name_taken(err):
+            raise
+        raced = await find_manual_food(store, household_id, "food", candidate.name)
+        if raced is None:
+            raise
+        return raced, False
 
 
 def is_name_taken(err: BaseException) -> bool:
@@ -3420,6 +3735,26 @@ async def find_or_create_manual_food_for_recipe_import(
 ) -> Food:
     """``findOrCreateManualFoodForRecipeImport``: an import's line links to an
     existing food by its narrowed names before it creates one."""
+    found = await household_food_for_import(store, household_id, kind, name)
+    if found is not None:
+        return found
+    return await find_or_create_manual_food(
+        store, household_id, kind, js_trim(name), on_similar=on_similar
+    )
+
+
+async def household_food_for_import(
+    store: FoodsStore,
+    household_id: str,
+    kind: FoodKind,
+    name: str,
+    *,
+    skip: Collection[str] = (),
+) -> Food | None:
+    """The household's food a recipe line's ``name`` stands for, by its narrowed names
+    (``ingredient_lookup_variants``, one by one, with aliases and the household's
+    setting for plurals), else ``None``: nothing is made. A food in ``skip`` (by id)
+    is passed over, and the narrower names are tried after it."""
     trimmed = js_trim(name)
     if not trimmed:
         raise FoodsInputError(
@@ -3428,11 +3763,9 @@ async def find_or_create_manual_food_for_recipe_import(
     plurals = await store.plurals_same_food(household_id)
     for variant in ingredient_lookup_variants(trimmed, plurals=plurals):
         found = await find_manual_food(store, household_id, kind, variant)
-        if found is not None:
+        if found is not None and found.id not in skip:
             return found
-    return await find_or_create_manual_food(
-        store, household_id, kind, trimmed, on_similar=on_similar
-    )
+    return None
 
 
 def _manual_food_in_listed(
@@ -4357,6 +4690,7 @@ async def update_food(
         saved = await write_food(store, nxt)
     if saved is None:
         raise FoodsInputError("Unknown food.")
+    saved = await let_go_of_a_pick_over_numbers(store, current, saved)
     if re_conceived:
         await store.set_concept_by_name(household_id, food_id, rematched)
         own_code = own_off_key(current)
@@ -4505,6 +4839,7 @@ async def merge_foods(
     # The merge ends a quick log's mark when the kept food takes the dropped one's
     # numbers: the match by name reads it. The fallback is chosen again once it commits.
     await settle_concept(store, household_id, keep, keep_next)
+    await let_go_of_a_pick_over_numbers(store, keep, keep_next)
     pair = pair_that_goes_with_the_numbers(keep, drop, keep_next)
     if pair is not None:
         # With the row ``lock_merge`` holds ``for update``: no other lock is taken.
@@ -4829,7 +5164,9 @@ async def apply_hit_quality(
             current.household_id, current.id, patch
         )
         if row is not None:
-            current = food_from_row(row)
+            current = await let_go_of_a_pick_over_numbers(
+                store, current, food_from_row(row)
+            )
             if filled is not None:
                 filled.append(current.id)
             # A product that gained its numbers may now be its plain food's pick, or

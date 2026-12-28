@@ -79,6 +79,7 @@ from tests.core.conftest import (
     served,
 )
 from tests.domains.foods.conftest import (
+    COPY_NOT_WHOLE,
     CREAM_CODE,
     CREAM_OFF,
     EGG_CODE,
@@ -92,6 +93,7 @@ from tests.domains.foods.conftest import (
     PER_SERVING_OFF,
     call_tool,
     recorded_statements,
+    seed_import_copy,
     seed_macro_foods,
     set_strict_macros,
     table_state,
@@ -7084,22 +7086,42 @@ def test_a_food_with_its_own_off_code_reads_its_row_then_its_held_row_then_its_o
     assert pick(food, [], rows, BALANCED) == wanted
 
 
-def test_a_food_with_no_code_of_its_own_keeps_a_held_pick_only_while_it_lacks_a_macro() -> (
+def test_a_food_with_no_code_of_its_own_keeps_a_held_pick_and_never_chooses_one_over_four_numbers_marked_open_food_facts() -> (
     None
 ):
     kept = off_doc("Concept pick")
-    rows = [off_row(_CONCEPT_ROW, kept), off_row("0000000000005", off_doc("Better"))]
+    better = off_doc("Better")
+    rows = [off_row(_CONCEPT_ROW, kept), off_row("0000000000005", better)]
     held = {"fallback_off_code": _CONCEPT_ROW, "fallback_document": kept}
     for source in ("manual", "openfoodfacts"):
         food = plain(nutrition_source=source, concept=CONCEPT, **held, **_THREE)
         assert pick(food, [], rows) == service.Fallback(off_code=_CONCEPT_ROW, off=kept)
-    # Its own four numbers are the product's an agent looked up: no other product's
-    # are read over them, held or found.
+    # Four numbers marked Open Food Facts that have no code of their own to read them
+    # from (a shared recipe's food arrives so): the pick the food holds is kept while its
+    # row qualifies, however good another row is, and a food that holds none is never
+    # given one.
+    held_four = plain(
+        nutrition_source="openfoodfacts", concept=CONCEPT, **held, **_FOUR
+    )
+    assert pick(held_four, [], rows) == service.Fallback(
+        off_code=_CONCEPT_ROW, off=kept
+    )
+    assert pick(held_four, [], []) == service.Fallback(off_code=_CONCEPT_ROW, off=kept)
+    unpicked = plain(nutrition_source="openfoodfacts", concept=CONCEPT, **_FOUR)
+    assert pick(unpicked, [], rows) == service.Fallback()
+    # Numbers typed, or read from a code of the food's own, hold no other product's
+    # numbers over them, held or found.
+    typed = plain(nutrition_source="manual", concept=CONCEPT, **held, **_FOUR)
+    assert pick(typed, [], rows) == service.Fallback()
     for pair in (held, {}):
-        unscanned = plain(
-            nutrition_source="openfoodfacts", concept=CONCEPT, **pair, **_FOUR
+        scanned = plain(
+            nutrition_source="openfoodfacts",
+            off_source_id=_OWN_SCANNED,
+            concept=CONCEPT,
+            **pair,
+            **_FOUR,
         )
-        assert pick(unscanned, [], rows) == service.Fallback()
+        assert pick(scanned, [], rows) == service.Fallback()
 
 
 async def test_a_refresh_clears_a_pick_by_concept_from_a_food_with_its_own_four_off_numbers(
@@ -16326,3 +16348,1210 @@ async def test_the_mark_in_use_is_read_from_the_catalog_only_for_a_marked_food(
         "where id = '00000000-0000-4000-8000-0f0000000e01'"
     )
     assert (await asked(marked))[0] is True
+
+
+# ============================================================================
+# What a recipe import's line stands on (``resolve_import_foods``)
+#
+# The food a recipe import's line stands on (``resolve_import_foods``).
+#
+# A line with no food named by the caller has three outcomes, decided before any food
+# is written:
+#
+# - a household food its name stands for is used, whatever numbers it has;
+# - else, when the name has an ingredient and the copy of Open Food Facts gives a
+#   product for it, a new plain food that reads that product, measured line or not;
+# - else a measured line makes no food (the caller keeps it as an unresolved line), and
+#   a line with no amount makes a plain food as it always did.
+#
+# The copy is read only while it is whole; every test runs the rules against Postgres.
+# ============================================================================
+
+
+PERSON = UserActor(OWNER_ID, HOUSEHOLD_ID)
+
+BASIL_ROWS = [
+    ("0000000000101", "Basil"),
+    ("0000000000102", "Basil, fresh herbs"),
+    ("0000000000103", "Dried basil flakes"),
+]
+EGG_ROWS = [
+    ("0000000000201", "Eggs"),
+    ("0000000000202", "Large eggs"),
+    ("0000000000203", "Free range eggs"),
+]
+# The row a food named "Basil" reads: the one named for it (energy 400 is the row first
+# in the list, the others' are a little above).
+BASIL_CODE = "0000000000101"
+BASIL_NUMBERS = (400, 10, 20, 5)
+
+
+@pytest.fixture
+def import_world(real_db: RealDb) -> RealDb:
+    """A household, and a whole copy that has rows for basil and eggs only."""
+    seed_household(real_db)
+    seed_import_copy(real_db, {"en:basil": BASIL_ROWS, "en:egg": EGG_ROWS})
+    return real_db
+
+
+async def _imp_resolve(
+    wanted: list[service.ImportWant], made: service.ImportMade | None = None
+) -> list[Food | None]:
+    async with run(PERSON) as tx:
+        return await service.resolve_import_foods(
+            FoodsStore(tx), HOUSEHOLD_ID, wanted, made or service.ImportMade()
+        )
+
+
+async def _imp_household_food(name: str, **fields: Any) -> Food:
+    async with run(PERSON) as tx:
+        return await service.insert_food(
+            FoodsStore(tx), new_food(HOUSEHOLD_ID, "food", name, **fields)
+        )
+
+
+def _imp_foods(real: RealDb) -> list[tuple[str, str | None]]:
+    """Every live food as ``(name, fallback_off_code)``, by name."""
+    return [
+        (str(name), None if code is None else str(code))
+        for name, code in real.rows(
+            "select name, fallback_off_code from public.foods order by name"
+        )
+    ]
+
+
+# ---- the three outcomes
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        pytest.param({}, id="no numbers"),
+        pytest.param({"calories": 90}, id="one macro"),
+        pytest.param(
+            {
+                "calories": 90,
+                "protein_g": 1,
+                "carbs_g": 2,
+                "fat_g": 3,
+                "nutrition_source": "manual",
+            },
+            id="all four",
+        ),
+    ],
+)
+async def test_a_line_a_household_food_answers_uses_that_food_whatever_numbers_it_has(
+    import_world: RealDb, monkeypatch: pytest.MonkeyPatch, fields: dict[str, Any]
+) -> None:
+    mine = await _imp_household_food("Basil", **fields)
+    searched: list[object] = []
+    original = service.load_off_rows
+
+    async def counting(*args: Any, **kwargs: Any) -> Any:
+        searched.append(args)
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(service, "load_off_rows", counting)
+
+    for needs_numbers in (True, False):
+        [found] = await _imp_resolve([service.ImportWant("basil", needs_numbers)])
+        assert found is not None
+        assert found.id == mine.id
+    assert searched == []
+    assert [name for name, _ in _imp_foods(import_world)] == ["Basil"]
+
+
+async def test_a_household_food_found_by_a_narrowed_name_or_an_alias_is_used(
+    import_world: RealDb,
+) -> None:
+    fresh = await _imp_household_food("Fresh basil")
+    [by_narrowing] = await _imp_resolve(
+        [service.ImportWant("fresh basil, chopped", True)]
+    )
+    assert by_narrowing is not None
+    assert by_narrowing.id == fresh.id
+    assert [name for name, _ in _imp_foods(import_world)] == ["Fresh basil"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "message"),
+    [("food", "Enter a food name."), ("supply", "Enter a supply name.")],
+)
+async def test_a_blank_name_stands_for_no_household_food_and_is_refused_by_kind(
+    import_world: RealDb, kind: service.FoodKind, message: str
+) -> None:
+    async with run(PERSON) as tx:
+        with pytest.raises(service.FoodsInputError) as refused:
+            await service.household_food_for_import(
+                FoodsStore(tx), HOUSEHOLD_ID, kind, "   "
+            )
+    assert refused.value.detail == message
+
+
+async def test_a_name_with_an_ingredient_and_a_pick_makes_a_plain_food_that_reads_the_pick(
+    import_world: RealDb,
+) -> None:
+    [measured, to_taste] = await _imp_resolve(
+        [service.ImportWant("Basil", True), service.ImportWant("Eggs", False)]
+    )
+    assert measured is not None
+    assert to_taste is not None
+    assert _imp_foods(import_world) == [
+        ("Basil", BASIL_CODE),
+        ("Eggs", "0000000000201"),
+    ]
+    assert measured.kind == "food"
+    assert measured.generic_food_id is None
+    assert (measured.calories, measured.protein_g) == (None, None)
+    effective = await _imp_effective(measured.id)
+    assert effective.source == "fallback"
+    assert (
+        effective.food.calories,
+        effective.food.protein_g,
+        effective.food.carbs_g,
+        effective.food.fat_g,
+    ) == BASIL_NUMBERS
+
+
+async def _imp_effective(food_id: str) -> service.EffectiveFood:
+    async with run(PERSON) as tx:
+        got = await service.effective_foods_by_ids(
+            FoodsStore(tx), HOUSEHOLD_ID, [food_id]
+        )
+    return got[food_id]
+
+
+async def test_a_measured_line_with_no_pick_makes_no_food_and_one_with_no_amount_makes_a_plain_one(
+    import_world: RealDb,
+) -> None:
+    # "Quinoa" has no ingredient in the copy, "Oats" none either; neither has a row.
+    found = await _imp_resolve(
+        [
+            service.ImportWant("Quinoa", True),
+            service.ImportWant("Salt", False),
+            service.ImportWant("Oats", True),
+        ]
+    )
+    assert [f is None for f in found] == [True, False, True]
+    assert _imp_foods(import_world) == [("Salt", None)]
+
+
+async def test_an_ingredient_with_no_readable_row_gives_a_measured_line_no_food(
+    import_world: RealDb,
+) -> None:
+    """The ingredient is in the taxonomy but the copy has too few rows of it to pick."""
+    seed_import_copy(import_world, {"en:basil": BASIL_ROWS[:2]})
+    [found] = await _imp_resolve([service.ImportWant("Basil", True)])
+    assert found is None
+    assert _imp_foods(import_world) == []
+
+
+@pytest.mark.parametrize("break_it", COPY_NOT_WHOLE.values(), ids=COPY_NOT_WHOLE.keys())
+async def test_no_unknown_measured_line_finds_a_food_while_the_copy_is_not_whole(
+    import_world: RealDb, break_it: str
+) -> None:
+    import_world.execute(break_it)
+    mine = await _imp_household_food("Eggs")
+    found = await _imp_resolve(
+        [
+            service.ImportWant("Basil", True),
+            service.ImportWant("Basil", False),
+            service.ImportWant("Eggs", True),
+        ]
+    )
+    # The household's food is still used; the unknown measured line is "not found";
+    # the line with no amount makes the plain food it always made, with no pick.
+    assert found[0] is None
+    assert found[2] is not None
+    assert found[2].id == mine.id
+    assert found[1] is not None
+    assert found[1].name == "Basil"
+    assert _imp_foods(import_world) == [("Basil", None), ("Eggs", None)]
+
+
+# ---- nothing half made
+
+
+async def test_two_lines_of_one_new_name_make_one_food(import_world: RealDb) -> None:
+    found = await _imp_resolve(
+        [
+            service.ImportWant("Basil", True),
+            service.ImportWant("basil", False),
+            service.ImportWant("BASIL", True),
+        ]
+    )
+    assert all(f is not None for f in found)
+    assert len({f.id for f in found if f is not None}) == 1
+    assert _imp_foods(import_world) == [("Basil", BASIL_CODE)]
+
+
+@pytest.mark.parametrize("measured_first", [True, False])
+async def test_a_measured_line_does_not_stand_on_a_food_the_import_made_for_a_line_with_no_amount(
+    import_world: RealDb, measured_first: bool
+) -> None:
+    """ "Quinoa" and "quinoa, to taste": no product to read, so the line with no amount
+    makes the plain food and the measured line stays unresolved, in either order, and
+    the import's second look at the same lines answers the same."""
+    wanted = [service.ImportWant("Quinoa", True), service.ImportWant("quinoa", False)]
+    if not measured_first:
+        wanted.reverse()
+    made = service.ImportMade()
+    first = await _imp_resolve(wanted, made)
+    second = await _imp_resolve(wanted, made)
+    for found in (first, second):
+        assert [(f is None) for f in found] == [w.needs_numbers for w in wanted]
+    assert _imp_foods(import_world) == [("quinoa", None)] or _imp_foods(
+        import_world
+    ) == [("Quinoa", None)]
+
+
+async def test_a_food_another_write_made_first_is_a_household_food_a_measured_line_may_use(
+    import_world: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ "Quinoa, to taste" would make a plain food, but another write takes the name
+    between the look and the write: that food is the household's, whatever numbers it
+    has, so the measured "quinoa" after it stands on it (a food this import made with
+    no product to read is not one a measured line stands on)."""
+    insert = service.insert_food
+    taken = {"by_another": False}
+
+    async def lose_the_name(store: FoodsStore, food: Food, **fields: Any) -> Food:
+        if food.name == "Quinoa" and not taken["by_another"]:
+            taken["by_another"] = True
+            import_world.execute(
+                "insert into public.foods (id, household_id, kind, name, "
+                "normalized_name) values (%s, %s, 'food', 'Quinoa', 'quinoa')",
+                ("00000000-0000-4000-8000-0f0000000b01", HOUSEHOLD_ID),
+            )
+        return await insert(store, food, **fields)
+
+    monkeypatch.setattr(service, "insert_food", lose_the_name)
+    made = service.ImportMade()
+    found = await _imp_resolve(
+        [service.ImportWant("Quinoa", False), service.ImportWant("quinoa", True)], made
+    )
+    assert taken["by_another"]
+    assert [f is not None for f in found] == [True, True]
+    assert found[0] is not None
+    assert found[1] is not None
+    assert found[0].id == found[1].id
+    assert made.bare == set()
+    assert _imp_foods(import_world) == [("Quinoa", None)]
+
+
+async def test_the_second_look_at_the_same_lines_searches_nothing_and_answers_the_same(
+    import_world: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    searched: list[int] = []
+    original = service.load_off_rows
+
+    async def counting(*args: Any, **kwargs: Any) -> Any:
+        searched.append(len(args[2]))
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(service, "load_off_rows", counting)
+    wanted = [
+        service.ImportWant("Basil", True),
+        service.ImportWant("Quinoa", True),
+        service.ImportWant("Eggs", False),
+    ]
+    made = service.ImportMade()
+    first = await _imp_resolve(wanted, made)
+    second = await _imp_resolve(wanted, made)
+    assert [f and f.id for f in first] == [f and f.id for f in second]
+    # The first look searched the names that have an ingredient (basil and eggs) in one
+    # statement; the second searched nothing.
+    assert searched == [2]
+
+
+async def test_every_search_comes_before_the_first_food_is_written(
+    import_world: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order: list[str] = []
+    searched = service.load_off_rows
+    inserted = service.insert_food
+
+    async def searching(*args: Any, **kwargs: Any) -> Any:
+        order.append("search")
+        return await searched(*args, **kwargs)
+
+    async def writing(*args: Any, **kwargs: Any) -> Any:
+        order.append("write")
+        return await inserted(*args, **kwargs)
+
+    monkeypatch.setattr(service, "load_off_rows", searching)
+    monkeypatch.setattr(service, "insert_food", writing)
+    await _imp_resolve(
+        [
+            service.ImportWant("Basil", True),
+            service.ImportWant("Eggs", True),
+            service.ImportWant("Salt", False),
+        ]
+    )
+    assert order == ["search", "write", "write", "write"]
+
+
+async def test_an_import_that_fails_after_the_choice_leaves_no_food_and_no_fallback(
+    import_world: RealDb,
+) -> None:
+    class LaterError(Exception): ...
+
+    async def choose_then_fail() -> None:
+        async with run(PERSON) as tx:
+            found = await service.resolve_import_foods(
+                FoodsStore(tx),
+                HOUSEHOLD_ID,
+                [service.ImportWant("Basil", True), service.ImportWant("Salt", False)],
+                service.ImportMade(),
+            )
+            assert all(f is not None for f in found)
+            raise LaterError
+
+    with pytest.raises(LaterError):
+        await choose_then_fail()
+    assert _imp_foods(import_world) == []
+
+
+async def test_a_food_made_with_its_pick_is_not_searched_for_again(
+    import_world: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def never(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a food made with its pick searched the copy")
+
+    monkeypatch.setattr(service, "load_off_rows", never)
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        picked = await service.insert_food(
+            store,
+            new_food(HOUSEHOLD_ID, "food", "Basil"),
+            pick=service.Fallback(off_code=BASIL_CODE, off={"product_name": "Basil"}),
+        )
+        none = await service.insert_food(
+            store, new_food(HOUSEHOLD_ID, "food", "Eggs"), pick=service.Fallback()
+        )
+    assert picked.concept == "en:basil"
+    assert none.concept == "en:egg"
+    # What the write answers is the food as it was stored, pick included.
+    assert picked.fallback_off_code == BASIL_CODE
+    assert none.fallback_off_code is None
+    assert _imp_foods(import_world) == [("Basil", BASIL_CODE), ("Eggs", None)]
+
+
+# ---- the order of the lines changes nothing
+#
+# Which food a line stands on, and whether it is "not found", is decided from the set
+# of the import's lines, never from the order they came in: every food that holds a
+# pick is made first, then every other line looks in the household again (its
+# narrowed names find those foods), and only then are the plain foods made for lines
+# with no amount. The import's second look (``hold_resolved_foods`` reads its lines
+# twice) answers what the first did.
+
+
+class _LookedError(Exception):
+    """What a look at some lines found, carried out of a transaction that is rolled
+    back, so that every order of the same lines starts from the same household."""
+
+
+async def _imp_look(
+    lines: Sequence[tuple[str, bool]],
+) -> tuple[
+    tuple[tuple[str, bool, str | None], ...],
+    tuple[tuple[str, bool, str | None], ...],
+    list[tuple[str, str | None]],
+]:
+    """An import's two looks at these ``(name, measured)`` lines, in this order, in one
+    transaction that is rolled back: what each look answered, as the sorted
+    ``(name, measured, the food's identity key or None)`` of every line, and the foods
+    the household holds after them, as ``(identity key, fallback code)``."""
+    wanted = [service.ImportWant(name, measured) for name, measured in lines]
+
+    def answers(
+        found: Sequence[Food | None],
+    ) -> tuple[tuple[str, bool, str | None], ...]:
+        return tuple(
+            sorted(
+                (
+                    (name, measured, None if food is None else food.normalized_name)
+                    for (name, measured), food in zip(lines, found, strict=True)
+                ),
+                key=repr,
+            )
+        )
+
+    try:
+        async with run(PERSON) as tx:
+            store = FoodsStore(tx)
+            made = service.ImportMade()
+            first = await service.resolve_import_foods(
+                store, HOUSEHOLD_ID, wanted, made
+            )
+            second = await service.resolve_import_foods(
+                store, HOUSEHOLD_ID, wanted, made
+            )
+            held = await tx.fetch(
+                "select normalized_name, fallback_off_code from public.foods "
+                "order by normalized_name"
+            )
+            raise _LookedError(
+                answers(first),
+                answers(second),
+                [(r["normalized_name"], r["fallback_off_code"]) for r in held],
+            )
+    except _LookedError as looked:
+        return looked.args[0], looked.args[1], looked.args[2]
+
+
+# What the model imports: a name with a pick (Basil) and its prepared form, a name
+# nothing knows (Zzyzx) and its prepared form, and a food of the household (Salt) and
+# its prepared form, each measured and to taste.
+_ORDER_FAMILIES: dict[str, tuple[str, str]] = {
+    "a pick and its prepared form": ("Basil", "chopped basil"),
+    "a name nothing knows and its prepared form": ("Zzyzx", "chopped zzyzx"),
+    "a household food and its prepared form": ("Salt", "chopped salt"),
+}
+
+
+@pytest.mark.parametrize("family", _ORDER_FAMILIES.values(), ids=_ORDER_FAMILIES.keys())
+async def test_every_order_of_the_lines_of_a_name_and_its_prepared_form_finds_the_same_foods(
+    import_world: RealDb, family: tuple[str, str]
+) -> None:
+    await _imp_household_food("Salt")
+    kinds = [(name, measured) for name in family for measured in (True, False)]
+    orders = 0
+    for size in range(1, len(kinds) + 1):
+        for chosen in itertools.combinations(kinds, size):
+            first = await _imp_look(chosen)
+            assert first[1] == first[0], (chosen, "the second look differs")
+            for order in itertools.permutations(chosen):
+                orders += 1
+                assert await _imp_look(order) == first, order
+    assert orders == 64
+
+
+async def test_every_order_of_lines_of_all_three_families_finds_the_same_foods(
+    import_world: RealDb,
+) -> None:
+    await _imp_household_food("Salt")
+    lines = [
+        ("chopped basil", True),
+        ("Basil", False),
+        ("chopped zzyzx", False),
+        ("Zzyzx", True),
+        ("Salt", True),
+    ]
+    first = await _imp_look(lines)
+    assert first[1] == first[0]
+    for order in itertools.permutations(lines):
+        assert await _imp_look(order) == first, order
+
+
+_CHOPPED_BASIL = ("chopped basil", True)
+_CHOPPED_BASIL_TO_TASTE = ("chopped basil", False)
+
+
+@pytest.mark.parametrize(
+    ("lines", "stands_on", "foods"),
+    [
+        pytest.param(
+            [("chopped basil", True), ("chopped basil", False), ("Basil", True)],
+            {
+                ("chopped basil", True): "basil",
+                ("chopped basil", False): "basil",
+                ("Basil", True): "basil",
+            },
+            [("basil", BASIL_CODE), ("salt", None)],
+            id="the prepared form of a name with a pick stands on the food that holds it",
+        ),
+        pytest.param(
+            [("chopped basil", True)],
+            {("chopped basil", True): None},
+            [("salt", None)],
+            id="a prepared form alone is not found: no product is searched by it",
+        ),
+        pytest.param(
+            [("chopped basil", True), ("Basil", False)],
+            {("chopped basil", True): "basil", ("Basil", False): "basil"},
+            [("basil", BASIL_CODE), ("salt", None)],
+            id="a line with no amount makes the food that holds the pick",
+        ),
+        pytest.param(
+            [("chopped zzyzx", False), ("Zzyzx", False)],
+            {("chopped zzyzx", False): "zzyzx", ("Zzyzx", False): "zzyzx"},
+            [("salt", None), ("zzyzx", None)],
+            id="two lines with no amount, one narrowing to the other, make the one food",
+        ),
+        pytest.param(
+            [("chopped zzyzx", True), ("Zzyzx", False)],
+            {("chopped zzyzx", True): None, ("Zzyzx", False): "zzyzx"},
+            [("salt", None), ("zzyzx", None)],
+            id="a measured line does not stand on the food a narrower name made",
+        ),
+        pytest.param(
+            [("Zzyzx", True), ("chopped zzyzx", False)],
+            {("Zzyzx", True): None, ("chopped zzyzx", False): "chopped zzyzx"},
+            [("chopped zzyzx", None), ("salt", None)],
+            id="a name does not stand on the food a prepared form made",
+        ),
+        pytest.param(
+            [("chopped zzyzx", True), ("chopped zzyzx", False)],
+            {("chopped zzyzx", True): None, ("chopped zzyzx", False): "chopped zzyzx"},
+            [("chopped zzyzx", None), ("salt", None)],
+            id="a measured line does not stand on the food its own name made",
+        ),
+        pytest.param(
+            [("chopped salt", True), ("chopped salt", False)],
+            {("chopped salt", True): "salt", ("chopped salt", False): "salt"},
+            [("salt", None)],
+            id="a household food answers its prepared form measured or not",
+        ),
+    ],
+)
+async def test_the_lines_of_a_name_and_its_prepared_forms_end_as_the_household_and_the_copy_say(
+    import_world: RealDb,
+    lines: list[tuple[str, bool]],
+    stands_on: dict[tuple[str, bool], str | None],
+    foods: list[tuple[str, str | None]],
+) -> None:
+    await _imp_household_food("Salt")
+    expected = tuple(sorted(((n, m, stands_on[(n, m)]) for n, m in lines), key=repr))
+    for order in itertools.permutations(lines):
+        first, second, held = await _imp_look(order)
+        assert first == expected, order
+        assert second == expected, order
+        assert held == foods, order
+
+
+# ---- the pick, before the write
+
+
+@pytest.mark.parametrize(
+    ("preset", "code"),
+    [
+        pytest.param(None, "0000000000102", id="no choice made"),
+        pytest.param("balanced", "0000000000102", id="balanced"),
+        pytest.param("health_first", "0000000000101", id="health first"),
+        pytest.param("less_processed", "0000000000102", id="less processed"),
+    ],
+)
+async def test_the_household_s_score_default_decides_between_close_rows_for_a_new_food(
+    real_db: RealDb, preset: str | None, code: str
+) -> None:
+    # Both rows are named for the food and sit near one another in energy, so the score
+    # decides: grade a with nova 4 scores 62 under Balanced, 80 under Health first and
+    # 29 under Less processed; grade c with nova 1 scores 69, 60 and 86.
+    seed_household(real_db)
+    seed_import_copy(
+        real_db,
+        {
+            "en:basil": [
+                ("0000000000101", "Basil"),
+                ("0000000000102", "Basil"),
+                ("0000000000103", "Basil"),
+            ]
+        },
+    )
+    for row, grade, nova in (("0000000000101", "a", 4), ("0000000000102", "c", 1)):
+        real_db.execute(
+            "update public.off_products set product = product || %s::jsonb "
+            "where code = %s",
+            (json.dumps({"nutriscore_grade": grade, "nova_group": nova}), row),
+        )
+    if preset is not None:
+        real_db.execute(
+            "update public.households set household_preferences = "
+            "jsonb_build_object('score.default', jsonb_build_object('preset', "
+            "%s::text)) where id = %s",
+            (preset, HOUSEHOLD_ID),
+        )
+    await _imp_resolve([service.ImportWant("Basil", True)])
+    assert _imp_foods(real_db) == [("Basil", code)]
+
+
+async def test_the_pick_is_chosen_for_foods_with_an_ingredient_and_no_numbers_of_their_own(
+    import_world: RealDb,
+) -> None:
+    typed = new_food(
+        HOUSEHOLD_ID,
+        "food",
+        "Eggs",
+        calories=70,
+        protein_g=6,
+        carbs_g=1,
+        fat_g=5,
+        nutrition_source="manual",
+    )
+    basil = new_food(HOUSEHOLD_ID, "food", "Basil")
+    quinoa = new_food(HOUSEHOLD_ID, "food", "Quinoa")
+    supply = new_food(HOUSEHOLD_ID, "supply", "Basil")
+    async with run(PERSON) as tx:
+        picks = await service.pick_for_new_foods(
+            FoodsStore(tx), HOUSEHOLD_ID, [typed, basil, quinoa, supply]
+        )
+    assert list(picks) == [basil.id]
+    assert picks[basil.id].off_code == BASIL_CODE
+    assert _imp_foods(import_world) == []
+
+
+async def test_a_copy_that_is_not_whole_is_not_searched_for_a_pick(
+    import_world: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import_world.execute("update public.off_sync_state set concepts_assigned_at = null")
+
+    async def never(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("searched a copy that is not whole")
+
+    monkeypatch.setattr(service, "load_off_rows", never)
+    async with run(PERSON) as tx:
+        picks = await service.pick_for_new_foods(
+            FoodsStore(tx), HOUSEHOLD_ID, [new_food(HOUSEHOLD_ID, "food", "Basil")]
+        )
+    assert picks == {}
+
+
+# ---- numbers somebody else typed
+#
+# Four numbers marked Open Food Facts with no code of the food's own to read them from
+# (an agent's upsert, a shared recipe's food, the kept food of a merge) are the food's
+# own columns, and a refresh never gives such a food a pick. The one match is the
+# shared recipe's, made once when its food is made (``pick_for_new_foods``); a pick
+# the food holds from it is kept by every later refresh.
+
+_BORROWED: dict[str, Any] = {
+    "calories": 111,
+    "protein_g": 1,
+    "carbs_g": 2,
+    "fat_g": 3,
+    "nutrition_source": "openfoodfacts",
+    "nutrition_basis": "100g",
+}
+
+
+async def _imp_refresh(food_id: str) -> list[str]:
+    async with run(PERSON) as tx:
+        return await service.refresh_for_event(FoodsStore(tx), HOUSEHOLD_ID, [food_id])
+
+
+async def _after_a_sync_file(_food_id: str) -> None:
+    async with run(SystemActor()) as tx:
+        followed = await off_sync.follow_off_changes(tx)
+        await off_sync.refresh_off_fallbacks(tx, followed)
+
+
+async def _after_a_taxonomy_reload(_food_id: str) -> None:
+    assert await off_sync.assign_concepts_and_fallbacks_all()
+
+
+_REFRESHES = {
+    "a refresh": _imp_refresh,
+    "a sync file": _after_a_sync_file,
+    "a taxonomy reload": _after_a_taxonomy_reload,
+}
+
+
+async def _imp_arrive(name: str, **fields: Any) -> Food:
+    """A food as a shared recipe makes it: matched to the copy once, before it is
+    written, and written holding that pick."""
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        candidate = new_food(HOUSEHOLD_ID, "food", name, **fields)
+        picks = await service.pick_for_new_foods(store, HOUSEHOLD_ID, [candidate])
+        return await service.insert_food(
+            store, candidate, pick=picks.get(candidate.id, service.Fallback())
+        )
+
+
+async def _imp_reads(food_id: str) -> tuple[str, Any]:
+    effective = await _imp_effective(food_id)
+    return effective.source, effective.food.calories
+
+
+@pytest.mark.parametrize("event", _REFRESHES.values(), ids=_REFRESHES.keys())
+async def test_four_numbers_marked_open_food_facts_with_no_code_of_their_own_are_given_no_pick_by_a_refresh_a_sync_file_or_a_taxonomy_reload(
+    import_world: RealDb, event: Callable[[str], Awaitable[None]]
+) -> None:
+    food = await _imp_household_food("Basil", **_BORROWED)
+    await event(food.id)
+    assert _imp_foods(import_world) == [("Basil", None)]
+    assert await _imp_reads(food.id) == ("own", 111)
+
+
+@pytest.mark.parametrize("event", _REFRESHES.values(), ids=_REFRESHES.keys())
+async def test_a_shared_recipe_s_food_that_arrived_while_the_copy_was_not_whole_is_given_no_pick_once_it_is(
+    import_world: RealDb, event: Callable[[str], Awaitable[None]]
+) -> None:
+    import_world.execute(COPY_NOT_WHOLE["the first match has not finished"])
+    food = await _imp_arrive("Basil", **_BORROWED)
+    assert _imp_foods(import_world) == [("Basil", None)]
+    seed_import_copy(import_world, {"en:basil": BASIL_ROWS, "en:egg": EGG_ROWS})
+    await event(food.id)
+    assert _imp_foods(import_world) == [("Basil", None)]
+    assert await _imp_reads(food.id) == ("own", 111)
+
+
+@pytest.mark.parametrize("event", _REFRESHES.values(), ids=_REFRESHES.keys())
+async def test_the_pick_a_shared_recipe_s_food_arrived_with_over_borrowed_numbers_is_kept_by_a_refresh_a_sync_file_and_a_taxonomy_reload(
+    import_world: RealDb, event: Callable[[str], Awaitable[None]]
+) -> None:
+    food = await _imp_arrive("Basil", **_BORROWED)
+    assert _imp_foods(import_world) == [("Basil", BASIL_CODE)]
+    assert await _imp_reads(food.id) == ("fallback", 400)
+    await event(food.id)
+    await event(food.id)
+    assert _imp_foods(import_world) == [("Basil", BASIL_CODE)]
+    assert await _imp_reads(food.id) == ("fallback", 400)
+
+
+async def test_four_typed_macros_are_never_read_over(import_world: RealDb) -> None:
+    typed = {
+        "calories": 111,
+        "protein_g": 1,
+        "carbs_g": 2,
+        "fat_g": 3,
+        "nutrition_source": "manual",
+    }
+    food = await _imp_household_food("Quinoa", **typed)
+    import_world.execute(
+        "update public.foods set concept = 'en:basil', concept_source = 'name' "
+        "where id = %s",
+        (food.id,),
+    )
+    await _imp_refresh(food.id)
+    assert _imp_foods(import_world) == [("Quinoa", None)]
+    assert (await _imp_effective(food.id)).food.calories == 111
+    # The refresh does not even search for such a food; the choice itself, given the
+    # copy's rows for its ingredient, is none as well.
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        rows = (
+            await service.load_off_rows(store, [], [(food.id, "en:basil", "Quinoa")])
+        ).found[food.id]
+    assert rows
+    score = ps.ScoreChoice(ps.DEFAULT_SCORE_PRESET, None)
+    chosen = service.pick_fallback(replace(food, concept="en:basil"), [], rows, score)
+    assert chosen == service.Fallback()
+
+
+async def _buy_a_usual(food: Food) -> Food:
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        brand = await service.insert_food(
+            store,
+            new_food(
+                HOUSEHOLD_ID,
+                "food",
+                "Brand basil",
+                brand="Brand",
+                generic_food_id=food.id,
+                calories=350,
+                protein_g=14,
+                carbs_g=60,
+                fat_g=6,
+                nutrition_source="manual",
+            ),
+        )
+        await service.set_usual_product(
+            store, HOUSEHOLD_ID, food.id, brand.id, None, None
+        )
+    return brand
+
+
+async def test_a_product_bought_later_comes_before_the_pick_a_shared_recipe_s_food_arrived_with_and_when_it_goes_the_food_reads_its_own_numbers(
+    import_world: RealDb,
+) -> None:
+    food = await _imp_arrive("Basil", **_BORROWED)
+    assert await _imp_reads(food.id) == ("fallback", 400)
+    brand = await _buy_a_usual(food)
+    assert (await _imp_reads(food.id))[1] == 350
+    async with run(PERSON) as tx:
+        await service.update_food(
+            FoodsStore(tx), HOUSEHOLD_ID, brand.id, service.FoodPatch(archived=True)
+        )
+    # The product is gone and the pick the product replaced is not made again: the
+    # numbers the food holds are the ones it reads.
+    assert _imp_foods(import_world) == [("Basil", None), ("Brand basil", None)]
+    assert await _imp_reads(food.id) == ("own", 111)
+    await _imp_refresh(food.id)
+    await _after_a_sync_file(food.id)
+    assert await _imp_reads(food.id) == ("own", 111)
+
+
+_FOUR_OF_ITS_OWN: dict[str, Any] = {
+    "calories": 23,
+    "protein_g": 3.2,
+    "carbs_g": 2.7,
+    "fat_g": 0.6,
+}
+
+
+@pytest.mark.parametrize("event", _REFRESHES.values(), ids=_REFRESHES.keys())
+async def test_an_agent_s_upsert_marked_open_food_facts_keeps_the_numbers_it_was_given(
+    import_world: RealDb, event: Callable[[str], Awaitable[None]]
+) -> None:
+    made = await call_tool(
+        PERSON,
+        "upsert_food",
+        {
+            "name": "Basil",
+            **_FOUR_OF_ITS_OWN,
+            "nutrition_source": "openfoodfacts",
+            "on_similar": "create",
+        },
+    )
+    food_id = str(made["structuredContent"]["id"])
+    assert await _imp_reads(food_id) == ("own", 23)
+    await event(food_id)
+    assert _imp_foods(import_world) == [("Basil", None)]
+    assert await _imp_reads(food_id) == ("own", 23)
+
+
+@pytest.mark.parametrize("event", _REFRESHES.values(), ids=_REFRESHES.keys())
+async def test_an_agent_s_upsert_of_four_numbers_on_a_food_that_holds_a_pick_ends_reading_them(
+    import_world: RealDb, event: Callable[[str], Awaitable[None]]
+) -> None:
+    food = await _imp_household_food("Basil")
+    await _imp_refresh(food.id)
+    assert _imp_foods(import_world) == [("Basil", BASIL_CODE)]
+    await call_tool(
+        PERSON,
+        "upsert_food",
+        {
+            "food_id": food.id,
+            **_FOUR_OF_ITS_OWN,
+            "nutrition_source": "openfoodfacts",
+        },
+    )
+    await event(food.id)
+    assert _imp_foods(import_world) == [("Basil", None)]
+    assert (await _imp_reads(food.id))[1] == 23
+
+
+@pytest.mark.parametrize("event", _REFRESHES.values(), ids=_REFRESHES.keys())
+async def test_an_upsert_that_marks_a_food_open_food_facts_over_four_typed_numbers_that_a_late_pick_was_written_for_ends_reading_them(
+    import_world: RealDb, event: Callable[[str], Awaitable[None]]
+) -> None:
+    """A refresh that read a food before its numbers were typed can commit its pick
+    after them. An upsert then that says the numbers are Open Food Facts' own leaves a
+    food with four numbers, no code and a pick: the numbers are the ones it reads, as
+    they were."""
+    food = await _imp_household_food("Basil")
+    await _imp_refresh(food.id)
+    document = import_world.scalar("select fallback_off from public.foods")
+    assert _imp_foods(import_world) == [("Basil", BASIL_CODE)]
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        await service.update_food(
+            store, HOUSEHOLD_ID, food.id, service.FoodPatch(**_FOUR_OF_ITS_OWN)
+        )
+        await store.write_fallbacks(
+            HOUSEHOLD_ID, [(food.id, None, BASIL_CODE, dict(document))]
+        )
+    assert _imp_foods(import_world) == [("Basil", BASIL_CODE)]
+    await call_tool(
+        PERSON,
+        "upsert_food",
+        {
+            "food_id": food.id,
+            **_FOUR_OF_ITS_OWN,
+            "nutrition_source": "openfoodfacts",
+        },
+    )
+    await event(food.id)
+    assert _imp_foods(import_world) == [("Basil", None)]
+    assert (await _imp_reads(food.id))[1] == 23
+
+
+async def _merge_in_a_scanned_food(keep: Food) -> None:
+    """A food from a scan, numbers and code of its own, merged into ``keep``; then the
+    follow-up the merge route runs once it has committed."""
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        drop = await service.insert_food(
+            store,
+            new_food(
+                HOUSEHOLD_ID,
+                "food",
+                "Fresh basil leaves",
+                **_FOUR_OF_ITS_OWN,
+                nutrition_source="openfoodfacts",
+                nutrition_basis="100g",
+                off_source_id="0099999999999",
+            ),
+        )
+        await service.merge_foods(store, HOUSEHOLD_ID, keep.id, drop.id)
+    await service.refresh_after_commit(PERSON, HOUSEHOLD_ID, [keep.id])
+
+
+@pytest.mark.parametrize("event", _REFRESHES.values(), ids=_REFRESHES.keys())
+async def test_a_merge_that_gives_a_food_that_holds_a_pick_the_numbers_of_a_scanned_one_ends_reading_them(
+    import_world: RealDb, event: Callable[[str], Awaitable[None]]
+) -> None:
+    keep = await _imp_household_food("Basil")
+    await _imp_refresh(keep.id)
+    assert _imp_foods(import_world)[0] == ("Basil", BASIL_CODE)
+    await _merge_in_a_scanned_food(keep)
+    assert await _imp_reads(keep.id) == ("own", 23)
+    await event(keep.id)
+    assert (
+        import_world.scalar(
+            "select fallback_off_code from public.foods where id = %s", (keep.id,)
+        )
+        is None
+    )
+    assert await _imp_reads(keep.id) == ("own", 23)
+
+
+async def test_a_merge_that_leaves_a_shared_recipe_s_food_its_numbers_leaves_it_its_pick(
+    import_world: RealDb,
+) -> None:
+    keep = await _imp_arrive("Basil", **_BORROWED)
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        drop = await service.insert_food(
+            store, new_food(HOUSEHOLD_ID, "food", "Fresh basil leaves")
+        )
+        await service.merge_foods(store, HOUSEHOLD_ID, keep.id, drop.id)
+    await service.refresh_after_commit(PERSON, HOUSEHOLD_ID, [keep.id])
+    assert await _imp_reads(keep.id) == ("fallback", 400)
+
+
+@pytest.mark.parametrize(
+    ("code", "holds", "reads"),
+    [
+        pytest.param(None, BASIL_CODE, ("fallback", 400), id="no code of its own"),
+        pytest.param("0099999999999", None, ("own", 111), id="a code of its own"),
+    ],
+)
+async def test_a_merge_of_a_shared_recipe_s_food_into_a_plain_one_takes_its_pick_with_its_numbers(
+    import_world: RealDb,
+    code: str | None,
+    holds: str | None,
+    reads: tuple[str, float],
+) -> None:
+    """The dropped food read its pick over the four numbers it was shared with. The kept
+    food, which has none, takes both and reads the same; with a code of its own the
+    numbers are its own to read."""
+    drop = await _imp_arrive("Basil", **_BORROWED)
+    assert await _imp_reads(drop.id) == ("fallback", 400)
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        keep = await service.insert_food(
+            store,
+            new_food(HOUSEHOLD_ID, "food", "Fresh basil leaves", off_source_id=code),
+        )
+        await service.merge_foods(store, HOUSEHOLD_ID, keep.id, drop.id)
+    assert await _imp_reads(keep.id) == reads
+    for _ in range(2):
+        await service.refresh_after_commit(PERSON, HOUSEHOLD_ID, [keep.id])
+        assert await _imp_reads(keep.id) == reads
+    assert (
+        import_world.scalar(
+            "select fallback_off_code from public.foods where id = %s", (keep.id,)
+        )
+        == holds
+    )
+
+
+async def test_a_scan_that_gives_a_food_that_holds_a_pick_its_last_macro_ends_reading_the_numbers_it_has(
+    import_world: RealDb,
+) -> None:
+    food = await _imp_household_food(
+        "Basil",
+        calories=23,
+        protein_g=3.2,
+        fat_g=0.6,
+        nutrition_source="openfoodfacts",
+        nutrition_basis="100g",
+    )
+    await _imp_refresh(food.id)
+    assert _imp_foods(import_world) == [("Basil", BASIL_CODE)]
+    hit = {
+        "nutrition_basis": "100g",
+        "per_100": {**_FOUR_OF_ITS_OWN, "fiber_g": None, "sugar_g": None},
+        **_FOUR_OF_ITS_OWN,
+    }
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        current = await service.find_food_by_id(store, HOUSEHOLD_ID, food.id)
+        filled: list[str] = []
+        await service.apply_hit_quality(store, current, hit, filled)
+    assert filled == [food.id]
+    await service.refresh_after_commit(PERSON, HOUSEHOLD_ID, [food.id])
+    assert _imp_foods(import_world) == [("Basil", None)]
+    assert await _imp_reads(food.id) == ("own", 23)
+
+
+# ---- numbers given to a food that holds a pick, whatever the food is then
+#
+# A write that gives a food that holds a pick four numbers marked Open Food Facts, with
+# no code of its own to read them from, ends the pick, whether the food is plain or
+# filed under another food when it is written (no write gives numbers to an archived
+# food). Only the pick a shared recipe's food arrived with stays.
+
+_THREE_OF_ITS_OWN: dict[str, Any] = {
+    "calories": 23,
+    "protein_g": 3.2,
+    "fat_g": 0.6,
+    "nutrition_source": "openfoodfacts",
+    "nutrition_basis": "100g",
+}
+
+
+async def _gets_four_numbers_marked_open_food_facts(how: str, food: Food) -> None:
+    if how == "a merge":
+        await _merge_in_a_scanned_food(food)
+    elif how == "a scan":
+        hit = {
+            "nutrition_basis": "100g",
+            "per_100": {**_FOUR_OF_ITS_OWN, "fiber_g": None, "sugar_g": None},
+            **_FOUR_OF_ITS_OWN,
+        }
+        async with run(PERSON) as tx:
+            store = FoodsStore(tx)
+            current = await service.find_food_by_id(store, HOUSEHOLD_ID, food.id)
+            await service.apply_hit_quality(store, current, hit, [])
+    else:
+        async with run(PERSON) as tx:
+            store = FoodsStore(tx)
+            for patch in (
+                service.FoodPatch(**_FOUR_OF_ITS_OWN),
+                service.FoodPatch(nutrition_source="openfoodfacts"),
+            ):
+                await service.update_food(store, HOUSEHOLD_ID, food.id, patch)
+
+
+async def _a_food_that_holds_a_pick(how: str) -> Food:
+    """Basil, holding the pick of its ingredient; a scan finds it short of one macro."""
+    numbers = _THREE_OF_ITS_OWN if how == "a scan" else {}
+    food = await _imp_household_food("Basil", **numbers)
+    await _imp_refresh(food.id)
+    return food
+
+
+async def _the_food_reads_what_it_was_given(real: RealDb, food_id: str) -> None:
+    for after in (_imp_refresh, _after_a_sync_file):
+        await after(food_id)
+        assert (
+            real.scalar(
+                "select fallback_off_code from public.foods where id = %s", (food_id,)
+            )
+            is None
+        )
+        assert await _imp_reads(food_id) == ("own", 23)
+
+
+_FOUR_NUMBERS_GIVEN = ["typed, then marked", "a merge", "a scan"]
+
+
+@pytest.mark.parametrize("how", _FOUR_NUMBERS_GIVEN)
+@pytest.mark.parametrize("taken_out", ["taken out of its food", "its food archived"])
+async def test_a_food_filed_under_another_food_that_is_given_four_numbers_marked_open_food_facts_reads_them_once_taken_out(
+    import_world: RealDb, how: str, taken_out: str
+) -> None:
+    food = await _a_food_that_holds_a_pick(how)
+    parent = await _imp_household_food("Herbs")
+    async with run(PERSON) as tx:
+        await service.link_product(FoodsStore(tx), HOUSEHOLD_ID, food.id, parent.id)
+    # Filed, it keeps the last numbers the copy gave it for the day it is taken out.
+    assert dict(_imp_foods(import_world))["Basil"] == BASIL_CODE
+    await _gets_four_numbers_marked_open_food_facts(how, food)
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        if taken_out == "taken out of its food":
+            await service.link_product(store, HOUSEHOLD_ID, food.id, None)
+        else:
+            await service.update_food(
+                store, HOUSEHOLD_ID, parent.id, service.FoodPatch(archived=True)
+            )
+    await service.refresh_after_commit(PERSON, HOUSEHOLD_ID, [food.id])
+    await _the_food_reads_what_it_was_given(import_world, food.id)
+
+
+async def test_a_food_the_pick_of_a_shared_recipe_arrived_with_stays_with_it_filed_under_another_food_and_taken_out_again(
+    import_world: RealDb,
+) -> None:
+    food = await _imp_arrive("Basil", **_BORROWED)
+    parent = await _imp_household_food("Herbs")
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        await service.link_product(store, HOUSEHOLD_ID, food.id, parent.id)
+        await service.link_product(store, HOUSEHOLD_ID, food.id, None)
+    await service.refresh_after_commit(PERSON, HOUSEHOLD_ID, [food.id])
+    assert await _imp_reads(food.id) == ("fallback", 400)
+
+
+async def test_a_write_that_lets_go_of_a_pick_answers_the_food_as_it_is_stored(
+    import_world: RealDb,
+) -> None:
+    """Four typed numbers a refresh's late pick was written for, marked Open Food
+    Facts by an edit: what the edit answers is what it stored, the pick gone from
+    every field of the food, not only from the columns."""
+    food = await _imp_household_food("Basil")
+    await _imp_refresh(food.id)
+    document = import_world.scalar("select fallback_off from public.foods")
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        await service.update_food(
+            store, HOUSEHOLD_ID, food.id, service.FoodPatch(**_FOUR_OF_ITS_OWN)
+        )
+        await store.write_fallbacks(
+            HOUSEHOLD_ID, [(food.id, None, BASIL_CODE, dict(document))]
+        )
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        answered = await service.update_food(
+            store,
+            HOUSEHOLD_ID,
+            food.id,
+            service.FoodPatch(nutrition_source="openfoodfacts"),
+        )
+        stored = await service.get_food(store, HOUSEHOLD_ID, food.id)
+    assert stored is not None
+    assert stored.fallback_off_code is None
+    assert answered == stored
+
+
+async def test_an_upsert_that_lets_go_of_a_pick_answers_the_numbers_get_food_reads(
+    import_world: RealDb,
+) -> None:
+    food = await _imp_household_food("Basil")
+    await _imp_refresh(food.id)
+    document = import_world.scalar("select fallback_off from public.foods")
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        await service.update_food(
+            store, HOUSEHOLD_ID, food.id, service.FoodPatch(**_FOUR_OF_ITS_OWN)
+        )
+        await store.write_fallbacks(
+            HOUSEHOLD_ID, [(food.id, None, BASIL_CODE, dict(document))]
+        )
+    answer = await call_tool(
+        PERSON,
+        "upsert_food",
+        {
+            "food_id": food.id,
+            **_FOUR_OF_ITS_OWN,
+            "nutrition_source": "openfoodfacts",
+        },
+    )
+    read = await call_tool(PERSON, "get_food", {"food_id": food.id})
+    assert answer["structuredContent"]["calories"] == 23
+    assert read["structuredContent"]["calories"] == 23
+
+
+async def test_a_scan_that_lets_go_of_a_pick_answers_the_food_as_it_is_stored(
+    import_world: RealDb,
+) -> None:
+    food = await _a_food_that_holds_a_pick("a scan")
+    hit = {
+        "nutrition_basis": "100g",
+        "per_100": {**_FOUR_OF_ITS_OWN, "fiber_g": None, "sugar_g": None},
+        **_FOUR_OF_ITS_OWN,
+    }
+    async with run(PERSON) as tx:
+        store = FoodsStore(tx)
+        current = await service.find_food_by_id(store, HOUSEHOLD_ID, food.id)
+        answered = await service.apply_hit_quality(store, current, hit, [])
+        stored = await service.get_food(store, HOUSEHOLD_ID, food.id)
+    assert stored is not None
+    assert stored.fallback_off_code is None
+    assert answered == stored

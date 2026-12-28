@@ -39,8 +39,12 @@ _TS_UNIONS: dict[tuple[str, str], list[Any]] = {
 
 
 @functools.cache
+def _openapi() -> dict[str, Any]:
+    return create_app(make_settings()).openapi()
+
+
 def _schemas() -> dict[str, Any]:
-    return create_app(make_settings()).openapi()["components"]["schemas"]
+    return _openapi()["components"]["schemas"]
 
 
 def _enum(spec: dict[str, Any], schemas: dict[str, Any]) -> list[Any] | None:
@@ -68,3 +72,21 @@ def test_a_closed_set_in_typescript_is_a_closed_set_in_the_contract(
     allowed = _enum(schemas[model]["properties"][field], schemas)
     assert allowed is not None, f"{model}.{field} is an open string"
     assert sorted(map(str, allowed)) == sorted(map(str, _TS_UNIONS[(model, field)]))
+
+
+_UNRESOLVED_LINES = "/api/v1/recipes/recipes/{recipe_id}/unresolved-lines"
+
+
+def test_the_routes_and_the_body_that_settle_a_line_call_it_an_unresolved_import_line() -> (
+    None
+):
+    """A line the check could not place is "unresolved" whether it could be read or
+    not: "unreadable" would say a line that was read was not."""
+    paths = _openapi()["paths"]
+    resolve = paths[f"{_UNRESOLVED_LINES}/resolve"]["post"]["summary"]
+    drop = paths[f"{_UNRESOLVED_LINES}/drop"]["post"]["summary"]
+    body = _schemas()["UnresolvedLineResolve"]["description"]
+    assert "unresolved import line" in resolve
+    assert "unresolved import line" in drop
+    assert "unresolved import line" in body
+    assert "unreadable" not in f"{resolve} {drop} {body}"
