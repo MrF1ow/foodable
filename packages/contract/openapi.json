@@ -4802,6 +4802,46 @@
                 "title": "GroceryLinesCleared",
                 "type": "object"
             },
+            "GroceryPickIn": {
+                "description": "One ticked row of the sheet: ``more`` adds the amount shown whatever the day,\nthe fridge or the list holds; without it only what is still missing, up to it.\n``amount`` and ``unit`` are both null, or the amount is above zero and the unit one\nthe grocery list takes.",
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "food_id": {
+                        "format": "uuid",
+                        "title": "Food Id",
+                        "type": "string"
+                    },
+                    "more": {
+                        "default": false,
+                        "title": "More",
+                        "type": "boolean"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
+                    }
+                },
+                "required": ["food_id"],
+                "title": "GroceryPickIn",
+                "type": "object"
+            },
             "GroceryPreferencesRow": {
                 "properties": {
                     "default_store_id": {
@@ -6056,6 +6096,82 @@
                     "note"
                 ],
                 "title": "IngredientRow",
+                "type": "object"
+            },
+            "IngredientRowOut": {
+                "description": "One ingredient of the logged meals. ``amount`` and ``unit`` are null together\nfor a row with no amount; ``listed`` and ``have`` are what the grocery list and\nthe kitchen hold of the food, each in its own unit.",
+                "properties": {
+                    "amount": {
+                        "anyOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Amount"
+                    },
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "food_id": {
+                        "title": "Food Id",
+                        "type": "string"
+                    },
+                    "have": {
+                        "items": {
+                            "$ref": "#/components/schemas/MissingAmountOut"
+                        },
+                        "title": "Have",
+                        "type": "array"
+                    },
+                    "listed": {
+                        "items": {
+                            "$ref": "#/components/schemas/MissingAmountOut"
+                        },
+                        "title": "Listed",
+                        "type": "array"
+                    },
+                    "state": {
+                        "enum": [
+                            "missing",
+                            "on_list",
+                            "enough",
+                            "some",
+                            "none"
+                        ],
+                        "title": "State",
+                        "type": "string"
+                    },
+                    "ticked": {
+                        "title": "Ticked",
+                        "type": "boolean"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
+                    }
+                },
+                "required": [
+                    "food_id",
+                    "display_name",
+                    "amount",
+                    "unit",
+                    "state",
+                    "ticked",
+                    "listed",
+                    "have"
+                ],
+                "title": "IngredientRowOut",
                 "type": "object"
             },
             "IngredientUpdate": {
@@ -8529,8 +8645,23 @@
                 "title": "MentionKey",
                 "type": "object"
             },
+            "MissingAmountOut": {
+                "properties": {
+                    "amount": {
+                        "title": "Amount",
+                        "type": "number"
+                    },
+                    "unit": {
+                        "title": "Unit",
+                        "type": "string"
+                    }
+                },
+                "required": ["amount", "unit"],
+                "title": "MissingAmountOut",
+                "type": "object"
+            },
             "MissingGroceryCreate": {
-                "description": "Which missing foods go on the list; left out, every one of the range's.",
+                "description": "Which missing foods go on the list; left out, every one of the range's. With\n``picks`` (at most 200, and a ``recipe_id`` and a ``submit_key`` with them) the\nticked rows of the sheet go on it, once per key; ``food_ids`` is then ignored.",
                 "properties": {
                     "food_ids": {
                         "anyOf": [
@@ -8550,6 +8681,43 @@
                     "from": {
                         "title": "From",
                         "type": "string"
+                    },
+                    "picks": {
+                        "anyOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/GroceryPickIn"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Picks"
+                    },
+                    "recipe_id": {
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Recipe Id"
+                    },
+                    "submit_key": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Submit Key"
                     },
                     "to": {
                         "title": "To",
@@ -8662,17 +8830,48 @@
                 "type": "object"
             },
             "MissingOut": {
-                "description": "What the recipe meals in a range still need beyond the fridge.",
+                "description": "What the recipe meals in a range still need beyond the fridge and the grocery\nlist. ``reason`` is \"past\" when the range is wholly before today. With a\n``recipe_id``, ``missing_count`` is that recipe's missing foods and ``ingredients``\nevery ingredient of its meals on those days (empty without one).",
                 "properties": {
+                    "ingredients": {
+                        "default": [],
+                        "items": {
+                            "$ref": "#/components/schemas/IngredientRowOut"
+                        },
+                        "title": "Ingredients",
+                        "type": "array"
+                    },
                     "missing": {
                         "items": {
                             "$ref": "#/components/schemas/MissingLineOut"
                         },
                         "title": "Missing",
                         "type": "array"
+                    },
+                    "missing_count": {
+                        "anyOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Missing Count"
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "const": "past",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Reason"
                     }
                 },
-                "required": ["missing"],
+                "required": ["missing", "reason"],
                 "title": "MissingOut",
                 "type": "object"
             },
@@ -9697,7 +9896,7 @@
                 "type": "string"
             },
             "PlanMissingAdded": {
-                "description": "``missing``: how many lines the week was missing before any was added.",
+                "description": "``missing``: how many lines the week was missing before any was added.\n``raised`` are the lines that went up (their new total), ``repeated`` an answer\ngiven again for a key already used (nothing was written) and ``not_added`` the\npicks of that send the first did not hold.",
                 "properties": {
                     "added": {
                         "items": {
@@ -9710,12 +9909,33 @@
                         "title": "Missing",
                         "type": "integer"
                     },
+                    "not_added": {
+                        "default": [],
+                        "items": {
+                            "$ref": "#/components/schemas/PlanMissingNotAdded"
+                        },
+                        "title": "Not Added",
+                        "type": "array"
+                    },
                     "on_list": {
                         "items": {
                             "$ref": "#/components/schemas/PlanMissingListedLine"
                         },
                         "title": "On List",
                         "type": "array"
+                    },
+                    "raised": {
+                        "default": [],
+                        "items": {
+                            "$ref": "#/components/schemas/PlanMissingAddedLine"
+                        },
+                        "title": "Raised",
+                        "type": "array"
+                    },
+                    "repeated": {
+                        "default": false,
+                        "title": "Repeated",
+                        "type": "boolean"
                     },
                     "skipped": {
                         "items": {
@@ -9844,6 +10064,33 @@
                 },
                 "required": ["food_id", "display_name", "existing_line_id"],
                 "title": "PlanMissingListedLine",
+                "type": "object"
+            },
+            "PlanMissingNotAdded": {
+                "description": "A pick of a send repeated with the same key that the first send did not hold.",
+                "properties": {
+                    "display_name": {
+                        "title": "Display Name",
+                        "type": "string"
+                    },
+                    "food_id": {
+                        "title": "Food Id",
+                        "type": "string"
+                    },
+                    "unit": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Unit"
+                    }
+                },
+                "required": ["food_id", "display_name", "unit"],
+                "title": "PlanMissingNotAdded",
                 "type": "object"
             },
             "PlanMissingSkippedLine": {
@@ -23606,6 +23853,39 @@
                             "title": "To",
                             "type": "string"
                         }
+                    },
+                    {
+                        "in": "query",
+                        "name": "recipe_id",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "format": "uuid",
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Recipe Id"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "log_key",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Log Key"
+                        }
                     }
                 ],
                 "responses": {
@@ -23639,6 +23919,16 @@
                         },
                         "description": "You are not in a household yet"
                     },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
                     "422": {
                         "content": {
                             "application/problem+json": {
@@ -23650,7 +23940,7 @@
                         "description": "The request is not valid"
                     }
                 },
-                "summary": "What the recipe meals from one day to another still need beyond the fridge",
+                "summary": "What the recipe meals from one day to another still need beyond the fridge and the grocery list",
                 "tags": ["recipes"]
             }
         },

@@ -55,12 +55,14 @@ from foodable_api.domains.recipes.schemas import (
     IngredientCreate,
     IngredientOut,
     IngredientRow,
+    IngredientRowOut,
     IngredientUpdate,
     LineChange,
     MemberOut,
     MemberVersionOut,
     MentionAdd,
     MentionKey,
+    MissingAmountOut,
     MissingGroceryCreate,
     MissingLineOut,
     MissingNeededByOut,
@@ -955,9 +957,30 @@ async def list_recipe_eaten(
     )
 
 
-def _missing_out(lines: list[service.MissingLine]) -> MissingOut:
-    wires = [service.missing_wire(line) for line in lines]
+def _missing_out(
+    reading: service.MissingReading, with_rows: bool = False
+) -> MissingOut:
+    wires = [service.missing_wire(line) for line in reading.lines]
     return MissingOut(
+        reason=reading.reason,
+        missing_count=len({w["food_id"] or w["display_name"] for w in wires})
+        if with_rows
+        else None,
+        ingredients=[
+            IngredientRowOut(
+                food_id=r.food_id,
+                display_name=r.display_name,
+                amount=r.amount,
+                unit=r.unit,
+                state=r.state,
+                ticked=r.ticked,
+                listed=[
+                    MissingAmountOut(amount=q.amount, unit=q.unit) for q in r.listed
+                ],
+                have=[MissingAmountOut(amount=q.amount, unit=q.unit) for q in r.have],
+            )
+            for r in reading.rows
+        ],
         missing=[
             MissingLineOut(
                 food_id=w["food_id"],
@@ -978,23 +1001,37 @@ def _missing_out(lines: list[service.MissingLine]) -> MissingOut:
                 ],
             )
             for w in wires
-        ]
+        ],
     )
 
 
 @router.get(
     "/missing-foods",
     operation_id="recipes_missing_for_meals",
-    summary="What the recipe meals from one day to another still need beyond the fridge",
-    responses=problem_responses(*_ERRORS, Code.invalid_input),
+    summary="What the recipe meals from one day to another still need beyond the fridge and the grocery list",
+    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
 )
 async def missing_for_meals(
     from_: str = Query(alias="from"),
     to: str = Query(),
+    recipe_id: UUID | None = None,
+    log_key: str | None = None,
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> MissingOut:
+    if recipe_id is not None:
+        await _require(found, recipe_id)
     return _missing_out(
-        await service.missing_for_meals(found.actor, _household(found), from_, to)
+        await service.missing_reading(
+            found.actor,
+            _household(found),
+            from_,
+            to,
+            None,
+            None if recipe_id is None else str(recipe_id),
+            log_key,
+            recipe_id is not None,
+        ),
+        recipe_id is not None,
     )
 
 
@@ -1007,6 +1044,22 @@ async def missing_for_meals(
 async def add_meal_missing(
     body: MissingGroceryCreate, found: Viewer = _EDITOR
 ) -> PlanMissingAdded:
+    if body.picks is not None:
+        if body.recipe_id is not None:
+            await _require(found, body.recipe_id)
+        sent = await service.add_logged_to_groceries(
+            found.actor,
+            _household(found),
+            body.from_,
+            body.to,
+            None if body.recipe_id is None else str(body.recipe_id),
+            body.submit_key,
+            [
+                service.GroceryPick(str(p.food_id), p.amount, p.unit, p.more)
+                for p in body.picks
+            ],
+        )
+        return PlanMissingAdded.model_validate(sent)
     out, missing = await service.add_meal_missing_counted(
         found.actor,
         _household(found),

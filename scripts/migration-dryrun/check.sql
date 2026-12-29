@@ -1320,3 +1320,36 @@ begin
     end if;
 end;
 $$;
+
+-- The sheet's add keys: the table, row level security, the service_role grants and the
+-- household policy foodable_app adds run under.
+do $$
+declare
+    p text;
+begin
+    if to_regclass('public.grocery_add_keys') is null then
+        raise exception 'grocery_add_keys table missing';
+    end if;
+    if not exists (
+        select 1 from pg_tables
+        where schemaname = 'public' and tablename = 'grocery_add_keys' and rowsecurity
+    ) then
+        raise exception 'grocery_add_keys RLS not enabled';
+    end if;
+    foreach p in array array['select', 'insert', 'update', 'delete'] loop
+        if not has_table_privilege('service_role', 'public.grocery_add_keys', p) then
+            raise exception 'service_role lacks % on grocery_add_keys', p;
+        end if;
+        if not has_table_privilege('foodable_app', 'public.grocery_add_keys', p) then
+            raise exception 'foodable_app lacks % on grocery_add_keys', p;
+        end if;
+    end loop;
+    if not exists (
+        select 1 from pg_policies
+        where schemaname = 'public' and tablename = 'grocery_add_keys'
+          and 'foodable_app' = any (roles)
+    ) then
+        raise exception 'grocery_add_keys has no foodable_app policy';
+    end if;
+end;
+$$;

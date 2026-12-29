@@ -121,6 +121,8 @@ export const OPERATIONAL_TABLES: readonly string[] = [
     "off_import_seen",
     "off_products",
     "off_sync_state",
+    // The key of each "Add to groceries" sheet sent, swept after 7 days.
+    "grocery_add_keys",
     // Generated from the household's state, and swept after 30 days.
     "notifications",
     // Per-tool call counters.

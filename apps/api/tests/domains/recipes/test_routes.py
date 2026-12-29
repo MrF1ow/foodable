@@ -4445,6 +4445,393 @@ async def test_the_missing_foods_of_meals_go_on_the_list_once(kitchen: RealDb) -
     again = await call(kitchen, MEMBER_ID, "POST", "/missing-foods/grocery", body)
     assert again.json()["added"] == []
     assert len(again.json()["on_list"]) == 2
+    # What the list holds is already off the need: nothing is missing, and the list
+    # is as it was.
+    assert again.json()["missing"] == 0
+    assert kitchen.rows(
+        "select f.name, l.amount::float8 from public.grocery_lines l "
+        "join public.foods f on f.id = l.food_id order by f.name"
+    ) == [("Eggs", 4.0), ("Milk", 100.0)]
+
+
+async def _missing_read(
+    real: RealDb, query: str, person: str = OWNER_ID
+) -> httpx.Response:
+    return await call(real, person, "GET", f"/missing-foods?{query}")
+
+
+async def _on_the_list(
+    food_id: str, amount: float, unit: str, *, checked: bool = False
+) -> None:
+    added = await kitchen_service.add_line(
+        OWNER,
+        HOUSEHOLD_ID,
+        kind="food",
+        food_id=food_id,
+        amount=amount,
+        unit=unit,
+        store_id=STORE,
+    )
+    if checked:
+        async with run(OWNER) as tx:
+            await tx.execute(
+                "update public.grocery_lines set checked = true where id = %s",
+                (added.line.id,),
+            )
+
+
+# What the missing read says beside ``missing`` and ``reason`` with no recipe named.
+_NO_ROWS: dict[str, Any] = {"missing_count": None, "ingredients": []}
+
+
+async def test_a_range_wholly_before_today_answers_empty_with_the_reason_past(
+    kitchen: RealDb,
+) -> None:
+    """With meals in it or none, a range before today is a 200 that says why."""
+    rid = (await omelette(kitchen))["id"]
+    assert (await _log(kitchen, rid, date=plan_day(-3))).status_code == 201
+    with_meal = await _missing_read(kitchen, f"from={plan_day(-3)}&to={plan_day(-1)}")
+    assert (with_meal.status_code, with_meal.json()) == (
+        200,
+        {"missing": [], "reason": "past", **_NO_ROWS},
+    )
+    no_meal = await _missing_read(kitchen, f"from={plan_day(-30)}&to={plan_day(-20)}")
+    assert (no_meal.status_code, no_meal.json()) == (
+        200,
+        {"missing": [], "reason": "past", **_NO_ROWS},
+    )
+
+
+async def test_only_meals_from_today_on_count_and_a_range_reaching_today_has_no_reason(
+    kitchen: RealDb,
+) -> None:
+    """A range that starts in the past and reaches today leaves its past meals
+    out; today's and tomorrow's count, and nothing about the range is "past"."""
+    rid = (await omelette(kitchen))["id"]
+    for day in (-1, 0, 1):
+        assert (await _log(kitchen, rid, date=plan_day(day))).status_code == 201
+    for first, last, dates in (
+        (-1, 1, [plan_day(0), plan_day(1)]),
+        (0, 0, [plan_day(0)]),
+        (1, 1, [plan_day(1)]),
+    ):
+        res = await _missing_read(
+            kitchen, f"from={plan_day(first)}&to={plan_day(last)}"
+        )
+        body = res.json()
+        assert (res.status_code, body["reason"]) == (200, None)
+        eggs = next(x for x in body["missing"] if x["display_name"] == "Eggs")
+        assert eggs["amount"] == 2 * len(dates)
+        assert [n["date"] for n in eggs["needed_by"]] == dates
+
+
+async def test_a_meal_already_cooked_today_needs_nothing_but_tomorrow_s_still_does(
+    kitchen: RealDb,
+) -> None:
+    """Cooked means what the stock ledger says; the meal after it is missing."""
+    rid = (await omelette(kitchen))["id"]
+    await _stock(kitchen, EGGS, 4, "each")
+    await _stock(kitchen, MILK, 100, "ml")
+    for day in (0, 1):
+        assert (await _log(kitchen, rid, date=plan_day(day))).status_code == 201
+    cooked = await call(
+        kitchen, OWNER_ID, "POST", f"/recipes/{rid}/cook", {"total_portions": 2}
+    )
+    assert cooked.status_code == 200, cooked.text
+    got = await _missing(kitchen, plan_day(0), plan_day(1))
+    assert (got["Eggs"]["amount"], got["Milk"]["amount"]) == (2, 50)
+    assert [n["date"] for n in got["Eggs"]["needed_by"]] == [plan_day(1)]
+
+
+async def test_a_range_reaching_today_with_no_meals_is_not_past(
+    kitchen: RealDb,
+) -> None:
+    """Nothing to buy and nothing wrong with the range: no reason."""
+    await omelette(kitchen)
+    for first, last in ((0, 3), (-2, 0), (2, 5)):
+        res = await _missing_read(
+            kitchen, f"from={plan_day(first)}&to={plan_day(last)}"
+        )
+        assert (res.status_code, res.json()) == (
+            200,
+            {"missing": [], "reason": None, **_NO_ROWS},
+        )
+
+
+@pytest.mark.parametrize(
+    ("food", "amount", "unit", "checked", "expected"),
+    [
+        (EGGS, 2, "each", False, {"Milk": 50}),
+        ("product", 2, "each", False, {"Milk": 50}),
+        (EGGS, 2, "each", True, {"Eggs": 2, "Milk": 50}),
+        (EGGS, 1, "each", False, {"Eggs": 1, "Milk": 50}),
+        (MILK, 0.02, "l", False, {"Eggs": 2, "Milk": 30}),
+        (MILK, 0.05, "l", False, {"Eggs": 2}),
+        (MILK, 1, "each", False, {"Eggs": 2, "Milk": 50}),
+    ],
+    ids=[
+        "the same food",
+        "a product of the food",
+        "a checked line",
+        "partly covered",
+        "another unit that converts, partly",
+        "another unit that converts, wholly",
+        "a unit that does not convert",
+    ],
+)
+async def test_the_open_grocery_lines_of_a_food_family_are_taken_off_what_is_missing(
+    kitchen: RealDb,
+    food: str,
+    amount: float,
+    unit: str,
+    checked: bool,
+    expected: dict[str, float],
+) -> None:
+    """A line that will not convert subtracts nothing, and the missing
+    amount is shown whole without a doubt about the stock."""
+    rid = (await omelette(kitchen))["id"]
+    assert (await _log(kitchen, rid)).status_code == 201
+    if food == "product":
+        food = "00000000-0000-4000-8000-0f0000000c01"
+        kitchen.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "default_unit, generic_food_id) values (%s, %s, 'food', 'Farm eggs', "
+            "'farm eggs', 'each', %s)",
+            (food, HOUSEHOLD_ID, EGGS),
+        )
+    await _on_the_list(food, amount, unit, checked=checked)
+    got = await _missing(kitchen, plan_day(1), plan_day(1))
+    assert {name: line["amount"] for name, line in got.items()} == expected
+    assert [line["unknown"] for line in got.values()] == [False] * len(expected)
+
+
+async def test_adding_what_is_missing_ends_with_what_the_meals_need_however_often(
+    kitchen: RealDb,
+) -> None:
+    """A list that holds part of it gets the rest, once, and never doubles."""
+    rid = (await omelette(kitchen))["id"]
+    assert (await _log(kitchen, rid, through=plan_day(2))).status_code == 201
+    await _on_the_list(EGGS, 1, "each")
+    body = {"from": plan_day(1), "to": plan_day(2)}
+    for _ in range(3):
+        res = await call(kitchen, MEMBER_ID, "POST", "/missing-foods/grocery", body)
+        assert res.status_code == 200, res.text
+    assert kitchen.rows(
+        "select f.name, sum(l.amount)::float8 from public.grocery_lines l "
+        "join public.foods f on f.id = l.food_id group by f.name order by f.name"
+    ) == [("Eggs", 4.0), ("Milk", 100.0)]
+    assert await _missing(kitchen, plan_day(1), plan_day(2)) == {}
+
+
+@pytest.mark.parametrize(
+    ("grams_first", "rest"),
+    [(True, (1, "each")), (False, (100, "g"))],
+    ids=["the grams need is first", "the each need is first"],
+)
+async def test_a_grocery_line_is_spent_once_across_grams_and_each_needs_in_read_and_add(
+    kitchen: RealDb, grams_first: bool, rest: tuple[float, str]
+) -> None:
+    """Plain Eggs has no piece weight, its product weighs 100 g a piece; meals need
+    200 g and 2 each and the list holds 3 of the product. The read and the POST agree
+    on what is left of the soonest-first split, and the list ends at the need."""
+    product = "00000000-0000-4000-8000-0f0000000c02"
+    kitchen.execute(
+        "update public.foods set grams_per_each = null where id = %s", (EGGS,)
+    )
+    kitchen.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id, grams_per_each) values (%s, %s, 'food', "
+        "'Egg carton', 'egg carton', 'each', %s, 100)",
+        (product, HOUSEHOLD_ID, EGGS),
+    )
+    needs = [(200, "g"), (2, "each")]
+    for day, (amount, unit) in zip(
+        (1, 2), needs if grams_first else needs[::-1], strict=True
+    ):
+        made = await call(
+            kitchen,
+            OWNER_ID,
+            "POST",
+            "/recipes",
+            {"name": f"Need {day}", "yield_portions": 1},
+        )
+        rid = made.json()["id"]
+        added = await call(
+            kitchen,
+            OWNER_ID,
+            "POST",
+            f"/recipes/{rid}/ingredients",
+            {"food_id": EGGS, "amount": amount, "unit": unit},
+        )
+        assert added.status_code == 201, added.text
+        assert (await _log(kitchen, rid, date=plan_day(day))).status_code == 201
+    await _on_the_list(product, 3, "each")
+    window = {"from": plan_day(1), "to": plan_day(2)}
+    got = await _missing(kitchen, plan_day(1), plan_day(2))
+    assert {n: (x["amount"], x["unit"]) for n, x in got.items()} == {"Eggs": rest}
+    for _ in range(2):
+        res = await call(kitchen, MEMBER_ID, "POST", "/missing-foods/grocery", window)
+        assert res.status_code == 200, res.text
+    assert kitchen.rows(
+        "select f.name, l.amount::float8, l.unit from public.grocery_lines l "
+        "join public.foods f on f.id = l.food_id order by l.created_at"
+    ) == [("Egg carton", 3.0, "each"), ("Eggs", rest[0], rest[1])]
+    assert await _missing(kitchen, plan_day(1), plan_day(2)) == {}
+
+
+async def test_a_recipe_id_keeps_the_foods_its_meals_need(kitchen: RealDb) -> None:
+    """A recipe of another household is a 404, and no ``recipe_id`` reads every food."""
+    omelette_id = (await omelette(kitchen))["id"]
+    pancakes = await call(
+        kitchen, OWNER_ID, "POST", "/recipes", {"name": "Pancakes", "yield_portions": 1}
+    )
+    assert pancakes.status_code == 201, pancakes.text
+    pancake_id = pancakes.json()["id"]
+    added = await call(
+        kitchen,
+        OWNER_ID,
+        "POST",
+        f"/recipes/{pancake_id}/ingredients",
+        {"food_id": FLOUR, "amount": 200, "unit": "g"},
+    )
+    assert added.status_code == 201, added.text
+    for rid in (omelette_id, pancake_id):
+        assert (await _log(kitchen, rid)).status_code == 201
+    day = f"from={plan_day(1)}&to={plan_day(1)}"
+    assert sorted(await _missing(kitchen, plan_day(1), plan_day(1))) == [
+        "Eggs",
+        "Flour",
+        "Milk",
+    ]
+    own = await _missing_read(kitchen, f"{day}&recipe_id={pancake_id}")
+    assert [x["display_name"] for x in own.json()["missing"]] == ["Flour"]
+    other = await call(
+        kitchen,
+        OTHER_OWNER_ID,
+        "POST",
+        "/recipes",
+        {"name": "Theirs", "yield_portions": 1},
+    )
+    assert other.status_code == 201, other.text
+    foreign = other.json()["id"]
+    res = await _missing_read(kitchen, f"{day}&recipe_id={foreign}")
+    assert res.status_code == 404, res.text
+    # Past, with a recipe: the reason is still the range's.
+    past = await _missing_read(
+        kitchen, f"from={plan_day(-2)}&to={plan_day(-1)}&recipe_id={pancake_id}"
+    )
+    assert past.json() == {
+        "missing": [],
+        "reason": "past",
+        "missing_count": 0,
+        "ingredients": [],
+    }
+
+
+async def test_a_recipe_id_still_counts_what_the_other_meals_need_of_its_foods(
+    kitchen: RealDb,
+) -> None:
+    """Two recipes need 2 eggs each and the fridge holds 3: the days lack one, whichever
+    recipe is asked about, though the 3 would do for either alone."""
+    first = (await omelette(kitchen))["id"]
+    second = (await omelette(kitchen))["id"]
+    await _stock(kitchen, EGGS, 3, "each")
+    for rid in (first, second):
+        assert (await _log(kitchen, rid)).status_code == 201
+    day = f"from={plan_day(1)}&to={plan_day(1)}"
+    for rid in (first, second.upper()):
+        read = await _missing_read(kitchen, f"{day}&recipe_id={rid}")
+        eggs = {x["display_name"]: x for x in read.json()["missing"]}["Eggs"]
+        assert (eggs["amount"], eggs["unit"]) == (1, "each")
+
+
+@pytest.mark.parametrize(
+    ("value", "status"),
+    [
+        ("", 422),
+        ("0", 422),
+        ("-1", 422),
+        ("not-a-uuid", 422),
+        ("00000000-0000-0000-0000-000000000000", 404),
+        ("3F2504E0-4F89-11D3-9A0C-0305E82C3301", 404),
+        ("id with space", 422),
+        ("../x", 422),
+        ("a" * 200, 422),
+        ("OWN", 200),
+    ],
+    ids=[
+        "empty",
+        "zero",
+        "negative",
+        "not a uuid",
+        "the nil id",
+        "an upper-case id of nothing",
+        "a space",
+        "a path",
+        "a long run",
+        "the recipe's own id, upper-cased",
+    ],
+)
+async def test_an_awkward_recipe_id_is_refused_or_not_found_never_a_500(
+    kitchen: RealDb, value: str, status: int
+) -> None:
+    rid = (await omelette(kitchen))["id"]
+    value = rid.upper() if value == "OWN" else value
+    res = await _missing_read(
+        kitchen, f"from={plan_day(1)}&to={plan_day(1)}&recipe_id={value}"
+    )
+    assert res.status_code == status, res.text
+
+
+@pytest.mark.parametrize(
+    ("value", "status", "reason"),
+    [
+        ("", 422, None),
+        ("2026-1-5", 422, None),
+        ("2026-02-30", 422, None),
+        ("0002-11-04", 200, "past"),
+        ("1970-01-01", 200, "past"),
+        ("9999-12-31", 422, None),
+        ("2026-12-31T23:59:60Z", 422, None),
+        ("2026-03-08T02:30:00-08:00", 422, None),
+    ],
+)
+async def test_an_awkward_day_is_refused_or_a_past_range_never_a_500(
+    kitchen: RealDb, value: str, status: int, reason: str | None
+) -> None:
+    res = await _missing_read(kitchen, f"from={value}&to={value}")
+    assert res.status_code == status, res.text
+    if status == 200:
+        assert res.json() == {"missing": [], "reason": reason, **_NO_ROWS}
+
+
+async def test_a_member_already_in_tomorrow_does_not_count_the_households_today(
+    kitchen: RealDb,
+) -> None:
+    """At 20:00 UTC it is already the next day at ``+05:00``: a meal on the day that is
+    that member's yesterday is past for them but still today for the household."""
+    _fourth_member(kitchen, "+05:00")
+    rid = (await omelette(kitchen))["id"]
+    real_today = clock.now().date()
+    clock.pin_for_tests(
+        datetime(real_today.year, real_today.month, real_today.day, 20, tzinfo=UTC)
+    )
+    try:
+        day = plan_day(0)
+        fay = [{"member_id": FOURTH_ID, "portions": 1}]
+        assert (await _log(kitchen, rid, date=day, people=fay)).status_code == 201
+        only_fay = await _missing_read(kitchen, f"from={day}&to={day}")
+        assert only_fay.json() == {"missing": [], "reason": "past", **_NO_ROWS}
+        assert (await _log(kitchen, rid, date=day)).status_code == 201
+        both = await _missing_read(kitchen, f"from={day}&to={day}")
+        eggs = next(x for x in both.json()["missing"] if x["display_name"] == "Eggs")
+        assert (both.json()["reason"], eggs["amount"], len(eggs["needed_by"])) == (
+            None,
+            2,
+            1,
+        )
+    finally:
+        clock.pin_for_tests(None)
 
 
 async def test_the_missing_foods_can_be_picked_and_nothing_missing_adds_nothing(

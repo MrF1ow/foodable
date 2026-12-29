@@ -149,7 +149,14 @@ async def list_items(tx: Tx, household_id: str) -> list[Row]:
 # repointed. A meal's items key-share lock the recipes and then the
 # foods they name, each by id, before any item is written. The missing-foods add
 # holds the household's ``plan-missing`` advisory lock, then takes steps 0, 2 and 3
-# as a grocery add does.
+# as a grocery add does. The recipe sheet's add (``add_logged_to_groceries``) takes
+# that advisory lock, then inserts its key row (``grocery_add_keys``; one already
+# there ends the add), then every ticked food (step 0, ``key share``), every store
+# of the household and its sections (step 2, ``key share``), and the unchecked lines
+# of those foods' families it may raise, by id (step 3, ``update``). Only then does
+# it read what is missing and write, so a person's edit, an agent's note edit (which
+# locks its line before it reads it), a check-off, a store delete and a food merge
+# each queue before or after it and never across.
 #
 # A food comes first because a merge moves every row of the dropped food: it holds
 # both foods (``for update``, which a key-share lock waits for), then locks the
