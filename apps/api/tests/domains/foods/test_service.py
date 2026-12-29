@@ -17555,3 +17555,710 @@ async def test_a_scan_that_lets_go_of_a_pick_answers_the_food_as_it_is_stored(
     assert stored is not None
     assert stored.fallback_off_code is None
     assert answered == stored
+
+
+# ============================================================================
+# The plan of automatic merges: plain foods that share a concept
+# ============================================================================
+
+RICE = "en:rice"
+LENTILS = "en:lentil"
+_PARENT_LOCATION = "00000000-0000-4000-8000-0d0000000001"
+_PARENT_STORE = "00000000-0000-4000-8000-0d0000000002"
+_PARENT_SECTION = "00000000-0000-4000-8000-0d0000000003"
+_PARENT_RECIPE = "00000000-0000-4000-8000-0d0000000004"
+_PARENT_MEAL = "00000000-0000-4000-8000-0d0000000005"
+
+
+async def _of_concept(
+    real: RealDb,
+    name: str,
+    day: int,
+    kind: str = "none",
+    concept: str | None = RICE,
+    **over: Any,
+) -> service.Food:
+    """A plain food of the given numbers (``_fields``) holding a concept, made on a day
+    of January 2026 (a smaller day is older)."""
+    food = await _make_of_kind(name, kind, **over)
+    real.execute(
+        "update public.foods set concept = %s, concept_source = 'name', "
+        "created_at = %s where id = %s",
+        (concept, f"2026-01-{day:02d}T00:00:00Z", food.id),
+    )
+    return await _reread(food.id)
+
+
+def _referred(
+    real: RealDb,
+    food_id: str,
+    *,
+    meals: int = 0,
+    fridge: int = 0,
+    lines: int = 0,
+    recipes: int = 0,
+    movements: int = 0,
+) -> None:
+    """Rows naming the food: meal items, fridge items, grocery lines, recipe lines and
+    (the stock movements of its first fridge item) stock movements."""
+    parents: list[tuple[str, tuple[str, ...]]] = [
+        (
+            "insert into public.fridge_locations (id, household_id, name) "
+            "values (%s, %s, 'Fridge') on conflict do nothing",
+            (_PARENT_LOCATION, HH),
+        ),
+        (
+            "insert into public.grocery_stores (id, household_id, name) "
+            "values (%s, %s, 'Main') on conflict do nothing",
+            (_PARENT_STORE, HH),
+        ),
+        (
+            "insert into public.grocery_sections (id, household_id, store_id, name) "
+            "values (%s, %s, %s, 'Dry') on conflict do nothing",
+            (_PARENT_SECTION, HH, _PARENT_STORE),
+        ),
+        (
+            "insert into public.recipes (id, household_id, creator_id, name, "
+            "yield_portions, verification) values (%s, %s, %s, 'Pilaf', 2, "
+            "'verified') on conflict do nothing",
+            (_PARENT_RECIPE, HH, OWNER_ID),
+        ),
+        (
+            "insert into public.meals (id, user_id, description) "
+            "values (%s, %s, 'Pilaf') on conflict do nothing",
+            (_PARENT_MEAL, OWNER_ID),
+        ),
+    ]
+    for statement, params in parents:
+        real.execute(statement, params)
+    item: str | None = None
+    for _ in range(fridge):
+        item = str(uuid.uuid4())
+        real.execute(
+            "insert into public.fridge_items (id, household_id, location_id, kind, "
+            "display_name, amount, unit, food_id) values (%s, %s, %s, 'food', 'Rice', "
+            "1, 'each', %s)",
+            (item, HH, _PARENT_LOCATION, food_id),
+        )
+    for _ in range(movements):
+        assert item is not None, "a movement needs a fridge item"
+        real.execute(
+            "insert into public.stock_movements (household_id, food_id, "
+            "fridge_item_id, delta, unit, reason) values (%s, %s, %s, 1, 'each', "
+            "'purchase')",
+            (HH, food_id, item),
+        )
+    for _ in range(lines):
+        real.execute(
+            "insert into public.grocery_lines (household_id, store_id, section_id, "
+            "kind, display_name, amount, unit, food_id) values (%s, %s, %s, 'food', "
+            "'Rice', 1, 'each', %s)",
+            (HH, _PARENT_STORE, _PARENT_SECTION, food_id),
+        )
+    for _ in range(recipes):
+        real.execute(
+            "insert into public.recipe_ingredients (id, household_id, recipe_id, "
+            "kind, display_name, amount, unit, food_id) values (%s, %s, %s, 'food', "
+            "'Rice', 1, 'each', %s)",
+            (str(uuid.uuid4()), HH, _PARENT_RECIPE, food_id),
+        )
+    for _ in range(meals):
+        real.execute(
+            "insert into public.meal_items (meal_id, user_id, household_id, food_id, "
+            "label) values (%s, %s, %s, %s, 'Rice')",
+            (_PARENT_MEAL, OWNER_ID, HH, food_id),
+        )
+
+
+def _keep_separate(real: RealDb, one: str, other: str) -> None:
+    """A "possible duplicate" pair a person kept separate, stored as the notice does."""
+    subject, related = (one, other) if one < other else (other, one)
+    real.execute(
+        "insert into public.notice_dismissals (household_id, code, subject_kind, "
+        "subject_id, related_key) values (%s, 'food.possible_duplicate', 'food', "
+        "%s, %s)",
+        (HH, subject, related),
+    )
+
+
+async def _plan(concept: str | None = None) -> list[service.ConceptMerge]:
+    return await _in(lambda s: service.plan_concept_merges(s, HH, concept))
+
+
+def _pairs(plan: Sequence[service.ConceptMerge]) -> list[tuple[str, str]]:
+    return [(m.keep.id, m.drop.id) for m in plan]
+
+
+async def _give_usual_product(
+    real: RealDb, food: service.Food, *, archived: bool = False, chosen: bool = True
+) -> service.Food:
+    """A product filed under the food, chosen as its usual unless ``chosen`` is off,
+    archived when asked."""
+    product = await _plain_food(
+        f"{food.name} brand", generic_food_id=food.id, calories=130
+    )
+    if chosen:
+        real.execute(
+            "update public.foods set usual_product_id = %s where id = %s",
+            (product.id, food.id),
+        )
+    if archived:
+        real.execute(
+            "update public.foods set archived_at = now() where id = %s", (product.id,)
+        )
+    return product
+
+
+async def test_a_food_with_a_usual_product_is_kept_over_one_with_more_references_and_age(
+    bare: RealDb,
+) -> None:
+    busy = await _of_concept(bare, "Rice A", 1)
+    chosen = await _of_concept(bare, "Rice B", 9)
+    await _give_usual_product(bare, chosen)
+    _referred(bare, busy.id, meals=5)
+    assert _pairs(await _plan()) == [(chosen.id, busy.id)]
+
+
+async def test_a_product_that_is_filed_but_not_chosen_is_no_usual_for_the_plan(
+    bare: RealDb,
+) -> None:
+    busy = await _of_concept(bare, "Rice A", 1)
+    stocked = await _of_concept(bare, "Rice B", 9)
+    await _give_usual_product(bare, stocked, chosen=False)
+    _referred(bare, busy.id, meals=5)
+    assert _pairs(await _plan()) == [(busy.id, stocked.id)]
+
+
+async def test_a_food_only_put_on_usuals_is_no_usual_for_the_plan(
+    bare: RealDb,
+) -> None:
+    busy = await _of_concept(bare, "Rice A", 1)
+    listed = await _of_concept(bare, "Rice B", 9, usual_added_at="2026-01-02T00:00:00Z")
+    _referred(bare, busy.id, meals=5)
+    assert _pairs(await _plan()) == [(busy.id, listed.id)]
+
+
+async def test_an_archived_usual_product_makes_no_usual_for_the_plan(
+    bare: RealDb,
+) -> None:
+    busy = await _of_concept(bare, "Rice A", 1)
+    other = await _of_concept(bare, "Rice B", 9)
+    await _give_usual_product(bare, other, archived=True)
+    _referred(bare, busy.id, meals=5)
+    assert _pairs(await _plan()) == [(busy.id, other.id)]
+
+
+async def test_a_usual_product_filed_under_another_food_is_no_usual_for_the_plan(
+    bare: RealDb,
+) -> None:
+    busy = await _of_concept(bare, "Rice A", 1)
+    other = await _of_concept(bare, "Rice B", 9)
+    elsewhere = await _plain_food("Pasta")
+    product = await _give_usual_product(bare, elsewhere, chosen=False)
+    bare.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (product.id, other.id),
+    )
+    _referred(bare, busy.id, meals=5)
+    assert _pairs(await _plan()) == [(busy.id, other.id)]
+
+
+async def test_several_foods_with_a_usual_product_are_told_apart_by_references_then_age(
+    bare: RealDb,
+) -> None:
+    old = await _of_concept(bare, "Rice A", 1)
+    busy = await _of_concept(bare, "Rice B", 5)
+    new = await _of_concept(bare, "Rice C", 9)
+    for food in (old, busy, new):
+        await _give_usual_product(bare, food)
+    _referred(bare, busy.id, meals=2)
+    assert _pairs(await _plan()) == [(busy.id, old.id), (busy.id, new.id)]
+    # With the same references the older of them is kept.
+    _referred(bare, old.id, meals=2)
+    _referred(bare, new.id, meals=2)
+    assert _pairs(await _plan()) == [(old.id, busy.id), (old.id, new.id)]
+
+
+async def test_more_references_beat_age_and_the_older_is_kept_on_equal_references(
+    bare: RealDb,
+) -> None:
+    old = await _of_concept(bare, "Rice A", 1)
+    new = await _of_concept(bare, "Rice B", 9)
+    assert _pairs(await _plan()) == [(old.id, new.id)]
+    _referred(bare, new.id, meals=1)
+    assert _pairs(await _plan()) == [(new.id, old.id)]
+
+
+async def test_a_tie_in_age_and_references_ends_by_id(bare: RealDb) -> None:
+    one = await _of_concept(bare, "Rice A", 3)
+    other = await _of_concept(bare, "Rice B", 3)
+    first, second = sorted((one.id, other.id))
+    assert _pairs(await _plan()) == [(first, second)]
+    assert _pairs(await _plan()) == _pairs(await _plan())
+
+
+async def test_a_reference_is_a_recipe_line_a_fridge_item_a_grocery_line_or_a_meal_item(
+    bare: RealDb,
+) -> None:
+    """Four references, one of each kind, beat three meal items that come with four stock
+    movements: a movement is no reference."""
+    spread = await _of_concept(bare, "Rice A", 9)
+    narrow = await _of_concept(bare, "Rice B", 1)
+    _referred(bare, spread.id, meals=1, fridge=1, lines=1, recipes=1)
+    _referred(bare, narrow.id, meals=2, fridge=1, movements=4)
+    assert _pairs(await _plan()) == [(spread.id, narrow.id)]
+
+
+@pytest.mark.parametrize("kind", ["meals", "fridge", "lines", "recipes"])
+async def test_one_reference_of_any_kind_beats_age(bare: RealDb, kind: str) -> None:
+    named = await _of_concept(bare, "Rice A", 9)
+    older = await _of_concept(bare, "Rice B", 1)
+    _referred(bare, named.id, **{kind: 1})
+    assert _pairs(await _plan()) == [(named.id, older.id)]
+
+
+@pytest.mark.parametrize(
+    ("keep_kind", "drop_kind", "numbers_from"),
+    [
+        ("custom", "custom", "keep"),
+        ("none", "custom", "drop"),
+        ("stray", "custom", "drop"),
+        ("custom", "none", "keep"),
+        ("custom", "stray", "keep"),
+        ("none", "stray", "drop"),
+        ("stray", "stray", "keep"),
+        ("none", "none", "keep"),
+    ],
+)
+async def test_the_plan_says_whose_numbers_the_kept_food_ends_with(
+    bare: RealDb, keep_kind: str, drop_kind: str, numbers_from: str
+) -> None:
+    keep = await _of_concept(bare, "Rice A", 1, keep_kind)
+    typed: dict[str, Any] = {"calories": 300} if drop_kind == "custom" else {}
+    drop = await _of_concept(bare, "Rice B", 2, drop_kind, **typed)
+    (merge,) = await _plan()
+    assert (merge.keep.id, merge.drop.id) == (keep.id, drop.id)
+    assert (merge.numbers_from, merge.reason) == (numbers_from, None)
+
+
+async def test_numbers_typed_on_the_dropped_food_alone_beat_the_kept_foods_off_numbers(
+    bare: RealDb,
+) -> None:
+    keep = await _of_concept(
+        bare,
+        "Rice A",
+        1,
+        calories=150,
+        protein_g=5,
+        carbs_g=10,
+        fat_g=6,
+        nutrition_source="openfoodfacts",
+        nutrition_basis="100g",
+    )
+    await _of_concept(bare, "Rice B", 2, "custom")
+    (merge,) = await _plan()
+    assert merge.keep.id == keep.id
+    assert merge.numbers_from == "drop"
+
+
+async def test_each_pair_of_a_group_is_judged_on_the_survivor_the_merges_before_leave(
+    bare: RealDb,
+) -> None:
+    keep = await _of_concept(bare, "Rice A", 1, "none")
+    first = await _of_concept(bare, "Rice B", 2, "custom", calories=200)
+    second = await _of_concept(bare, "Rice C", 3, "custom", calories=300)
+    plan = await _plan()
+    assert _pairs(plan) == [(keep.id, first.id), (keep.id, second.id)]
+    # The second food's numbers are typed, but the survivor has the first's by then.
+    assert [m.numbers_from for m in plan] == ["drop", "keep"]
+    assert plan[1].keep.calories == 200
+
+
+async def test_the_rest_of_a_group_goes_into_the_survivor_oldest_first(
+    bare: RealDb,
+) -> None:
+    newest = await _of_concept(bare, "Rice A", 9)
+    survivor = await _of_concept(bare, "Rice B", 5)
+    oldest = await _of_concept(bare, "Rice C", 1)
+    middle = await _of_concept(bare, "Rice D", 3)
+    _referred(bare, survivor.id, meals=1)
+    assert _pairs(await _plan()) == [
+        (survivor.id, oldest.id),
+        (survivor.id, middle.id),
+        (survivor.id, newest.id),
+    ]
+
+
+@pytest.mark.parametrize("ordinary_first", [True, False])
+async def test_an_ordinary_food_is_kept_over_a_quick_logged_one_whatever_the_counts(
+    bare: RealDb, ordinary_first: bool
+) -> None:
+    quick = await _of_concept(bare, "Rice A", 1 if not ordinary_first else 9, "quick")
+    await _give_usual_product(bare, quick)
+    ordinary = await _of_concept(
+        bare, "Rice B", 9 if not ordinary_first else 1, "stray"
+    )
+    _referred(bare, quick.id, meals=7)
+    (merge,) = await _plan()
+    assert (merge.keep.id, merge.drop.id) == (ordinary.id, quick.id)
+    # A quick log's numbers are per serving: they never pass to the kept food.
+    assert (merge.numbers_from, merge.reason) == ("keep", None)
+
+
+async def test_a_kept_ordinary_food_without_numbers_takes_none_from_a_quick_log(
+    bare: RealDb,
+) -> None:
+    await _of_concept(bare, "Rice A", 9, "none")
+    quick = await _of_concept(bare, "Rice B", 1, "quick")
+    (merge,) = await _plan()
+    assert (merge.drop.id, merge.numbers_from) == (quick.id, "keep")
+
+
+async def test_among_quick_logged_foods_the_usual_rules_pick_the_survivor(
+    bare: RealDb,
+) -> None:
+    old = await _of_concept(bare, "Rice A", 1, "quick")
+    new = await _of_concept(bare, "Rice B", 9, "quick")
+    assert _pairs(await _plan()) == [(old.id, new.id)]
+    _referred(bare, new.id, meals=1)
+    assert _pairs(await _plan()) == [(new.id, old.id)]
+
+
+async def test_both_foods_of_a_kept_separate_pair_sit_out_a_group_of_four(
+    bare: RealDb,
+) -> None:
+    one = await _of_concept(bare, "Rice A", 1)
+    other = await _of_concept(bare, "Rice B", 2)
+    third = await _of_concept(bare, "Rice C", 3)
+    fourth = await _of_concept(bare, "Rice D", 4)
+    _keep_separate(bare, other.id, one.id)
+    plan = await _plan()
+    # The pair sits out; it is said once, after the merge, as a skipped entry.
+    assert _pairs(plan) == [(third.id, fourth.id), (one.id, other.id)]
+    assert [m.reason for m in plan] == [None, "Someone kept Rice A separate."]
+
+
+async def test_a_group_of_three_with_one_kept_separate_pair_is_left_whole(
+    bare: RealDb,
+) -> None:
+    """They cannot meet through the third food either: it is left alone."""
+    one = await _of_concept(bare, "Rice A", 1)
+    other = await _of_concept(bare, "Rice B", 2)
+    await _of_concept(bare, "Rice C", 3)
+    _keep_separate(bare, one.id, other.id)
+    plan = await _plan()
+    assert _pairs(plan) == [(one.id, other.id)]
+    assert plan[0].reason is not None
+
+
+async def test_a_kept_separate_pair_sits_out_the_groups_of_both_foods(
+    bare: RealDb,
+) -> None:
+    rice = await _of_concept(bare, "Rice A", 1)
+    await _of_concept(bare, "Rice B", 2)
+    lentils = await _of_concept(bare, "Lentils A", 1, concept=LENTILS)
+    await _of_concept(bare, "Lentils B", 2, concept=LENTILS)
+    other_pair = await _of_concept(bare, "Beans A", 1, concept="en:bean")
+    other_pair_too = await _of_concept(bare, "Beans B", 2, concept="en:bean")
+    _keep_separate(bare, rice.id, lentils.id)
+    plan = await _plan()
+    merging = [m for m in plan if m.reason is None]
+    assert _pairs(merging) == [(other_pair.id, other_pair_too.id)]
+    # Each group says it sits out, and nothing of either is merged.
+    assert {(m.concept, m.keep.id) for m in plan if m.reason is not None} == {
+        (RICE, rice.id),
+        (LENTILS, lentils.id),
+    }
+
+
+async def test_a_food_kept_separate_is_said_to_sit_out_beside_the_survivor(
+    bare: RealDb,
+) -> None:
+    old = await _of_concept(bare, "Rice A", 1)
+    kept = await _of_concept(bare, "Rice B", 2)
+    newer = await _of_concept(bare, "Rice C", 3)
+    outsider = await _of_concept(bare, "Lentils A", 1, concept=LENTILS)
+    _keep_separate(bare, kept.id, outsider.id)
+    plan = await _plan()
+    # The merge is what it was without the dismissal; the food sitting out follows it.
+    assert _pairs(plan) == [(old.id, newer.id), (old.id, kept.id)]
+    assert [m.reason for m in plan] == [None, "Someone kept Rice B separate."]
+    assert [m.numbers_from for m in plan] == ["keep", "keep"]
+
+
+async def test_a_survivor_kept_separate_is_paired_with_the_next_in_order(
+    bare: RealDb,
+) -> None:
+    first = await _of_concept(bare, "Rice A", 1)
+    second = await _of_concept(bare, "Rice B", 2)
+    third = await _of_concept(bare, "Rice C", 3)
+    outsider = await _of_concept(bare, "Lentils A", 1, concept=LENTILS)
+    _keep_separate(bare, first.id, outsider.id)
+    plan = await _plan()
+    assert _pairs(plan) == [(second.id, third.id), (first.id, second.id)]
+    assert [m.reason for m in plan] == [None, "Someone kept Rice A separate."]
+
+
+async def test_a_food_kept_separate_alone_in_its_concept_is_not_listed(
+    bare: RealDb,
+) -> None:
+    lone = await _of_concept(bare, "Rice A", 1)
+    outsider = await _of_concept(bare, "Lentils A", 1, concept=LENTILS)
+    _keep_separate(bare, lone.id, outsider.id)
+    assert await _plan() == []
+    # An archived food of its concept is no other food to share it with.
+    gone = await _of_concept(bare, "Rice B", 2)
+    bare.execute(
+        "update public.foods set archived_at = now() where id = %s", (gone.id,)
+    )
+    assert await _plan() == []
+
+
+async def test_listing_the_foods_kept_separate_sends_no_further_statement(
+    bare: RealDb,
+) -> None:
+    one = await _of_concept(bare, "Rice A", 1)
+    await _of_concept(bare, "Rice B", 2)
+    await _of_concept(bare, "Rice C", 3)
+
+    async def sent() -> int:
+        async with run(SystemActor()) as tx:
+            with _Counted(tx) as counted:
+                await service.plan_concept_merges(FoodsStore(tx), HH)
+        return len(counted.statements)
+
+    before = await sent()
+    _keep_separate(bare, one.id, (await _of_concept(bare, "Rice D", 4)).id)
+    assert await sent() == before
+
+
+async def test_another_kind_of_dismissal_keeps_a_food_in_its_group(
+    bare: RealDb,
+) -> None:
+    one = await _of_concept(bare, "Rice A", 1)
+    other = await _of_concept(bare, "Rice B", 2)
+    bare.execute(
+        "insert into public.notice_dismissals (household_id, code, subject_kind, "
+        "subject_id, related_key) values (%s, 'food.running_low', 'food', %s, '')",
+        (HH, one.id),
+    )
+    assert _pairs(await _plan()) == [(one.id, other.id)]
+
+
+async def test_a_pair_merge_foods_would_refuse_is_skipped_with_its_reason(
+    bare: RealDb,
+) -> None:
+    survivor = await _of_concept(bare, "Rice A", 1, "quick")
+    drop = await _of_concept(bare, "Rice B", 2, "quick")
+    # Another food names the survivor as its usual product: merging would file a
+    # quick log, which is refused.
+    holder = await _plain_food("Rice jar")
+    bare.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (survivor.id, holder.id),
+    )
+    (merge,) = await _plan()
+    assert (merge.keep.id, merge.drop.id) == (survivor.id, drop.id)
+    assert merge.reason == "Rice A came from a quick log. Edit its numbers first."
+    with pytest.raises(ApiError) as refused:
+        await _in(lambda s: service.merge_foods(s, HH, survivor.id, drop.id))
+    assert refused.value.detail == merge.reason
+    assert (await _reread(drop.id)).archived_at is None
+
+
+async def test_a_skipped_pair_leaves_the_survivor_as_it_was_for_the_next_pair(
+    bare: RealDb,
+) -> None:
+    survivor = await _of_concept(bare, "Rice A", 1, "quick")
+    refused = await _of_concept(bare, "Rice B", 2, "quick")
+    third = await _of_concept(bare, "Rice C", 3, "quick")
+    holder = await _plain_food("Rice jar")
+    bare.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (refused.id, holder.id),
+    )
+    plan = await _plan()
+    assert _pairs(plan) == [(survivor.id, refused.id), (survivor.id, third.id)]
+    assert plan[0].reason is not None
+    assert plan[1].reason is None
+    assert plan[1].keep == plan[0].keep
+
+
+async def test_archived_foods_supplies_products_and_foods_without_a_concept_are_left_out(
+    bare: RealDb,
+) -> None:
+    one = await _of_concept(bare, "Rice A", 1)
+    two = await _of_concept(bare, "Rice B", 2)
+    gone = await _of_concept(bare, "Rice C", 3)
+    bare.execute(
+        "update public.foods set archived_at = now() where id = %s", (gone.id,)
+    )
+    supply = await _foods(
+        lambda s: service.insert_food(s, new_food(HH, "supply", "Rice cooker"))
+    )
+    branded = await _plain_food("Rice D", brand="Uncle")
+    product = await _plain_food("Rice E", generic_food_id=one.id, calories=130)
+    scanned = await _plain_food("Rice F", off_source_id="1000000000009")
+    await _plain_food("Rice G")
+    for food in (supply, branded, product, scanned):
+        bare.execute(
+            "update public.foods set concept = %s where id = %s", (RICE, food.id)
+        )
+    assert _pairs(await _plan()) == [(one.id, two.id)]
+
+
+async def test_a_food_alone_with_its_concept_has_nothing_to_merge(
+    bare: RealDb,
+) -> None:
+    await _of_concept(bare, "Rice A", 1)
+    assert await _plan() == []
+
+
+async def test_another_households_foods_are_left_out(bare: RealDb) -> None:
+    """Read with the owner's connection, which row level security does not narrow, so
+    only the statement's own household filter keeps the foods apart."""
+    mine = await _of_concept(bare, "Rice A", 1)
+    for n, name in enumerate(("Rice B", "Rice C"), start=1):
+        bare.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "concept) values (%s, %s, 'food', %s, %s, %s)",
+            (
+                f"00000000-0000-4000-8000-0c000000000{n}",
+                OTHER_HOUSEHOLD_ID,
+                name,
+                name.lower(),
+                RICE,
+            ),
+        )
+
+    async def planned(household_id: str) -> list[service.ConceptMerge]:
+        async with run(SystemActor()) as tx:
+            return await service.plan_concept_merges(FoodsStore(tx), household_id)
+
+    assert await planned(HH) == []
+    other = await planned(OTHER_HOUSEHOLD_ID)
+    assert [(m.keep.name, m.drop.name) for m in other] == [("Rice B", "Rice C")]
+    assert mine.id not in {f.id for m in other for f in (m.keep, m.drop)}
+
+
+async def test_a_concept_given_plans_that_group_alone(bare: RealDb) -> None:
+    rice = [await _of_concept(bare, f"Rice {n}", n) for n in (1, 2)]
+    lentils = [
+        await _of_concept(bare, f"Lentils {n}", n, concept=LENTILS) for n in (1, 2)
+    ]
+    assert _pairs(await _plan(LENTILS)) == [(lentils[0].id, lentils[1].id)]
+    assert _pairs(await _plan(RICE)) == [(rice[0].id, rice[1].id)]
+    assert _pairs(await _plan("en:nothing")) == []
+    # Without one every group is planned, by concept.
+    assert _pairs(await _plan()) == [
+        (lentils[0].id, lentils[1].id),
+        (rice[0].id, rice[1].id),
+    ]
+
+
+async def test_the_plan_is_read_in_the_same_statements_whatever_the_catalog(
+    bare: RealDb,
+) -> None:
+    async def statements() -> int:
+        with recorded_statements() as seen:
+            await _plan()
+        return len(seen)
+
+    await _of_concept(bare, "Rice A", 1)
+    await _of_concept(bare, "Rice B", 2)
+    small = await statements()
+    for group in range(6):
+        for n in range(4):
+            food = await _of_concept(
+                bare, f"Grain {group} {n}", n + 1, concept=f"en:grain{group}"
+            )
+            _referred(bare, food.id, meals=n)
+    assert await statements() == small
+
+
+async def test_the_plan_is_the_same_every_time(bare: RealDb) -> None:
+    for n in range(5):
+        await _of_concept(bare, f"Rice {n}", 3)
+    first = await _plan()
+    assert [m.drop.id for m in first] == sorted(m.drop.id for m in first)
+    assert [(m.keep.id, m.drop.id) for m in await _plan()] == _pairs(first)
+
+
+async def test_the_plan_reads_and_writes_nothing(bare: RealDb) -> None:
+    await _of_concept(bare, "Rice A", 1, "custom")
+    await _of_concept(bare, "Rice B", 2, "none")
+    before = bare.rows("select * from public.foods order by id")
+    with recorded_statements() as seen:
+        await _plan()
+    assert not [
+        q
+        for q in seen
+        if q.lstrip().lower().startswith(("insert", "update", "delete"))
+        or "for update" in q.lower()
+        or "for share" in q.lower()
+        or "advisory" in q.lower()
+    ]
+    assert bare.rows("select * from public.foods order by id") == before
+
+
+async def test_every_planned_merge_ends_as_the_plan_said_and_every_skipped_one_is_refused(
+    bare: RealDb,
+) -> None:
+    # Rice: three foods with numbers of three kinds, the survivor chosen by references.
+    rice_none = await _of_concept(bare, "Rice A", 1, "none")
+    await _of_concept(bare, "Rice B", 2, "stray")
+    await _of_concept(bare, "Rice C", 3, "custom", calories=300)
+    _referred(bare, rice_none.id, meals=2, recipes=1)
+    # Lentils: two typed sets, the older kept.
+    await _of_concept(bare, "Lentils A", 1, "custom", concept=LENTILS)
+    await _of_concept(bare, "Lentils B", 2, "custom", concept=LENTILS, calories=350)
+    # Beans: a quick log never gives its numbers, though it is older and busier.
+    quick_beans = await _of_concept(bare, "Beans A", 1, "quick", concept="en:bean")
+    await _of_concept(bare, "Beans B", 2, "stray", concept="en:bean")
+    _referred(bare, quick_beans.id, meals=4)
+    # Oats: two quick logs, the survivor named as another food's usual product.
+    oats = await _of_concept(bare, "Oats A", 1, "quick", concept="en:oat")
+    await _of_concept(bare, "Oats B", 2, "quick", concept="en:oat")
+    await _of_concept(bare, "Oats C", 3, "quick", concept="en:oat")
+    holder = await _plain_food("Oat jar")
+    bare.execute(
+        "update public.foods set usual_product_id = %s where id = %s",
+        (oats.id, holder.id),
+    )
+    # Corn: kept separate, so left alone.
+    corn = await _of_concept(bare, "Corn A", 1, concept="en:corn")
+    corn_too = await _of_concept(bare, "Corn B", 2, concept="en:corn")
+    _keep_separate(bare, corn.id, corn_too.id)
+
+    plan = await _plan()
+    assert {m.concept for m in plan} == {RICE, LENTILS, "en:bean", "en:oat", "en:corn"}
+    # The pair kept separate is listed last; ``merge_foods`` knows nothing of it.
+    kept_apart = [m for m in plan if m.concept == "en:corn"]
+    assert _pairs(kept_apart) == [(corn.id, corn_too.id)]
+    plan = [m for m in plan if m.concept != "en:corn"]
+    skipped = [m for m in plan if m.reason is not None]
+    assert [m.concept for m in skipped] == ["en:oat", "en:oat"]
+    for step in plan:
+        before = await _reread(step.keep.id)
+        # The survivor the plan judged the pair on is the one that is stored.
+        assert _cell(step.keep) == _cell(before), step
+        if step.reason is not None:
+            with pytest.raises(ApiError) as refused:
+                await _in(
+                    lambda s, st=step: service.merge_foods(
+                        s, HH, st.keep.id, st.drop.id
+                    )
+                )
+            assert refused.value.detail == step.reason
+            assert (await _reread(step.drop.id)).archived_at is None
+            continue
+        before_drop = await _reread(step.drop.id)
+        merged = await _in(
+            lambda s, st=step: service.merge_foods(s, HH, st.keep.id, st.drop.id)
+        )
+        owner = before_drop if step.numbers_from == "drop" else before
+        assert _cell(merged)[:5] == _cell(owner)[:5], step
+        assert merged.quick_logged == owner.quick_logged
+        assert (await _reread(step.drop.id)).archived_at is not None
+    # What is left to plan is what was skipped, and nothing else.
+    assert _pairs(await _plan()) == _pairs(skipped) + _pairs(kept_apart)

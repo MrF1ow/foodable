@@ -408,10 +408,16 @@ async def assign_concept(store: FoodsStore, name: str) -> str | None:
     the setting decides what is one food in the household, not what an ingredient is.
     Two entries (one by its name, another by its slug, or two with one name) are no
     match: the name does not say which."""
+    return one_concept(await concept_matches(store, name))
+
+
+async def concept_matches(store: FoodsStore, name: str) -> list[str]:
+    """The taxonomy entries a food named ``name`` folds to (``assign_concept`` takes
+    the one there is): none, one, or the first two when it stands for several."""
     key = plural_free_food_key(name)
     if not key:
-        return None
-    return one_concept(await store.concepts_folding_to(key))
+        return []
+    return await store.concepts_folding_to(key)
 
 
 def one_concept(found: Sequence[str]) -> str | None:
@@ -2358,6 +2364,107 @@ class SearchRoom:
     later: list[str] = field(default_factory=lambda: [])
 
 
+async def decide_fallbacks(
+    store: FoodsStore,
+    household_id: str,
+    foods: Sequence[Food],
+    *,
+    search_off: bool | None,
+    room: SearchRoom | None = None,
+) -> list[tuple[Food, Fallback]]:
+    """What ``refresh_fallback`` would store for each plain food among ``foods`` (the
+    plain foods and the live products filed under them): the food and its pick
+    (``pick_fallback``), in id order, whether or not it differs from the stored one.
+    Reads only, and takes no lock: ``refresh_fallback`` calls it under its locks, and
+    the operator report (``cli/concepts_report``) calls it in a read-only transaction.
+    ``search_off`` and ``room`` are as ``refresh_fallback`` takes them."""
+    from foodable_api.domains.kitchen import service as kitchen
+
+    plains = sorted(
+        (f for f in foods if f.generic_food_id is None and f.kind == "food"),
+        key=lambda f: f.id,
+    )
+    if not plains:
+        return []
+    products: dict[str, list[Food]] = {}
+    for food in foods:
+        if food.generic_food_id is not None:
+            products.setdefault(food.generic_food_id, []).append(food)
+    bought = await kitchen.newest_purchases(
+        store.tx,
+        household_id,
+        [p.id for f in plains for p in _usable_products(f, products.get(f.id, ()))],
+    )
+    wanting = [
+        f
+        for f in plains
+        if not has_custom_numbers(f)
+        and _bought_product(f, products.get(f.id, ()), bought) is None
+    ]
+    codes = [
+        c
+        for f in wanting
+        for c in (_own_off_code(f), f.fallback_off_code)
+        if c is not None
+    ]
+    loaded = await load_off_rows(store, codes, [])
+    unsettled = [
+        f
+        for f in wanting
+        if f.concept is not None
+        and _decided_without_a_search(f, loaded.by_code) is None
+    ]
+    searching = (
+        unsettled
+        if search_off
+        or (search_off is None and unsettled and await off_concepts_assigned())
+        else []
+    )
+    if room is not None:
+        room.later.extend(f.id for f in searching[room.left :])
+        searching = searching[: room.left]
+        room.left -= len(searching)
+    score = (
+        await household_score(store, household_id)
+        if searching
+        else ScoreSettings(ps.DEFAULT_SCORE_PRESET, None)
+    )
+    searched = OffRows({}, {})
+    # One statement searches at most ``OFF_SEARCH_BATCH`` foods: a food takes 55 to 65
+    # ms of it (an ingredient of 20,000 rows, 1 KB documents, the second similarity
+    # included), so fifty are about 3 s, far inside the sync's 60 s statement limit,
+    # however many foods wait.
+    batches = [searching] if searching else []
+    if len(searching) > OFF_SEARCH_BATCH:
+        batches = [
+            searching[start : start + OFF_SEARCH_BATCH]
+            for start in range(0, len(searching), OFF_SEARCH_BATCH)
+        ]
+    for batch in batches:
+        found = await load_off_rows(
+            store,
+            [],
+            [(f.id, cast("str", f.concept), f.name) for f in batch],
+        )
+        searched.found.update(found.found)
+    picked: list[tuple[Food, Fallback]] = []
+    for food in plains:
+        its_own = [
+            loaded.by_code[c]
+            for c in (_own_off_code(food), food.fallback_off_code)
+            if c is not None and c in loaded.by_code
+        ]
+        pick = pick_fallback(
+            food,
+            products.get(food.id, ()),
+            [*its_own, *searched.found.get(food.id, ())],
+            score,
+            purchases=bought,
+        )
+        picked.append((food, pick))
+    return picked
+
+
 async def refresh_fallback(
     store: FoodsStore,
     household_id: str,
@@ -2426,8 +2533,6 @@ async def refresh_fallback(
     household's score default; and writes the three fallback columns of the foods
     whose choice differs (``pick_fallback``), and nothing else, not ``updated_at``. A
     failure here fails the caller's transaction."""
-    from foodable_api.domains.kitchen import service as kitchen
-
     ids = [i for i in dict.fromkeys(food_ids) if is_pg_uuid(i)]
     if not ids:
         return []
@@ -2443,95 +2548,17 @@ async def refresh_fallback(
         ]
     else:
         foods = await _free_plain_foods(store, household_id, await plan(), left)
-    plains = sorted(
-        (f for f in foods if f.generic_food_id is None and f.kind == "food"),
-        key=lambda f: f.id,
+    picks = await decide_fallbacks(
+        store, household_id, foods, search_off=search_off, room=room
     )
-    if not plains:
-        return []
-    products: dict[str, list[Food]] = {}
-    for food in foods:
-        if food.generic_food_id is not None:
-            products.setdefault(food.generic_food_id, []).append(food)
-    bought = await kitchen.newest_purchases(
-        store.tx,
-        household_id,
-        [p.id for f in plains for p in _usable_products(f, products.get(f.id, ()))],
-    )
-    wanting = [
-        f
-        for f in plains
-        if not has_custom_numbers(f)
-        and _bought_product(f, products.get(f.id, ()), bought) is None
+    writes: list[tuple[str, str | None, str | None, dict[str, Any] | None]] = [
+        (food.id, pick.product_id, pick.off_code, pick.off)
+        for food, pick in picks
+        if (pick.product_id, pick.off_code, pick.off)
+        != (food.fallback_product_id, food.fallback_off_code, food.fallback_document)
     ]
-    codes = [
-        c
-        for f in wanting
-        for c in (_own_off_code(f), f.fallback_off_code)
-        if c is not None
-    ]
-    loaded = await load_off_rows(store, codes, [])
-    unsettled = [
-        f
-        for f in wanting
-        if f.concept is not None
-        and _decided_without_a_search(f, loaded.by_code) is None
-    ]
-    searching = (
-        unsettled
-        if search_off
-        or (search_off is None and unsettled and await off_concepts_assigned())
-        else []
-    )
-    if room is not None:
-        room.later.extend(f.id for f in searching[room.left :])
-        searching = searching[: room.left]
-        room.left -= len(searching)
-    score = (
-        await household_score(store, household_id)
-        if searching
-        else ScoreSettings(ps.DEFAULT_SCORE_PRESET, None)
-    )
-    searched = OffRows({}, {})
-    # One statement searches at most ``OFF_SEARCH_BATCH`` foods: a food takes 55 to 65
-    # ms of it (an ingredient of 20,000 rows, 1 KB documents, the second similarity
-    # included), so fifty are about 3 s, far inside the sync's 60 s statement limit,
-    # however many foods wait.
-    batches = [searching] if searching else []
-    if len(searching) > OFF_SEARCH_BATCH:
-        batches = [
-            searching[start : start + OFF_SEARCH_BATCH]
-            for start in range(0, len(searching), OFF_SEARCH_BATCH)
-        ]
-    for batch in batches:
-        found = await load_off_rows(
-            store,
-            [],
-            [(f.id, cast("str", f.concept), f.name) for f in batch],
-        )
-        searched.found.update(found.found)
-    writes: list[tuple[str, str | None, str | None, dict[str, Any] | None]] = []
-    for food in plains:
-        its_own = [
-            loaded.by_code[c]
-            for c in (_own_off_code(food), food.fallback_off_code)
-            if c is not None and c in loaded.by_code
-        ]
-        pick = pick_fallback(
-            food,
-            products.get(food.id, ()),
-            [*its_own, *searched.found.get(food.id, ())],
-            score,
-            purchases=bought,
-        )
-        if (pick.product_id, pick.off_code, pick.off) == (
-            food.fallback_product_id,
-            food.fallback_off_code,
-            food.fallback_document,
-        ):
-            continue
-        writes.append((food.id, pick.product_id, pick.off_code, pick.off))
-    await store.write_fallbacks(household_id, writes)
+    if picks:
+        await store.write_fallbacks(household_id, writes)
     return [w[0] for w in writes]
 
 
@@ -4754,6 +4781,30 @@ def assert_mergeable(keep: Food, drop: Food, listed: Sequence[Food]) -> None:
         raise FoodsInputError("Merging those would nest products two deep.")
 
 
+def merge_survivor(
+    keep: Food, drop: Food, listed: Sequence[Food], *, picked: bool = False
+) -> Food:
+    """The kept food as a merge of ``drop`` into it would write it, after the checks
+    that refuse a merge before it writes anything (``assert_mergeable``,
+    ``refuse_merge_that_files_a_quick_log``). Reads and writes nothing, takes no lock:
+    ``merge_foods`` calls it under its locks, and the plan of automatic merges
+    (``plan_concept_merges``) calls it to ask what a merge would do."""
+    assert_mergeable(keep, drop, listed)
+    merged = merged_food_fields(keep, drop, picked=picked)
+    generic = keep.generic_food_id or drop.generic_food_id
+    keep_next = replace(
+        keep,
+        **merged,
+        generic_food_id=generic,
+        usual_product_id=keep.usual_product_id or drop.usual_product_id,
+        updated_at=iso_now(),
+    )
+    if generic:
+        keep_next.usual_added_at = None
+    refuse_merge_that_files_a_quick_log(keep_next, drop.id, listed)
+    return keep_next
+
+
 async def lock_merge(
     store: FoodsStore, household_id: str, keep_id: str, drop_id: str
 ) -> None:
@@ -4811,19 +4862,7 @@ async def merge_foods(
     if drop is None:
         raise FoodsInputError("Unknown food.")
     listed = await list_foods(store, household_id)
-    assert_mergeable(keep, drop, listed)
-    merged = merged_food_fields(keep, drop, picked=picked)
-    generic = keep.generic_food_id or drop.generic_food_id
-    keep_next = replace(
-        keep,
-        **merged,
-        generic_food_id=generic,
-        usual_product_id=keep.usual_product_id or drop.usual_product_id,
-        updated_at=iso_now(),
-    )
-    if generic:
-        keep_next.usual_added_at = None
-    refuse_merge_that_files_a_quick_log(keep_next, drop_id, listed)
+    keep_next = merge_survivor(keep, drop, listed, picked=picked)
     for barcode in await store.delete_barcodes_for_food(household_id, drop_id):
         if not await store.get_barcode_food_id(household_id, barcode):
             await store.set_barcode(household_id, barcode, keep_id)
@@ -4865,6 +4904,179 @@ async def merge_foods(
     if saved is None:
         raise FoodsInputError("Unknown food.")
     return saved
+
+
+# ---------------------------------------------------------------------------
+# The plan of automatic merges (plain foods that share a concept)
+
+
+@dataclass(frozen=True, slots=True)
+class ConceptMerge:
+    """One merge of the plan. ``keep`` is the survivor as it stands when this merge
+    runs (after the merges of the group before it), ``drop`` the food that goes into
+    it. ``numbers_from`` says whose numbers ``keep`` ends with (``numbers_come_from_drop``).
+    ``reason`` is why ``merge_foods`` would refuse the pair, else ``None``: a pair with
+    a reason is skipped and ``keep`` stays as it was for the next one."""
+
+    concept: str
+    keep: Food
+    drop: Food
+    numbers_from: Literal["keep", "drop"]
+    reason: str | None = None
+
+
+def _survivor_order(
+    refs: Mapping[str, int], with_usual: set[str]
+) -> Callable[[Food], Any]:
+    """The sort key of the survivor: an ordinary food before a quick-logged one,
+    whatever the counts say, then one with a usual product, then the one with more
+    references. A stable sort over the foods in age order (then id) leaves the older
+    first."""
+
+    def key(food: Food) -> tuple[bool, bool, int]:
+        return (food.quick_logged, food.id not in with_usual, -refs.get(food.id, 0))
+
+    return key
+
+
+def _after_merge(listed: Sequence[Food], keep_next: Food, drop: Food) -> list[Food]:
+    """``listed`` once ``drop`` is merged into the food now ``keep_next``: what
+    ``merge_foods`` leaves of the foods that named the dropped one."""
+    out: list[Food] = []
+    for food in listed:
+        if food.id == drop.id:
+            continue
+        if food.id == keep_next.id:
+            out.append(keep_next)
+            continue
+        if drop.id in (food.generic_food_id, food.usual_product_id):
+            food = replace(
+                food,
+                generic_food_id=keep_next.id
+                if food.generic_food_id == drop.id
+                else food.generic_food_id,
+                usual_product_id=keep_next.id
+                if food.usual_product_id == drop.id
+                else food.usual_product_id,
+            )
+        out.append(food)
+    return out
+
+
+async def plan_concept_merges(
+    store: FoodsStore, household_id: str, concept: str | None = None
+) -> list[ConceptMerge]:
+    """What an automatic merge would do, read and never written or locked: one entry
+    for each live plain food (no supply, product or archived food) that shares its
+    stored concept with another, or only the ``concept`` group when one is given.
+
+    The survivor of a group is the food with a usual product (its ``usual_product_id``
+    names a live product filed under it; being on Usuals or having a product filed
+    under it is not enough), else the one with more references (recipe lines, fridge
+    items, grocery lines and meal items, each one), else the older, and an ordinary
+    food is kept over a quick-logged one whatever the counts;
+    the others merge into it oldest first, and each pair is judged on the survivor as
+    the merges before it leave it (``merge_survivor``, so the plan refuses what
+    ``merge_foods`` would). Both foods of a pair someone kept separate sit out every
+    group, and each is listed last as a skipped entry (``_kept_separate_entries``). A
+    tie ends by id. Reads in four statements, however many foods there are."""
+    rows = await store.concept_merge_foods(household_id, concept)
+    dismissed = await store.dismissed_duplicate_food_ids(household_id)
+    groups: dict[str, list[Food]] = {}
+    everyone: dict[str, list[Food]] = {}
+    refs: dict[str, int] = {}
+    with_usual: set[str] = set()
+    for row in rows:
+        food = food_from_row(row)
+        if food.concept is None or food.kind != "food" or not is_plain_food_row(food):
+            continue
+        refs[food.id] = int(row["ref_count"])
+        if row["has_usual_product"]:
+            with_usual.add(food.id)
+        everyone.setdefault(food.concept, []).append(food)
+        if food.id not in dismissed:
+            groups.setdefault(food.concept, []).append(food)
+    members = [f.id for group in groups.values() if len(group) > 1 for f in group]
+    related = (
+        [
+            food_from_row(r)
+            for r in await store.concept_merge_neighbours(household_id, members)
+        ]
+        if members
+        else []
+    )
+    order = _survivor_order(refs, with_usual)
+    plan: list[ConceptMerge] = []
+    for group_concept, group in groups.items():
+        if len(group) < 2:
+            continue
+        ids = {f.id for f in group}
+        listed = [
+            *group,
+            *(
+                f
+                for f in related
+                if f.id not in ids
+                and (f.generic_food_id in ids or f.usual_product_id in ids)
+            ),
+        ]
+        # ``min`` takes the first of equals, and the read gave the foods oldest first.
+        keep = min(group, key=order)
+        for drop in (f for f in group if f.id != keep.id):
+            drops_numbers = numbers_come_from_drop(keep, drop)
+            numbers_from: Literal["keep", "drop"] = "drop" if drops_numbers else "keep"
+            try:
+                keep_next = merge_survivor(keep, drop, listed)
+            except ApiError as refused:
+                plan.append(
+                    ConceptMerge(
+                        group_concept, keep, drop, numbers_from, str(refused.detail)
+                    )
+                )
+                continue
+            plan.append(ConceptMerge(group_concept, keep, drop, numbers_from))
+            listed = _after_merge(listed, keep_next, drop)
+            keep = keep_next
+    plan.extend(_kept_separate_entries(everyone, dismissed, order))
+    return plan
+
+
+def _kept_separate_entries(
+    everyone: Mapping[str, Sequence[Food]],
+    dismissed: set[str],
+    order: Callable[[Food], Any],
+) -> list[ConceptMerge]:
+    """One skipped entry for each food someone kept separate that shares its stored
+    concept with another live plain food, so the report says why it is not in the
+    plan. ``keep`` is the survivor of the whole group (those foods too), ``drop`` the
+    food sitting out; when that food is the survivor it is paired with the next one in
+    order. A pair is listed once. These foods take no part in any merge."""
+    out: list[ConceptMerge] = []
+    seen: set[frozenset[str]] = set()
+    for concept, group in everyone.items():
+        if len(group) < 2:
+            continue
+        ranked = sorted(group, key=order)
+        for food in ranked:
+            if food.id not in dismissed:
+                continue
+            keep, drop = (
+                (ranked[0], food) if food is not ranked[0] else (food, ranked[1])
+            )
+            pair = frozenset((keep.id, drop.id))
+            if pair in seen:
+                continue
+            seen.add(pair)
+            out.append(
+                ConceptMerge(
+                    concept,
+                    keep,
+                    drop,
+                    "drop" if numbers_come_from_drop(keep, drop) else "keep",
+                    f"Someone kept {food.name} separate.",
+                )
+            )
+    return out
 
 
 # ---------------------------------------------------------------------------
