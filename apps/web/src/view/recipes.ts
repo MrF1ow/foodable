@@ -377,8 +377,11 @@ function foodsSentence(prefix: string, foods: Said[], tail = ""): string {
 export type GroceryAddMessage = {
     /** At most four sentences, each short enough for one toast field. */
     sentences: string[];
-    /** `warning` when something was left out or not added. */
-    kind: "info" | "warning";
+    /**
+     * `warning` when a ticked food really wasn't added. One that is no longer
+     * missing is already covered, so beside an add it is no warning.
+     */
+    kind: "success" | "warning";
 };
 
 /**
@@ -464,17 +467,15 @@ export function groceryAddMessage(
     return {
         sentences: sentences.slice(0, 4),
         kind:
-            noLonger.length > 0 ||
-            left.length > 0 ||
-            added.length + raised.length === 0
+            left.length > 0 || added.length + raised.length === 0
                 ? "warning"
-                : "info",
+                : "success",
     };
 }
 
 /** The toast for one, two, three or four sentences. */
 const GROCERY_TOASTS = {
-    info: [
+    success: [
         "missing.sheet.1",
         "missing.sheet.2",
         "missing.sheet.3",

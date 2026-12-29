@@ -3039,18 +3039,26 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             false,
             groceryLogged("past", true),
         ),
-        // The message after an add, and after the same sheet was sent again.
+        // The message after an add, after one that left a food out, and after the
+        // same sheet was sent again.
         "recipe-logged-added": withAddMessage(
             recipeV2(cookSheet, false, true, false, groceryLogged("none")),
             {
                 ...ADD_ANSWER,
                 added: [ADD_LINE("Chicken thigh", 8, "oz")],
                 raised: [ADD_LINE("Chinese broccoli", 8, "cup")],
+            },
+        ),
+        "recipe-logged-partly-added": withAddMessage(
+            recipeV2(cookSheet, false, true, false, groceryLogged("none")),
+            {
+                ...ADD_ANSWER,
+                added: [ADD_LINE("Chicken thigh", 8, "oz")],
                 skipped: [
                     {
                         food_id: null,
-                        display_name: "Garlic",
-                        reason: "No longer missing.",
+                        display_name: "Oyster sauce",
+                        reason: "Unknown food.",
                     },
                 ],
             },
@@ -3061,13 +3069,6 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
                 ...ADD_ANSWER,
                 repeated: true,
                 added: [ADD_LINE("Chicken thigh", 8, "oz")],
-                not_added: [
-                    {
-                        food_id: "f-oyster",
-                        display_name: "Oyster sauce",
-                        unit: "tbsp",
-                    },
-                ],
             },
         ),
         "recipe-share": recipeV2(cookSheet, true),

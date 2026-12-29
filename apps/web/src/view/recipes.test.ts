@@ -200,7 +200,7 @@ test("the message names what was added and the new total of a line that went up"
             "Added to groceries: Garlic.",
             "Now on the list: Rice 8 cup.",
         ],
-        kind: "info",
+        kind: "success",
     });
 });
 
@@ -253,6 +253,23 @@ test("a skipped food with no longer-missing reason is not added, with the api's 
         "No longer missing: Garlic. Tick again to add anyway.",
         "Not added: Eggs (amount is too large).",
     ]);
+});
+
+test("a message warns only when a ticked food really wasn't added", () => {
+    const covered = {
+        food_id: GARLIC,
+        display_name: "Garlic",
+        reason: "No longer missing.",
+    };
+    const gone = { ...covered, reason: "Unknown food." };
+    const added = [lineOf(RICE, "Rice")];
+    const kindOf = (over: Parameters<typeof answerOf>[0]) =>
+        groceryAddMessage(answerOf(over), sent, say).kind;
+    expect(kindOf({ added })).toBe("success");
+    expect(kindOf({ added, repeated: true })).toBe("success");
+    expect(kindOf({ added, skipped: [covered] })).toBe("success");
+    expect(kindOf({ added, skipped: [gone] })).toBe("warning");
+    expect(kindOf({ skipped: [covered] })).toBe("warning");
 });
 
 test("a repeated answer says Already added only when something was added, and names what this send added beyond it as not added", () => {
@@ -331,7 +348,7 @@ test("an answer that added nothing and left nothing out says nothing was added",
 
 test("a message stays long enough to read: three seconds a sentence", () => {
     const toastOf = (sentences: string[]) =>
-        groceryToastOf({ sentences, kind: "info" });
+        groceryToastOf({ sentences, kind: "success" });
     expect(toastOf(["One."])).toEqual({
         key: "missing.sheet.1",
         params: { s1: "One." },
