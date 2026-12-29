@@ -1100,6 +1100,45 @@ async def test_a_line_move_takes_no_store_lock_before_its_lines(
     assert _line_state(kitchen) == [(SECOND_STORE, False)]
 
 
+async def test_an_agent_s_note_edit_keeps_the_amount_raised_while_it_waited(
+    kitchen: RealDb,
+) -> None:
+    """The agent's edit locks the line before it reads it, as a person's edit does.
+    The line is held while the agent changes only its note; the amount is raised and
+    committed meanwhile. The edit then reads the raised amount, so the note and the
+    new amount are both there, not the old amount written back."""
+    _milk_line(kitchen, checked=False)
+    with psycopg.connect(kitchen.owner_url) as holder:
+        holder.execute(
+            "select 1 from public.grocery_lines where id = %s for update", (_LINE,)
+        )
+        edit = asyncio.create_task(
+            call_tool(
+                OWNER, "update_grocery_line", {"id": _LINE, "note": "from the agent"}
+            )
+        )
+        await _waiting_on_a_lock(kitchen, 1)
+        holder.execute(
+            "update public.grocery_lines set amount = 3 where id = %s", (_LINE,)
+        )
+        holder.commit()
+    done = await asyncio.wait_for(edit, 30)
+    assert done.get("isError") is not True, text(done)
+    assert kitchen.rows(
+        "select amount::float8, note from public.grocery_lines where id = %s", (_LINE,)
+    ) == [(3.0, "from the agent")]
+
+
+async def test_an_agent_s_edit_of_a_line_that_is_gone_still_says_so(
+    kitchen: RealDb,
+) -> None:
+    kitchen.execute("update public.household_members set agents_can_delete = true")
+    done = await call_tool(
+        OWNER, "update_grocery_line", {"id": _LINE, "note": "from the agent"}
+    )
+    assert "No grocery line found" in text(done)
+
+
 async def test_a_store_reorder_locks_the_stores_in_id_order(kitchen: RealDb) -> None:
     """``write_store_order`` takes its locks in id order, the order every other store
     lock takes, whatever order a scan finds the rows in. The lowest id is rewritten

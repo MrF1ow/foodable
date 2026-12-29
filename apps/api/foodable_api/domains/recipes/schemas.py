@@ -4938,20 +4938,63 @@ class MissingLineOut(BaseModel):
     needed_by: list[MissingNeededByOut]
 
 
+class MissingAmountOut(BaseModel):
+    amount: float
+    unit: str
+
+
+class IngredientRowOut(BaseModel):
+    """One ingredient of the logged meals. ``amount`` and ``unit`` are null together
+    for a row with no amount; ``listed`` and ``have`` are what the grocery list and
+    the kitchen hold of the food, each in its own unit."""
+
+    food_id: str
+    display_name: str
+    amount: float | None
+    unit: str | None
+    state: Literal["missing", "on_list", "enough", "some", "none"]
+    ticked: bool
+    listed: list[MissingAmountOut]
+    have: list[MissingAmountOut]
+
+
 class MissingOut(BaseModel):
-    """What the recipe meals in a range still need beyond the fridge."""
+    """What the recipe meals in a range still need beyond the fridge and the grocery
+    list. ``reason`` is "past" when the range is wholly before today. With a
+    ``recipe_id``, ``missing_count`` is that recipe's missing foods and ``ingredients``
+    every ingredient of its meals on those days (empty without one)."""
 
     missing: list[MissingLineOut]
+    reason: Literal["past"] | None
+    missing_count: int | None = None
+    ingredients: list[IngredientRowOut] = []
+
+
+class GroceryPickIn(BaseModel):
+    """One ticked row of the sheet: ``more`` adds the amount shown whatever the day,
+    the fridge or the list holds; without it only what is still missing, up to it.
+    ``amount`` and ``unit`` are both null, or the amount is above zero and the unit one
+    the grocery list takes."""
+
+    food_id: UUID
+    amount: float | None = None
+    unit: str | None = None
+    more: bool = False
 
 
 class MissingGroceryCreate(BaseModel):
-    """Which missing foods go on the list; left out, every one of the range's."""
+    """Which missing foods go on the list; left out, every one of the range's. With
+    ``picks`` (at most 200, and a ``recipe_id`` and a ``submit_key`` with them) the
+    ticked rows of the sheet go on it, once per key; ``food_ids`` is then ignored."""
 
     model_config = ConfigDict(populate_by_name=True)
 
     from_: str = Field(alias="from")
     to: str
     food_ids: list[UUID] | None = None
+    recipe_id: UUID | None = None
+    submit_key: str | None = None
+    picks: list[GroceryPickIn] | None = None
 
 
 class ShareLinkCreate(BaseModel):
@@ -5022,14 +5065,28 @@ class PlanMissingSkippedLine(BaseModel):
     reason: str
 
 
+class PlanMissingNotAdded(BaseModel):
+    """A pick of a send repeated with the same key that the first send did not hold."""
+
+    food_id: str
+    display_name: str
+    unit: str | None
+
+
 class PlanMissingAdded(BaseModel):
-    """``missing``: how many lines the week was missing before any was added."""
+    """``missing``: how many lines the week was missing before any was added.
+    ``raised`` are the lines that went up (their new total), ``repeated`` an answer
+    given again for a key already used (nothing was written) and ``not_added`` the
+    picks of that send the first did not hold."""
 
     missing: int
     added: list[PlanMissingAddedLine]
     on_list: list[PlanMissingListedLine]
     unknown: list[PlanMissingUnknownLine]
     skipped: list[PlanMissingSkippedLine]
+    raised: list[PlanMissingAddedLine] = []
+    repeated: bool = False
+    not_added: list[PlanMissingNotAdded] = []
 
 
 type TextOrigin = Literal["pasted", "shared"]

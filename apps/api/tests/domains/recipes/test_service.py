@@ -25,15 +25,24 @@ import dataclasses
 import itertools
 import json
 import random
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
+import uuid
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Coroutine,
+    Iterator,
+    Sequence,
+)
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, cast
 
 import psycopg
 import pytest
 
-from foodable_api.core import flags, food_source, recipe_follow, safe_fetch
+from foodable_api.core import clock, flags, food_source, recipe_follow, safe_fetch
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.db import run
 from foodable_api.core.errors import ApiError, Code
@@ -44,7 +53,13 @@ from foodable_api.domains.foods.service import EffectiveFood, Food, normalize_fo
 from foodable_api.domains.kitchen import service as kitchen
 from foodable_api.domains.kitchen.service import Item
 from foodable_api.domains.recipes import schemas, service
-from foodable_api.domains.recipes.service import Ingredient, Quantity, Recipe
+from foodable_api.domains.recipes.service import (
+    Ingredient,
+    IngredientRow,
+    MissingReading,
+    Quantity,
+    Recipe,
+)
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
@@ -59,11 +74,27 @@ from tests.core.conftest import (
 from tests.domains.foods.conftest import (
     COPY_NOT_WHOLE,
     EGG_OFF,
+    recorded_statements,
     seed_import_copy,
     set_strict_macros,
     table_state,
 )
-from tests.domains.kitchen.conftest import EGGS, FLOUR, FRIDGE, MILK, ROLL, STORE
+from tests.domains.kitchen.conftest import (
+    EGGS,
+    FLOUR,
+    FOREIGN_FOOD,
+    FRIDGE,
+    MILK,
+    ROLL,
+    SECOND_STORE,
+    STORE,
+)
+from tests.domains.kitchen.conftest import (
+    call_tool as call_kitchen_tool,
+)
+from tests.domains.kitchen.test_service import (
+    _merge_foods as merge_foods_tool,  # pyright: ignore[reportPrivateUsage]
+)
 from tests.domains.recipes.conftest import (
     OWNER,
     Twins,
@@ -75,11 +106,17 @@ from tests.domains.recipes.conftest import (
     ts_steps,
 )
 from tests.domains.recipes.test_routes import (
+    _log as log_recipe,  # pyright: ignore[reportPrivateUsage]
+)
+from tests.domains.recipes.test_routes import (
     _seed,  # pyright: ignore[reportPrivateUsage]
     omelette,
 )
 from tests.domains.recipes.test_routes import (
     _stock as stock_into_kitchen,  # pyright: ignore[reportPrivateUsage]
+)
+from tests.domains.recipes.test_routes import (
+    call as call_route,
 )
 from tests.domains.recipes.test_tools import call_tool, failed
 from tests.domains.recipes.test_tools import text as tool_text
@@ -87,6 +124,7 @@ from tests.support.bun_eval import SERVER_DIR, bun_eval
 from tests.support.fake_net import FakeNet, response
 from tests.support.ingredient_corpus import CORPUS
 from tests.support.mention_inputs import CASES as INPUTS
+from tests.support.missing_list_oracle import code_answer, oracle, random_household
 from tests.support.recipe_caption_corpus import CAPTIONS
 from tests.support.ts_server import run_ts, user_actor
 
@@ -3143,11 +3181,11 @@ def test_a_burrito_s_pieces_on_the_list_cover_no_grams_of_its_product(
         grams_per_each=120,
     )
     needed = service.Quantity(600, "g")
-    cover = service.cover_on_list(
-        service.MissingLine(
-            BIG_BURRITO, "Big burrito", needed, None, needed, False, False, []
-        ),
-        BIG_BURRITO,
+    line = service.MissingLine(
+        BIG_BURRITO, "Big burrito", needed, None, needed, False, False, []
+    )
+    netted = service.net_of_list(
+        [line],
         [
             kitchen.Line(
                 "l1",
@@ -3167,7 +3205,295 @@ def test_a_burrito_s_pieces_on_the_list_cover_no_grams_of_its_product(
         ],
         service.own_weights_of([plain, product]),
     )
-    assert (cover.covered, cover.amount) == (False, 600)
+    assert netted == [(line, None)]
+
+
+@pytest.mark.parametrize(
+    ("held", "listed", "expected"),
+    [
+        ([], [(100, "g")], (Quantity(150, "g"), False, None, Quantity(100, "g"))),
+        ([], [(0, "g")], (Quantity(250, "g"), False, None, None)),
+        ([], [(2, "each")], (Quantity(250, "g"), False, None, None)),
+        (
+            [(2, "each")],
+            [(100, "g")],
+            (Quantity(150, "g"), True, None, Quantity(100, "g")),
+        ),
+        ([(100, "g")], [(150, "g")], None),
+    ],
+    ids=[
+        "a line in the same unit",
+        "a line with no amount",
+        "a line that will not convert is no doubt about the stock",
+        "the stock cannot be counted, the list still is",
+        "the stock and the list together cover it",
+    ],
+)
+def test_the_list_is_taken_off_a_need_beside_the_stock(
+    held: list[tuple[float, str]],
+    listed: list[tuple[float, str]],
+    expected: tuple[Quantity, bool, Quantity | None, Quantity | None] | None,
+) -> None:
+    meal = service.MealNeed("m", "p", "P", WEEK_DAY, "dinner", 1, None)
+    recipe = _needs(1, ("Flour", FLOUR, 250, "g"))
+    needs = service.missing_from_needs(
+        [service.NeedEntry(meal, recipe.lines, 1)],
+        [service.StockRow(Quantity(a, u), FLOUR) for a, u in held],
+        {},
+    )
+    grocery = [
+        kitchen.Line(
+            f"l{i}",
+            HH,
+            STORE,
+            "",
+            "food",
+            "Flour",
+            a,
+            u,
+            FLOUR,
+            False,
+            "manual",
+            None,
+            None,
+        )
+        for i, (a, u) in enumerate(listed)
+    ]
+    lines = [
+        line
+        for line, covering in service.net_of_list(needs, grocery, {})
+        if not covering
+    ]
+    if expected is None:
+        assert lines == []
+        return
+    (line,) = lines
+    missing, unknown, have, _ = expected
+    assert (line.missing, line.unknown, line.have) == (missing, unknown, have)
+
+
+@_BURRITO_HELD_AS_PIECES
+async def test_the_missing_read_counts_the_list_s_pieces_of_a_burrito_by_the_weight_in_use(
+    week: RealDb, quick_logged: bool, usual: bool, added: list[float]
+) -> None:
+    """The same as the grocery add reads, now off the missing amount itself: 2
+    pieces on the list cover 680 g only where a piece has a weight to convert by."""
+    _eggs_as_a_burrito(week, quick_logged=quick_logged, weight=340, usual=usual)
+    db = service.Db(OWNER)
+    made = await service.create_recipe(
+        db, household_id=HH, creator_id=ALICE, name="Burrito bowl", yield_portions=1
+    )
+    await service.add_ingredient_by_id(db, HH, made.id, EGGS, amount=680, unit="g")
+    logged = await call_tool(
+        OWNER,
+        "log_recipe_for_people",
+        {
+            "recipe_id": made.id,
+            "date": plan_day(1),
+            "meal_type": "dinner",
+            "member_ids": [ALICE],
+            "portions": 1,
+        },
+    )
+    assert not failed(logged), tool_text(logged)
+    await _list_by_hand(EGGS, 2, "each")
+    lines = (await service.missing_reading(OWNER, HH, plan_day(1), plan_day(1))).lines
+    assert [(ln.missing.amount, ln.missing.unit) for ln in lines if ln.missing] == [
+        (a, "g") for a in added
+    ]
+
+
+async def _a_meal_needing(
+    food_id: str, amount: float, unit: str, *, in_days: int = 1, name: str = "Needs"
+) -> str:
+    """A recipe meal ``in_days`` days ahead (tomorrow) that needs ``amount`` of the
+    food; its day."""
+    db = service.Db(OWNER)
+    made = await service.create_recipe(
+        db, household_id=HH, creator_id=ALICE, name=name, yield_portions=1
+    )
+    await service.add_ingredient_by_id(
+        db, HH, made.id, food_id, amount=amount, unit=unit
+    )
+    logged = await call_tool(
+        OWNER,
+        "log_recipe_for_people",
+        {
+            "recipe_id": made.id,
+            "date": plan_day(in_days),
+            "meal_type": "dinner",
+            "member_ids": [ALICE],
+            "portions": 1,
+        },
+    )
+    assert not failed(logged), tool_text(logged)
+    return plan_day(in_days)
+
+
+def _flour_on_list(real: RealDb) -> list[float]:
+    return [
+        row[0]
+        for row in real.rows(
+            "select amount::float8 from public.grocery_lines "
+            "where food_id = %s and not checked order by created_at",
+            (FLOUR,),
+        )
+    ]
+
+
+async def test_two_adds_at_once_of_a_partly_listed_food_end_with_exactly_the_need(
+    week: RealDb,
+) -> None:
+    """Both read 300 g missing beside 200 g listed; under the lock the second sees the
+    first's line, so the list ends at 500 g, not 800."""
+    day = await _a_meal_needing(FLOUR, 500, "g")
+    await _list_by_hand(FLOUR, 200, "g")
+    reading = await service.missing_reading(OWNER, HH, day, day)
+    assert [ln.missing for ln in reading.lines] == [Quantity(300, "g")]
+    first, second = await asyncio.gather(
+        _add_missing(reading.needs), _add_missing(reading.needs)
+    )
+    assert sorted(len(r.added) for r in (first, second)) == [0, 1]
+    assert sorted(len(r.on_list) for r in (first, second)) == [0, 1]
+    assert sorted(_flour_on_list(week)) == [200, 300]
+
+
+@pytest.mark.parametrize(
+    ("change", "added", "on_list", "listed_after"),
+    [
+        ("add", [], 1, [200, 300]),
+        ("raise", [150], 0, [350, 150]),
+        ("check", [500], 0, [500]),
+        ("delete", [500], 0, [500]),
+    ],
+    ids=[
+        "a line was added",
+        "the line was raised",
+        "the line was checked off",
+        "the line was deleted",
+    ],
+)
+async def test_an_add_counts_the_list_as_it_is_under_the_lock_not_as_it_was_read(
+    week: RealDb,
+    change: str,
+    added: list[float],
+    on_list: int,
+    listed_after: list[float],
+) -> None:
+    day = await _a_meal_needing(FLOUR, 500, "g")
+    line_id = await _list_by_hand(FLOUR, 200, "g")
+    reading = await service.missing_reading(OWNER, HH, day, day)
+    assert [ln.missing for ln in reading.lines] == [Quantity(300, "g")]
+    if change == "add":
+        await _list_by_hand(FLOUR, 300, "g")
+    elif change == "raise":
+        week.execute(
+            "update public.grocery_lines set amount = 350 where id = %s", (line_id,)
+        )
+    elif change == "check":
+        week.execute(
+            "update public.grocery_lines set checked = true where id = %s", (line_id,)
+        )
+    else:
+        week.execute("delete from public.grocery_lines where id = %s", (line_id,))
+    result = await _add_missing(reading.needs)
+    assert [ln.amount for ln in result.added] == added
+    assert len(result.on_list) == on_list
+    assert _flour_on_list(week) == listed_after
+
+
+@_BURRITO_READINGS
+async def test_the_missing_read_and_the_add_count_the_list_alike_whichever_weight_a_food_has(
+    week: RealDb,
+    quick_logged: bool,
+    weight: float | None,
+    usual: bool,
+    usual_weight: float | None,
+    converts: bool,
+) -> None:
+    """A food whose own columns and its usual product's disagree: the read and the add
+    take the same grams off, by the food's own weight."""
+    _eggs_as_a_burrito(
+        week,
+        quick_logged=quick_logged,
+        weight=weight,
+        usual=usual,
+        usual_weight=usual_weight,
+    )
+    day = await _a_meal_needing(EGGS, 2040, "g")
+    await _list_by_hand(EGGS, 2, "each")
+    reading = await service.missing_reading(OWNER, HH, day, day)
+    shown = 1360 if converts else 2040
+    assert [ln.missing for ln in reading.lines] == [Quantity(shown, "g")]
+    result = await _add_missing(reading.needs)
+    assert [(ln.amount, ln.unit) for ln in result.added] == [(shown, "g")]
+
+
+async def test_the_notice_of_a_partly_listed_food_names_what_is_still_needed(
+    week: RealDb,
+) -> None:
+    """500 g needed, 200 g listed: the notice says 300 g, as the list's own cover
+    did before the read counted the list."""
+    day = await _a_meal_needing(FLOUR, 500, "g")
+    await _list_by_hand(FLOUR, 200, "g")
+    needs = (await service.missing_reading(OWNER, HH, day, day)).needs
+    async with service.Db(OWNER).tx() as tx:
+        listed = await service.foods.list_foods(service.FoodsStore(tx), HH)
+        grocery = await kitchen.list_lines(tx, HH)
+    found = service.plan_missing_notices(
+        missing=needs,
+        lines=grocery,
+        foods_by_id=service.own_weights_of(listed),
+        today=plan_day(0),
+    )
+    assert [n.params["amounts"] for n in found] == ["300 g"]
+
+
+async def test_the_add_missing_tool_says_why_a_past_range_adds_nothing(
+    week: RealDb,
+) -> None:
+    """The agent's answer says past days are not counted as missing; a range that
+    reaches today with nothing to buy does not say it."""
+    for preview in (True, False):
+        past = await call_tool(
+            OWNER,
+            "add_missing_to_groceries",
+            {"from": plan_day(-4), "to": plan_day(-2), "preview": preview},
+        )
+        assert not failed(past), tool_text(past)
+        assert "Past days are not counted as missing." in tool_text(past)
+        ahead = await call_tool(
+            OWNER,
+            "add_missing_to_groceries",
+            {"from": plan_day(0), "to": plan_day(2), "preview": preview},
+        )
+        assert not failed(ahead), tool_text(ahead)
+        assert "Past days" not in tool_text(ahead)
+    assert _listed(week) == []
+
+
+async def test_the_add_missing_tool_names_the_foods_already_on_the_list(
+    kitchen: RealDb,
+) -> None:
+    """A second add writes nothing and says which foods the list holds already; a
+    preview says nothing is missing."""
+    rid = (await omelette(kitchen))["id"]
+    assert (await log_recipe(kitchen, rid, date=plan_day(1))).status_code == 201
+    args = {"from": plan_day(1), "to": plan_day(1), "preview": False}
+    first = await call_tool(OWNER, "add_missing_to_groceries", args)
+    assert "Added 2 to the grocery list" in tool_text(first)
+    rows = "select id, amount from public.grocery_lines order by id"
+    before = kitchen.rows(rows)
+    again = tool_text(await call_tool(OWNER, "add_missing_to_groceries", args))
+    assert "Added 0 to the grocery list." in again
+    held = again.split("Already on the list: ")[1]
+    assert "Eggs" in held
+    assert "Milk" in held
+    assert kitchen.rows(rows) == before
+    preview = await call_tool(
+        OWNER, "add_missing_to_groceries", args | {"preview": True}
+    )
+    assert "Nothing is missing" in tool_text(preview)
 
 
 # ----------------------------------------------------------------------------
@@ -13613,3 +13939,1832 @@ async def test_macros_on_a_settled_line_need_the_right_to_edit_foods_and_the_fla
     )
     assert (denied.status_code, denied.json()["code"]) == (403, "forbidden")
     assert table_state(import_house) == before
+
+
+EGG_PRODUCT = "00000000-0000-4000-8000-060000000051"
+
+
+@pytest.mark.parametrize(
+    ("grams_first", "still_missing"),
+    [(True, Quantity(1, "each")), (False, Quantity(100, "g"))],
+    ids=["the grams need is first", "the each need is first"],
+)
+async def test_one_grocery_line_is_spent_once_across_a_food_s_grams_and_each_needs(
+    week: RealDb, grams_first: bool, still_missing: Quantity
+) -> None:
+    """Plain Eggs has no weight per piece, its product weighs 100 g a piece. The meals
+    need 200 g and 2 each; the list holds 3 of the product (300 g). The soonest meal
+    takes its share, the other gets what is left: the read, the tool's preview and add,
+    and the notice say the same, and the list ends holding the need and no more."""
+    week.execute("update public.foods set grams_per_each = null where id = %s", (EGGS,))
+    week.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id, grams_per_each) values (%s, %s, 'food', "
+        "'Egg carton', 'egg carton', 'each', %s, 100)",
+        (EGG_PRODUCT, HH, EGGS),
+    )
+    grams, each = (200, "g"), (2, "each")
+    first, second = (grams, each) if grams_first else (each, grams)
+    await _a_meal_needing(EGGS, *first, in_days=1, name="Soon")
+    day = await _a_meal_needing(EGGS, *second, in_days=2, name="Later")
+    await _list_by_hand(EGG_PRODUCT, 3, "each")
+    window = {"from": plan_day(1), "to": day}
+
+    reading = await service.missing_reading(OWNER, HH, plan_day(1), day)
+    assert [ln.missing for ln in reading.lines] == [still_missing]
+    wire = (still_missing.amount, still_missing.unit)
+    preview = await call_tool(
+        OWNER, "add_missing_to_groceries", {**window, "preview": True}
+    )
+    assert not failed(preview), tool_text(preview)
+    assert [
+        (m["amount"], m["unit"]) for m in preview["structuredContent"]["missing"]
+    ] == [wire]
+
+    async def notice_amounts() -> list[str]:
+        found = await service.open_plan_notices(OWNER, HH, plan_day(0), "UTC")
+        return [str(n.params["amounts"]) for n in found]
+
+    assert await notice_amounts() == [f"{number_to_string(wire[0])} {wire[1]}"]
+
+    added = await call_tool(OWNER, "add_missing_to_groceries", window)
+    assert not failed(added), tool_text(added)
+    assert [(a["amount"], a["unit"]) for a in added["structuredContent"]["added"]] == [
+        wire
+    ]
+    assert added["structuredContent"]["on_list"] == []
+    again = await call_tool(OWNER, "add_missing_to_groceries", window)
+    assert again["structuredContent"]["added"] == []
+    assert [row[:3] for row in _listed(week)] == [
+        ("Egg carton", 3, "each"),
+        ("Eggs", *wire),
+    ]
+    assert (await service.missing_reading(OWNER, HH, plan_day(1), day)).lines == []
+    assert await notice_amounts() == []
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_the_read_nets_a_family_s_list_as_the_oracle_does(seed: int) -> None:
+    rng = random.Random(  # noqa: S311 - a seeded sweep, not secrets
+        seed
+    )
+    household = random_household(rng)
+    want = oracle(*household)
+    got = code_answer(*household)
+    assert [(round(a, 6), u, k) for a, u, k in got] == want, household
+
+
+def test_the_missing_list_sweep_meets_the_cases_it_is_for() -> None:
+    """The seeds hold lines the list covers wholly, partly and not at all, and two
+    kinds of unit in one family."""
+    seen: set[str] = set()
+    for seed in range(200):
+        household = random_household(
+            random.Random(  # noqa: S311 - a seeded sweep, not secrets
+                seed
+            )
+        )
+        before = code_answer(household[0], household[1], household[2], household[3], [])
+        after = code_answer(*household)
+        if len(before) == 2:
+            seen.add("two units")
+        if len(after) < len(before):
+            seen.add("covered wholly")
+        if [x[0] for x in after] != [x[0] for x in before] and len(after) == len(
+            before
+        ):
+            seen.add("covered partly")
+    assert seen == {"two units", "covered wholly", "covered partly"}
+
+
+# --- The sheet after a Log ------------------------------------------------------
+#
+# Every ingredient of what was just logged, and where each one stands
+# (``missing_reading(..., with_rows=True)`` and ``GET /missing-foods`` with a
+# ``recipe_id``). The rows' amounts have their own rounding, the count's stays as it
+# is, and a to-taste food is missing only when nothing at home or on the list holds it.
+
+
+async def _sheet_recipe(
+    name: str, *lines: tuple[str, float | None, str | None], portions: float = 1
+) -> str:
+    db = service.Db(OWNER)
+    made = await service.create_recipe(
+        db, household_id=HH, creator_id=ALICE, name=name, yield_portions=portions
+    )
+    for food_id, amount, unit in lines:
+        await service.add_ingredient_by_id(
+            db, HH, made.id, food_id, amount=amount, unit=unit
+        )
+    return made.id
+
+
+async def _sheet_log(
+    recipe_id: str,
+    day: int = 1,
+    *,
+    key: str | None = None,
+    members: Sequence[str] = (ALICE,),
+    portions: float = 1,
+    through: int | None = None,
+) -> None:
+    args: dict[str, Any] = {
+        "recipe_id": recipe_id,
+        "date": plan_day(day),
+        "meal_type": "dinner",
+        "member_ids": list(members),
+        "portions": portions,
+    }
+    if through is not None:
+        args["through"] = plan_day(through)
+    if key is not None:
+        args["idempotency_key"] = key
+    done = await call_tool(OWNER, "log_recipe_for_people", args)
+    assert not failed(done), tool_text(done)
+
+
+async def _sheet_stock(food_id: str, amount: float, unit: str) -> None:
+    await kitchen.apply_movement(
+        OWNER,
+        kitchen.MovementInput(
+            household_id=HH,
+            food_id=food_id,
+            delta=amount,
+            unit=unit,
+            reason="adjust",
+            location_id=FRIDGE,
+        ),
+    )
+
+
+async def _sheet_reading(
+    recipe_id: str,
+    first: int = 1,
+    last: int | None = None,
+    *,
+    key: str | None = None,
+) -> MissingReading:
+    return await service.missing_reading(
+        OWNER,
+        HH,
+        plan_day(first),
+        plan_day(first if last is None else last),
+        None,
+        recipe_id,
+        log_key=key,
+        with_rows=True,
+    )
+
+
+def _sheet_row(reading: MissingReading, food_id: str) -> IngredientRow:
+    (found,) = [r for r in reading.rows if r.food_id == food_id]
+    return found
+
+
+def _sheet_quantities(
+    quantities: Sequence[service.Quantity],
+) -> list[tuple[float, str]]:
+    return [(q.amount, q.unit) for q in quantities]
+
+
+async def _sheet_list_flour(amount: float, unit: str, *, checked: bool = False) -> None:
+    added = await kitchen.add_line(
+        OWNER,
+        HH,
+        kind="food",
+        food_id=FLOUR,
+        amount=amount,
+        unit=unit,
+        store_id=STORE,
+    )
+    if checked:
+        await kitchen.check_line(OWNER, HH, added.line.id, True)
+
+
+# ---- the rounding of a row
+
+
+async def test_three_quarters_of_a_cup_reads_0_8_and_a_line_of_that_leaves_nothing_missing(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Pancakes", (FLOUR, 0.75, "cup"))
+    await _sheet_log(rid)
+    row = _sheet_row(await _sheet_reading(rid), FLOUR)
+    assert (row.amount, row.unit, row.state, row.ticked) == (
+        0.8,
+        "cup",
+        "missing",
+        True,
+    )
+    await _sheet_list_flour(0.8, "cup")
+    after = await _sheet_reading(rid)
+    assert after.lines == []
+    row = _sheet_row(after, FLOUR)
+    assert (row.state, row.ticked) == ("on_list", False)
+    assert _sheet_quantities(row.listed) == [(0.8, "cup")]
+
+
+async def test_forty_grams_beside_a_recipe_that_needs_a_kilo_reads_0_04_kg(
+    week: RealDb,
+) -> None:
+    kilo = await _sheet_recipe("Bread", (FLOUR, 1, "kg"))
+    small = await _sheet_recipe("Dusting", (FLOUR, 40, "g"))
+    await _sheet_logs_in_order(week, kilo, small)
+    row = _sheet_row(await _sheet_reading(small), FLOUR)
+    assert (row.amount, row.unit, row.state, row.ticked) == (
+        0.04,
+        "kg",
+        "missing",
+        True,
+    )
+
+
+async def _sheet_logs_in_order(real: RealDb, first: str, second: str) -> None:
+    """Both logged tomorrow, ``first`` with the lower meal id: the meals are read in
+    id order and the first meal's unit is the one a food's need is counted in."""
+    for _ in range(60):
+        await _sheet_log(first, key="first")
+        await _sheet_log(second, key="second")
+        ids = dict(
+            real.rows(
+                "select split_part(idempotency_key, ':', 1), id::text "
+                "from public.meals where idempotency_key is not null"
+            )
+        )
+        if ids["first"] < ids["second"]:
+            return
+        real.execute("delete from public.meals")
+    raise AssertionError("could not order the meals")
+
+
+async def test_a_quarter_teaspoon_in_a_recipe_for_eight_shows_three_decimals(
+    week: RealDb,
+) -> None:
+    await _sheet_stock(MILK, 500, "ml")
+    rid = await _sheet_recipe("Spiced", (MILK, 0.25, "tsp"), portions=8)
+    await _sheet_log(rid)
+    reading = await _sheet_reading(rid)
+    row = _sheet_row(reading, MILK)
+    assert (row.amount, row.unit, row.state, row.ticked) == (
+        0.031,
+        "tsp",
+        "enough",
+        False,
+    )
+    assert reading.lines == []
+
+
+async def test_a_row_that_is_not_missing_and_rounds_to_nothing_has_no_amount(
+    week: RealDb,
+) -> None:
+    await _sheet_stock(MILK, 500, "ml")
+    rid = await _sheet_recipe("Hint", (MILK, 0.0004, "tsp"))
+    await _sheet_log(rid)
+    row = _sheet_row(await _sheet_reading(rid), MILK)
+    assert (row.amount, row.unit, row.state) == (None, None, "enough")
+
+
+async def test_a_row_is_capped_at_what_this_recipe_needs(week: RealDb) -> None:
+    mine = await _sheet_recipe("Small", (FLOUR, 100, "g"))
+    other = await _sheet_recipe("Huge", (FLOUR, 5000, "g"))
+    await _sheet_log(mine, key="mine")
+    await _sheet_log(other, key="other")
+    reading = await _sheet_reading(mine)
+    row = _sheet_row(reading, FLOUR)
+    assert (row.amount, row.unit, row.state) == (100, "g", "missing")
+    # The count itself still says what the day's meals are short of together.
+    assert [ln.missing.amount for ln in reading.lines if ln.missing] == [5100]
+
+
+# ---- the five states
+
+
+async def test_a_food_that_is_short_is_missing_and_ticked_beside_what_is_listed(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(100, "g")
+    reading = await _sheet_reading(rid)
+    row = _sheet_row(reading, FLOUR)
+    assert (row.state, row.ticked, row.amount, row.unit) == ("missing", True, 200, "g")
+    assert _sheet_quantities(row.listed) == [(100, "g")]
+    assert len(reading.lines) == 1
+
+
+async def test_a_food_the_list_covers_is_on_the_list(week: RealDb) -> None:
+    await _sheet_stock(FLOUR, 50, "g")
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(300, "g")
+    row = _sheet_row(await _sheet_reading(rid), FLOUR)
+    assert (row.state, row.ticked, row.amount, row.unit) == ("on_list", False, 300, "g")
+    assert _sheet_quantities(row.listed) == [(300, "g")]
+    assert _sheet_quantities(row.have) == [(50, "g")]
+
+
+async def test_a_food_the_fridge_covers_is_enough(week: RealDb) -> None:
+    await _sheet_stock(FLOUR, 500, "g")
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    row = _sheet_row(await _sheet_reading(rid), FLOUR)
+    assert (row.state, row.ticked, row.amount) == ("enough", False, 300)
+    assert _sheet_quantities(row.have) == [(500, "g")]
+
+
+async def test_some_is_stock_that_is_too_little_or_cannot_be_compared(
+    week: RealDb,
+) -> None:
+    """Past days make nothing missing, so what is at home is told as it is: 40 ml
+    against 100 ml, and 500 g of flour against cups (flour has no density)."""
+    await _sheet_stock(MILK, 40, "ml")
+    await _sheet_stock(FLOUR, 500, "g")
+    rid = await _sheet_recipe("Batter", (MILK, 100, "ml"), (FLOUR, 2, "cup"))
+    await _sheet_log(rid, -1)
+    reading = await _sheet_reading(rid, -1)
+    milk, flour = _sheet_row(reading, MILK), _sheet_row(reading, FLOUR)
+    assert (milk.state, milk.ticked, milk.amount) == ("some", False, 100)
+    assert _sheet_quantities(milk.have) == [(40, "ml")]
+    assert (flour.state, flour.amount, flour.unit) == ("some", 2, "cup")
+    assert _sheet_quantities(flour.have) == [(500, "g")]
+
+
+async def test_none_is_nothing_at_home_and_nothing_to_add(week: RealDb) -> None:
+    rid = await _sheet_recipe("Batter", (MILK, 100, "ml"))
+    await _sheet_log(rid, -1)
+    row = _sheet_row(await _sheet_reading(rid, -1), MILK)
+    assert (row.state, row.ticked, row.have, row.listed) == ("none", False, (), ())
+
+
+async def test_the_states_are_tried_in_order(week: RealDb) -> None:
+    """Missing wins over on the list, on the list over enough."""
+    await _sheet_stock(FLOUR, 500, "g")
+    await _sheet_stock(MILK, 500, "ml")
+    rid = await _sheet_recipe("Both", (FLOUR, 800, "g"), (MILK, 100, "ml"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(100, "g")
+    added = await kitchen.add_line(
+        OWNER, HH, kind="food", food_id=MILK, amount=1, unit="l", store_id=STORE
+    )
+    assert added.line.id
+    reading = await _sheet_reading(rid)
+    assert _sheet_row(reading, FLOUR).state == "missing"
+    assert _sheet_row(reading, MILK).state == "on_list"
+
+
+async def test_a_past_day_and_a_cooked_meal_still_come_as_rows_none_missing(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid, -2)
+    past = await _sheet_reading(rid, -2, -2)
+    assert past.reason == "past"
+    assert past.lines == []
+    assert [(r.food_id, r.ticked, r.state) for r in past.rows] == [
+        (FLOUR, False, "none")
+    ]
+    await _sheet_stock(FLOUR, 1000, "g")
+    await _sheet_log(rid, 0, key="today")
+    cooked = await call_route(
+        week,
+        ALICE,
+        "POST",
+        f"/recipes/{rid}/cook",
+        {"total_portions": 1, "meal_type": "dinner"},
+    )
+    assert cooked.status_code == 200, cooked.text
+    reading = await _sheet_reading(rid, 0, 0)
+    assert reading.lines == []
+    assert [(r.food_id, r.ticked) for r in reading.rows] == [(FLOUR, False)]
+    assert all(r.state != "missing" for r in reading.rows)
+
+
+async def test_two_recipes_that_share_the_last_eggs_both_show_them_missing(
+    week: RealDb,
+) -> None:
+    await _sheet_stock(EGGS, 1, "each")
+    first = await _sheet_recipe("Omelette", (EGGS, 1, "each"))
+    second = await _sheet_recipe("Custard", (EGGS, 1, "each"))
+    await _sheet_log(first, key="one")
+    await _sheet_log(second, key="two")
+    for rid in (first, second):
+        row = _sheet_row(await _sheet_reading(rid), EGGS)
+        assert (row.state, row.ticked, row.amount, row.unit) == (
+            "missing",
+            True,
+            1,
+            "each",
+        )
+
+
+async def test_a_food_missing_beside_a_product_that_knows_its_density_is_still_missing(
+    week: RealDb,
+) -> None:
+    """The plain food has no density and its product has one: the count adds the cup of
+    one recipe to the grams of the other through the product's, and each recipe's row
+    says missing as the count does."""
+    product = "00000000-0000-4000-8000-060000000f02"
+    week.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id, grams_per_ml) values "
+        "(%s, %s, 'food', 'Strong flour', 'strong flour', 'g', %s, 0.6)",
+        (product, HOUSEHOLD_ID, FLOUR),
+    )
+    plain = await _sheet_recipe("Pancakes", (FLOUR, 1, "cup"))
+    branded = await _sheet_recipe("Bread", (product, 500, "g"))
+    for first, second in ((plain, branded), (branded, plain)):
+        week.execute("delete from public.meals")
+        await _sheet_logs_in_order(week, first, second)
+        for rid in (plain, branded):
+            reading = await _sheet_reading(rid)
+            assert len(reading.lines) == 1
+            (row,) = reading.rows
+            assert (row.state, row.ticked) == ("missing", True)
+
+
+# ---- one row to a food, and what is summed into it
+
+
+async def test_two_lines_of_one_food_make_one_row_in_the_first_lines_unit(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Dough", (FLOUR, 200, "g"), (FLOUR, 1, "kg"))
+    await _sheet_log(rid)
+    row = _sheet_row(await _sheet_reading(rid), FLOUR)
+    assert (row.amount, row.unit) == (1200, "g")
+
+
+async def test_units_that_do_not_convert_make_a_row_each(week: RealDb) -> None:
+    rid = await _sheet_recipe("Dough", (FLOUR, 1, "cup"), (FLOUR, 100, "g"))
+    await _sheet_log(rid)
+    reading = await _sheet_reading(rid)
+    assert sorted((r.unit, r.amount) for r in reading.rows if r.food_id == FLOUR) == [
+        ("cup", 1),
+        ("g", 100),
+    ]
+    assert len(reading.lines) == 2
+
+
+async def test_days_and_people_are_summed_each_person_with_their_own_version(
+    week: RealDb,
+) -> None:
+    db = service.Db(OWNER)
+    rid = await _sheet_recipe("Loaf", (FLOUR, 100, "g"))
+    (line,) = await db.list_ingredients(HH, rid)
+    await service.set_recipe_variant(
+        db,
+        household_id=HH,
+        recipe_id=rid,
+        user_id=MEMBER_ID,
+        action="amount",
+        ingredient_id=line.id,
+        amount=200,
+        unit="g",
+    )
+    await _sheet_log(rid, 1, members=(ALICE, MEMBER_ID), through=3)
+    row = _sheet_row(await _sheet_reading(rid, 1, 3), FLOUR)
+    assert (row.amount, row.unit, row.state) == (900, "g", "missing")
+
+
+# ---- to taste
+
+
+async def test_a_to_taste_food_is_missing_only_when_nothing_holds_it(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Soup", (SALT, None, None))
+    await _sheet_log(rid)
+    row = _sheet_row(await _sheet_reading(rid), SALT)
+    assert (row.state, row.ticked, row.amount, row.unit) == (
+        "missing",
+        True,
+        None,
+        None,
+    )
+    await kitchen.add_line(
+        OWNER, HH, kind="food", food_id=SALT, amount=1, unit="g", store_id=STORE
+    )
+    listed = await _sheet_reading(rid)
+    assert listed.lines == []
+    assert (_sheet_row(listed, SALT).state, _sheet_row(listed, SALT).ticked) == (
+        "on_list",
+        False,
+    )
+
+
+async def test_a_checked_off_line_does_not_list_a_to_taste_food_for_the_count_only(
+    week: RealDb,
+) -> None:
+    """The count and the sheet say missing; the agent's add and the notices keep
+    reading a checked line as the food being listed."""
+    rid = await _sheet_recipe("Soup", (SALT, None, None))
+    await _sheet_log(rid)
+    added = await kitchen.add_line(
+        OWNER, HH, kind="food", food_id=SALT, amount=1, unit="g", store_id=STORE
+    )
+    await kitchen.check_line(OWNER, HH, added.line.id, True)
+    reading = await _sheet_reading(rid)
+    assert [ln.food_id for ln in reading.lines] == [SALT]
+    assert _sheet_row(reading, SALT).state == "missing"
+    # The agent's add: the checked line counts as listed, so nothing is added.
+    result = await service.add_missing_to_groceries(OWNER, HH, reading.needs)
+    assert result.added == []
+    assert [existing.food_id for _, existing in result.on_list] == [SALT]
+    # The notice: nothing is offered for a food a line lists, checked or not.
+    async with service.Db(OWNER).tx() as tx:
+        listed = await service.foods.list_foods(service.FoodsStore(tx), HH)
+        grocery = await kitchen.list_lines(tx, HH)
+    notices = service.plan_missing_notices(
+        missing=reading.needs,
+        lines=grocery,
+        foods_by_id=service.own_weights_of(listed),
+        today=plan_day(0),
+    )
+    assert notices == []
+
+
+# ---- the log key
+
+
+async def _sheet_two_logs(week: RealDb, key_a: str = "a", key_b: str = "b") -> str:
+    await _sheet_stock(FLOUR, 5000, "g")
+    rid = await _sheet_recipe("Loaf", (FLOUR, 100, "g"), (MILK, 50, "ml"))
+    await _sheet_log(rid, key=key_a)
+    await _sheet_log(rid, key=key_b, portions=3)
+    return rid
+
+
+async def test_a_log_key_gives_the_rows_of_that_log_and_what_the_day_is_missing(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_two_logs(week)
+    for key, flour in (("a", 100), ("b", 300)):
+        reading = await _sheet_reading(rid, key=key)
+        assert _sheet_row(reading, FLOUR).amount == flour
+        assert _sheet_row(reading, FLOUR).state == "enough"
+        # The milk none is at home for is missing for both logs together.
+        assert (_sheet_row(reading, MILK).state, _sheet_row(reading, MILK).amount) == (
+            "missing",
+            200,
+        )
+
+
+@pytest.mark.parametrize(
+    "key", [None, "zzz", "a:b:c"], ids=["no key", "no match", "extra"]
+)
+async def test_no_log_key_or_one_that_matches_nothing_reads_all_the_recipes_meals(
+    week: RealDb, key: str | None
+) -> None:
+    rid = await _sheet_two_logs(week)
+    assert _sheet_row(await _sheet_reading(rid, key=key), FLOUR).amount == 400
+
+
+async def test_a_log_key_matches_exactly_whatever_characters_it_holds(
+    week: RealDb,
+) -> None:
+    """``a`` must not match ``a:b``, and ``_`` and ``%`` are not wildcards."""
+    await _sheet_stock(FLOUR, 5000, "g")
+    rid = await _sheet_recipe("Loaf", (FLOUR, 100, "g"))
+    await _sheet_log(rid, key="a", portions=1)
+    await _sheet_log(rid, key="a:b", portions=2)
+    await _sheet_log(rid, key="k_1", portions=3)
+    await _sheet_log(rid, key="kx1", portions=4)
+    await _sheet_log(rid, key="p%", portions=5)
+    await _sheet_log(rid, key="pq", portions=6)
+    amounts = {
+        key: _sheet_row(await _sheet_reading(rid, key=key), FLOUR).amount
+        for key in ("a", "a:b", "k_1", "kx1", "p%", "pq")
+    }
+    assert amounts == {
+        "a": 100,
+        "a:b": 200,
+        "k_1": 300,
+        "kx1": 400,
+        "p%": 500,
+        "pq": 600,
+    }
+
+
+async def test_a_log_key_over_two_hundred_characters_is_refused(week: RealDb) -> None:
+    rid = await _sheet_two_logs(week)
+    with pytest.raises(ApiError):
+        await _sheet_reading(rid, key="k" * 201)
+
+
+# ---- the work it takes
+
+
+async def test_the_rows_cost_the_same_statements_for_one_ingredient_and_for_ten(
+    week: RealDb,
+) -> None:
+    extra = [str(uuid.uuid4()) for _ in range(9)]
+    for index, food_id in enumerate(extra):
+        week.execute(
+            "insert into public.foods (id, household_id, kind, name, normalized_name, "
+            "default_unit) values (%s, %s, 'food', %s, %s, 'g')",
+            (food_id, HH, f"Spice {index}", f"spice {index}"),
+        )
+    one = await _sheet_recipe("One", (FLOUR, 100, "g"))
+    ten = await _sheet_recipe("Ten", (FLOUR, 100, "g"), *[(f, 10, "g") for f in extra])
+    counts: list[int] = []
+    for rid in (one, ten):
+        week.execute("delete from public.meals")
+        await _sheet_log(rid, key="sheet")
+        with recorded_statements() as seen:
+            reading = await _sheet_reading(rid, key=None)
+        assert reading.rows
+        counts.append(len(seen))
+    assert counts[0] > 0
+    assert counts[0] == counts[1]
+
+
+# ---- over HTTP
+
+
+async def test_the_missing_foods_route_sends_the_rows_only_for_a_recipe(
+    week: RealDb,
+) -> None:
+    await _sheet_stock(MILK, 500, "ml")
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"), (MILK, 100, "ml"))
+    await _sheet_log(rid, key="sheet")
+    window = f"from={plan_day(1)}&to={plan_day(1)}"
+    got = await call_route(
+        week, ALICE, "GET", f"/missing-foods?{window}&recipe_id={rid}&log_key=sheet"
+    )
+    assert got.status_code == 200, got.text
+    body = got.json()
+    assert body["missing_count"] == 1
+    assert {i["display_name"]: i for i in body["ingredients"]} == {
+        "Flour": {
+            "food_id": FLOUR,
+            "display_name": "Flour",
+            "amount": 300,
+            "unit": "g",
+            "state": "missing",
+            "ticked": True,
+            "listed": [],
+            "have": [],
+        },
+        "Milk": {
+            "food_id": MILK,
+            "display_name": "Milk",
+            "amount": 100,
+            "unit": "ml",
+            "state": "enough",
+            "ticked": False,
+            "listed": [],
+            "have": [{"amount": 500, "unit": "ml"}],
+        },
+    }
+    plain = await call_route(week, ALICE, "GET", f"/missing-foods?{window}")
+    assert plain.status_code == 200, plain.text
+    assert plain.json()["ingredients"] == []
+    assert [m["display_name"] for m in plain.json()["missing"]] == ["Flour"]
+
+
+async def test_a_recipe_that_is_not_the_households_is_not_found(week: RealDb) -> None:
+    got = await call_route(
+        week,
+        ALICE,
+        "GET",
+        f"/missing-foods?from={plan_day(1)}&to={plan_day(1)}&recipe_id={uuid.uuid4()}",
+    )
+    assert got.status_code == 404, got.text
+
+
+async def test_a_food_missing_in_two_units_is_one_missing_food(week: RealDb) -> None:
+    """``missing_count`` counts foods: flour by the cup and by the gram is two rows
+    and one food."""
+    rid = await _sheet_recipe("Dough", (FLOUR, 1, "cup"), (FLOUR, 100, "g"))
+    await _sheet_log(rid)
+    got = await call_route(
+        week,
+        ALICE,
+        "GET",
+        f"/missing-foods?from={plan_day(1)}&to={plan_day(1)}&recipe_id={rid}",
+    )
+    assert got.status_code == 200, got.text
+    assert got.json()["missing_count"] == 1
+    assert len(got.json()["ingredients"]) == 2
+
+
+# --- The add from the sheet ------------------------------------------------------
+#
+# ``POST /missing-foods/grocery`` with ``picks``: what a person ticked goes on the
+# list, once, whatever the day, the fridge or the list says (``add_logged_to_groceries``).
+
+_GRO_READ = "/missing-foods"
+_GRO_PATH = "/missing-foods/grocery"
+
+
+def _pick(
+    food_id: str,
+    amount: float | None = None,
+    unit: str | None = None,
+    more: bool = False,
+) -> dict[str, Any]:
+    return {"food_id": food_id, "amount": amount, "unit": unit, "more": more}
+
+
+def _gro_body(
+    recipe_id: str,
+    picks: Sequence[dict[str, Any]],
+    key: str | None = "K",
+    day: int = 1,
+    last: int | None = None,
+) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "from": plan_day(day),
+        "to": plan_day(day if last is None else last),
+        "recipe_id": recipe_id,
+        "picks": list(picks),
+    }
+    if key is not None:
+        body["submit_key"] = key
+    return body
+
+
+async def _gro_send(
+    real: RealDb,
+    recipe_id: str,
+    picks: Sequence[dict[str, Any]],
+    key: str | None = "K",
+    day: int = 1,
+    last: int | None = None,
+) -> Any:
+    return await call_route(
+        real, ALICE, "POST", _GRO_PATH, _gro_body(recipe_id, picks, key, day, last)
+    )
+
+
+async def _gro_answer(
+    real: RealDb,
+    recipe_id: str,
+    picks: Sequence[dict[str, Any]],
+    key: str | None = "K",
+    day: int = 1,
+    last: int | None = None,
+) -> dict[str, Any]:
+    got = await _gro_send(real, recipe_id, picks, key, day, last)
+    assert got.status_code == 200, got.text
+    return got.json()
+
+
+def _gro_lines(real: RealDb, food_id: str = FLOUR) -> list[tuple[float, str, bool]]:
+    return [
+        (row[0], row[1], row[2])
+        for row in real.rows(
+            "select amount::float8, unit, checked from public.grocery_lines "
+            "where food_id = %s order by created_at, id",
+            (food_id,),
+        )
+    ]
+
+
+def _gro_keys(real: RealDb) -> list[str]:
+    return [
+        row[0]
+        for row in real.rows(
+            "select submit_key from public.grocery_add_keys order by submit_key"
+        )
+    ]
+
+
+def _gro_foods(rows: Sequence[dict[str, Any]]) -> list[str]:
+    return [r["food_id"] for r in rows]
+
+
+# ---- the rounding of a raised line
+
+
+@pytest.mark.parametrize("value", [2.007, 2.011, 2.015, 2.0, 0.3, 8.0, 0.001, 123.456])
+def test_a_value_already_on_a_thousandth_stays(value: float) -> None:
+    assert service.ceil_thousandth(value) == value
+    # The noise a float sum leaves is not an amount.
+    assert service.ceil_thousandth(value + 1e-10) == value
+    assert service.ceil_thousandth(value - 1e-10) == value
+
+
+@pytest.mark.parametrize(
+    ("value", "want"),
+    [(0.1 + 0.2, 0.3), (4.0 + 4.0, 8.0), (2 + 0.0104, 2.011), (2.0001, 2.001)],
+)
+def test_a_raised_amount_is_rounded_up_at_the_third_decimal(
+    value: float, want: float
+) -> None:
+    assert service.ceil_thousandth(value) == want
+
+
+async def test_a_tenth_and_two_tenths_make_three_tenths_and_cups_add_up(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 200, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(0.1, "kg")
+    answer = await _gro_answer(week, rid, [_pick(FLOUR, 200, "g", True)])
+    assert _gro_lines(week) == [(0.3, "kg", False)]
+    assert [r["amount"] for r in answer["raised"]] == [0.3]
+    week.execute("delete from public.grocery_lines")
+    await _sheet_list_flour(4, "cup")
+    await _gro_answer(week, rid, [_pick(FLOUR, 4, "cup", True)], key="K2")
+    assert _gro_lines(week) == [(8, "cup", False)]
+
+
+async def test_ten_point_four_grams_on_a_two_kilo_line_makes_2_011_kg(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 10.4, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(2, "kg")
+    await _gro_answer(week, rid, [_pick(FLOUR, 10.4, "g", True)])
+    assert _gro_lines(week) == [(2.011, "kg", False)]
+
+
+async def test_sixty_grams_missing_of_a_food_listed_in_tablespoons_is_covered_after(
+    week: RealDb,
+) -> None:
+    """Grams put onto tablespoons can fall just short of what the count converts back
+    to grams: the line goes up by thousandths until the count says nothing is missing."""
+    rid = await _sheet_recipe("Soup", (MILK, 60, "g"))
+    await _sheet_log(rid)
+    added = await kitchen.add_line(
+        OWNER, HH, kind="food", food_id=MILK, amount=1, unit="tbsp", store_id=STORE
+    )
+    reading = await _sheet_reading(rid)
+    row = _sheet_row(reading, MILK)
+    assert (row.state, row.unit) == ("missing", "g")
+    await _gro_answer(week, rid, [_pick(MILK, row.amount, row.unit)])
+    assert [ln for ln in (await _sheet_reading(rid)).lines] == []
+    lines = _gro_lines(week, MILK)
+    assert len(lines) == 1
+    assert lines[0][1] == "tbsp"
+    assert lines[0][0] > 1
+    assert added.line.id in {
+        r[0] for r in week.rows("select id::text from public.grocery_lines")
+    }
+
+
+@pytest.mark.parametrize("case", ["three quarters of a cup", "ten point four grams"])
+async def test_a_small_missing_pick_beside_a_two_kilo_line_leaves_nothing_missing(
+    week: RealDb, case: str
+) -> None:
+    if case == "three quarters of a cup":
+        rid = await _sheet_recipe("Loaf", (FLOUR, 2, "kg"), (FLOUR, 0.75, "cup"))
+    else:
+        rid = await _sheet_recipe("Loaf", (FLOUR, 2010.4, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(2, "kg")
+    rows = [r for r in (await _sheet_reading(rid)).rows if r.state == "missing"]
+    (row,) = rows
+    assert (row.amount, row.unit) in {(0.8, "cup"), (10.4, "g")}
+    await _gro_answer(week, rid, [_pick(FLOUR, row.amount, row.unit)])
+    assert (await _sheet_reading(rid)).lines == []
+    if case == "ten point four grams":
+        assert _gro_lines(week) == [(2.011, "kg", False)]
+    else:
+        assert sorted(_gro_lines(week)) == [(0.8, "cup", False), (2, "kg", False)]
+
+
+async def test_two_recipes_that_share_a_food_one_needing_very_little(
+    week: RealDb,
+) -> None:
+    small = await _sheet_recipe("Dusting", (FLOUR, 40, "g"))
+    kilo = await _sheet_recipe("Bread", (FLOUR, 1, "kg"))
+    await _sheet_logs_in_order(week, kilo, small)
+    row = _sheet_row(await _sheet_reading(small), FLOUR)
+    assert (row.amount, row.unit) == (0.04, "kg")
+    await _gro_answer(week, small, [_pick(FLOUR, row.amount, row.unit)])
+    assert _gro_lines(week) == [(0.04, "kg", False)]
+    await _gro_answer(week, kilo, [_pick(FLOUR, 1, "kg")], key="K2")
+    assert _gro_lines(week) == [(1.04, "kg", False)]
+    assert (await _sheet_reading(small)).lines == []
+    assert (await _sheet_reading(kilo)).lines == []
+
+
+async def test_a_plain_food_and_its_product_in_two_recipes_are_added_through_the_products_density(
+    week: RealDb,
+) -> None:
+    """The plain food has no density and its product has one: the cup of the plain
+    recipe converts through the product's, as the count does, never this recipe's own."""
+    product = "00000000-0000-4000-8000-060000000f02"
+    week.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id, grams_per_ml) values "
+        "(%s, %s, 'food', 'Strong flour', 'strong flour', 'g', %s, 0.6)",
+        (product, HH, FLOUR),
+    )
+    plain = await _sheet_recipe("Pancakes", (FLOUR, 1, "cup"))
+    branded = await _sheet_recipe("Bread", (product, 100, "g"))
+    for first, second in ((plain, branded), (branded, plain)):
+        week.execute("delete from public.meals")
+        week.execute("delete from public.grocery_lines")
+        week.execute("delete from public.grocery_add_keys")
+        await _sheet_logs_in_order(week, first, second)
+        await _sheet_list_flour(300, "ml")
+        for number, rid in enumerate((plain, branded)):
+            (row,) = (await _sheet_reading(rid)).rows
+            if row.state != "missing":
+                continue
+            await _gro_answer(
+                week, rid, [_pick(row.food_id, row.amount, row.unit)], key=f"k{number}"
+            )
+        # Each pick went through the density the count converts with, so the count
+        # finds nothing missing for either recipe.
+        for rid in (plain, branded):
+            assert (await _sheet_reading(rid)).lines == []
+
+
+async def test_a_missing_pick_once_added_is_never_missing_and_never_a_thousandth_too_high(
+    week: RealDb,
+) -> None:
+    """Generated needs, list lines and units (seeded): after the add the count says
+    nothing is missing, and the line is no thousandth higher than it has to be."""
+    rng = random.Random(20261228)  # noqa: S311 - a seeded sample, not a secret
+    week.execute("update public.foods set grams_per_ml = 0.53 where id = %s", (FLOUR,))
+    units = ["g", "kg", "mg", "cup", "tbsp", "tsp", "ml", "l", "oz", "lb"]
+    raised_cases = 0
+    for case in range(60):
+        week.execute("delete from public.grocery_lines")
+        week.execute("delete from public.meals")
+        week.execute("delete from public.grocery_add_keys")
+        week.execute("delete from public.recipes")
+        need_unit = rng.choice(units)
+        line_unit = rng.choice(units)
+        need = round(rng.uniform(0.2, 900), rng.choice([0, 1, 2, 3]))
+        listed = round(rng.uniform(0.01, 5), rng.choice([1, 2, 3]))
+        if need <= 0 or listed <= 0:
+            continue
+        rid = await _sheet_recipe("Gen", (FLOUR, need, need_unit))
+        await _sheet_log(rid)
+        await _sheet_list_flour(listed, line_unit)
+        reading = await _sheet_reading(rid)
+        missing = [r for r in reading.rows if r.state == "missing"]
+        if not missing:
+            continue
+        (row,) = missing
+        assert row.amount is not None
+        assert row.unit is not None
+        before = _gro_lines(week)
+        await _gro_answer(week, rid, [_pick(FLOUR, row.amount, row.unit)])
+        after_reading = await _sheet_reading(rid)
+        assert after_reading.lines == [], (case, need, need_unit, listed, line_unit)
+        after = _gro_lines(week)
+        raised = [(a, b) for a, b in zip(before, after, strict=False) if a != b]
+        if not raised:
+            continue
+        ((old, new),) = raised
+        raised_cases += 1
+        weights = service.Factors(None, 0.53)
+        exact = service._exact_amount(  # pyright: ignore[reportPrivateUsage]
+            row.amount, row.unit, new[1], weights, weights
+        )
+        assert exact is not None
+        assert new[0] >= old[0] + exact - 1e-9, (case, old, new, exact)
+        # One thousandth lower: either it is below what was asked for, or the count
+        # would still find something missing.
+        week.execute("update public.grocery_lines set amount = %s", (new[0] - 0.001,))
+        lower = (await _sheet_reading(rid)).lines
+        assert lower != [] or new[0] - 0.001 < old[0] + exact, (case, old, new, exact)
+    assert raised_cases >= 10
+
+
+# ---- the same sheet sent again
+
+
+def _loaf_picks(more: bool = False) -> list[dict[str, Any]]:
+    return [_pick(FLOUR, 300, "g", more)]
+
+
+async def _loaf(week: RealDb) -> str:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"), (MILK, 100, "ml"))
+    await _sheet_log(rid)
+    return rid
+
+
+async def test_the_same_sheet_sent_twice_in_turn_adds_once(week: RealDb) -> None:
+    rid = await _loaf(week)
+    first = await _gro_answer(week, rid, _loaf_picks())
+    assert (first["repeated"], first["not_added"]) == (False, [])
+    assert _gro_foods(first["added"]) == [FLOUR]
+    second = await _gro_answer(week, rid, _loaf_picks())
+    assert second == {**first, "repeated": True}
+    assert _gro_lines(week) == [(300, "g", False)]
+
+
+async def test_the_same_sheet_sent_at_the_same_moment_on_two_connections_adds_once(
+    week: RealDb,
+) -> None:
+    rid = await _loaf(week)
+    picks = [service.GroceryPick(FLOUR, 300, "g", False)]
+    hold = psycopg.connect(week.owner_url)
+    hold.execute(
+        "select pg_advisory_xact_lock(hashtextextended(%s::text, 0))",
+        (service.repo.plan_lock_key("plan-missing", HH),),
+    )
+    try:
+        # Each send runs in a context of its own: two tasks in one would share a
+        # transaction.
+        tasks = [
+            asyncio.create_task(
+                service.add_logged_to_groceries(
+                    OWNER, HH, plan_day(1), plan_day(1), rid, "K", picks
+                ),
+                context=contextvars.copy_context(),
+            )
+            for _ in range(2)
+        ]
+        await _gro_waiting(week, 2)
+        hold.commit()
+    finally:
+        hold.close()
+    first, second = await asyncio.wait_for(asyncio.gather(*tasks), 30)
+    assert sorted([first["repeated"], second["repeated"]]) == [False, True]
+    assert _gro_lines(week) == [(300, "g", False)]
+
+
+async def _gro_waiting(real: RealDb, count: int) -> None:
+    for _ in range(600):
+        waiting = real.scalar(
+            "select count(*) from pg_stat_activity where datname = current_database() "
+            "and wait_event_type = 'Lock'"
+        )
+        if waiting >= count:
+            return
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"{count} session(s) never waited for a lock")
+
+
+async def test_back_then_another_food_ticked_too_adds_nothing_and_names_the_new_one(
+    week: RealDb,
+) -> None:
+    rid = await _loaf(week)
+    await _gro_answer(week, rid, _loaf_picks())
+    again = await _gro_answer(week, rid, [*_loaf_picks(), _pick(MILK, 100, "ml")])
+    assert again["repeated"] is True
+    assert _gro_foods(again["not_added"]) == [MILK]
+    assert _gro_lines(week, MILK) == []
+    assert _gro_lines(week) == [(300, "g", False)]
+
+
+async def test_back_then_a_different_food_only_adds_nothing_and_names_it(
+    week: RealDb,
+) -> None:
+    rid = await _loaf(week)
+    await _gro_answer(week, rid, _loaf_picks())
+    again = await _gro_answer(week, rid, [_pick(MILK, 100, "ml")])
+    assert again["repeated"] is True
+    assert _gro_foods(again["not_added"]) == [MILK]
+    assert _gro_lines(week, MILK) == []
+
+
+async def test_the_same_food_in_another_unit_with_the_same_key_is_not_added(
+    week: RealDb,
+) -> None:
+    rid = await _loaf(week)
+    await _gro_answer(week, rid, _loaf_picks())
+    again = await _gro_answer(week, rid, [_pick(FLOUR, 1, "cup", True)])
+    assert again["repeated"] is True
+    assert _gro_foods(again["not_added"]) == [FLOUR]
+    assert _gro_lines(week) == [(300, "g", False)]
+
+
+async def test_a_key_after_a_first_send_that_added_nothing_is_still_repeated(
+    week: RealDb,
+) -> None:
+    await _sheet_stock(FLOUR, 500, "g")
+    rid = await _loaf(week)
+    first = await _gro_answer(week, rid, _loaf_picks())
+    assert first["added"] == []
+    assert first["raised"] == []
+    assert first["on_list"] or first["skipped"]
+    again = await _gro_answer(week, rid, _loaf_picks())
+    assert again["repeated"] is True
+    assert _gro_lines(week) == []
+
+
+async def test_a_send_that_fails_for_want_of_a_store_leaves_no_key_and_no_line(
+    week: RealDb,
+) -> None:
+    rid = await _loaf(week)
+    week.execute("delete from public.grocery_stores")
+    got = await _gro_send(week, rid, _loaf_picks())
+    assert got.status_code == 422, got.text
+    assert "Add a store first." in got.text
+    assert _gro_keys(week) == []
+    await kitchen.create_store(OWNER, HH, "Corner shop", None)
+    again = await _gro_answer(week, rid, _loaf_picks())
+    assert (again["repeated"], _gro_foods(again["added"])) == (False, [FLOUR])
+
+
+async def test_a_send_that_fails_after_the_first_line_is_written_leaves_nothing(
+    week: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rid = await _loaf(week)
+    picks = [
+        service.GroceryPick(FLOUR, 300, "g", False),
+        service.GroceryPick(MILK, 100, "ml", False),
+    ]
+    real_add = kitchen.add_line
+    calls: list[str] = []
+
+    async def failing(*args: Any, **kwargs: Any) -> Any:
+        calls.append(kwargs["food_id"])
+        if len(calls) == 2:
+            raise RuntimeError("the second line fails")
+        return await real_add(*args, **kwargs)
+
+    monkeypatch.setattr(kitchen, "add_line", failing)
+    with pytest.raises(RuntimeError):
+        await service.add_logged_to_groceries(
+            OWNER, HH, plan_day(1), plan_day(1), rid, "K", picks
+        )
+    monkeypatch.setattr(kitchen, "add_line", real_add)
+    assert len(calls) == 2
+    assert _gro_lines(week) == []
+    assert _gro_lines(week, MILK) == []
+    assert _gro_keys(week) == []
+    again = await service.add_logged_to_groceries(
+        OWNER, HH, plan_day(1), plan_day(1), rid, "K", picks
+    )
+    assert again["repeated"] is False
+    assert len(_gro_lines(week)) == 1
+    assert len(_gro_lines(week, MILK)) == 1
+
+
+async def test_a_key_in_another_household_is_a_different_key_and_unreadable(
+    week: RealDb,
+) -> None:
+    week.execute(
+        "insert into public.grocery_add_keys (household_id, submit_key, answer, "
+        "created_at) values (%s, 'K', '{}'::jsonb, %s)",
+        (OTHER_HOUSEHOLD_ID, clock.now()),
+    )
+    rid = await _loaf(week)
+    first = await _gro_answer(week, rid, _loaf_picks())
+    assert first["repeated"] is False
+    assert _gro_foods(first["added"]) == [FLOUR]
+    async with run(OWNER) as tx:
+        seen = await tx.rows(
+            "select household_id::text as h from public.grocery_add_keys"
+        )
+    assert {r["h"] for r in seen} == {HH}
+    assert week.scalar("select count(*) from public.grocery_add_keys") == 2
+
+
+async def test_a_key_older_than_seven_days_goes_with_the_next_add_and_six_days_stays(
+    week: RealDb,
+) -> None:
+    for name, days in (("old", 8), ("older", 30), ("six", 6)):
+        week.execute(
+            "insert into public.grocery_add_keys (household_id, submit_key, answer, "
+            "created_at) values (%s, %s, '{}'::jsonb, %s)",
+            (HH, name, clock.now() - timedelta(days=days)),
+        )
+    rid = await _loaf(week)
+    await _gro_answer(week, rid, _loaf_picks())
+    assert _gro_keys(week) == ["K", "six"]
+
+
+async def test_a_new_key_with_the_same_ticks_adds_again(week: RealDb) -> None:
+    rid = await _loaf(week)
+    await _gro_answer(week, rid, _loaf_picks(True), key="first")
+    second = await _gro_answer(week, rid, _loaf_picks(True), key="second")
+    assert second["repeated"] is False
+    assert _gro_lines(week) == [(600, "g", False)]
+    assert [r["amount"] for r in second["raised"]] == [600]
+
+
+# ---- more: true adds the amount shown, whatever holds
+
+
+async def test_more_adds_the_amount_for_a_past_day(week: RealDb) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid, -1)
+    answer = await _gro_answer(week, rid, [_pick(FLOUR, 300, "g", True)], day=-1)
+    assert _gro_foods(answer["added"]) == [FLOUR]
+    assert _gro_lines(week) == [(300, "g", False)]
+
+
+async def test_more_adds_with_a_full_fridge(week: RealDb) -> None:
+    await _sheet_stock(FLOUR, 5000, "g")
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _gro_answer(week, rid, [_pick(FLOUR, 300, "g", True)])
+    assert _gro_lines(week) == [(300, "g", False)]
+
+
+async def test_more_of_a_food_already_listed_goes_up_on_its_line(week: RealDb) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(200, "g")
+    answer = await _gro_answer(week, rid, [_pick(FLOUR, 300, "g", True)])
+    assert _gro_lines(week) == [(500, "g", False)]
+    assert answer["added"] == []
+    assert [r["amount"] for r in answer["raised"]] == [500]
+
+
+async def test_more_of_a_food_on_a_checked_off_line_only_gets_a_new_line(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(200, "g", checked=True)
+    answer = await _gro_answer(week, rid, [_pick(FLOUR, 300, "g", True)])
+    assert _gro_lines(week) == [(200, "g", True), (300, "g", False)]
+    assert _gro_foods(answer["added"]) == [FLOUR]
+    assert answer["raised"] == []
+
+
+async def test_more_goes_onto_a_line_in_another_unit_that_converts(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(1, "kg")
+    await _gro_answer(week, rid, [_pick(FLOUR, 300, "g", True)])
+    assert _gro_lines(week) == [(1.3, "kg", False)]
+
+
+async def test_more_makes_a_new_line_when_the_line_does_not_convert(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(2, "cup")
+    await _gro_answer(week, rid, [_pick(FLOUR, 300, "g", True)])
+    assert _gro_lines(week) == [(2, "cup", False), (300, "g", False)]
+
+
+async def test_more_prefers_the_line_in_the_picks_own_unit_then_the_oldest(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(1, "kg")
+    await _sheet_list_flour(100, "g")
+    await _gro_answer(week, rid, [_pick(FLOUR, 300, "g", True)])
+    assert _gro_lines(week) == [(1, "kg", False), (400, "g", False)]
+
+
+async def test_a_pick_with_no_amount_adds_the_usual_amount_or_one_to_taste(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Soup", (SALT, None, None), (FLOUR, 100, "g"))
+    await _sheet_log(rid)
+    answer = await _gro_answer(week, rid, [_pick(SALT, None, None, True)])
+    (added,) = answer["added"]
+    assert (added["food_id"], added["amount"], added["note"]) == (SALT, 1, "to taste")
+
+
+async def test_more_of_a_to_taste_food_already_listed_goes_up_on_its_line(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Soup", (SALT, None, None), (FLOUR, 100, "g"))
+    await _sheet_log(rid)
+    await _gro_answer(week, rid, [_pick(SALT, None, None, True)], "first")
+    ((_, unit, _checked),) = _gro_lines(week, SALT)
+    answer = await _gro_answer(week, rid, [_pick(SALT, None, None, True)], "second")
+    assert _gro_lines(week, SALT) == [(2, unit, False)]
+    assert answer["added"] == []
+    assert [r["amount"] for r in answer["raised"]] == [2]
+
+
+async def test_more_of_a_to_taste_food_goes_up_by_its_usual_amount(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Soup", (SALT, None, None), (FLOUR, 100, "g"))
+    await _sheet_log(rid)
+    week.execute(
+        "update public.foods set usual_amount = 250, usual_unit = 'g' where id = %s",
+        (SALT,),
+    )
+    await kitchen.add_line(
+        OWNER, HH, kind="food", food_id=SALT, amount=1, unit="kg", store_id=STORE
+    )
+    answer = await _gro_answer(week, rid, [_pick(SALT, None, None, True)])
+    assert _gro_lines(week, SALT) == [(1.25, "kg", False)]
+    assert [r["amount"] for r in answer["raised"]] == [1.25]
+
+
+async def test_an_amount_too_large_to_add_up_does_not_fail(week: RealDb) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(200, "g")
+    got = await _gro_send(week, rid, [_pick(FLOUR, 1e306, "g", True)])
+    assert got.status_code == 422, got.text
+    assert _gro_lines(week) == [(200, "g", False)]
+
+
+async def test_one_food_and_unit_sent_twice_in_one_sheet_adds_once(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _gro_answer(week, rid, [_pick(FLOUR, 300, "g"), _pick(FLOUR, 300, "G")])
+    assert _gro_lines(week) == [(300, "g", False)]
+
+
+async def test_one_food_in_two_units_that_convert_adds_what_is_missing_once(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    answer = await _gro_answer(
+        week, rid, [_pick(FLOUR, 300, "g"), _pick(FLOUR, 10.6, "oz")]
+    )
+    assert _gro_lines(week) == [(300, "g", False)]
+    assert answer["raised"] == []
+    assert _gro_foods(answer["on_list"]) == [FLOUR]
+
+
+async def test_a_plain_food_and_its_product_in_one_sheet_add_what_is_missing_once(
+    week: RealDb,
+) -> None:
+    product = "00000000-0000-4000-8000-060000000f03"
+    week.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id) values (%s, %s, 'food', 'Strong flour', "
+        "'strong flour', 'g', %s)",
+        (product, HH, FLOUR),
+    )
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    # Part of it first, then the product for all of it: only the rest is added.
+    await _gro_answer(week, rid, [_pick(FLOUR, 100, "g"), _pick(product, 300, "g")])
+    assert _gro_lines(week) == [(300, "g", False)]
+    assert _gro_lines(week, product) == []
+
+
+async def test_a_to_taste_food_another_recipe_measures_is_missing_and_can_be_added(
+    week: RealDb,
+) -> None:
+    """The count makes one line of a food across the recipes, by its measured need: the
+    recipe that only salts to taste still has none at home and none on the list."""
+    soup = await _sheet_recipe("Soup", (SALT, None, None), (FLOUR, 100, "g"))
+    bread = await _sheet_recipe("Bread", (SALT, 10, "g"))
+    await _sheet_log(soup)
+    await _sheet_log(bread)
+    range_ = f"from={plan_day(1)}&to={plan_day(1)}&recipe_id="
+    got = await call_route(week, ALICE, "GET", f"{_GRO_READ}?{range_}{soup}")
+    salt = next(r for r in got.json()["ingredients"] if r["food_id"] == SALT)
+    assert (salt["amount"], salt["state"], salt["ticked"]) == (None, "missing", True)
+    assert got.json()["missing_count"] == 2
+    # The recipe that measures it keeps its one row.
+    other = await call_route(week, ALICE, "GET", f"{_GRO_READ}?{range_}{bread}")
+    assert [(r["amount"], r["unit"]) for r in other.json()["ingredients"]] == [
+        (10, "g")
+    ]
+    assert other.json()["missing_count"] == 1
+    answer = await _gro_answer(week, soup, [_pick(SALT)])
+    assert [(r["food_id"], r["note"]) for r in answer["added"]] == [(SALT, "to taste")]
+    again = await _gro_answer(week, soup, [_pick(SALT)], "later")
+    assert _gro_foods(again["on_list"]) == [SALT]
+    assert len(_gro_lines(week, SALT)) == 1
+
+
+async def test_what_is_still_missing_is_written_to_the_thousandth(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 500, "g"))
+    await _sheet_log(rid)
+    await _gro_answer(week, rid, [_pick(FLOUR, 2, "lb")])
+    assert _gro_lines(week) == [(1.103, "lb", False)]
+
+
+# ---- more: false adds what is still missing, counted again under the locks
+
+
+async def test_a_food_listed_since_the_sheet_was_drawn_is_not_added_again(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(300, "g")
+    answer = await _gro_answer(week, rid, [_pick(FLOUR, 300, "g")])
+    assert answer["added"] == []
+    assert answer["raised"] == []
+    assert _gro_foods(answer["on_list"]) == [FLOUR]
+    assert _gro_lines(week) == [(300, "g", False)]
+
+
+async def test_a_food_bought_since_the_sheet_was_drawn_is_skipped(week: RealDb) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_stock(FLOUR, 500, "g")
+    answer = await _gro_answer(week, rid, [_pick(FLOUR, 300, "g")])
+    assert answer["added"] == []
+    assert _gro_lines(week) == []
+    assert _gro_foods(answer["skipped"]) == [FLOUR]
+
+
+async def test_a_day_that_ended_since_the_sheet_was_drawn_adds_nothing(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid, -1)
+    answer = await _gro_answer(week, rid, [_pick(FLOUR, 300, "g")], day=-1)
+    assert answer["added"] == []
+    assert _gro_lines(week) == []
+    assert _gro_foods(answer["skipped"]) == [FLOUR]
+
+
+async def test_a_food_partly_covered_since_adds_only_the_rest(week: RealDb) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 500, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(200, "g")
+    answer = await _gro_answer(week, rid, [_pick(FLOUR, 500, "g")])
+    assert _gro_lines(week) == [(500, "g", False)]
+    assert [r["amount"] for r in answer["raised"]] == [500]
+
+
+async def test_a_pick_is_matched_by_food_family_not_by_the_exact_food(
+    week: RealDb,
+) -> None:
+    """Another recipe's meal names a product of the same food: the plain food's pick
+    still finds what is missing."""
+    product = "00000000-0000-4000-8000-060000000f03"
+    week.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id) values (%s, %s, 'food', 'Strong flour', "
+        "'strong flour', 'g', %s)",
+        (product, HH, FLOUR),
+    )
+    plain = await _sheet_recipe("Pancakes", (FLOUR, 200, "g"))
+    branded = await _sheet_recipe("Bread", (product, 100, "g"))
+    await _sheet_log(plain, key="plain")
+    await _sheet_log(branded, key="branded")
+    answer = await _gro_answer(week, plain, [_pick(FLOUR, 200, "g")])
+    assert _gro_foods(answer["added"]) == [FLOUR]
+    assert _gro_lines(week) == [(200, "g", False)]
+
+
+# ---- what it refuses
+
+
+async def test_a_food_merged_away_is_skipped_and_the_others_are_added(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"), (MILK, 100, "ml"))
+    await _sheet_log(rid)
+    week.execute("update public.foods set archived_at = now() where id = %s", (MILK,))
+    answer = await _gro_answer(
+        week, rid, [_pick(FLOUR, 300, "g", True), _pick(MILK, 100, "ml", True)]
+    )
+    assert _gro_foods(answer["added"]) == [FLOUR]
+    (skipped,) = answer["skipped"]
+    assert skipped["food_id"] == MILK
+    assert skipped["reason"]
+    assert _gro_lines(week, MILK) == []
+
+
+async def test_another_households_food_is_never_added(week: RealDb) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    answer = await _gro_answer(week, rid, [_pick(FOREIGN_FOOD, 1, "g", True)])
+    assert answer["added"] == []
+    assert answer["raised"] == []
+    assert _gro_foods(answer["skipped"]) == [FOREIGN_FOOD]
+    assert week.scalar("select count(*) from public.grocery_lines") == 0
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param({"key": None}, id="no key"),
+        pytest.param({"recipe": False}, id="no recipe"),
+        pytest.param({"picks": 201}, id="over 200 picks"),
+        pytest.param({"pick": _pick(FLOUR, 3, None)}, id="amount without a unit"),
+        pytest.param({"pick": _pick(FLOUR, None, "g")}, id="unit without an amount"),
+        pytest.param({"pick": _pick(FLOUR, 0, "g")}, id="amount of zero"),
+        pytest.param({"pick": _pick(FLOUR, -2, "g")}, id="amount below zero"),
+    ],
+)
+async def test_picks_that_are_not_valid_are_refused_and_nothing_is_written(
+    week: RealDb, body: dict[str, Any]
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    request = _gro_body(rid, [_pick(FLOUR, 300, "g", True)], key=body.get("key", "K"))
+    if body.get("recipe") is False:
+        del request["recipe_id"]
+    if "picks" in body:
+        request["picks"] = [_pick(FLOUR, 1, "g", True)] * body["picks"]
+    if "pick" in body:
+        request["picks"] = [body["pick"]]
+    got = await call_route(week, ALICE, "POST", _GRO_PATH, request)
+    assert got.status_code == 422, got.text
+    assert got.json()["code"] == "invalid_input"
+    assert _gro_lines(week) == []
+    assert _gro_keys(week) == []
+
+
+async def test_a_recipe_that_is_not_the_households_is_not_found_for_the_add(
+    week: RealDb,
+) -> None:
+    got = await call_route(
+        week, ALICE, "POST", _GRO_PATH, _gro_body(str(uuid.uuid4()), [])
+    )
+    assert got.status_code == 404, got.text
+
+
+# ---- an old page
+
+
+async def test_an_old_pages_body_adds_only_what_is_missing_as_before(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"), (MILK, 100, "ml"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(100, "g")
+    old = {"from": plan_day(1), "to": plan_day(1)}
+    got = await call_route(week, ALICE, "POST", _GRO_PATH, old)
+    assert got.status_code == 200, got.text
+    answer = got.json()
+    assert (answer["repeated"], answer["raised"], answer["not_added"]) == (
+        False,
+        [],
+        [],
+    )
+    assert sorted(_gro_foods(answer["added"])) == sorted([FLOUR, MILK])
+    assert _gro_keys(week) == []
+    ticked = {**old, "food_ids": [MILK]}
+    week.execute("delete from public.grocery_lines")
+    got = await call_route(week, ALICE, "POST", _GRO_PATH, ticked)
+    assert _gro_foods(got.json()["added"]) == [MILK]
+
+
+async def test_a_body_with_picks_and_food_ids_follows_the_picks(week: RealDb) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"), (MILK, 100, "ml"))
+    await _sheet_log(rid)
+    body = {**_gro_body(rid, [_pick(FLOUR, 300, "g", True)]), "food_ids": [MILK]}
+    got = await call_route(week, ALICE, "POST", _GRO_PATH, body)
+    assert got.status_code == 200, got.text
+    assert _gro_foods(got.json()["added"]) == [FLOUR]
+    assert _gro_lines(week, MILK) == []
+
+
+# ---- beside another writer, on two connections
+
+
+async def _gro_hold_line(
+    real: RealDb, line_id: str, amount: float
+) -> psycopg.Connection[Any]:
+    """A second connection that has written a line and not committed: whoever reads the
+    line for update next waits for it."""
+    hold = psycopg.connect(real.owner_url)
+    hold.execute(
+        "update public.grocery_lines set amount = %s where id = %s", (amount, line_id)
+    )
+    return hold
+
+
+def _gro_task(work: Coroutine[Any, Any, Any]) -> asyncio.Task[Any]:
+    return asyncio.create_task(work, context=contextvars.copy_context())
+
+
+async def _gro_flour_line(real: RealDb, amount: float = 200) -> str:
+    await _sheet_list_flour(amount, "g")
+    return str(real.scalar("select id::text from public.grocery_lines"))
+
+
+async def _gro_sheet_add(rid: str, food_id: str = FLOUR) -> dict[str, Any]:
+    return await service.add_logged_to_groceries(
+        OWNER,
+        HH,
+        plan_day(1),
+        plan_day(1),
+        rid,
+        "K",
+        [service.GroceryPick(food_id, 300, "g", True)],
+    )
+
+
+async def test_an_add_beside_a_persons_edit_reads_the_amount_that_edit_wrote(
+    week: RealDb,
+) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    line = await _gro_flour_line(week)
+    hold = await _gro_hold_line(week, line, 500)
+    try:
+        add = _gro_task(_gro_sheet_add(rid))
+        await _gro_waiting(week, 1)
+        hold.commit()
+    finally:
+        hold.close()
+    await asyncio.wait_for(add, 30)
+    assert _gro_lines(week) == [(800, "g", False)]
+
+
+async def test_an_add_beside_an_agents_note_edit_loses_neither(week: RealDb) -> None:
+    week.execute("update public.household_members set agents_can_delete = true")
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    line = await _gro_flour_line(week)
+    hold = await _gro_hold_line(week, line, 500)
+    try:
+        add = _gro_task(_gro_sheet_add(rid))
+        edit = _gro_task(
+            call_kitchen_tool(OWNER, "update_grocery_line", {"id": line, "note": "x"})
+        )
+        await _gro_waiting(week, 2)
+        hold.commit()
+    finally:
+        hold.close()
+    done = await asyncio.wait_for(asyncio.gather(add, edit), 30)
+    assert done[1].get("isError") is not True, done[1]
+    assert week.rows("select amount::float8, note from public.grocery_lines") == [
+        (800, "x")
+    ]
+
+
+async def test_an_add_beside_a_check_off_never_loses_an_amount(week: RealDb) -> None:
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    line = await _gro_flour_line(week)
+    hold = await _gro_hold_line(week, line, 500)
+    try:
+        add = _gro_task(_gro_sheet_add(rid))
+        check = _gro_task(kitchen.check_line(OWNER, HH, line, True))
+        await _gro_waiting(week, 2)
+        hold.commit()
+    finally:
+        hold.close()
+    await asyncio.wait_for(asyncio.gather(add, check), 30)
+    left = sorted(_gro_lines(week))
+    assert left in (
+        [(800, "g", True)],  # raised, then ticked off
+        [(300, "g", False), (500, "g", True)],  # ticked off first: a new line
+    ), left
+
+
+async def test_an_add_beside_a_delete_of_a_line_listed_meanwhile_does_not_deadlock(
+    week: RealDb,
+) -> None:
+    """The add waits for one line, a second line of the food is listed, and an agent
+    deletes both: the delete holds the new line and waits for the first. The add takes
+    the new one in order, not after the line the delete waits for."""
+    week.execute("update public.household_members set agents_can_delete = true")
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(200, "g")
+    first = "ffffffff-ffff-4fff-8fff-ffffffffffff"
+    meanwhile = "00000000-0000-4000-8000-00000000000a"
+    week.execute("update public.grocery_lines set id = %s", (first,))
+    hold = await _gro_hold_line(week, first, 500)
+    try:
+        add = _gro_task(_gro_sheet_add(rid))
+        await _gro_waiting(week, 1)
+        week.execute(
+            "insert into public.grocery_lines select (jsonb_populate_record("
+            "null::public.grocery_lines, to_jsonb(g) || "
+            "jsonb_build_object('id', %s::text, 'amount', 50))).* "
+            "from public.grocery_lines g where id = %s",
+            (meanwhile, first),
+        )
+        delete = _gro_task(
+            call_kitchen_tool(
+                OWNER, "delete_grocery_lines", {"ids": [meanwhile, first]}
+            )
+        )
+        await _gro_waiting(week, 2)
+        hold.commit()
+    finally:
+        hold.close()
+    answer, deleted = await asyncio.wait_for(asyncio.gather(add, delete), 30)
+    assert deleted.get("isError") is not True, deleted
+    # Both lines went first, so what was ticked got a line of its own.
+    assert [r["amount"] for r in answer["added"]] == [300]
+    assert _gro_lines(week) == [(300, "g", False)]
+
+
+async def test_a_line_listed_after_the_locks_are_taken_is_not_raised(
+    week: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The add holds no lock on a line that lands between its locks and its read, so an
+    edit of that line at the same moment would be lost: what is ticked gets a line of
+    its own."""
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(200, "g", checked=True)
+    lock = kitchen.lock_for_sheet_add
+
+    async def then_another_lists_flour(*args: Any) -> frozenset[str]:
+        held = await lock(*args)
+        week.execute(
+            "insert into public.grocery_lines select (jsonb_populate_record("
+            "null::public.grocery_lines, to_jsonb(g) || jsonb_build_object("
+            "'id', gen_random_uuid(), 'amount', 50, 'checked', false))).* "
+            "from public.grocery_lines g"
+        )
+        return held
+
+    monkeypatch.setattr(kitchen, "lock_for_sheet_add", then_another_lists_flour)
+    answer = await _gro_answer(week, rid, [_pick(FLOUR, 300, "g", True)])
+    assert answer["raised"] == []
+    assert sorted(_gro_lines(week)) == [
+        (50, "g", False),
+        (200, "g", True),
+        (300, "g", False),
+    ]
+
+
+async def test_an_add_beside_a_store_delete_does_not_deadlock(week: RealDb) -> None:
+    week.execute("update public.household_members set agents_can_delete = true")
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    line = await _gro_flour_line(week)
+    hold = await _gro_hold_line(week, line, 500)
+    try:
+        add = _gro_task(_gro_sheet_add(rid))
+        await _gro_waiting(week, 1)
+        delete = _gro_task(
+            call_kitchen_tool(
+                OWNER,
+                "delete_store",
+                {"id": SECOND_STORE, "lines": "move", "move_to": STORE},
+            )
+        )
+        await _gro_waiting(week, 2)
+        hold.commit()
+    finally:
+        hold.close()
+    done = await asyncio.wait_for(asyncio.gather(add, delete), 30)
+    assert done[1].get("isError") is not True, done[1]
+    assert _gro_lines(week) == [(800, "g", False)]
+    assert (
+        week.scalar(
+            "select count(*) from public.grocery_stores where id = %s", (SECOND_STORE,)
+        )
+        == 0
+    )
+
+
+async def test_an_add_beside_a_food_merge_does_not_deadlock_or_lose_the_amount(
+    week: RealDb,
+) -> None:
+    week.execute("update public.household_members set agents_can_delete = true")
+    rid = await _sheet_recipe("Loaf", (FLOUR, 300, "g"))
+    await _sheet_log(rid)
+    line = await _gro_flour_line(week)
+    hold = await _gro_hold_line(week, line, 500)
+    try:
+        add = _gro_task(_gro_sheet_add(rid))
+        await _gro_waiting(week, 1)
+        merge = _gro_task(merge_foods_tool(MILK, FLOUR))
+        await _gro_waiting(week, 2)
+        hold.commit()
+    finally:
+        hold.close()
+    done = await asyncio.wait_for(asyncio.gather(add, merge), 30)
+    assert done[1].get("isError") is not True, done[1]
+    assert week.rows(
+        "select amount::float8, food_id::text from public.grocery_lines"
+    ) == [(800, MILK)]
+
+
+# ---- the agent's tools, unchanged
+
+
+async def test_the_agent_tools_on_a_food_listed_at_four_cups_leave_it_at_four_or_eight(
+    week: RealDb,
+) -> None:
+    week.execute("update public.household_members set agents_can_delete = true")
+    rid = await _sheet_recipe("Pancakes", (FLOUR, 4, "cup"))
+    await _sheet_log(rid)
+    await _sheet_list_flour(4, "cup")
+    window = {"from": plan_day(1), "to": plan_day(1)}
+    for _ in range(2):
+        added = await call_tool(OWNER, "add_missing_to_groceries", window)
+        assert not failed(added), tool_text(added)
+    assert _gro_lines(week) == [(4, "cup", False)]
+    again = await call_kitchen_tool(
+        OWNER, "add_grocery_line", {"kind": "food", "food_id": FLOUR, "store_id": STORE}
+    )
+    assert again.get("isError") is not True, again
+    assert again["structuredContent"]["already_on_list"] is True
+    assert _gro_lines(week) == [(4, "cup", False)]
+    (line_id,) = [r[0] for r in week.rows("select id::text from public.grocery_lines")]
+    for _ in range(2):
+        edited = await call_kitchen_tool(
+            OWNER, "update_grocery_line", {"id": line_id, "amount": 8}
+        )
+        assert edited.get("isError") is not True, edited
+    assert _gro_lines(week) == [(8, "cup", False)]
+
+
+async def test_an_agent_edit_with_the_persons_switch_off_is_refused_and_changes_nothing(
+    week: RealDb,
+) -> None:
+    await _sheet_list_flour(4, "cup")
+    (line_id,) = [r[0] for r in week.rows("select id::text from public.grocery_lines")]
+    week.execute(
+        "update public.household_members set agents_can_delete = false where user_id = %s",
+        (ALICE,),
+    )
+    refused = await call_kitchen_tool(
+        OWNER, "update_grocery_line", {"id": line_id, "amount": 8}
+    )
+    assert refused.get("isError") is True
+    assert "Your agents can delete is Off" in str(refused)
+    assert _gro_lines(week) == [(4, "cup", False)]

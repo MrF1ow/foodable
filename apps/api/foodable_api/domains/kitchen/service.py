@@ -2047,6 +2047,32 @@ async def lock_place_for_delete(tx: Tx, household_id: str, location_id: str) -> 
     await lock_until_stable(tx, plan, lock, widen_set)
 
 
+async def lock_for_sheet_add(
+    tx: Tx, household_id: str, may_raise: Callable[[Sequence[Line]], Iterable[str]]
+) -> frozenset[str]:
+    """Steps 2 and 3 of the lock order for the recipe sheet's grocery add: every store
+    of the household and each store's sections (``key share``, where a new line's
+    foreign keys would take them), then the lines it may raise (``may_raise`` picks
+    them from the list), by id. A line of one of its foods that is listed while the add
+    waits is not locked late, against a write holding it and waiting for a line this
+    add holds (a delete or a move of several): the locks are given back and taken again
+    in order with it (``lock_until_stable``). Returns the ids of the lines it holds."""
+
+    async def plan() -> frozenset[str]:
+        return frozenset(may_raise(await list_lines(tx, household_id)))
+
+    async def lock(line_ids: frozenset[str]) -> None:
+        stores = await list_stores(tx, household_id)
+        await repo.lock_stores(tx, household_id, {s.id: "key share" for s in stores})
+        sections = await all_sections(tx, stores)
+        await repo.lock_sections(
+            tx, household_id, {s.id: "key share" for s in sections}
+        )
+        await repo.lock_lines(tx, household_id, sorted(line_ids))
+
+    return await lock_until_stable(tx, plan, lock, widen_set)
+
+
 async def hold_store(tx: Tx, household_id: str, store_id: str) -> bool:
     """A store's key-share lock, taken just before a write that names it (step 2 of
     the lock order); False when the store is gone, deleted meanwhile included."""
@@ -4400,6 +4426,9 @@ async def update_line_as_agent(
         rec: SnapshotRecorder, household_id: str, _notify: Notify
     ) -> DestructiveWrite[Json]:
         tx = rec.tx
+        # The line is locked before it is read, as ``check_line`` does: a change
+        # that commits meanwhile is read here, not written back over.
+        await repo.lock_lines(tx, household_id, [line_id])
         line = next(
             (x for x in await list_lines(tx, household_id) if x.id == line_id), None
         )
