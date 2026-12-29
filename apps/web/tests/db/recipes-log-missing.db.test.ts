@@ -285,6 +285,34 @@ describeDb(
             expect(await groceryFoods()).toEqual([flour]);
         });
 
+        test("a second log of the recipe on one day shows its own amounts, not both logs'", async () => {
+            const day = dayFromToday(-3);
+            const amountsOf = (page: Res) =>
+                sheetForm(page.html).picks.map((p) => {
+                    const { n, a, u } = JSON.parse(p.value) as {
+                        n: string;
+                        a: number;
+                        u: string;
+                    };
+                    return [n, a, u];
+                });
+            const one = [
+                ["Flour", 100, "g"],
+                ["Rice", 200, "g"],
+            ];
+            expect(amountsOf(await logOn(day, "k6a"))).toEqual(one);
+            const second = await logOn(day, "k6b");
+            expect(amountsOf(second)).toEqual(one);
+            expect(await sql()`select id from public.meals`).toHaveLength(2);
+            // Adding the second log's rice puts one log's amount on the list.
+            await add(sendOf(second, (p) => p.name === "Rice"));
+            const lines =
+                await sql()`select amount::float8 as amount from public.grocery_lines`;
+            expect(lines.map((l: { amount: number }) => l.amount)).toEqual([
+                200,
+            ]);
+        });
+
         test("a food merged away while the sheet was open is named, and the rest is added", async () => {
             const page = await logOn(dayFromToday(1), "k5");
             const form = sendOf(page, () => true);
