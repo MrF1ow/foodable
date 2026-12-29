@@ -5,6 +5,7 @@
 // out exactly as it was from the TS stores. A write through a reader is a bug:
 // every write goes to the api.
 import type { ApiSchemas } from "@foodable/contract";
+import type { ToastKey } from "../copy/toasts.js";
 import type { EffectiveFood, Food, FoodReads } from "./lib/foods.js";
 import type { FridgeItem, FridgeSnapshot, FridgeReads } from "./lib/fridge.js";
 import type { RecipesListPrefetch } from "./lib/notices-for.js";
@@ -258,4 +259,251 @@ export function fridgeReader(snapshot: FridgeSnapshot): FridgeReads {
         listLocations: async () => snapshot.locations,
         listItems: async () => snapshot.items,
     });
+}
+
+// ---- The Log result's "Add to groceries" sheet -------------------------------
+
+/**
+ * One ticked row of the sheet, as its checkbox posts it: the food, the amount
+ * and unit shown (both null for a row with no amount), whether the row came
+ * ticked from the api, and the name the person saw. The name travels so the
+ * message can name a food that is gone by the time of the add.
+ */
+export type GroceryPick = {
+    foodId: string;
+    amount: number | null;
+    unit: string | null;
+    ticked: boolean;
+    name: string;
+};
+
+const PICK_UUID =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PICK_MAX_LENGTH = 2000;
+/** The name is only for the message, so a long one is cut; no food's name is too long to add. */
+const PICK_NAME_CHARACTERS = 120;
+
+/** The most rows one add carries (the api's own limit). */
+export const GROCERY_PICKS_MAX = 200;
+
+/** The value of a row's checkbox. */
+export function encodeGroceryPick(pick: GroceryPick): string {
+    return JSON.stringify({
+        f: pick.foodId,
+        a: pick.amount,
+        u: pick.unit,
+        t: pick.ticked,
+        n: [...pick.name].slice(0, PICK_NAME_CHARACTERS).join(""),
+    });
+}
+
+/**
+ * A posted row, or null when it is not one the sheet could have made. Which
+ * amounts and units the list takes is the api's to say.
+ */
+export function decodeGroceryPick(value: string): GroceryPick | null {
+    if (value.length > PICK_MAX_LENGTH) return null;
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(value);
+    } catch {
+        return null;
+    }
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
+        return null;
+    const { f, a, u, t, n } = parsed as Record<string, unknown>;
+    if (typeof f !== "string" || !PICK_UUID.test(f)) return null;
+    if (typeof t !== "boolean") return null;
+    if (typeof n !== "string" || n.length > 2 * PICK_NAME_CHARACTERS)
+        return null;
+    if (a === null || u === null) {
+        if (a !== null || u !== null) return null;
+        return {
+            foodId: f.toLowerCase(),
+            amount: null,
+            unit: null,
+            ticked: t,
+            name: n.trim(),
+        };
+    }
+    if (typeof a !== "number" || !Number.isFinite(a)) return null;
+    if (a <= 0) return null;
+    if (typeof u !== "string" || u.trim() === "") return null;
+    return {
+        foodId: f.toLowerCase(),
+        amount: a,
+        unit: u,
+        ticked: t,
+        name: n.trim(),
+    };
+}
+
+/** What a toast's text holds: its params stop at 80 characters. */
+const SENTENCE_MAX = 80;
+
+/** A food in the message, and what is said of it: its new total, or why it was left out. */
+type Said = { name: string; about?: string };
+
+/**
+ * "Prefix A, B, C." fitted to one toast sentence: as many foods as fit, then
+ * how many more ("Prefix A, B and 3 more."). When not even the first fits, its
+ * name is cut and what is said of it stays.
+ */
+function foodsSentence(prefix: string, foods: Said[], tail = ""): string {
+    const textOf = ({ name, about }: Said) =>
+        about ? `${name} ${about}` : name;
+    const unique = [...new Map(foods.map((f) => [textOf(f), f])).values()];
+    const sentence = (shown: string, more: number) =>
+        `${prefix}${shown}${more > 0 ? ` and ${more} more` : ""}.${tail}`;
+    for (let keep = unique.length; keep >= 1; keep--) {
+        const shown = unique.slice(0, keep).map(textOf).join(", ");
+        const text = sentence(shown, unique.length - keep);
+        if (text.length <= SENTENCE_MAX) return text;
+    }
+    const first = unique[0] ?? { name: "" };
+    const cut = (name: string) =>
+        sentence(
+            textOf({ ...first, name: `${name.trimEnd()}…` }),
+            unique.length - 1,
+        );
+    let name = "";
+    for (const character of first.name) {
+        if (cut(name + character).length > SENTENCE_MAX) break;
+        name += character;
+    }
+    return cut(name).slice(0, SENTENCE_MAX);
+}
+
+export type GroceryAddMessage = {
+    /** At most four sentences, each short enough for one toast field. */
+    sentences: string[];
+    /** `warning` when something was left out or not added. */
+    kind: "info" | "warning";
+};
+
+/**
+ * What the sheet's add did, in words: what was added, the new total of each
+ * line that went up, what was left out and why. A repeated send says the first
+ * send's words again, starting "Already added:" only when something was added,
+ * and names what this send ticked beyond it as not added. `say` writes an
+ * amount the way the pages do.
+ */
+export function groceryAddMessage(
+    answer: ApiSchemas["PlanMissingAdded"],
+    sent: readonly GroceryPick[],
+    say: (amount: number, unit: string) => string,
+): GroceryAddMessage {
+    const sentName = new Map(sent.map((p) => [p.foodId, p.name]));
+    const foodOf = (l: {
+        food_id: string | null;
+        display_name: string;
+    }): Said => ({
+        name:
+            l.display_name ||
+            (l.food_id != null && sentName.get(l.food_id)) ||
+            "a food",
+    });
+    const sentences: string[] = [];
+    const added = answer.added.map(foodOf);
+    // An older api answers without these two.
+    const raised = answer.raised ?? [];
+    const notAdded = answer.not_added ?? [];
+    if (answer.repeated) {
+        const foods = [...added, ...raised.map(foodOf)];
+        if (foods.length > 0) {
+            sentences.push(
+                foodsSentence(
+                    "Already added: ",
+                    foods,
+                    " Tick again to add more.",
+                ),
+            );
+        }
+    } else if (added.length > 0) {
+        sentences.push(foodsSentence("Added to groceries: ", added));
+    }
+    if (raised.length > 0) {
+        const totals = raised.map((l) => ({
+            ...foodOf(l),
+            about:
+                l.amount != null && l.unit != null
+                    ? say(l.amount, l.unit)
+                    : undefined,
+        }));
+        sentences.push(foodsSentence("Now on the list: ", totals));
+    }
+    const noLonger = [
+        ...answer.on_list.map(foodOf),
+        ...answer.skipped
+            .filter((l) => l.reason === "No longer missing.")
+            .map(foodOf),
+    ];
+    if (noLonger.length > 0) {
+        sentences.push(
+            foodsSentence(
+                "No longer missing: ",
+                noLonger,
+                " Tick again to add anyway.",
+            ),
+        );
+    }
+    const left = [
+        ...answer.skipped
+            .filter((l) => l.reason !== "No longer missing.")
+            .map((l) => {
+                const why =
+                    l.reason === "Unknown food."
+                        ? "gone"
+                        : l.reason.replace(/\.$/, "").toLowerCase();
+                return { ...foodOf(l), about: `(${why})` };
+            }),
+        ...notAdded.map(foodOf),
+    ];
+    if (left.length > 0) sentences.push(foodsSentence("Not added: ", left));
+    if (sentences.length === 0) sentences.push("Nothing was added.");
+    return {
+        sentences: sentences.slice(0, 4),
+        kind:
+            noLonger.length > 0 ||
+            left.length > 0 ||
+            added.length + raised.length === 0
+                ? "warning"
+                : "info",
+    };
+}
+
+/** The toast for one, two, three or four sentences. */
+const GROCERY_TOASTS = {
+    info: [
+        "missing.sheet.1",
+        "missing.sheet.2",
+        "missing.sheet.3",
+        "missing.sheet.4",
+    ],
+    warning: [
+        "missing.sheet.warn.1",
+        "missing.sheet.warn.2",
+        "missing.sheet.warn.3",
+        "missing.sheet.warn.4",
+    ],
+} as const satisfies Record<GroceryAddMessage["kind"], readonly ToastKey[]>;
+
+/** How long a toast stays for each sentence it holds. */
+const SENTENCE_MS = 3000;
+
+/** The toast that says a {@link GroceryAddMessage}: one field a sentence. */
+export function groceryToastOf(message: GroceryAddMessage): {
+    key: ToastKey;
+    params: Record<string, string>;
+    dismissMs: number;
+} {
+    const toasts = GROCERY_TOASTS[message.kind];
+    const sentences = message.sentences.slice(0, toasts.length);
+    return {
+        key: toasts[sentences.length - 1] ?? toasts[0],
+        dismissMs: SENTENCE_MS * sentences.length,
+        params: Object.fromEntries(
+            sentences.map((text, i) => [`s${i + 1}`, text]),
+        ),
+    };
 }

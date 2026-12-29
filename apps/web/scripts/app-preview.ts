@@ -35,7 +35,15 @@ import {
     pinServerClock,
     pinTimeZone,
 } from "./preview-clock.js";
+import type { ApiSchemas } from "@foodable/contract";
 import { utcTodayFromDate } from "../src/view/lib/stock.js";
+import { groceryAddMessage, groceryToastOf } from "../src/view/recipes.js";
+import { formatRecipeAmountParts } from "../src/web/pages/v2/amount-text.js";
+import {
+    formatToastText,
+    toastKindForKey,
+    toastSeedElement,
+} from "../src/web/components/toast.js";
 import { groceryRestockNotices } from "../src/view/lib/restock.js";
 import { renderShareViewPage } from "../src/web/pages/share-view.js";
 import { renderRecipesListV2Page } from "../src/web/pages/v2/recipes-list.js";
@@ -1893,6 +1901,118 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             now: PREVIEW_NOW,
             timezone: "America/Los_Angeles",
         });
+    // The Add to groceries sheet's rows, as the api sends them (the picked mockup's).
+    const groceryLogged = (
+        kind: "missing" | "none" | "past",
+        open = false,
+    ): NonNullable<
+        Parameters<typeof renderRecipeDetailV2Page>[0]["logged"]
+    > => {
+        const row = (
+            name: string,
+            amount: number | null,
+            unit: string | null,
+            state: "missing" | "on_list" | "enough" | "some" | "none",
+            ticked: boolean,
+            listed: { amount: number; unit: string }[] = [],
+            have: { amount: number; unit: string }[] = [],
+        ) => ({
+            foodId: `f-${name.toLowerCase().replaceAll(" ", "-")}`,
+            name,
+            amount,
+            unit,
+            state,
+            ticked,
+            listed,
+            have,
+        });
+        const enough = (name: string, amount: number, unit: string) =>
+            row(name, amount, unit, "enough", false);
+        const rows =
+            kind === "missing"
+                ? [
+                      enough("Wide rice noodles", 7, "oz"),
+                      enough("Dark soy sauce", 2, "tsp"),
+                      enough("Light soy sauce", 1, "tbsp"),
+                      row("Chicken thigh", 8, "oz", "missing", true),
+                      row("Chinese broccoli", 4, "cup", "on_list", false, [
+                          { amount: 4, unit: "cup" },
+                      ]),
+                      // Listed in a unit that does not convert: still missing.
+                      row("Garlic", 2, "cloves", "missing", true, [
+                          { amount: 1, unit: "head" },
+                      ]),
+                      enough("Oyster sauce", 2, "tbsp"),
+                  ]
+                : kind === "none"
+                  ? [
+                        enough("Wide rice noodles", 7, "oz"),
+                        row("Chicken thigh", 8, "oz", "on_list", false, [
+                            { amount: 8, unit: "oz" },
+                        ]),
+                        row("Chinese broccoli", 4, "cup", "on_list", false, [
+                            { amount: 4, unit: "cup" },
+                        ]),
+                        row("Garlic", 2, "cloves", "on_list", false, [
+                            { amount: 1, unit: "head" },
+                        ]),
+                        enough("Oyster sauce", 2, "tbsp"),
+                    ]
+                  : [
+                        enough("Wide rice noodles", 7, "oz"),
+                        row("Chicken thigh", 8, "oz", "none", false),
+                        row("Chinese broccoli", 4, "cup", "none", false),
+                        row("Garlic", 2, "cloves", "on_list", false, [
+                            { amount: 1, unit: "head" },
+                        ]),
+                        row("Salt", null, null, "enough", false),
+                    ];
+        return {
+            from: kind === "past" ? "2026-11-07" : "2026-11-11",
+            to: kind === "past" ? "2026-11-07" : "2026-11-11",
+            logKey: "preview",
+            missingCount: kind === "missing" ? 2 : 0,
+            past: kind === "past",
+            rows,
+            canAdd: true,
+            submitKey: "preview-sheet",
+            open,
+        };
+    };
+    const ADD_ANSWER: ApiSchemas["PlanMissingAdded"] = {
+        missing: 2,
+        added: [],
+        on_list: [],
+        unknown: [],
+        skipped: [],
+        raised: [],
+        repeated: false,
+        not_added: [],
+    };
+    const ADD_LINE = (display_name: string, amount: number, unit: string) => ({
+        line_id: `line-${display_name}`,
+        food_id: null,
+        display_name,
+        amount,
+        unit,
+        store_id: null,
+        note: null,
+    });
+    // The page with the toast the add's redirect would leave on it.
+    const withAddMessage = (
+        html: string,
+        answer: ApiSchemas["PlanMissingAdded"],
+    ) => {
+        const toast = groceryToastOf(
+            groceryAddMessage(answer, [], formatRecipeAmountParts),
+        );
+        const text = formatToastText(toast.key, toast.params);
+        return html.replace(
+            "</body>",
+            () =>
+                `${toastSeedElement(toastKindForKey(toast.key), text, { dismissMs: toast.dismissMs })}</body>`,
+        );
+    };
     const recipeV2 = (
         cook: CookSheetView,
         shareOpen = false,
@@ -2874,12 +2994,82 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
         }),
         // The Log sheet: Day, Through, Meal and the people, then Log.
         "recipe-log": recipeV2(cookSheet, false, true, true),
-        // What a Log leaves on the page: the days and what they still lack.
-        "recipe-logged": recipeV2(cookSheet, false, true, false, {
-            from: "2026-11-11",
-            to: "2026-11-13",
-            missing: [{ foodId: "f-buttermilk" }, { foodId: "f-salt" }],
-        }),
+        // What a Log leaves on the page: the days, the count and Add to groceries;
+        // each state closed, then with its sheet open.
+        "recipe-logged-missing": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("missing"),
+        ),
+        "recipe-logged-missing-open": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("missing", true),
+        ),
+        "recipe-logged-none": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("none"),
+        ),
+        "recipe-logged-none-open": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("none", true),
+        ),
+        // A past day: the button alone, nothing ticked.
+        "recipe-logged-past": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("past"),
+        ),
+        "recipe-logged-past-open": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("past", true),
+        ),
+        // The message after an add, and after the same sheet was sent again.
+        "recipe-logged-added": withAddMessage(
+            recipeV2(cookSheet, false, true, false, groceryLogged("none")),
+            {
+                ...ADD_ANSWER,
+                added: [ADD_LINE("Chicken thigh", 8, "oz")],
+                raised: [ADD_LINE("Chinese broccoli", 8, "cup")],
+                skipped: [
+                    {
+                        food_id: null,
+                        display_name: "Garlic",
+                        reason: "No longer missing.",
+                    },
+                ],
+            },
+        ),
+        "recipe-logged-repeated": withAddMessage(
+            recipeV2(cookSheet, false, true, false, groceryLogged("none")),
+            {
+                ...ADD_ANSWER,
+                repeated: true,
+                added: [ADD_LINE("Chicken thigh", 8, "oz")],
+                not_added: [
+                    {
+                        food_id: "f-oyster",
+                        display_name: "Oyster sauce",
+                        unit: "tbsp",
+                    },
+                ],
+            },
+        ),
         "recipe-share": recipeV2(cookSheet, true),
         // The one screen that shows a new share link's address.
         "share-link-made": renderShareCreatedPage({

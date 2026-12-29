@@ -9,9 +9,11 @@ import {
     leaveMessage,
     RECIPE_NOT_IN_STOCK_ID,
     renderRecipeDetailBody,
+    type RecipeDetailV2View,
     type RecipeVersionPicker,
 } from "./recipes-page.js";
 import { trimmedExcerpt } from "./recipes-page-mentions.js";
+import { decodeGroceryPick } from "../../../view/recipes.js";
 
 const HH = "hh-1";
 
@@ -330,44 +332,194 @@ describe("renderRecipeDetailBody", () => {
         expect(html).not.toContain("fd-recipe-log-sheet");
     });
 
-    test("what a Log just wrote is a line with the days and, when foods are lacking, Add to groceries", () => {
-        const some = renderRecipeDetailBody({
-            ...viewBase,
-            cook: COOK,
-            log: LOG,
-            logged: {
-                from: "2026-11-12",
-                to: "2026-11-14",
-                missing: [{ foodId: "f-rice" }, { foodId: "f-oats" }],
+    describe("the Log result's Add to groceries", () => {
+        const GARLIC_ID = "7b1c9d2e-0000-4000-8000-000000000001";
+        const CHICKEN_ID = "7b1c9d2e-0000-4000-8000-000000000002";
+        const SALT_ID = "7b1c9d2e-0000-4000-8000-000000000003";
+        const rows = [
+            {
+                foodId: CHICKEN_ID,
+                name: "Chicken thigh",
+                amount: 8,
+                unit: "oz",
+                state: "missing" as const,
+                ticked: true,
+                listed: [],
+                have: [],
             },
-        });
-        const line = first(
-            some,
-            /<div class="fd-recipe-caption fd-recipe-logged"[\s\S]*?<\/form><\/div>/,
-        );
-        expect(line).toContain("Logged ·");
-        expect(line).toContain("2 missing");
-        expect(line).toContain("Add to groceries");
-        expect(line).toContain('action="/recipes/r1/log/add-missing"');
-        expect(line).toContain('name="from" value="2026-11-12"');
-        expect(line).toContain('name="to" value="2026-11-14"');
-        expect(line).toContain('name="food_ids[]" value="f-rice"');
-        expect(line).toContain('name="food_ids[]" value="f-oats"');
-        const none = renderRecipeDetailBody({
-            ...viewBase,
-            cook: COOK,
-            log: LOG,
-            logged: { from: "2026-11-12", to: "2026-11-12", missing: [] },
-        });
-        expect(none).toContain("Logged ·");
-        expect(none).not.toContain("/log/add-missing");
-        expect(
+            {
+                foodId: GARLIC_ID,
+                name: "Garlic",
+                amount: 2,
+                unit: "cloves",
+                state: "missing" as const,
+                ticked: true,
+                listed: [{ amount: 1, unit: "head" }],
+                have: [],
+            },
+            {
+                foodId: SALT_ID,
+                name: "Salt",
+                amount: null,
+                unit: null,
+                state: "enough" as const,
+                ticked: false,
+                listed: [],
+                have: [],
+            },
+        ];
+        const logged: NonNullable<RecipeDetailV2View["logged"]> = {
+            from: "2026-11-11",
+            to: "2026-11-11",
+            logKey: "k9",
+            missingCount: 2,
+            past: false,
+            rows,
+            canAdd: true,
+            submitKey: "sheet-1",
+        };
+        const page = (over: Partial<typeof logged> | null) =>
             renderRecipeDetailBody({
                 ...viewBase,
                 cook: COOK,
                 log: LOG,
-            }),
-        ).not.toContain("Logged ·");
+                ...(over === null ? {} : { logged: { ...logged, ...over } }),
+            });
+        const lineOf = (html: string) =>
+            first(
+                html,
+                /<div class="fd-recipe-caption fd-recipe-logged"[\s\S]*?<\/div><\/div>|<div class="fd-recipe-caption fd-recipe-logged"[\s\S]*?<\/p><\/div>/,
+            );
+        const sheetOf = (html: string) =>
+            first(
+                html,
+                /<dialog[^>]*id="fd-recipe-grocery-sheet"[\s\S]*?<\/dialog>/,
+            );
+
+        test("something missing: the count and the button open a sheet that posts the ticked rows", () => {
+            const html = page({});
+            const line = lineOf(html);
+            expect(line).toContain("Logged · ");
+            expect(line).toContain("2 missing");
+            expect(line).toContain("Add to groceries");
+            expect(line).toContain('commandfor="fd-recipe-grocery-sheet"');
+            expect(line).toContain('command="show-modal"');
+            const sheet = sheetOf(html);
+            expect(sheet).toContain('action="/recipes/r1/log/add-missing"');
+            expect(sheet).toContain('name="from" value="2026-11-11"');
+            expect(sheet).toContain('name="to" value="2026-11-11"');
+            expect(sheet).toContain('name="log_key" value="k9"');
+            expect(sheet).toContain('name="submit_key" value="sheet-1"');
+            // The old hidden form of foods is gone.
+            expect(html).not.toContain("food_ids[]");
+            expect(sheet).not.toContain("data-sheet-open-on-load");
+        });
+
+        test("each row is ticked as the api says, with its state under the name and its amount at the end", () => {
+            const sheet = sheetOf(page({}));
+            const rowOf = (name: string) =>
+                first(
+                    sheet,
+                    new RegExp(
+                        `<li[^>]*>(?:(?!</li>)[\\s\\S])*?>${name}<(?:(?!</li>)[\\s\\S])*</li>`,
+                    ),
+                );
+            const chicken = rowOf("Chicken thigh");
+            expect(chicken).toContain("Missing");
+            expect(chicken).toContain("8 oz");
+            expect(chicken).toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
+            // A missing food also listed in a unit that does not convert says both.
+            const garlic = rowOf("Garlic");
+            expect(garlic).toContain("Missing · On the list: 1 head");
+            expect(garlic).toContain("2 cloves");
+            expect(garlic).toMatch(/<input[^>]*checked/);
+            const salt = rowOf("Salt");
+            expect(salt).toContain("You have enough");
+            expect(salt).not.toMatch(/<input[^>]*checked/);
+        });
+
+        test("a checkbox is named by its food and reads the state and the amount with it", () => {
+            const sheet = sheetOf(page({}));
+            expect(sheet).toContain(
+                'aria-label="Garlic, Missing · On the list: 1 head, 2 cloves"',
+            );
+            expect(sheet).toContain('aria-label="Salt, You have enough"');
+        });
+
+        test("a ticked row's value holds its food, amount, unit, whether it came ticked, and its name", () => {
+            const sheet = sheetOf(page({}));
+            const values = [
+                ...sheet.matchAll(/name="pick" value="([^"]*)"/g),
+            ].map((m) => m[1]!.replaceAll("&quot;", '"'));
+            expect(values.map((v) => decodeGroceryPick(v))).toEqual([
+                {
+                    foodId: CHICKEN_ID,
+                    amount: 8,
+                    unit: "oz",
+                    ticked: true,
+                    name: "Chicken thigh",
+                },
+                {
+                    foodId: GARLIC_ID,
+                    amount: 2,
+                    unit: "cloves",
+                    ticked: true,
+                    name: "Garlic",
+                },
+                {
+                    foodId: SALT_ID,
+                    amount: null,
+                    unit: null,
+                    ticked: false,
+                    name: "Salt",
+                },
+            ]);
+        });
+
+        test("nothing missing: the line says so beside the button", () => {
+            const line = lineOf(page({ missingCount: 0 }));
+            expect(line).toContain("Nothing missing");
+            expect(line).toContain("Add to groceries");
+        });
+
+        test("a past day shows the button alone, with no count", () => {
+            const html = page({ past: true, missingCount: 0 });
+            const line = lineOf(html);
+            expect(line).toContain("Logged · ");
+            expect(line).toContain("Add to groceries");
+            expect(line).not.toContain("missing");
+            expect(line).not.toContain("Nothing");
+            expect(sheetOf(html)).toContain("Add to groceries");
+        });
+
+        test("an answer without ingredients (an older api) draws no button and no sheet", () => {
+            const html = page({ rows: [] });
+            expect(html).toContain("Logged · ");
+            expect(html).not.toContain("Add to groceries");
+            expect(html).not.toContain("fd-recipe-grocery-sheet");
+        });
+
+        test("a viewer who may not edit gets no button and no sheet", () => {
+            const html = page({ canAdd: false });
+            expect(html).toContain("Logged · ");
+            expect(html).not.toContain("fd-recipe-grocery-sheet");
+            expect(html).not.toContain("Add to groceries");
+        });
+
+        test("a page not reached by a Log has no Logged line", () => {
+            expect(page(null)).not.toContain("Logged ·");
+        });
+
+        test("a refused add reopens the sheet with the api's words and no page banner", () => {
+            const html = page({
+                open: true,
+                error: "That list is out of date. Open Add to groceries again.",
+            });
+            const sheet = sheetOf(html);
+            expect(sheet).toContain("data-sheet-open-on-load");
+            expect(sheet).toContain("That list is out of date.");
+            expect(html.split("That list is out of date.").length - 1).toBe(1);
+        });
     });
 
     test("a refused Log re-opens its sheet with the api's words and no page banner", () => {

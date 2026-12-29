@@ -11,8 +11,10 @@ import {
     readToastCookie,
     redirectWithToast,
     toastClearCookieHeader,
+    toastSetCookieHeader,
     toastSeedElement,
     TOAST_COOKIE,
+    type ToastFlash,
 } from "./toast.js";
 import { cookSheetToastFlash } from "./toast-flash.js";
 import { renderBarePage } from "../shell.js";
@@ -31,6 +33,25 @@ describe("toast flash codec", () => {
         expect(encoded).not.toBeNull();
         const decoded = decodeToastFlash(encoded!);
         expect(decoded).toEqual({ key: "fridge.item.already-on-grocery" });
+    });
+
+    test("the longest message the catalog holds arrives whole, in one cookie", () => {
+        for (const letter of ["n", "é", "食", '"']) {
+            const params = Object.fromEntries(
+                ["s1", "s2", "s3", "s4"].map((s) => [s, letter.repeat(80)]),
+            );
+            const flash = {
+                key: "missing.sheet.warn.4",
+                params,
+                dismissMs: 12_000,
+            } satisfies ToastFlash;
+            const encoded = encodeToastFlash(flash);
+            expect(decodeToastFlash(encoded ?? undefined)).toEqual(flash);
+            // A browser drops a cookie over 4096 bytes.
+            expect(
+                toastSetCookieHeader(encoded ?? "", true).length,
+            ).toBeLessThan(4096);
+        }
     });
 
     test("unknown key encodes to null", () => {
@@ -62,6 +83,15 @@ describe("toast flash codec", () => {
             "utf8",
         ).toString("base64url");
         expect(decodeToastFlash(json)).toEqual({ key });
+    });
+
+    test("a value that looks like a field of the text is left as it is", () => {
+        expect(
+            formatToastText("missing.sheet.2", {
+                s1: "Added to groceries: {s2}.",
+                s2: "Not added: {s1}.",
+            }),
+        ).toBe("Added to groceries: {s2}. Not added: {s1}.");
     });
 
     test("formatToastText leaves param values as plain text", () => {
