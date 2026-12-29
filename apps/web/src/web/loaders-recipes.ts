@@ -20,6 +20,7 @@ import {
     recipesReader,
     savedRecipesOf,
     variantsReader,
+    type GroceryOutcome,
     type RecipeSet,
 } from "../view/recipes.js";
 import { newId } from "../view/lib/ids.js";
@@ -74,6 +75,7 @@ import {
     groupRecipeIngredientsByPlace,
     ingredientVersionNote,
     renderRecipeDetailV2Page,
+    type RecipeGroceryRow,
     type RecipeLoggedView,
     type RecipeVersionPicker,
 } from "./pages/v2/recipes-page.js";
@@ -545,7 +547,16 @@ export type RecipeDetailOpts = {
         people?: { memberId: string; portions: number }[];
     };
     /** The days a Log just wrote (`?logged=`): the page offers what they lack. */
-    logged?: { from: string; to: string };
+    logged?: {
+        from: string;
+        to: string;
+        /** The log's key, as the Log's redirect carried it. */
+        logKey?: string;
+        /** What the sheet's add just did, shown once. */
+        outcome?: GroceryOutcome;
+        /** The Add to groceries sheet opens on load (a refused add). */
+        open?: boolean;
+    };
     didYouMean?: import("./components/did-you-mean.js").DidYouMeanModal;
     /** The address carries `imported=1`: the importer's first landing on a draft. */
     imported?: boolean;
@@ -840,25 +851,51 @@ export async function renderRecipeDetailRoute(
         const days = opts.logged;
         if (days && DAY_SHAPE.test(days.from) && DAY_SHAPE.test(days.to)) {
             try {
-                const lacking = await unwrap(
+                // The api reads this recipe's meals on those days (`recipe_id`),
+                // the ones just logged first (`log_key`), and sends the count
+                // and every ingredient with its state; the page draws them.
+                const answer = await unwrap(
                     webApi(c).GET("/api/v1/recipes/missing-foods", {
-                        params: { query: { from: days.from, to: days.to } },
+                        params: {
+                            query: {
+                                from: days.from,
+                                to: days.to,
+                                recipe_id: recipeId,
+                                ...(days.logKey
+                                    ? { log_key: days.logKey }
+                                    : {}),
+                            },
+                        },
                     }),
                 );
-                // The foods this recipe's meals in those days still lack.
-                const foodIds = new Set<string>();
-                for (const line of lacking.missing) {
-                    if (
-                        line.food_id != null &&
-                        line.needed_by.some((n) => n.recipe_id === recipeId)
-                    ) {
-                        foodIds.add(line.food_id);
-                    }
-                }
+                // An older api sends no `ingredients`: no rows, so no button.
+                const rows = (answer.ingredients ?? []).map(
+                    (row): RecipeGroceryRow => ({
+                        foodId: row.food_id,
+                        name: row.display_name,
+                        amount: row.amount ?? null,
+                        unit: row.unit ?? null,
+                        state: row.state,
+                        ticked: row.ticked,
+                        listed: row.listed,
+                        have: row.have,
+                    }),
+                );
+                const canAdd = viewerMay(viewer, "recipe.edit");
                 logged = {
                     from: days.from,
                     to: days.to,
-                    missing: [...foodIds].map((foodId) => ({ foodId })),
+                    logKey: days.logKey ?? "",
+                    missingCount:
+                        answer.missing_count ??
+                        rows.filter((row) => row.state === "missing").length,
+                    past: answer.reason === "past",
+                    rows,
+                    canAdd,
+                    submitKey: newId(),
+                    outcome: days.outcome,
+                    open: days.open === true && canAdd && rows.length > 0,
+                    error: days.open === true ? opts.error : undefined,
                 };
             } catch (err) {
                 // A range the api will not read: the page shows no line.

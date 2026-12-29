@@ -35,3 +35,10 @@ test("recipe amounts read halves, thirds and quarters as fractions (402619: ½ c
     expect(formatRecipeAmountParts(2, "clove")).toBe("2 cloves");
     expect(formatRecipeAmountParts(200, "g")).toBe("200 g");
 });
+
+test("a tiny amount reads as its number, never as 0", () => {
+    expect(formatRecipeAmountParts(0.004, "kg")).toBe("0.004 kg");
+    expect(formatRecipeAmountParts(0.001, "l")).toBe("0.001 l");
+    expect(formatRecipeAmountParts(0.002, "tsp")).toBe("0.002 tsp");
+    expect(formatRecipeAmountParts(0, "g")).toBe("0 g");
+});

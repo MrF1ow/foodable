@@ -1893,6 +1893,84 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             now: PREVIEW_NOW,
             timezone: "America/Los_Angeles",
         });
+    // The Add to groceries sheet's rows, as the api sends them (the picked mockup's).
+    const groceryLogged = (
+        kind: "missing" | "none" | "past",
+        open = false,
+    ): NonNullable<
+        Parameters<typeof renderRecipeDetailV2Page>[0]["logged"]
+    > => {
+        const row = (
+            name: string,
+            amount: number | null,
+            unit: string | null,
+            state: "missing" | "on_list" | "enough" | "some" | "none",
+            ticked: boolean,
+            listed: { amount: number; unit: string }[] = [],
+            have: { amount: number; unit: string }[] = [],
+        ) => ({
+            foodId: `f-${name.toLowerCase().replaceAll(" ", "-")}`,
+            name,
+            amount,
+            unit,
+            state,
+            ticked,
+            listed,
+            have,
+        });
+        const enough = (name: string, amount: number, unit: string) =>
+            row(name, amount, unit, "enough", false);
+        const rows =
+            kind === "missing"
+                ? [
+                      enough("Wide rice noodles", 7, "oz"),
+                      enough("Dark soy sauce", 2, "tsp"),
+                      enough("Light soy sauce", 1, "tbsp"),
+                      row("Chicken thigh", 8, "oz", "missing", true),
+                      row("Chinese broccoli", 4, "cup", "on_list", false, [
+                          { amount: 4, unit: "cup" },
+                      ]),
+                      // Listed in a unit that does not convert: still missing.
+                      row("Garlic", 2, "cloves", "missing", true, [
+                          { amount: 1, unit: "head" },
+                      ]),
+                      enough("Oyster sauce", 2, "tbsp"),
+                  ]
+                : kind === "none"
+                  ? [
+                        enough("Wide rice noodles", 7, "oz"),
+                        row("Chicken thigh", 8, "oz", "on_list", false, [
+                            { amount: 8, unit: "oz" },
+                        ]),
+                        row("Chinese broccoli", 4, "cup", "on_list", false, [
+                            { amount: 4, unit: "cup" },
+                        ]),
+                        row("Garlic", 2, "cloves", "on_list", false, [
+                            { amount: 1, unit: "head" },
+                        ]),
+                        enough("Oyster sauce", 2, "tbsp"),
+                    ]
+                  : [
+                        enough("Wide rice noodles", 7, "oz"),
+                        row("Chicken thigh", 8, "oz", "none", false),
+                        row("Chinese broccoli", 4, "cup", "none", false),
+                        row("Garlic", 2, "cloves", "on_list", false, [
+                            { amount: 1, unit: "head" },
+                        ]),
+                        row("Salt", null, null, "enough", false),
+                    ];
+        return {
+            from: kind === "past" ? "2026-11-07" : "2026-11-11",
+            to: kind === "past" ? "2026-11-07" : "2026-11-11",
+            logKey: "preview",
+            missingCount: kind === "missing" ? 2 : 0,
+            past: kind === "past",
+            rows,
+            canAdd: true,
+            submitKey: "preview-sheet",
+            open,
+        };
+    };
     const recipeV2 = (
         cook: CookSheetView,
         shareOpen = false,
@@ -2874,12 +2952,88 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
         }),
         // The Log sheet: Day, Through, Meal and the people, then Log.
         "recipe-log": recipeV2(cookSheet, false, true, true),
-        // What a Log leaves on the page: the days and what they still lack.
-        "recipe-logged": recipeV2(cookSheet, false, true, false, {
-            from: "2026-11-11",
-            to: "2026-11-13",
-            missing: [{ foodId: "f-buttermilk" }, { foodId: "f-salt" }],
+        // What a Log leaves on the page: the days, the count and Add to groceries;
+        // each state closed, then with its sheet open.
+        "recipe-logged-missing": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("missing"),
+        ),
+        "recipe-logged-missing-open": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("missing", true),
+        ),
+        "recipe-logged-none": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("none"),
+        ),
+        "recipe-logged-none-open": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("none", true),
+        ),
+        // A past day: the button alone, nothing ticked.
+        "recipe-logged-past": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("past"),
+        ),
+        "recipe-logged-past-open": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            groceryLogged("past", true),
+        ),
+        // Right after an add: added, added with foods still missing, one food
+        // left out (a long name is cut), and several.
+        "recipe-logged-added": recipeV2(cookSheet, false, true, false, {
+            ...groceryLogged("none"),
+            outcome: { notAdded: 0, name: "" },
         }),
+        "recipe-logged-added-missing": recipeV2(cookSheet, false, true, false, {
+            ...groceryLogged("missing"),
+            outcome: { notAdded: 0, name: "" },
+        }),
+        "recipe-logged-not-added": recipeV2(cookSheet, false, true, false, {
+            ...groceryLogged("none"),
+            outcome: { notAdded: 1, name: "Oyster sauce" },
+        }),
+        "recipe-logged-not-added-long": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            {
+                ...groceryLogged("none"),
+                outcome: {
+                    notAdded: 1,
+                    name: "Bonne Maman Four Fruits Preserves Family Size",
+                },
+            },
+        ),
+        "recipe-logged-not-added-several": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
+            {
+                ...groceryLogged("none"),
+                outcome: { notAdded: 2, name: "" },
+            },
+        ),
         "recipe-share": recipeV2(cookSheet, true),
         // The one screen that shows a new share link's address.
         "share-link-made": renderShareCreatedPage({

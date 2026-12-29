@@ -31,6 +31,7 @@ import {
     attributeValues,
     DOLLAR_PAYLOADS,
     injectedAttributes,
+    textOf,
 } from "../../components/v2/test-helpers.js";
 
 const HH = "hh-1";
@@ -442,18 +443,6 @@ describe("renderKitchenGroceriesV2Page", () => {
             "fd-kitchen-grocery-dock",
         );
     });
-
-    /** A fragment's text: every character inside a tag skipped. */
-    function textOf(html: string): string {
-        let out = "";
-        let inTag = false;
-        for (const ch of html) {
-            if (ch === "<") inTag = true;
-            else if (ch === ">") inTag = false;
-            else if (!inTag) out += ch;
-        }
-        return out.trim();
-    }
 
     /** The buttons of a markup fragment: each tag, with its label. */
     function buttonsOf(html: string): { tag: string; label: string }[] {

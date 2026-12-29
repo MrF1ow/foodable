@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { ApiProblem, ApiSchemas } from "@foodable/contract";
 import {
     renderDashboardPage,
@@ -47,9 +48,17 @@ import {
 } from "../pages/v2/recipes-page-cook.js";
 import { buildDidYouMeanModal } from "../components/did-you-mean.js";
 import { cookSheetToastFlash } from "../components/toast-flash.js";
-import { redirectWithToast } from "../components/toast.js";
+import { redirectWithToast, requestSecure } from "../components/toast.js";
 import { safeReturnPath } from "../usual-products-path.js";
 import { truncateToastParam } from "../truncate-toast-param.js";
+import {
+    decodeGroceryPick,
+    GROCERY_PICKS_MAX,
+    decodeGroceryOutcome,
+    encodeGroceryOutcome,
+    groceryOutcomeOf,
+    type GroceryPick,
+} from "../../view/recipes.js";
 import {
     importOutcomeMessage,
     importOutcomeParts,
@@ -243,6 +252,8 @@ async function recipeFormError(
         cookForm?: RecipeDetailOpts["cookForm"];
         /** What a refused log had on its sheet. */
         log?: RecipeDetailOpts["log"];
+        /** The days of a refused Add to groceries: the sheet opens on them. */
+        logged?: RecipeDetailOpts["logged"];
         /** A refused Save on the importer's landing keeps the leave guard. */
         imported?: boolean;
     } = {},
@@ -254,6 +265,7 @@ async function recipeFormError(
         cookServings: opts.servings,
         cookForm: opts.cookForm,
         log: opts.log,
+        logged: opts.logged,
         member: opts.version,
         imported: opts.imported,
     });
@@ -495,7 +507,14 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
     return c.html(page.html, 422);
 });
 
+/** What the sheet's add did, for the page it goes back to: shown once. */
+const GROCERY_OUTCOME_COOKIE = "foodable_grocery_outcome";
+
 recipesRoutes.get("/recipes/:id", requireSiteUser, async (c) => {
+    const outcome = getCookie(c, GROCERY_OUTCOME_COOKIE);
+    if (outcome !== undefined) {
+        deleteCookie(c, GROCERY_OUTCOME_COOKIE, { path: c.req.path });
+    }
     const page = await renderRecipeDetailRoute(c, c.req.param("id"), {
         member: c.req.query("member"),
         openCook: c.req.query("cook") === "1",
@@ -519,6 +538,8 @@ recipesRoutes.get("/recipes/:id", requireSiteUser, async (c) => {
                           c.req.query("logged_through") ??
                           c.req.query("logged") ??
                           "",
+                      logKey: cleanKey(c.req.query("log_key")),
+                      outcome: decodeGroceryOutcome(outcome),
                   }
                 : undefined,
         imported: c.req.query("imported") === "1",
@@ -802,20 +823,54 @@ recipesRoutes.post("/recipes/:id/log", requireMember, async (c) => {
         });
         return c.html(failed.html, failed.status);
     }
-    const days = `logged=${encodeURIComponent(date)}${through ? `&logged_through=${encodeURIComponent(through)}` : ""}`;
+    const days = `logged=${encodeURIComponent(date)}${through ? `&logged_through=${encodeURIComponent(through)}` : ""}${submitKey ? `&log_key=${encodeURIComponent(submitKey)}` : ""}`;
     // toast: none — the page shows the days logged and what they lack
     return c.redirect(`/recipes/${recipeId}?${days}`, 303);
 });
 
+/** A key from the address or a form: letters, digits, `_` and `-`, at most 64. */
+function cleanKey(raw: string | undefined): string {
+    return (raw ?? "")
+        .trim()
+        .replace(/[^A-Za-z0-9_-]/g, "")
+        .slice(0, 64);
+}
+
+const ADD_DAY_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+
 /**
- * "Add to groceries" on the Log result: the foods the logged days' meals lack
- * (the ones the page named), through the api's missing-foods add, which counts
- * the fridge and the list as it is now. Nothing is added twice.
+ * Where the Log result is: the recipe's page with the days and the log's key,
+ * built here from the form's fields and never from an address in it. Days that
+ * are not dates leave the page plain.
+ */
+function loggedAddress(
+    recipeId: string,
+    from: string,
+    to: string,
+    logKey: string,
+): string {
+    if (!ADD_DAY_SHAPE.test(from) || !ADD_DAY_SHAPE.test(to)) {
+        return `/recipes/${recipeId}`;
+    }
+    const through =
+        to !== from ? `&logged_through=${encodeURIComponent(to)}` : "";
+    const key = logKey ? `&log_key=${encodeURIComponent(logKey)}` : "";
+    return `/recipes/${recipeId}?logged=${encodeURIComponent(from)}${through}${key}`;
+}
+
+/**
+ * "Add to groceries" on the Log result. A post with a `submit_key` is the
+ * sheet's: one `pick` per ticked row, sent to the api with the key, which takes
+ * a key once, so the same sheet sent twice adds once and says so. The page
+ * comes back with the same days and log key, a fresh sheet and the outcome. A
+ * post without a key is an old open page's: the foods it names, as before.
  */
 recipesRoutes.post("/recipes/:id/log/add-missing", requireMember, async (c) => {
     const recipeId = c.req.param("id");
     if (!UUID_SHAPE.test(recipeId)) return c.text("Not found", 404);
     const body = await c.req.parseBody({ all: true });
+    const submitKey = cleanKey(formText(body, "submit_key"));
+    if (submitKey !== "") return addFromSheet(c, recipeId, body, submitKey);
     const back = `/recipes/${recipeId}`;
     let result: ApiSchemas["PlanMissingAdded"];
     try {
@@ -848,6 +903,77 @@ recipesRoutes.post("/recipes/:id/log/add-missing", requireMember, async (c) => {
     // toast: none — the ingredients show they are on the list
     return c.redirect(back, 303);
 });
+
+/** The sheet's add (see the route above). */
+async function addFromSheet(
+    c: Context,
+    recipeId: string,
+    body: Record<string, string | File | (string | File)[]>,
+    submitKey: string,
+) {
+    const from = formText(body, "from").trim();
+    const to = formText(body, "to").trim();
+    const logKey = cleanKey(formText(body, "log_key"));
+    const back = loggedAddress(recipeId, from, to, logKey);
+    const raws = [...new Set(formTextList(body, "pick"))];
+    if (raws.length === 0) {
+        return redirectWithToast(c, back, "missing.sheet.none");
+    }
+    const picks = raws.map(decodeGroceryPick);
+    const ok = picks.filter((pick): pick is GroceryPick => pick !== null);
+    if (ok.length !== picks.length || ok.length > GROCERY_PICKS_MAX) {
+        // A value the sheet could not have made: refused where the person is.
+        const failed = await recipeFormError(
+            c,
+            recipeId,
+            localRefusal(
+                new RecipeInputError(
+                    "That list is out of date. Open Add to groceries again.",
+                ),
+            ),
+            { logged: { from, to, logKey, open: true } },
+        );
+        return c.html(failed.html, failed.status);
+    }
+    let result: ApiSchemas["PlanMissingAdded"];
+    try {
+        result = await unwrap(
+            webApi(c).POST("/api/v1/recipes/missing-foods/grocery", {
+                body: {
+                    from,
+                    to,
+                    // An api that does not know `picks` adds only these foods.
+                    food_ids: [...new Set(ok.map((pick) => pick.foodId))],
+                    recipe_id: recipeId,
+                    submit_key: submitKey,
+                    picks: ok.map((pick) => ({
+                        food_id: pick.foodId,
+                        amount: pick.amount,
+                        unit: pick.unit,
+                        // A row that came ticked adds what is still missing;
+                        // one the person ticked adds what it shows.
+                        more: !pick.ticked,
+                    })),
+                },
+            }),
+        );
+    } catch (err) {
+        const { message } = refusalOf(err);
+        return redirectWithToast(c, back, "missing.notice", { message });
+    }
+    const outcome = groceryOutcomeOf(result, ok);
+    if (outcome) {
+        setCookie(c, GROCERY_OUTCOME_COOKIE, encodeGroceryOutcome(outcome), {
+            path: `/recipes/${recipeId}`,
+            httpOnly: true,
+            sameSite: "Lax",
+            secure: requestSecure(c),
+            maxAge: 60,
+        });
+    }
+    // toast: none — the Logged line says it
+    return c.redirect(back, 303);
+}
 
 const UUID_SHAPE =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

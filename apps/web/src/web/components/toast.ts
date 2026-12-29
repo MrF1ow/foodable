@@ -126,7 +126,7 @@ export function toastKindForKey(key: ToastKey): ToastKind {
     return TOASTS[key].kind;
 }
 
-function requestSecure(c: Context): boolean {
+export function requestSecure(c: Context): boolean {
     return (
         c.req.header("x-forwarded-proto") === "https" ||
         new URL(c.req.url).protocol === "https:"

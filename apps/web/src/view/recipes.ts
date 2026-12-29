@@ -259,3 +259,136 @@ export function fridgeReader(snapshot: FridgeSnapshot): FridgeReads {
         listItems: async () => snapshot.items,
     });
 }
+
+// ---- The Log result's "Add to groceries" sheet -------------------------------
+
+/**
+ * One ticked row of the sheet, as its checkbox posts it: the food, the amount
+ * and unit shown (both null for a row with no amount), whether the row came
+ * ticked from the api, and the name the person saw. The name travels so the
+ * message can name a food that is gone by the time of the add.
+ */
+export type GroceryPick = {
+    foodId: string;
+    amount: number | null;
+    unit: string | null;
+    ticked: boolean;
+    name: string;
+};
+
+const PICK_UUID =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PICK_MAX_LENGTH = 2000;
+/** The name is only for the message, so a long one is cut; no food's name is too long to add. */
+const PICK_NAME_CHARACTERS = 120;
+
+/** The most rows one add carries (the api's own limit). */
+export const GROCERY_PICKS_MAX = 200;
+
+/** The value of a row's checkbox. */
+export function encodeGroceryPick(pick: GroceryPick): string {
+    return JSON.stringify({
+        f: pick.foodId,
+        a: pick.amount,
+        u: pick.unit,
+        t: pick.ticked,
+        n: [...pick.name].slice(0, PICK_NAME_CHARACTERS).join(""),
+    });
+}
+
+/**
+ * A posted row, or null when it is not one the sheet could have made. Which
+ * amounts and units the list takes is the api's to say.
+ */
+export function decodeGroceryPick(value: string): GroceryPick | null {
+    if (value.length > PICK_MAX_LENGTH) return null;
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(value);
+    } catch {
+        return null;
+    }
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
+        return null;
+    const { f, a, u, t, n } = parsed as Record<string, unknown>;
+    if (typeof f !== "string" || !PICK_UUID.test(f)) return null;
+    if (typeof t !== "boolean") return null;
+    if (typeof n !== "string" || n.length > 2 * PICK_NAME_CHARACTERS)
+        return null;
+    if (a === null || u === null) {
+        if (a !== null || u !== null) return null;
+        return {
+            foodId: f.toLowerCase(),
+            amount: null,
+            unit: null,
+            ticked: t,
+            name: n.trim(),
+        };
+    }
+    if (typeof a !== "number" || !Number.isFinite(a)) return null;
+    if (a <= 0) return null;
+    if (typeof u !== "string" || u.trim() === "") return null;
+    return {
+        foodId: f.toLowerCase(),
+        amount: a,
+        unit: u,
+        ticked: t,
+        name: n.trim(),
+    };
+}
+
+/**
+ * What the sheet's add did, as the Logged line says it: how many ticked foods
+ * really weren't added (0 reads "Added"), and the name of a single one.
+ */
+export type GroceryOutcome = { notAdded: number; name: string };
+
+/**
+ * The outcome of an add, or null when nothing went on the list because every
+ * ticked food was covered by then: the line's own count says that. A repeated
+ * send is answered with what the first one did, so it reads the same.
+ */
+export function groceryOutcomeOf(
+    answer: ApiSchemas["PlanMissingAdded"],
+    sent: readonly GroceryPick[],
+): GroceryOutcome | null {
+    const notAdded = (
+        foods: readonly { food_id: string | null; display_name: string }[],
+    ): GroceryOutcome => {
+        const [first] = foods;
+        const name =
+            first?.display_name ||
+            sent.find((pick) => pick.foodId === first?.food_id)?.name ||
+            "A food";
+        return { notAdded: foods.length, name: foods.length === 1 ? name : "" };
+    };
+    const left = [
+        // One no longer missing was listed or bought since the sheet was drawn.
+        ...answer.skipped.filter((l) => l.reason !== "No longer missing."),
+        // An older api answers without `not_added` and `raised`.
+        ...(answer.not_added ?? []),
+    ];
+    if (left.length > 0) return notAdded(left);
+    if (answer.added.length + (answer.raised ?? []).length > 0) {
+        return { notAdded: 0, name: "" };
+    }
+    if (answer.skipped.length + answer.on_list.length > 0) return null;
+    return notAdded(
+        sent.map((pick) => ({ food_id: pick.foodId, display_name: pick.name })),
+    );
+}
+
+/** The outcome as its cookie's text. The name is cut: a cookie holds 4096 bytes. */
+export function encodeGroceryOutcome(outcome: GroceryOutcome): string {
+    return `${outcome.notAdded}.${[...outcome.name].slice(0, 80).join("")}`;
+}
+
+/** The outcome a cookie holds, or undefined for one {@link encodeGroceryOutcome} did not write. */
+export function decodeGroceryOutcome(
+    text: string | undefined,
+): GroceryOutcome | undefined {
+    const [, count, name] = /^(\d{1,3})\.(.{0,160})$/su.exec(text ?? "") ?? [];
+    return count === undefined
+        ? undefined
+        : { notAdded: Number(count), name: name ?? "" };
+}

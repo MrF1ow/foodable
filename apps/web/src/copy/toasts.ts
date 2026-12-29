@@ -25,6 +25,10 @@ export const TOASTS = {
         kind: "warning",
         text: "Added to the grocery list ({count}). Check what you have of: {names}",
     },
+    "missing.sheet.none": {
+        kind: "info",
+        text: "Nothing was added. Tick a food first.",
+    },
     "notice.added.check": {
         kind: "warning",
         text: "Added {name} to the grocery list. Check what you have",

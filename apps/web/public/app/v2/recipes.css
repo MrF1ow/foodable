@@ -531,7 +531,34 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-xs);
+    max-width: 100%;
     margin: 0;
+}
+/* What the sheet's add just did. A long food name is cut, so the line stays one. */
+.fd-recipe-logged__added,
+.fd-recipe-logged__left {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    min-width: 0;
+    color: var(--accent-text);
+    white-space: nowrap;
+}
+.fd-recipe-logged__left {
+    color: var(--status-warn);
+}
+.fd-recipe-logged__added .fd-icon,
+.fd-recipe-logged__left .fd-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+.fd-recipe-logged__food {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fd-recipe-logged__add .fd-btn {
+    flex: none;
 }
 
 /* The page draws its own Detail bar over the corner the bell takes elsewhere. */

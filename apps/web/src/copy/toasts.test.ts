@@ -14,6 +14,7 @@ const KEEP_LIST = [
     "recipes.mention.error",
     "missing.notice",
     "missing.added.unknown",
+    "missing.sheet.none",
     "notice.added.check",
     "notice.error",
     "recipes.unverified.blocked",
