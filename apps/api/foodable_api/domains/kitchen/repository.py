@@ -471,6 +471,19 @@ async def food_ref_counts(tx: Tx, household_id: str) -> dict[str, int]:
     return {str(r["food_id"]): int(r["count"]) for r in found}
 
 
+async def food_item_and_line_counts(tx: Tx, household_id: str) -> dict[str, int]:
+    """How many fridge items and grocery lines name each food (no movements)."""
+    with failing_as("count food references"):
+        found = await tx.rows(
+            "select food_id::text as food_id, count(*)::int as count from ("
+            "select food_id from public.fridge_items where household_id = %s "
+            "union all select food_id from public.grocery_lines where household_id = %s"
+            ") r where food_id is not null group by food_id",
+            (household_id, household_id),
+        )
+    return {str(r["food_id"]): int(r["count"]) for r in found}
+
+
 async def food_ref_ids(
     tx: Tx, table: str, household_id: str, food_id: str
 ) -> list[str]:

@@ -12,7 +12,7 @@ it, follow). A dry run is the default and writes nothing.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from foodable_api.core import recipe_follow
 from foodable_api.core.actor import SystemActor
@@ -329,8 +329,8 @@ def duplicate_pairs(
             if conflict:
                 skip(conflict)
                 continue
-            merged = service.merged_food_fields(state, drop)
-            generic = state.generic_food_id or drop.generic_food_id
+            merged: dict[str, Any] = service.merged_food_fields(state, drop)
+            generic: str | None = state.generic_food_id or drop.generic_food_id
             filled = _fields_filled(state, drop, merged)
             merges.append(
                 Merge(
@@ -340,11 +340,16 @@ def duplicate_pairs(
                     filled,
                 )
             )
-            state = replace(
-                state,
-                **merged,
-                usual_product_id=state.usual_product_id or drop.usual_product_id,
-                generic_food_id=generic,
+            # ``state`` is read again by the next pair, so its type is stated here, not
+            # inferred from ``replace`` over the very variable it is assigned to.
+            state = cast(
+                "Food",
+                replace(
+                    state,
+                    **merged,
+                    usual_product_id=state.usual_product_id or drop.usual_product_id,
+                    generic_food_id=generic,
+                ),
             )
             if generic:
                 state.usual_added_at = None

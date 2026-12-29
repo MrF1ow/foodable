@@ -5871,6 +5871,12 @@ async def food_ref_counts(tx: Tx, household_id: str) -> dict[str, int]:
     return await repo.food_ref_counts(tx, household_id)
 
 
+async def food_item_and_line_counts(tx: Tx, household_id: str) -> dict[str, int]:
+    """How many fridge items and grocery lines name each food, without the movements
+    ``food_ref_counts`` adds: what an automatic merge weighs a food by."""
+    return await repo.food_item_and_line_counts(tx, household_id)
+
+
 async def food_ref_ids(
     tx: Tx, table: str, household_id: str, food_id: str
 ) -> list[str]:
