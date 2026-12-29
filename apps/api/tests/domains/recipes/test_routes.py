@@ -4480,6 +4480,10 @@ async def _on_the_list(
             )
 
 
+# What the missing read says beside ``missing`` and ``reason`` with no recipe named.
+_NO_ROWS: dict[str, Any] = {"missing_count": None, "ingredients": []}
+
+
 async def test_a_range_wholly_before_today_answers_empty_with_the_reason_past(
     kitchen: RealDb,
 ) -> None:
@@ -4489,12 +4493,12 @@ async def test_a_range_wholly_before_today_answers_empty_with_the_reason_past(
     with_meal = await _missing_read(kitchen, f"from={plan_day(-3)}&to={plan_day(-1)}")
     assert (with_meal.status_code, with_meal.json()) == (
         200,
-        {"missing": [], "reason": "past"},
+        {"missing": [], "reason": "past", **_NO_ROWS},
     )
     no_meal = await _missing_read(kitchen, f"from={plan_day(-30)}&to={plan_day(-20)}")
     assert (no_meal.status_code, no_meal.json()) == (
         200,
-        {"missing": [], "reason": "past"},
+        {"missing": [], "reason": "past", **_NO_ROWS},
     )
 
 
@@ -4548,7 +4552,10 @@ async def test_a_range_reaching_today_with_no_meals_is_not_past(
         res = await _missing_read(
             kitchen, f"from={plan_day(first)}&to={plan_day(last)}"
         )
-        assert (res.status_code, res.json()) == (200, {"missing": [], "reason": None})
+        assert (res.status_code, res.json()) == (
+            200,
+            {"missing": [], "reason": None, **_NO_ROWS},
+        )
 
 
 @pytest.mark.parametrize(
@@ -4713,7 +4720,12 @@ async def test_a_recipe_id_keeps_the_foods_its_meals_need(kitchen: RealDb) -> No
     past = await _missing_read(
         kitchen, f"from={plan_day(-2)}&to={plan_day(-1)}&recipe_id={pancake_id}"
     )
-    assert past.json() == {"missing": [], "reason": "past"}
+    assert past.json() == {
+        "missing": [],
+        "reason": "past",
+        "missing_count": 0,
+        "ingredients": [],
+    }
 
 
 async def test_a_recipe_id_still_counts_what_the_other_meals_need_of_its_foods(
@@ -4790,7 +4802,7 @@ async def test_an_awkward_day_is_refused_or_a_past_range_never_a_500(
     res = await _missing_read(kitchen, f"from={value}&to={value}")
     assert res.status_code == status, res.text
     if status == 200:
-        assert res.json() == {"missing": [], "reason": reason}
+        assert res.json() == {"missing": [], "reason": reason, **_NO_ROWS}
 
 
 async def test_a_member_already_in_tomorrow_does_not_count_the_households_today(
@@ -4809,7 +4821,7 @@ async def test_a_member_already_in_tomorrow_does_not_count_the_households_today(
         fay = [{"member_id": FOURTH_ID, "portions": 1}]
         assert (await _log(kitchen, rid, date=day, people=fay)).status_code == 201
         only_fay = await _missing_read(kitchen, f"from={day}&to={day}")
-        assert only_fay.json() == {"missing": [], "reason": "past"}
+        assert only_fay.json() == {"missing": [], "reason": "past", **_NO_ROWS}
         assert (await _log(kitchen, rid, date=day)).status_code == 201
         both = await _missing_read(kitchen, f"from={day}&to={day}")
         eggs = next(x for x in both.json()["missing"] if x["display_name"] == "Eggs")

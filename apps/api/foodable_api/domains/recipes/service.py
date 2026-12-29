@@ -46,9 +46,10 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
+from collections.abc import Set as AbstractSet
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal, cast
 
 from psycopg import errors as pg_errors
@@ -7386,6 +7387,8 @@ class _Bucket:
     unit: str
     amount: float
     entries: list[tuple[MealNeed, Quantity | None]]
+    # Each meal's own need, unrounded and in its own unit: what the sheet's rows add up.
+    parts: list[tuple[MealNeed, float, str]] = field(default_factory=lambda: [])
 
 
 @dataclass(slots=True)
@@ -7418,11 +7421,18 @@ def _base_buckets(group: _Group) -> list[_Bucket]:
                 continue
             base.amount += amount
             base.entries.extend(bucket.entries)
+            base.parts.extend(bucket.parts)
             joined = True
             break
         if not joined:
             bases.append(
-                _Bucket(bucket.kind, bucket.unit, bucket.amount, list(bucket.entries))
+                _Bucket(
+                    bucket.kind,
+                    bucket.unit,
+                    bucket.amount,
+                    list(bucket.entries),
+                    list(bucket.parts),
+                )
             )
     return bases
 
@@ -7445,15 +7455,11 @@ class NeedEntry:
     scale: float
 
 
-def missing_from_needs(
-    entries: Sequence[NeedEntry],
-    stock: Sequence[StockRow],
-    catalog: Mapping[str, EffectiveFood],
-) -> list[MissingLine]:
-    """The shortfall of ``entries`` beyond the stock, per food family and kind of
-    unit (the half of ``missingForPlan`` after each meal's lines are worked out). The
-    grocery list is not counted here: ``net_of_list`` takes it off, across all of a
-    family's lines at once."""
+def _group_needs(
+    entries: Sequence[NeedEntry], catalog: Mapping[str, EffectiveFood]
+) -> dict[str, _Group]:
+    """The meals' lines grouped per food family, each in a bucket per kind of unit:
+    what the count and the sheet's rows both read."""
     groups: dict[str, _Group] = {}
     for entry in entries:
         info, lines, scale = entry.info, entry.lines, entry.scale
@@ -7496,15 +7502,37 @@ def missing_from_needs(
                 continue
             scaled = q.amount * scale
             entry = (info, Quantity(round_amount(scaled), q.unit))
+            part = (info, scaled, q.unit)
             kind = _unit_kind(q.unit)
             bucket = group.buckets.get(kind)
             if bucket is None:
-                group.buckets[kind] = _Bucket(kind, q.unit, scaled, [entry])
+                group.buckets[kind] = _Bucket(kind, q.unit, scaled, [entry], [part])
                 continue
             converted = _amount_in(scaled, q.unit, bucket.unit, None, None)
             bucket.amount += scaled if converted is None else converted
             bucket.entries.append(entry)
+            bucket.parts.append(part)
+    return groups
 
+
+def family_weights(
+    entries: Sequence[NeedEntry], catalog: Mapping[str, EffectiveFood]
+) -> dict[str, Factors | None]:
+    """What each food family of ``entries`` converts with: the first weight any of its
+    foods gives, in the entries' order, as ``missing_from_needs`` counts."""
+    return {key: group.food for key, group in _group_needs(entries, catalog).items()}
+
+
+def missing_from_needs(
+    entries: Sequence[NeedEntry],
+    stock: Sequence[StockRow],
+    catalog: Mapping[str, EffectiveFood],
+) -> list[MissingLine]:
+    """The shortfall of ``entries`` beyond the stock, per food family and kind of
+    unit (the half of ``missingForPlan`` after each meal's lines are worked out). The
+    grocery list is not counted here: ``net_of_list`` takes it off, across all of a
+    family's lines at once."""
+    groups = _group_needs(entries, catalog)
     out: list[MissingLine] = []
     for group in groups.values():
         held = [
@@ -7582,6 +7610,254 @@ def missing_from_needs(
         return locale_compare(da, db_) or locale_compare(a.display_name, b.display_name)
 
     return sorted(out, key=functools.cmp_to_key(compare))
+
+
+# ---- the sheet's rows: every ingredient of what was just logged, and where it stands
+
+type RowState = Literal["missing", "on_list", "enough", "some", "none"]
+
+
+def row_amount(amount: float) -> float | None:
+    """A row's amount that is not a missing one: three decimals, so a quarter teaspoon
+    in a recipe for eight reads 0.031 rather than 0; None when even that is 0."""
+    rounded = math_round(amount * 1000) / 1000
+    return rounded if rounded > 0 else None
+
+
+def row_cap(amount: float) -> float:
+    """What a missing row may add at most: this recipe's need, at the count's one
+    decimal or rounded up at the third, whichever is larger. ¾ cup reads 0.8 (and a
+    line of that leaves nothing missing, as the count rounds), 0.04 kg reads 0.04."""
+    return max(round_amount(amount), math.ceil(round(amount * 1000, 6)) / 1000)
+
+
+@dataclass(frozen=True, slots=True)
+class IngredientRow:
+    """One ingredient of the logged meals: ``amount`` and ``unit`` are None together
+    for a row with no amount; ``listed`` and ``have`` are what the grocery list and the
+    kitchen hold of the food, each in its own unit."""
+
+    food_id: str
+    display_name: str
+    amount: float | None
+    unit: str | None
+    state: RowState
+    ticked: bool
+    listed: tuple[Quantity, ...]
+    have: tuple[Quantity, ...]
+
+
+def _per_unit(quantities: Iterable[Quantity]) -> tuple[Quantity, ...]:
+    totals: dict[str, float] = {}
+    for q in quantities:
+        totals[q.unit] = totals.get(q.unit, 0.0) + q.amount
+    return tuple(
+        Quantity(math_round(total * 1e9) / 1e9, unit) for unit, total in totals.items()
+    )
+
+
+def _held_state(
+    need: float | None,
+    unit: str | None,
+    stock: Sequence[StockRow],
+    group: _Group,
+    catalog: Mapping[str, EffectiveFood],
+) -> RowState:
+    """``enough``, ``some`` or ``none`` for a food that is neither missing nor listed."""
+    rows = [r for r in stock if r.quantity is not None and r.quantity.amount > 0]
+    if not rows:
+        return "none"
+    if need is None or unit is None:
+        return "enough"
+    have = 0.0
+    for row in rows:
+        quantity = cast(Quantity, row.quantity)
+        converted = _exact_amount(
+            quantity.amount,
+            quantity.unit,
+            unit,
+            _plain_factors(catalog.get(row.food_id)) if row.food_id else None,
+            group.food,
+        )
+        if converted is None:
+            return "some"
+        have += converted
+    return "enough" if have + 1e-9 >= need else "some"
+
+
+def _exact_amount(
+    amount: float, unit: str, to: str, holder: Factors | None, wanter: Factors | None
+) -> float | None:
+    """``_amount_in`` without the tenth every conversion rounds to, which a row's
+    small amounts cannot take (40 g is 0.04 kg, not 0). A unit of one dimension is a
+    plain ratio; across dimensions the conversion goes through grams as before, on an
+    amount scaled up a million times so its tenth is a millionth of the amount."""
+    if unit == to:
+        return amount
+    if (
+        is_quantity_unit(unit)
+        and is_quantity_unit(to)
+        and unit != "each"
+        and to != "each"
+        and dimension_of(unit) == dimension_of(to)
+    ):
+        return amount * canonical_factor(unit) / canonical_factor(to)
+    scaled = _amount_in(amount * 1_000_000, unit, to, holder, wanter)
+    return None if scaled is None else scaled / 1_000_000
+
+
+def _part_total(
+    bucket: _Bucket, wanted: AbstractSet[str], to: str, group: _Group
+) -> float:
+    """What the ``wanted`` meals of a bucket need, in unit ``to``, unrounded."""
+    return js_sum(
+        cast(float, _exact_amount(amount, unit, to, group.food, group.food))
+        for info, amount, unit in bucket.parts
+        if info.meal_id in wanted
+    )
+
+
+def _row_of(
+    group: _Group,
+    amount: float | None,
+    unit: str | None,
+    state: RowState,
+    listed: tuple[Quantity, ...],
+    have: tuple[Quantity, ...],
+) -> IngredientRow:
+    return IngredientRow(
+        cast(str, group.food_id),
+        group.display_name,
+        amount,
+        unit,
+        state,
+        state == "missing",
+        listed,
+        have,
+    )
+
+
+def ingredient_rows(
+    entries: Sequence[NeedEntry],
+    *,
+    logged: AbstractSet[str],
+    counted: AbstractSet[str],
+    missing: Sequence[MissingLine],
+    stock: Sequence[StockRow],
+    on_list: Sequence[kitchen.Line],
+    catalog: Mapping[str, EffectiveFood],
+    weights: Mapping[str, Factors | None],
+) -> list[IngredientRow]:
+    """A row for each food (and each kind of unit that will not convert) of the
+    ``logged`` meals, plus any food the other meals of the recipe are ``missing``.
+    ``entries`` are all of the recipe's meals on the days, a meal's ``meal_id``
+    naming whether it is in ``logged`` and whether it ``counted`` (is on its owner's
+    today or later and not cooked). ``missing`` is the count's own answer for the
+    recipe: a row is missing when the count says so, with the count's unit and amount
+    (one decimal) capped at what the counted meals need. ``on_list`` is the unchecked
+    lines. A row that is not missing shows what the logged meals need. ``weights`` is
+    what the count converts each family with (``family_weights``): this recipe may name
+    a plain food with no density whose product another recipe names, and the count adds
+    them through the product's."""
+    rows: list[IngredientRow] = []
+    for group in _group_needs(entries, catalog).values():
+        if group.food_id is None:
+            continue
+        group.food = weights.get(group.key, group.food)
+        held = [
+            r
+            for r in stock
+            if r.food_id is not None and family_id_of(r.food_id, catalog) == group.key
+        ]
+        listed = tuple(
+            Quantity(g.amount, g.unit)
+            for g in on_list
+            if g.food_id is not None
+            and g.amount > 0
+            and family_id_of(g.food_id, catalog) == group.key
+        )
+        have = _per_unit(
+            r.quantity for r in held if r.quantity is not None and r.quantity.amount > 0
+        )
+        lines = [
+            ln
+            for ln in missing
+            if ln.food_id is not None and family_id_of(ln.food_id, catalog) == group.key
+        ]
+
+        bases = _base_buckets(group)
+        for bucket in bases:
+            line = next(
+                (
+                    ln
+                    for ln in lines
+                    if ln.need is not None
+                    and _amount_in(1, bucket.unit, ln.need.unit, group.food, group.food)
+                    is not None
+                ),
+                None,
+            )
+            logged_need = _part_total(bucket, logged, bucket.unit, group)
+            if line is None and not any(
+                info.meal_id in logged for info, _, _ in bucket.parts
+            ):
+                continue
+            if line is not None and line.missing is not None:
+                cap = row_cap(_part_total(bucket, counted, line.missing.unit, group))
+                shown = (
+                    line.missing.amount
+                    if not cap > 0
+                    else min(line.missing.amount, cap)
+                )
+                rows.append(
+                    _row_of(group, shown, line.missing.unit, "missing", listed, have)
+                )
+                continue
+            amount = row_amount(logged_need)
+            unit = None if amount is None else bucket.unit
+            if listed:
+                rows.append(_row_of(group, amount, unit, "on_list", listed, have))
+            else:
+                state = _held_state(logged_need, bucket.unit, held, group, catalog)
+                rows.append(_row_of(group, amount, unit, state, listed, have))
+        if bases or not group.unmeasured:
+            continue
+        shown_unmeasured = any(info.meal_id in logged for info, _ in group.unmeasured)
+        absent = next((ln for ln in lines if ln.unmeasured), None)
+        if not shown_unmeasured and absent is None:
+            continue
+        if absent is not None:
+            rows.append(_row_of(group, None, None, "missing", listed, have))
+        elif listed:
+            rows.append(_row_of(group, None, None, "on_list", listed, have))
+        else:
+            state = _held_state(None, None, held, group, catalog)
+            rows.append(_row_of(group, None, None, state, listed, have))
+    return rows
+
+
+def listed_unmeasured_is_not_missing(
+    lines: Sequence[MissingLine],
+    on_list: Sequence[kitchen.Line],
+    catalog: Mapping[str, EffectiveFood],
+) -> list[MissingLine]:
+    """The count's lines without a to-taste food an unchecked grocery line of the same
+    family lists. A checked-off line lists nothing here; the agent's add and the notices
+    read it as listed, as they always did, from the whole needs."""
+    listed = {
+        family_id_of(g.food_id, catalog)
+        for g in on_list
+        if not g.checked and g.food_id is not None
+    }
+    return [
+        ln
+        for ln in lines
+        if not (
+            ln.unmeasured
+            and ln.food_id is not None
+            and family_id_of(ln.food_id, catalog) in listed
+        )
+    ]
 
 
 def net_of_list(
@@ -13152,9 +13428,26 @@ class MissingReading:
     lines: list[MissingLine]
     needs: list[MissingLine] = field(default_factory=lambda: [])
     reason: Literal["past"] | None = None
+    # The sheet's rows, read only with ``with_rows``: every ingredient of the recipe's
+    # meals on the days (``ingredient_rows``).
+    rows: list[IngredientRow] = field(default_factory=lambda: [])
+    # What the count converts each food family with (``family_weights``), over the
+    # recipe's meals the sheet shows as well as the ones it counts.
+    weights: dict[str, Factors | None] = field(default_factory=lambda: {})
 
 
-PAST_DAYS_NOTE = "Past days don't add to the grocery list."
+PAST_DAYS_NOTE = "Past days are not counted as missing."
+
+
+def _log_keys(key: str, members: Iterable[str], first: str, last: str) -> list[str]:
+    """The exact idempotency keys the meals of one log carry
+    (``<key>:<member>:<day>``, ``write_recipe_meals``), for each member and day."""
+    days: list[str] = []
+    day = first
+    while day <= last:
+        days.append(day)
+        day = shift_day(day, 1)
+    return [f"{key}:{m.lower()}:{d}" for m in members for d in days]
 
 
 async def missing_reading(
@@ -13164,6 +13457,8 @@ async def missing_reading(
     end: str,
     household: nutrition.HouseholdDays | None = None,
     recipe_id: str | None = None,
+    log_key: str | None = None,
+    with_rows: bool = False,
 ) -> MissingReading:
     """What the recipe meals from ``start`` to ``end`` still need beyond the fridge
     and what the grocery list already holds: the missing-ingredient math the week
@@ -13177,32 +13472,38 @@ async def missing_reading(
     still counts: two recipes that share the last eggs both lack them.
 
     A range that is before today for every member with a meal in it (the
-    household's today when it holds none) answers no lines with ``reason`` "past"."""
+    household's today when it holds none) answers no lines with ``reason`` "past".
+
+    ``with_rows`` (with a ``recipe_id``) also answers ``rows``: every ingredient of the
+    recipe's meals on the days, counted or not, and where each stands. ``log_key``
+    names the log just made: the rows of its meals, plus any food the recipe's other
+    meals on those days are missing; no key, or one that matches no meal, reads all of
+    the recipe's meals."""
+    key = check_submit_key(log_key) if with_rows else None
+    wanted = recipe_id.lower() if recipe_id is not None else None
     async with run(actor) as tx:
         found = await upcoming_recipe_needs(tx, household_id, start, end, household)
-        last = check_missing_range(start, end)[1]
+        first, last = check_missing_range(start, end)
         if found:
             todays = {m.owner_today for m in found}
         elif household is not None:
             todays = {profile.date_in_tz(household.now, household.zone)}
         else:
             todays = {await kitchen.household_today(actor, household_id)}
-        if all(last < today for today in todays):
+        past = all(last < today for today in todays)
+        shown = [m for m in found if with_rows and m.recipe_id == wanted]
+        if past and not shown:
             return MissingReading([], [], "past")
         upcoming = [m for m in found if m.day >= m.owner_today]
         cooked = await cooked_meal_ids(tx, household_id, upcoming)
         meals = [m for m in upcoming if m.meal_id not in cooked]
-        if not meals:
+        if not meals and not shown:
             return MissingReading([])
         db = Db(actor, tx)
-        grouped: dict[tuple[str, str, str], list[UpcomingRecipeMeal]] = {}
-        for meal in meals:
-            version = "base" if meal.recipe_version == "base" else meal.owner_id
-            grouped.setdefault((meal.recipe_id, meal.day, version), []).append(meal)
         recipes: dict[str, Recipe] = {}
         bases: dict[str, list[Ingredient]] = {}
         overrides: dict[str, list[Override]] = {}
-        for needed in dict.fromkeys(m.recipe_id for m in meals):
+        for needed in dict.fromkeys(m.recipe_id for m in [*meals, *shown]):
             recipe = await db.get_recipe(household_id, needed)
             if recipe is None or not recipe.yield_portions > 0:
                 continue
@@ -13225,47 +13526,621 @@ async def missing_reading(
                 *(line.food_id for line in on_list),
             ],
         )
-        entries: list[NeedEntry] = []
-        for (needed, day, version), rows in grouped.items():
-            recipe = recipes.get(needed)
-            if recipe is None:
-                continue
-            portions = js_sum(r.portions for r in rows)
-            lines = recipe_needs(
-                ingredients=bases[needed],
-                yield_portions=recipe.yield_portions,
-                overrides=overrides[needed] if version != "base" else [],
-                members=[] if version == "base" else [MemberPortion(version, portions)],
-                total_portions=portions,
-                recipe_id=needed,
-                catalog=catalog,
-            )
-            info = MealNeed(
-                rows[0].meal_id,
-                needed,
-                recipe.name,
-                day,
-                rows[0].meal_type or "snack",
-                portions,
-                None,
-                # The soonest of the owners: the meal reads as today for any of them.
-                max(r.owner_today for r in rows),
-            )
-            entries.append(NeedEntry(info, lines, 1.0))
+
+        def entries_of(
+            of: Sequence[UpcomingRecipeMeal],
+            split: Callable[[UpcomingRecipeMeal], object] = lambda _: None,
+        ) -> list[NeedEntry]:
+            grouped: dict[tuple[str, str, str, object], list[UpcomingRecipeMeal]] = {}
+            for meal in of:
+                version = "base" if meal.recipe_version == "base" else meal.owner_id
+                grouped.setdefault(
+                    (meal.recipe_id, meal.day, version, split(meal)), []
+                ).append(meal)
+            made: list[NeedEntry] = []
+            for (needed, day, version, _), rows in grouped.items():
+                recipe = recipes.get(needed)
+                if recipe is None:
+                    continue
+                portions = js_sum(r.portions for r in rows)
+                lines = recipe_needs(
+                    ingredients=bases[needed],
+                    yield_portions=recipe.yield_portions,
+                    overrides=overrides[needed] if version != "base" else [],
+                    members=[]
+                    if version == "base"
+                    else [MemberPortion(version, portions)],
+                    total_portions=portions,
+                    recipe_id=needed,
+                    catalog=catalog,
+                )
+                info = MealNeed(
+                    rows[0].meal_id,
+                    needed,
+                    recipe.name,
+                    day,
+                    rows[0].meal_type or "snack",
+                    portions,
+                    None,
+                    # The soonest of the owners: the meal reads as today for any of them.
+                    max(r.owner_today for r in rows),
+                )
+                made.append(NeedEntry(info, lines, 1.0))
+            return made
+
+        entries = entries_of(meals)
         stock = [StockRow(Quantity(i.amount, i.unit), i.food_id) for i in items]
         own = own_weights_of(await foods.list_foods(FoodsStore(tx), household_id))
         needs = missing_from_needs(entries, stock, catalog)
-        lines = [
-            line for line, covering in net_of_list(needs, on_list, own) if not covering
-        ]
-        if recipe_id is not None:
-            wanted = recipe_id.lower()
-            lines = [
-                line
+        if wanted is not None:
+            needs += _to_taste_needs(needs, entries, wanted, stock, catalog)
+        lines = still_missing(needs, on_list, own, wanted)
+        rows: list[IngredientRow] = []
+        weights = family_weights(entries, catalog)
+        if with_rows and shown:
+            of_log: frozenset[str] = frozenset()
+            if key is not None:
+                members = await nutrition.member_zones(tx, household_id)
+                named = await repo.meal_ids_by_keys(
+                    tx, household_id, _log_keys(key, members, first, last)
+                )
+                of_log = frozenset(m.meal_id for m in shown if m.meal_id in named)
+            of_log = of_log or frozenset(m.meal_id for m in shown)
+            counts = frozenset(m.meal_id for m in meals)
+            sheet = entries_of(
+                shown, lambda m: (m.meal_id in of_log, m.meal_id in counts)
+            )
+            weights = family_weights([*entries, *sheet], catalog)
+            rows = ingredient_rows(
+                sheet,
+                logged=_leaders(shown, of_log),
+                counted=_leaders(shown, counts),
+                missing=lines,
+                stock=stock,
+                on_list=on_list,
+                catalog=catalog,
+                weights=weights,
+            )
+        return MissingReading(lines, needs, "past" if past else None, rows, weights)
+
+
+def _to_taste_needs(
+    needs: Sequence[MissingLine],
+    entries: Sequence[NeedEntry],
+    recipe_id: str,
+    stock: Sequence[StockRow],
+    catalog: Mapping[str, EffectiveFood],
+) -> list[MissingLine]:
+    """The foods this recipe only uses to taste, with none at home, that ``needs`` has
+    as another recipe's measured need alone: the count makes one line of a food by its
+    measured needs, and that line isn't this recipe's."""
+    own = missing_from_needs(
+        [e for e in entries if e.info.recipe_id == recipe_id], stock, catalog
+    )
+    has = {
+        family_id_of(n.food_id, catalog)
+        for n in needs
+        if n.unmeasured and n.food_id is not None
+    }
+    return [
+        n
+        for n in own
+        if n.unmeasured
+        and n.food_id is not None
+        and family_id_of(n.food_id, catalog) not in has
+    ]
+
+
+def still_missing(
+    needs: Sequence[MissingLine],
+    grocery: Sequence[kitchen.Line],
+    own: Mapping[str, EffectiveFood],
+    recipe_id: str | None,
+) -> list[MissingLine]:
+    """Of each food's ``needs`` beyond the stock, what the grocery lines leave missing;
+    with ``recipe_id`` only the foods that recipe needs, after every meal is counted."""
+    lines = [
+        line for line, covering in net_of_list(needs, grocery, own) if not covering
+    ]
+    lines = listed_unmeasured_is_not_missing(lines, grocery, own)
+    if recipe_id is None:
+        return lines
+    return [
+        line
+        for line in lines
+        if any(need.recipe_id == recipe_id for need in line.needed_by)
+    ]
+
+
+def _leaders(
+    shown: Sequence[UpcomingRecipeMeal], within: AbstractSet[str]
+) -> frozenset[str]:
+    """The ids a group of ``shown`` meals is named by (its first meal's) whose meals
+    are all in ``within``: a group is split by its meals' membership, so it is wholly
+    in or wholly out."""
+    return frozenset(m.meal_id for m in shown if m.meal_id in within)
+
+
+# ---- the sheet's add: what a person ticked goes on the list, once
+
+SHEET_MAX_PICKS = 200
+# Far past anything a person buys, and small enough that a line's new total and its
+# thousandths stay exact.
+SHEET_MAX_AMOUNT = 1_000_000_000
+ADD_KEY_DAYS = 7
+TO_TASTE_NOTE = "to taste"
+
+
+def ceil_thousandth(value: float) -> float:
+    """``value`` rounded up at the third decimal. The float noise a sum leaves (0.1 +
+    0.2) is dropped first, on the scaled value so a value already on a thousandth stays
+    (2.007 is not 2.008): ``round(x, 9)`` before scaling would leave 2007.0000000000002."""
+    return math.ceil(round(value * 1000, 6)) / 1000
+
+
+@dataclass(frozen=True, slots=True)
+class GroceryPick:
+    """One ticked row of the sheet. ``more`` adds the amount shown whatever the day,
+    the fridge or the list holds; without it only what is still missing, up to it."""
+
+    food_id: str
+    amount: float | None
+    unit: str | None
+    more: bool = False
+
+
+def _check_picks(picks: Sequence[GroceryPick]) -> list[GroceryPick]:
+    if len(picks) > SHEET_MAX_PICKS:
+        raise ApiError(
+            Code.invalid_input, f"Pick at most {SHEET_MAX_PICKS} foods at a time."
+        )
+    # One food in one unit is one row of the sheet: sent twice, the first counts.
+    checked: dict[tuple[str, str], GroceryPick] = {}
+    for pick in picks:
+        unit = canonical_unit_text(pick.unit or "") if pick.unit is not None else ""
+        if pick.amount is None and pick.unit is None:
+            amount: float | None = None
+        elif (
+            pick.amount is None
+            or not math.isfinite(pick.amount)
+            or not pick.amount > 0
+            or not unit
+        ):
+            raise ApiError(
+                Code.invalid_input,
+                "A pick's amount must be above zero, with a unit; or neither.",
+            )
+        elif pick.amount > SHEET_MAX_AMOUNT:
+            raise ApiError(Code.invalid_input, "A pick's amount is too large.")
+        else:
+            amount = pick.amount
+        food_id = pick.food_id.lower()
+        checked.setdefault(
+            (food_id, unit), GroceryPick(food_id, amount, unit or None, pick.more)
+        )
+    return list(checked.values())
+
+
+def _pick_wire(pick: GroceryPick) -> dict[str, Any]:
+    return {
+        "food_id": pick.food_id,
+        "amount": pick.amount,
+        "unit": pick.unit,
+        "more": pick.more,
+    }
+
+
+def _line_wire(line: kitchen.Line) -> dict[str, Any]:
+    return {
+        "line_id": line.id,
+        "food_id": line.food_id,
+        "display_name": line.display_name,
+        "amount": line.amount,
+        "unit": line.unit,
+        "store_id": line.store_id,
+        "note": line.note,
+    }
+
+
+def _factors_of(
+    food_id: str | None,
+    own: Mapping[str, EffectiveFood],
+    weights: Mapping[str, Factors | None],
+) -> Factors | None:
+    """What a food converts with in the add: the count's weights for its family, else
+    its own."""
+    if food_id is None:
+        return None
+    return weights.get(family_id_of(food_id, own)) or _plain_factors(own.get(food_id))
+
+
+def _lines_to_raise(
+    lines: Sequence[kitchen.Line],
+    family: str,
+    quantity: Quantity,
+    own: Mapping[str, EffectiveFood],
+    weights: Mapping[str, Factors | None],
+) -> list[tuple[kitchen.Line, float]]:
+    """The unchecked lines of the food's family that ``quantity`` can go onto, each with
+    the amount in the line's own unit: one in the quantity's unit first, then the oldest
+    that converts."""
+    wanter = weights.get(family)
+    found: list[tuple[kitchen.Line, float]] = []
+    for line in lines:
+        if line.checked or line.food_id is None:
+            continue
+        if family_id_of(line.food_id, own) != family:
+            continue
+        converted = _exact_amount(
+            quantity.amount,
+            quantity.unit,
+            line.unit,
+            _plain_factors(own.get(line.food_id)),
+            wanter,
+        )
+        if converted is not None:
+            found.append((line, converted))
+    return [x for x in found if x[0].unit == quantity.unit] + [
+        x for x in found if x[0].unit != quantity.unit
+    ]
+
+
+def _first_covering_thousandth(
+    start: float, covers: Callable[[float], bool]
+) -> float | None:
+    """``start`` or the first thousandth above it for which ``covers`` holds, or None:
+    the count's own conversion can fall just short of an amount converted onto a line
+    (grams onto tablespoons) and never gets worse as the line grows, so the step is
+    doubled and then halved, which finds the least thousandth however far. A line the
+    count cannot read the amount back from at all (it converts the other way only) is
+    not covered by 5% more, and None says so."""
+    low = round(start * 1000)
+    if covers(low / 1000):
+        return low / 1000
+    limit = math.ceil(low * 1.05) + 10
+    high = low + 1
+    step = 1
+    while not covers(high / 1000):
+        if high >= limit:
+            return None
+        low = high
+        step *= 2
+        high = min(low + step, limit)
+    while high - low > 1:
+        middle = (low + high) // 2
+        if covers(middle / 1000):
+            high = middle
+        else:
+            low = middle
+    return high / 1000
+
+
+def _short_after(
+    needs: Sequence[MissingLine],
+    lines: Sequence[kitchen.Line],
+    own: Mapping[str, EffectiveFood],
+    index: int,
+) -> float:
+    """What the count still finds missing of the need at ``index`` with ``lines``."""
+    line, covering = net_of_list(needs, lines, own)[index]
+    if covering is not None or line.missing is None:
+        return 0.0
+    return line.missing.amount
+
+
+async def _repeated_answer(
+    tx: Tx, household_id: str, key: str, picks: Sequence[GroceryPick]
+) -> dict[str, Any]:
+    """The first send's answer, again, with the picks of this one that the first did
+    not hold (a food, or the same food in another unit)."""
+    row = await repo.read_add_key(tx, household_id, key)
+    stored: Mapping[str, Any] = {}
+    if row is not None and isinstance(row["answer"], dict):
+        stored = cast(Mapping[str, Any], row["answer"])
+    sent = cast(Sequence[Mapping[str, Any]], stored.get("picks") or [])
+    seen = {
+        (str(p["food_id"]).lower(), canonical_unit_text(p.get("unit") or ""))
+        for p in sent
+    }
+    answer = dict(cast(Mapping[str, Any], stored.get("answer") or {}))
+    names = {f.id: f.name for f in await foods.list_foods(FoodsStore(tx), household_id)}
+    answer["not_added"] = [
+        {
+            "food_id": p.food_id,
+            "display_name": names.get(p.food_id, ""),
+            "unit": p.unit,
+        }
+        for p in picks
+        if (p.food_id, canonical_unit_text(p.unit or "")) not in seen
+    ]
+    answer["repeated"] = True
+    for name in ("added", "on_list", "unknown", "skipped", "raised"):
+        answer.setdefault(name, [])
+    answer.setdefault("missing", 0)
+    return answer
+
+
+async def add_logged_to_groceries(
+    actor: Actor,
+    household_id: str,
+    start: str,
+    end: str,
+    recipe_id: str | None,
+    submit_key: str | None,
+    picks: Sequence[GroceryPick],
+) -> dict[str, Any]:
+    """The foods a person ticked in the sheet after a Log, on the grocery list, once.
+
+    One transaction, in the repo's lock order (``kitchen/repository.py``, above
+    ``lock_places``): the household's ``plan-missing`` lock; the sheet's key, taken
+    first (a key that was taken answers with the first send's answer, and writes
+    nothing); every pick's food; the stores and sections; every line it may raise, by
+    id. Only then it counts what is missing and writes. A send that fails rolls its
+    key back, so the same sheet can be sent again."""
+    first, last = check_missing_range(start, end)
+    key = check_submit_key(submit_key)
+    if key is None or recipe_id is None:
+        raise ApiError(Code.invalid_input, "A sheet's picks need a recipe and a key.")
+    clean = _check_picks(picks)
+    async with run(actor) as tx:
+        await advisory_xact_lock(tx, repo.plan_lock_key("plan-missing", household_id))
+        if not await repo.insert_add_key(tx, household_id, key, clock.now()):
+            return await _repeated_answer(tx, household_id, key, clean)
+        if not await kitchen.list_stores(tx, household_id):
+            raise ApiError(Code.invalid_input, "Add a store first.")
+        wanted = list(dict.fromkeys(p.food_id for p in clean))
+        live = await kitchen.lock_food_refs_of(tx, household_id, wanted)
+        listed = await foods.list_foods(FoodsStore(tx), household_id)
+        own = own_weights_of(listed)
+        names = {f.id: f.name for f in listed}
+        families = {family_id_of(f, own) for f in wanted if live.get(f)}
+
+        def candidates(lines: Sequence[kitchen.Line]) -> list[str]:
+            return [
+                line.id
                 for line in lines
-                if any(need.recipe_id == wanted for need in line.needed_by)
+                if not line.checked
+                and line.food_id is not None
+                and family_id_of(line.food_id, own) in families
             ]
-        return MissingReading(lines, needs)
+
+        held = await kitchen.lock_for_sheet_add(tx, household_id, candidates)
+        lines = await kitchen.list_lines(tx, household_id)
+        # A line that landed after the locks isn't held, so it counts as listed but is
+        # never raised: another write to it at this moment would be lost.
+        not_held = frozenset(candidates(lines)) - held
+        reading = await missing_reading(
+            actor, household_id, first, last, None, recipe_id, None, True
+        )
+        answer: dict[str, Any] = {
+            "missing": len(reading.lines),
+            "added": [],
+            "on_list": [],
+            "unknown": [],
+            "skipped": [],
+            "raised": [],
+            "repeated": False,
+            "not_added": [],
+        }
+        for pick in clean:
+            lines = await _add_pick(
+                actor,
+                tx,
+                household_id,
+                recipe_id,
+                pick,
+                live,
+                names,
+                own,
+                reading,
+                lines,
+                not_held,
+                answer,
+            )
+        await repo.sweep_add_keys(
+            tx, household_id, clock.now() - timedelta(days=ADD_KEY_DAYS)
+        )
+        await repo.store_add_key_answer(
+            tx,
+            household_id,
+            key,
+            {"picks": [_pick_wire(p) for p in clean], "answer": answer},
+        )
+        return answer
+
+
+async def _amount_to_buy(tx: Tx, household_id: str, food_id: str) -> Quantity:
+    """What a grocery add with no amount puts on the list: the usual amount, else 1."""
+    known = await foods.effective_foods_by_ids(FoodsStore(tx), household_id, [food_id])
+    food = known[food_id].food
+    amount, unit, _reason = kitchen.pick_amount(
+        amount=None, unit=None, usual=food.usual_amount, default_unit=food.default_unit
+    )
+    return Quantity(amount, unit)
+
+
+async def _add_pick(
+    actor: Actor,
+    tx: Tx,
+    household_id: str,
+    recipe_id: str,
+    pick: GroceryPick,
+    live: Mapping[str, bool],
+    names: Mapping[str, str],
+    own: Mapping[str, EffectiveFood],
+    reading: MissingReading,
+    lines: list[kitchen.Line],
+    not_held: AbstractSet[str],
+    answer: dict[str, Any],
+) -> list[kitchen.Line]:
+    """One pick, written under the locks; returns the list as it stands after it."""
+    name = names.get(pick.food_id, "")
+    if not live.get(pick.food_id):
+        answer["skipped"].append(
+            {"food_id": pick.food_id, "display_name": name, "reason": "Unknown food."}
+        )
+        return lines
+    family = family_id_of(pick.food_id, own)
+    weights = reading.weights
+    wanter = _factors_of(pick.food_id, own, weights)
+    # The count's own line for this food: what is still missing, beyond the fridge and
+    # the list as the picks before this one left it.
+    matched = next(
+        (
+            ln
+            for ln in still_missing(reading.needs, lines, own, recipe_id)
+            if ln.food_id is not None
+            and family_id_of(ln.food_id, own) == family
+            and (
+                ln.unmeasured
+                if pick.unit is None
+                else ln.missing is not None
+                and _exact_amount(1, pick.unit, ln.missing.unit, wanter, wanter)
+                is not None
+            )
+        ),
+        None,
+    )
+    quantity: Quantity | None = (
+        None
+        if pick.amount is None or pick.unit is None
+        else Quantity(pick.amount, pick.unit)
+    )
+    if not pick.more:
+        if matched is None:
+            existing = next(
+                (
+                    g
+                    for g in lines
+                    if not g.checked
+                    and g.food_id is not None
+                    and family_id_of(g.food_id, own) == family
+                ),
+                None,
+            )
+            if existing is not None:
+                answer["on_list"].append(
+                    {
+                        "food_id": pick.food_id,
+                        "display_name": name,
+                        "existing_line_id": existing.id,
+                    }
+                )
+            else:
+                answer["skipped"].append(
+                    {
+                        "food_id": pick.food_id,
+                        "display_name": name,
+                        "reason": "No longer missing.",
+                    }
+                )
+            return lines
+        if matched.missing is not None and not matched.unmeasured:
+            shown = matched.missing
+            if quantity is not None:
+                in_pick = _exact_amount(
+                    shown.amount, shown.unit, quantity.unit, wanter, wanter
+                )
+                if in_pick is not None and in_pick < quantity.amount:
+                    quantity = Quantity(
+                        min(ceil_thousandth(in_pick), quantity.amount), quantity.unit
+                    )
+        elif matched.unmeasured:
+            quantity = None
+    target = None
+    if matched is not None and matched.missing is not None and not matched.unmeasured:
+        target = next(
+            (
+                i
+                for i, n in enumerate(reading.needs)
+                if n.food_id == matched.food_id
+                and n.missing is not None
+                and n.missing.unit == matched.missing.unit
+            ),
+            None,
+        )
+    # What a listed line goes up by: a food "to taste" ticked for more goes up by what a
+    # grocery add with no amount would add.
+    by = quantity
+    if by is None and pick.more:
+        by = await _amount_to_buy(tx, household_id, pick.food_id)
+    if by is not None:
+        may_raise = [g for g in lines if g.id not in not_held]
+        for line, converted in _lines_to_raise(may_raise, family, by, own, weights):
+            amount = ceil_thousandth(line.amount + converted)
+            if (
+                target is not None
+                and matched is not None
+                and matched.missing is not None
+            ):
+                added = _exact_amount(
+                    by.amount, by.unit, matched.missing.unit, wanter, wanter
+                )
+                before = _short_after(reading.needs, lines, own, target)
+                goal = round_amount(max(0.0, before - (added or 0.0)))
+
+                def covers(
+                    candidate: float, line: kitchen.Line = line, goal: float = goal
+                ) -> bool:
+                    trial = [
+                        replace(g, amount=candidate) if g.id == line.id else g
+                        for g in lines
+                    ]
+                    return (
+                        round_amount(_short_after(reading.needs, trial, own, target))
+                        <= goal
+                    )
+
+                found = _first_covering_thousandth(amount, covers)
+                if found is None:
+                    continue
+                amount = found
+            raised = await kitchen.update_line(tx, replace(line, amount=amount))
+            if raised is None:
+                continue
+            answer["raised"].append(_line_wire(raised))
+            return [raised if g.id == raised.id else g for g in lines]
+    try:
+        added_line = await kitchen.add_line(
+            actor,
+            household_id,
+            kind="food",
+            food_id=pick.food_id,
+            amount=None if quantity is None else quantity.amount,
+            unit=None if quantity is None else quantity.unit,
+            source="plan",
+        )
+    except kitchen.KitchenInputError as err:
+        answer["skipped"].append(
+            {
+                "food_id": pick.food_id,
+                "display_name": name,
+                "reason": err.detail or str(err),
+            }
+        )
+        return lines
+    inserted = added_line.line
+    note: str | None = None
+    if quantity is None:
+        note = TO_TASTE_NOTE
+    elif matched is not None and matched.unknown and inserted.note is None:
+        note = UNKNOWN_STOCK_NOTE
+    if note is not None:
+        noted = await kitchen.update_line(tx, replace(inserted, note=note))
+        if noted is not None:
+            inserted = noted
+    answer["added"].append(_line_wire(inserted))
+    if matched is not None and matched.unknown and quantity is not None:
+        answer["unknown"].append(
+            {
+                "food_id": pick.food_id,
+                "display_name": matched.display_name,
+                "notice": unknown_missing_notice(
+                    matched, Quantity(inserted.amount, inserted.unit)
+                ),
+            }
+        )
+    return [*lines, inserted]
 
 
 async def add_meal_missing_counted(

@@ -11,6 +11,7 @@ TS's, so either server reads and writes the same rows the same way.
 import json
 import re
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from typing import Any, LiteralString
 
 from psycopg import sql
@@ -443,6 +444,24 @@ async def cook_instants(
             "and created_at < ((%s::date + 2)::timestamp at time zone 'UTC')",
             (household_id, first_day, last_day),
         )
+
+
+async def meal_ids_by_keys(
+    tx: Tx, household_id: str, keys: Sequence[str]
+) -> frozenset[str]:
+    """The ids of the meals of a current member of this household whose idempotency
+    key is one of ``keys``, compared whole (never as a pattern)."""
+    if not keys:
+        return frozenset()
+    with failing_as("find meals by key"):
+        found = await tx.rows(
+            "select m.id::text as id from public.meals m "
+            "join public.household_members hm on hm.user_id = m.user_id "
+            "and hm.household_id = %s::uuid "
+            "where m.idempotency_key = any(%s::text[])",
+            (household_id, list(keys)),
+        )
+    return frozenset(str(r["id"]) for r in found)
 
 
 async def meal_linked_cooks(
@@ -951,6 +970,50 @@ async def lock_aligns_for_person(tx: Tx, user_id: str) -> None:
 
 
 # ---- the advisory key of the missing-foods write
+
+
+async def insert_add_key(tx: Tx, household_id: str, key: str, now: datetime) -> bool:
+    """The sheet's key, taken once: True when this send made the row, False when an
+    earlier one did (it committed, or this send would still be waiting for the
+    household's ``plan-missing`` lock)."""
+    with failing_as("take the add key"):
+        made = await tx.rows(
+            "insert into public.grocery_add_keys (household_id, submit_key, created_at) "
+            "values (%s::uuid, %s, %s) on conflict do nothing returning submit_key",
+            (household_id, key, now),
+        )
+    return bool(made)
+
+
+async def read_add_key(tx: Tx, household_id: str, key: str) -> Row | None:
+    with failing_as("read the add key"):
+        return await tx.maybe_one(
+            "select answer from public.grocery_add_keys "
+            "where household_id = %s::uuid and submit_key = %s",
+            (household_id, key),
+            "read the add key",
+        )
+
+
+async def store_add_key_answer(
+    tx: Tx, household_id: str, key: str, answer: Mapping[str, Any]
+) -> None:
+    with failing_as("store the add answer"):
+        await tx.execute(
+            "update public.grocery_add_keys set answer = %s::jsonb "
+            "where household_id = %s::uuid and submit_key = %s",
+            (json.dumps(answer), household_id, key),
+        )
+
+
+async def sweep_add_keys(tx: Tx, household_id: str, before: datetime) -> None:
+    """Delete the household's keys made before ``before`` (a week back)."""
+    with failing_as("sweep the add keys"):
+        await tx.execute(
+            "delete from public.grocery_add_keys "
+            "where household_id = %s::uuid and created_at < %s",
+            (household_id, before),
+        )
 
 
 def plan_lock_key(operation: str, household_id: str) -> str:

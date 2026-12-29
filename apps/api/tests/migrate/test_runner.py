@@ -1616,7 +1616,8 @@ async def test_a_failing_last_file_keeps_the_files_before_it_and_changes_nothing
     with pytest.raises(MigrationError, match=f"_{MODEL_FILES[-1]}"):
         await model_run(model_columns_url)
 
-    recorded = rows(model_columns_url, MODEL_LEDGER)[len(ledger) :]
+    # What this run recorded: a migration made later sorts after these.
+    recorded = [r for r in rows(model_columns_url, MODEL_LEDGER) if r not in ledger]
     assert [v.split("_")[0] for (v,) in recorded] == [
         label.split("_", 1)[0]
         for label in (f.label for f in list_migration_files() if f.name in MODEL_FILES)

@@ -4481,6 +4481,29 @@ export interface components {
             /** Deleted */
             deleted: number;
         };
+        /**
+         * GroceryPickIn
+         * @description One ticked row of the sheet: ``more`` adds the amount shown whatever the day,
+         *     the fridge or the list holds; without it only what is still missing, up to it.
+         *     ``amount`` and ``unit`` are both null, or the amount is above zero and the unit one
+         *     the grocery list takes.
+         */
+        GroceryPickIn: {
+            /** Amount */
+            amount?: number | null;
+            /**
+             * Food Id
+             * Format: uuid
+             */
+            food_id: string;
+            /**
+             * More
+             * @default false
+             */
+            more: boolean;
+            /** Unit */
+            unit?: string | null;
+        };
         /** GroceryPreferencesRow */
         GroceryPreferencesRow: {
             /** Default Store Id */
@@ -4862,6 +4885,33 @@ export interface components {
             recipe_id: string;
             /** Sort Order */
             sort_order: number;
+        };
+        /**
+         * IngredientRowOut
+         * @description One ingredient of the logged meals. ``amount`` and ``unit`` are null together
+         *     for a row with no amount; ``listed`` and ``have`` are what the grocery list and
+         *     the kitchen hold of the food, each in its own unit.
+         */
+        IngredientRowOut: {
+            /** Amount */
+            amount: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Food Id */
+            food_id: string;
+            /** Have */
+            have: components["schemas"]["MissingAmountOut"][];
+            /** Listed */
+            listed: components["schemas"]["MissingAmountOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "missing" | "on_list" | "enough" | "some" | "none";
+            /** Ticked */
+            ticked: boolean;
+            /** Unit */
+            unit: string | null;
         };
         /**
          * IngredientUpdate
@@ -5631,15 +5681,30 @@ export interface components {
             /** Key */
             key: string;
         };
+        /** MissingAmountOut */
+        MissingAmountOut: {
+            /** Amount */
+            amount: number;
+            /** Unit */
+            unit: string;
+        };
         /**
          * MissingGroceryCreate
-         * @description Which missing foods go on the list; left out, every one of the range's.
+         * @description Which missing foods go on the list; left out, every one of the range's. With
+         *     ``picks`` (at most 200, and a ``recipe_id`` and a ``submit_key`` with them) the
+         *     ticked rows of the sheet go on it, once per key; ``food_ids`` is then ignored.
          */
         MissingGroceryCreate: {
             /** Food Ids */
             food_ids?: string[] | null;
             /** From */
             from: string;
+            /** Picks */
+            picks?: components["schemas"]["GroceryPickIn"][] | null;
+            /** Recipe Id */
+            recipe_id?: string | null;
+            /** Submit Key */
+            submit_key?: string | null;
             /** To */
             to: string;
         };
@@ -5679,11 +5744,20 @@ export interface components {
         /**
          * MissingOut
          * @description What the recipe meals in a range still need beyond the fridge and the grocery
-         *     list. ``reason`` is "past" when the range is wholly before today.
+         *     list. ``reason`` is "past" when the range is wholly before today. With a
+         *     ``recipe_id``, ``missing_count`` is that recipe's missing foods and ``ingredients``
+         *     every ingredient of its meals on those days (empty without one).
          */
         MissingOut: {
+            /**
+             * Ingredients
+             * @default []
+             */
+            ingredients: components["schemas"]["IngredientRowOut"][];
             /** Missing */
             missing: components["schemas"]["MissingLineOut"][];
+            /** Missing Count */
+            missing_count?: number | null;
             /** Reason */
             reason: "past" | null;
         };
@@ -6055,14 +6129,32 @@ export interface components {
         /**
          * PlanMissingAdded
          * @description ``missing``: how many lines the week was missing before any was added.
+         *     ``raised`` are the lines that went up (their new total), ``repeated`` an answer
+         *     given again for a key already used (nothing was written) and ``not_added`` the
+         *     picks of that send the first did not hold.
          */
         PlanMissingAdded: {
             /** Added */
             added: components["schemas"]["PlanMissingAddedLine"][];
             /** Missing */
             missing: number;
+            /**
+             * Not Added
+             * @default []
+             */
+            not_added: components["schemas"]["PlanMissingNotAdded"][];
             /** On List */
             on_list: components["schemas"]["PlanMissingListedLine"][];
+            /**
+             * Raised
+             * @default []
+             */
+            raised: components["schemas"]["PlanMissingAddedLine"][];
+            /**
+             * Repeated
+             * @default false
+             */
+            repeated: boolean;
             /** Skipped */
             skipped: components["schemas"]["PlanMissingSkippedLine"][];
             /** Unknown */
@@ -6093,6 +6185,18 @@ export interface components {
             existing_line_id: string;
             /** Food Id */
             food_id: string | null;
+        };
+        /**
+         * PlanMissingNotAdded
+         * @description A pick of a send repeated with the same key that the first send did not hold.
+         */
+        PlanMissingNotAdded: {
+            /** Display Name */
+            display_name: string;
+            /** Food Id */
+            food_id: string;
+            /** Unit */
+            unit: string | null;
         };
         /**
          * PlanMissingSkippedLine
@@ -14419,6 +14523,7 @@ export interface operations {
                 from: string;
                 to: string;
                 recipe_id?: string | null;
+                log_key?: string | null;
             };
             header?: never;
             path?: never;
