@@ -14,6 +14,7 @@ import {
 } from "./recipes-page.js";
 import { trimmedExcerpt } from "./recipes-page-mentions.js";
 import { decodeGroceryPick } from "../../../view/recipes.js";
+import { textOf } from "../../components/v2/test-helpers.js";
 
 const HH = "hh-1";
 
@@ -485,9 +486,10 @@ describe("renderRecipeDetailBody", () => {
         test("right after an add the line says Added, with what is still missing beside it", () => {
             const outcome = { notAdded: 0, name: "" };
             const words = (over: Partial<typeof logged>) =>
-                lineOf(page({ ...over, outcome }))
-                    .replace(/<[^>]+>/g, "")
-                    .replace(/^.*?Nov/, "");
+                textOf(lineOf(page({ ...over, outcome }))).replace(
+                    /^.*?Nov/,
+                    "",
+                );
             expect(words({ missingCount: 0 })).toBe("Added · Add to groceries");
             expect(words({ missingCount: 1 })).toBe(
                 "Added · 1 missing · Add to groceries",

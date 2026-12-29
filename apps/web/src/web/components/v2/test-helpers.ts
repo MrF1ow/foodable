@@ -6,6 +6,18 @@ export const XSS_ESCAPED = "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;";
 /** Widen `Html` to `string` so `toBe` / `toEqual` accept a plain literal. */
 export const text = (html: string): string => html;
 
+/** A fragment's text: every character inside a tag skipped. */
+export function textOf(html: string): string {
+    let out = "";
+    let inTag = false;
+    for (const ch of html) {
+        if (ch === "<") inTag = true;
+        else if (ch === ">") inTag = false;
+        else if (!inTag) out += ch;
+    }
+    return out.trim();
+}
+
 /**
  * Text that `String.prototype.replace` reads as a pattern when it is the
  * replacement *string* (`$\``, `$'`, `$&`, `$1`, `$$`), each followed by text a

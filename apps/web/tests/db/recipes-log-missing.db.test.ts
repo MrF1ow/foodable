@@ -17,6 +17,7 @@ import {
     TOAST_COOKIE,
 } from "../../src/web/components/toast.js";
 import { formatToastText } from "../../src/web/components/toast.js";
+import { textOf } from "../../src/web/components/v2/test-helpers.js";
 
 process.env.OAUTH_CLIENT_ID ||= "test-client-id";
 process.env.OAUTH_CLIENT_SECRET ||= "test-client-secret";
@@ -42,10 +43,10 @@ const outcomeOf = (res: Response) =>
 function lineOf(html: string): string {
     const at = html.indexOf('<div class="fd-recipe-logged__add">');
     if (at < 0) throw new Error("no Logged line with a button in the page");
-    return html
-        .slice(at, html.indexOf("<button", at))
-        .replace(/<[^>]+>/g, "")
-        .replace(/ · $/, "");
+    return textOf(html.slice(at, html.indexOf("<button", at))).replace(
+        / ·$/,
+        "",
+    );
 }
 
 function saidOf(res: Response): string | null {
