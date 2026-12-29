@@ -9,6 +9,7 @@ import {
     importOutcomeParts,
     importReviewCount,
     isNotMeasuredNote,
+    type RecipeImport,
     type RecipeImportOutcome,
     type RecipeImportStatus,
     verifyRecipe,
@@ -131,6 +132,152 @@ test("verifyRecipe failing rules", () => {
             .problems[0]?.code,
     ).toBe("no_instructions");
 });
+function importWith(
+    unresolvedLines: string[],
+    problems: RecipeImport["problems"],
+): RecipeImport {
+    return {
+        recipeId: "r1",
+        householdId: HH,
+        sourceKind: "text",
+        sourceUrl: null,
+        sourceText: null,
+        sourceTextOrigin: null,
+        transcript: null,
+        credit: null,
+        unresolvedLines,
+        problems,
+        dismissedMentions: [],
+        importedAt: "2026-01-01T00:00:00.000Z",
+    };
+}
+
+const SHRIMP_READ = {
+    code: "unresolved_lines" as const,
+    message: "stored",
+    ingredientId: null,
+    reason: "not_found" as const,
+    name: "shrimp",
+    amount: 1,
+    unit: "lb",
+    note: "peeled",
+};
+
+test("a not-found line says what the api says and keeps what was read", () => {
+    const result = verifyRecipe(
+        baseRecipe(),
+        [ingredient()],
+        importWith(
+            ["1 lb shrimp, peeled"],
+            [{ ...SHRIMP_READ, line: "1 lb shrimp, peeled" }],
+        ),
+    );
+    expect(result.problems).toEqual([
+        {
+            code: "unresolved_lines",
+            message:
+                '"1 lb shrimp, peeled" was not found. Pick a food for it, or add one.',
+            ingredientId: null,
+            line: "1 lb shrimp, peeled",
+            reason: "not_found",
+            name: "shrimp",
+            amount: 1,
+            unit: "lb",
+            note: "peeled",
+        },
+    ]);
+});
+
+test("a line with no reason, or an old draft with no problems stored, is still unreadable", () => {
+    for (const stored of [
+        [{ ...SHRIMP_READ, line: "a pinch of love", reason: undefined }],
+        [],
+    ]) {
+        const [problem] = verifyRecipe(
+            baseRecipe(),
+            [ingredient()],
+            importWith(["a pinch of love"], stored),
+        ).problems;
+        expect(problem).toEqual({
+            code: "unresolved_lines",
+            message: '"a pinch of love" couldn\'t be read as an ingredient.',
+            ingredientId: null,
+            line: "a pinch of love",
+        });
+    }
+});
+
+test("both kinds together each keep their own message", () => {
+    const { problems } = verifyRecipe(
+        baseRecipe(),
+        [ingredient()],
+        importWith(
+            ["a pinch of love", "1 lb shrimp, peeled"],
+            [
+                {
+                    code: "unresolved_lines",
+                    message: "stored",
+                    ingredientId: null,
+                    line: "a pinch of love",
+                },
+                { ...SHRIMP_READ, line: "1 lb shrimp, peeled" },
+            ],
+        ),
+    );
+    expect(problems.map((p) => [p.line, p.reason])).toEqual([
+        ["a pinch of love", undefined],
+        ["1 lb shrimp, peeled", "not_found"],
+    ]);
+    expect(problems[0]!.message).toContain("couldn't be read");
+    expect(problems[1]!.message).toContain("was not found");
+});
+
+test("two equal lines each take their own read, in order", () => {
+    const { problems } = verifyRecipe(
+        baseRecipe(),
+        [ingredient()],
+        importWith(
+            ["1 cup rice", "1 cup rice"],
+            [
+                {
+                    ...SHRIMP_READ,
+                    line: "1 cup rice",
+                    name: "short grain rice",
+                    unit: "cup",
+                    amount: 1,
+                },
+                {
+                    ...SHRIMP_READ,
+                    line: "1 cup rice",
+                    name: "basmati",
+                    unit: "cup",
+                    amount: 1,
+                },
+            ],
+        ),
+    );
+    expect(problems.map((p) => p.name)).toEqual([
+        "short grain rice",
+        "basmati",
+    ]);
+});
+
+test("a name with quotes and brackets is kept as read, not changed", () => {
+    const line = '2 "big" <ripe> shrimp & more';
+    const [problem] = verifyRecipe(
+        baseRecipe(),
+        [ingredient()],
+        importWith(
+            [line],
+            [{ ...SHRIMP_READ, line, name: 'big "ripe" <shrimp>' }],
+        ),
+    ).problems;
+    expect(problem!.message).toBe(
+        `"${line}" was not found. Pick a food for it, or add one.`,
+    );
+    expect(problem!.name).toBe('big "ripe" <shrimp>');
+});
+
 test("only a not-measured phrase counts as an explicit missing amount", () => {
     expect(isNotMeasuredNote("to taste")).toBe(true);
     expect(isNotMeasuredNote("Salt and pepper, to  taste")).toBe(true);

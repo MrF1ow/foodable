@@ -54,6 +54,7 @@ import {
     importOutcomeMessage,
     importOutcomeParts,
     importOutcomeShowsPasteStep,
+    lineReadOf,
     RECIPE_DRAFT_REFUSAL,
     type RecipeImportOutcome,
     type RecipeImportStatus,
@@ -113,6 +114,7 @@ function importOutcomeOf(
             message: p.message,
             ingredientId: p.ingredient_id ?? null,
             line: p.line ?? null,
+            ...lineReadOf(p),
         })),
         source: wire.source
             ? {
@@ -163,11 +165,23 @@ async function importFromUrl(
 /**
  * An api refusal as a recipe form answers it: the api's words and the status
  * TS gave (403 for a refusal by role, 400 for the rest). A recipe or line that
- * is gone reads "Unknown recipe." as TS's did. Signed out, a gate or a failure
+ * is gone reads "Unknown recipe." as TS's did. A food that needs its numbers
+ * (`needs_macros`, 400) keeps its sentence for the sheet. Signed out, a gate or a failure
  * of the api is the app's (`api-failure.ts`).
  */
-function refusalOf(err: unknown): { message: string; status: 400 | 403 } {
+export function refusalOf(err: unknown): {
+    message: string;
+    status: 400 | 403;
+} {
     if (err instanceof ApiCallError) {
+        // A food that lacks its numbers: the api's sentence, in the sheet.
+        if (err.status === 400 && err.code === "needs_macros") {
+            return {
+                message:
+                    err.detail ?? "The food needs its calories and macros.",
+                status: 400,
+            };
+        }
         if (err.status === 404) {
             return { message: err.detail ?? "Unknown recipe.", status: 400 };
         }
@@ -1286,7 +1300,8 @@ recipesRoutes.post("/recipes/:id/ingredients", requireMember, async (c) => {
 });
 
 /**
- * An unreadable import line becomes an ingredient: it is added as the food
+ * An import line that still needs a food (one the api could not read, or one
+ * it read but found no food for) becomes an ingredient: it is added as the food
  * named, then the line is cleared and the check run again
  * (`resolveLineAsIngredient`). A refusal keeps the line, and Drop stays.
  */

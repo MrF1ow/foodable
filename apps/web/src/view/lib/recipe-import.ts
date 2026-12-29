@@ -31,12 +31,44 @@ export type RecipeProblemCode =
     | "unresolved_lines"
     | "no_instructions";
 
+/**
+ * What the api read from an import line the check could not settle. `reason`
+ * is `"not_found"` when the line was read but no food in the catalog fits it:
+ * `name`, `amount`, `unit` and `note` are then what was read. No `reason` is a
+ * line that could not be read (every draft from before the api said which).
+ * Tell the two apart by `reason`, never by the message.
+ */
+export type RecipeLineRead = {
+    reason?: "not_found";
+    name?: string;
+    amount?: number;
+    unit?: string;
+    note?: string;
+};
+
+/** The wire's optional read fields of a problem, kept only where the api set them. */
+export function lineReadOf(wire: {
+    reason?: "not_found" | null;
+    name?: string | null;
+    amount?: number | null;
+    unit?: string | null;
+    note?: string | null;
+}): RecipeLineRead {
+    return {
+        ...(wire.reason ? { reason: wire.reason } : {}),
+        ...(wire.name != null ? { name: wire.name } : {}),
+        ...(wire.amount != null ? { amount: wire.amount } : {}),
+        ...(wire.unit != null ? { unit: wire.unit } : {}),
+        ...(wire.note != null ? { note: wire.note } : {}),
+    };
+}
+
 export type RecipeProblem = {
     code: RecipeProblemCode;
     message: string;
     ingredientId: string | null;
     line: string | null;
-};
+} & RecipeLineRead;
 
 export type RecipeImport = {
     recipeId: string;
@@ -129,14 +161,29 @@ export function verifyRecipe(
     }
 
     if (importRow) {
+        // What the api kept about each line, in order: two lines with the same
+        // words each take their own read.
+        const kept = new Map<string, RecipeProblem[]>();
+        for (const stored of importRow.problems) {
+            if (stored.code !== "unresolved_lines" || stored.line == null) {
+                continue;
+            }
+            const key = stored.line.trim();
+            kept.set(key, [...(kept.get(key) ?? []), stored]);
+        }
         for (const line of importRow.unresolvedLines) {
             const trimmed = line.trim();
             if (!trimmed) continue;
+            const stored = kept.get(trimmed)?.shift();
+            const notFound = stored?.reason === "not_found";
             problems.push({
                 code: "unresolved_lines",
-                message: `"${trimmed}" couldn't be read as an ingredient.`,
+                message: notFound
+                    ? `"${trimmed}" was not found. Pick a food for it, or add one.`
+                    : `"${trimmed}" couldn't be read as an ingredient.`,
                 ingredientId: null,
                 line: trimmed,
+                ...(stored && notFound ? lineReadOf(stored) : {}),
             });
         }
     }
