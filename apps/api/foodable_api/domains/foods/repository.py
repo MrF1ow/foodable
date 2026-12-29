@@ -899,6 +899,23 @@ class FoodsStore:
             )
         return [str(r["id"]) for r in rows]
 
+    async def copy_progress(self) -> tuple[bool, int] | None:
+        """Whether the sync's first match of foods to ingredients has finished, and the
+        ``kept_version`` its copy was written in (``off_copy_state``); ``None`` before
+        the first sync. The sync's own table, so the transaction is the system's."""
+        found = await off_copy_state(self.tx)
+        if found is None:
+            return None
+        return bool(found["matched"]), int(found["kept_version"])
+
+    async def has_concepts(self) -> bool:
+        """Whether the taxonomy holds any entry at all (the sync has loaded it)."""
+        with failing_as("read the ingredients"):
+            found = await self.tx.rows(
+                "select exists (select 1 from public.off_concepts) as found"
+            )
+        return bool(found[0]["found"])
+
     async def concept_exists(self, concept: str) -> bool:
         """Whether the taxonomy has this entry."""
         with failing_as("read an ingredient"):
@@ -1025,6 +1042,66 @@ class FoodsStore:
                 (household_id, kind, normalized),
             )
         return found[0] if found else None
+
+    async def concept_merge_foods(
+        self, household_id: str, concept: str | None
+    ) -> list[dict[str, Any]]:
+        """The live foods that hold a concept (all, or one), oldest first within a
+        concept (then by id), each with ``ref_count`` (its recipe lines, fridge items,
+        grocery lines and meal items) and ``has_usual_product`` (its ``usual_product_id``
+        names a live product filed under it, as ``live_usual`` reads it; being on
+        Usuals or having a product filed under it does not count), for the plan of
+        automatic merges. Two statements: kitchen counts its own rows."""
+        from foodable_api.domains.kitchen import service as kitchen
+
+        with failing_as("list foods by concept"):
+            rows = await self.tx.rows(
+                f"select {FOOD_COLS}, "  # noqa: S608 - fixed text
+                "(select count(*) from public.recipe_ingredients r "
+                "where r.household_id = f.household_id and r.food_id = f.id) "
+                "+ (select count(*) from public.meal_items r "
+                "where r.household_id = f.household_id and r.food_id = f.id) "
+                "as ref_count, "
+                "exists (select 1 from public.foods p "
+                "where p.household_id = f.household_id and p.id = f.usual_product_id "
+                "and p.generic_food_id = f.id and p.archived_at is null) "
+                "as has_usual_product "
+                "from public.foods f where f.household_id = %s "
+                "and f.archived_at is null and f.generic_food_id is null "
+                "and f.concept is not null and (%s::text is null or f.concept = %s) "
+                "order by f.concept, f.created_at, f.id",
+                (household_id, concept, concept),
+            )
+        kept = await kitchen.food_item_and_line_counts(self.tx, household_id)
+        return [
+            {**r, "ref_count": int(r["ref_count"]) + kept.get(str(r["id"]), 0)}
+            for r in rows
+        ]
+
+    async def concept_merge_neighbours(
+        self, household_id: str, food_ids: Sequence[str]
+    ) -> list[dict[str, Any]]:
+        """The live foods filed under, or naming as their usual product, one of
+        ``food_ids``: the rest of the catalog a merge of them reads."""
+        with failing_as("list foods by concept"):
+            return await self.tx.rows(
+                f"select {FOOD_COLS} from public.foods "  # noqa: S608 - fixed text
+                "where household_id = %s and archived_at is null "
+                "and (generic_food_id = any(%s::uuid[]) "
+                "or usual_product_id = any(%s::uuid[]))",
+                (household_id, list(food_ids), list(food_ids)),
+            )
+
+    async def dismissed_duplicate_food_ids(self, household_id: str) -> set[str]:
+        """Both foods of every possible-duplicate pair someone kept separate."""
+        found = await dismissals.list_for_household(self.tx, household_id)
+        return {
+            food_id
+            for d in found
+            if d.code == "food.possible_duplicate" and d.subject_kind == "food"
+            for food_id in (d.subject_id, d.related_key)
+            if food_id
+        }
 
     async def count_food_refs(self, household_id: str) -> dict[str, int]:
         from foodable_api.domains.kitchen import service as kitchen
