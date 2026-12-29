@@ -36,13 +36,13 @@ const FRACTIONS: readonly [number, string][] = [
 
 /**
  * A recipe amount as a cook reads it: halves, thirds and quarters as
- * fractions ("½", "1¼", "⅔"); any other amount as its number.
+ * fractions ("½", "1¼", "⅔"); any other amount as its number, however small.
  */
 export function formatFractionAmount(amount: number): string {
     if (!Number.isFinite(amount) || amount <= 0) return String(amount);
     const whole = Math.floor(amount);
     const part = amount - whole;
-    if (part < 0.005) return String(whole);
+    if (whole > 0 && part < 0.005) return String(whole);
     const hit = FRACTIONS.find(([value]) => Math.abs(part - value) < 0.01);
     if (!hit) return String(amount);
     return whole > 0 ? `${whole}${hit[1]}` : hit[1];

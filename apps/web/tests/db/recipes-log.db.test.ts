@@ -218,8 +218,10 @@ describeDb(realApiAvailable, "Recipes › Log for people", (getCtx) => {
                 logForm(tomorrow, people(), [["submit_key", "k1"]]),
             );
             expect(res.status).toBe(303);
+            // The log's key goes beside the days: the page asks the api for
+            // the meals just logged by it.
             expect(res.location).toBe(
-                `/recipes/${recipeId}?logged=${tomorrow}`,
+                `/recipes/${recipeId}?logged=${tomorrow}&log_key=k1`,
             );
             expect(res.toast).toBeNull();
             const [alice, ...aliceMore] = await mealsOf(ALICE);
@@ -260,7 +262,7 @@ describeDb(realApiAvailable, "Recipes › Log for people", (getCtx) => {
             );
             expect(res.status).toBe(303);
             expect(res.location).toBe(
-                `/recipes/${recipeId}?logged=${dayFromToday(1)}&logged_through=${dayFromToday(3)}`,
+                `/recipes/${recipeId}?logged=${dayFromToday(1)}&logged_through=${dayFromToday(3)}&log_key=k3`,
             );
             const mine = await mealsOf(ALICE);
             expect(mine.map((m) => m.day)).toEqual([
@@ -418,19 +420,29 @@ describeDb(realApiAvailable, "Recipes › Log for people", (getCtx) => {
             // The rice is not in the fridge: one food is missing, the flour is covered.
             expect(page.html).toContain("1 missing");
             expect(page.html).toContain("Add to groceries");
-            expect(page.html).toContain(
+            const sheet = sheetOf(page.html, "fd-recipe-grocery-sheet");
+            expect(sheet).toContain(
                 `action="/recipes/${recipeId}/log/add-missing"`,
             );
-            expect(page.html).toContain(`name="food_ids[]" value="${rice}"`);
+            // Every ingredient has a row; the missing one starts ticked.
+            expect(sheet).toContain("Flour");
+            expect(sheet).toContain("Rice");
+            expect(sheet).toMatch(
+                /<input[^>]*name="pick"[^>]*checked[^>]*>(?:(?!<\/li>)[\s\S])*Rice/,
+            );
+            // The hidden form of foods is gone.
+            expect(page.html).not.toContain("food_ids[]");
         });
 
-        test("with nothing missing the line only says where the meals went", async () => {
+        test("with nothing missing the line says so, and the button stays", async () => {
             await sql()`delete from public.recipe_ingredients where food_id = ${rice}::uuid`;
             const tomorrow = dayFromToday(1);
             expect((await logTomorrow()).status).toBe(303);
             const page = await get(`/recipes/${recipeId}?logged=${tomorrow}`);
             expect(page.html).toContain("Logged ·");
-            expect(page.html).not.toContain("/log/add-missing");
+            expect(page.html).toContain("Nothing missing");
+            expect(page.html).toContain("Add to groceries");
+            expect(page.html).toContain("fd-recipe-grocery-sheet");
         });
 
         test("a day that is not a date shows no Logged line", async () => {
@@ -439,7 +451,7 @@ describeDb(realApiAvailable, "Recipes › Log for people", (getCtx) => {
             expect(page.html).not.toContain("Logged ·");
         });
 
-        test("Add puts what the logged days lack on the list, once", async () => {
+        test("an old page's Add (no key) puts what the logged days lack on the list, once", async () => {
             const tomorrow = dayFromToday(1);
             await logTomorrow();
             const form: [string, string][] = [

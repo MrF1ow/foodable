@@ -1,4 +1,5 @@
 import { shortDayLabel } from "../../../view/lib/day-label.js";
+import { encodeGroceryPick } from "../../../view/recipes.js";
 import type { FridgeItem, FridgeLocation } from "../../../view/lib/fridge.js";
 import { formatFridgeExpiryLabel } from "./kitchen-fridge.js";
 import {
@@ -60,12 +61,39 @@ import {
 } from "./recipes-page-ingredients.js";
 import { RECIPE_SHARE_SHEET_ID, renderShareSheet } from "./share-sheet.js";
 
+/** One ingredient row of the Add to groceries sheet, as the api sent it. */
+export type RecipeGroceryRow = {
+    foodId: string;
+    name: string;
+    /** Null together with `unit`: a row with no amount ("to taste"). */
+    amount: number | null;
+    unit: string | null;
+    state: "missing" | "on_list" | "enough" | "some" | "none";
+    /** Whether the row starts ticked. */
+    ticked: boolean;
+    listed: { amount: number; unit: string }[];
+    have: { amount: number; unit: string }[];
+};
+
 export type RecipeLoggedView = {
     /** The first day logged, and the last (the same for one day). */
     from: string;
     to: string;
-    /** The foods the logged days' recipe meals lack, for this recipe. */
-    missing: { foodId: string }[];
+    /** The log's key, which the add sends back with the days. */
+    logKey: string;
+    /** This recipe's missing foods, as the api counted them. */
+    missingCount: number;
+    /** The days are all before today: no count is shown. */
+    past: boolean;
+    /** The sheet's rows. None: no button (an older api, or nothing to add). */
+    rows: RecipeGroceryRow[];
+    /** Whether the viewer may put things on the grocery list. */
+    canAdd: boolean;
+    /** Made when the page is drawn: the api takes one key once. */
+    submitKey: string;
+    /** The sheet opens on load (a refused add). */
+    open?: boolean;
+    error?: string;
 };
 
 export const RECIPE_NOT_IN_STOCK_ID = "__not_in_stock__";
@@ -692,26 +720,110 @@ function recipeSourceHint(sourceUrl: string | null): string {
     }
 }
 
+export const RECIPE_GROCERY_SHEET_ID = "fd-recipe-grocery-sheet";
+const RECIPE_GROCERY_FORM_ID = "fd-recipe-grocery-form";
+
+function loggedDays(logged: RecipeLoggedView): string {
+    return logged.from === logged.to
+        ? shortDayLabel(logged.from)
+        : `${shortDayLabel(logged.from)} to ${shortDayLabel(logged.to)}`;
+}
+
 /**
- * "Logged · Sat 12 Dec, 3 missing · Add to groceries": what a Log just wrote,
- * and the button that puts the foods those meals lack on the grocery list. With
- * nothing missing the line only says where the meals went.
+ * "Logged · Sat 12 Dec", then "3 missing · Add to groceries": what a Log just
+ * wrote, and the button that opens the sheet of its ingredients. A past day
+ * shows the button alone; with no rows from the api (an older api) or no right
+ * to edit there is no button.
  */
-function loggedLine(
-    recipeId: string,
-    logged: RecipeDetailV2View["logged"],
-): string {
+function loggedLine(logged: RecipeDetailV2View["logged"]): string {
     if (!logged) return "";
-    const days =
-        logged.from === logged.to
-            ? shortDayLabel(logged.from)
-            : `${shortDayLabel(logged.from)} to ${shortDayLabel(logged.to)}`;
-    const count = logged.missing.length;
+    const count = logged.past
+        ? ""
+        : logged.missingCount > 0
+          ? `<span class="fd-recipe-logged__count">${logged.missingCount} missing</span> · `
+          : `<span class="fd-recipe-logged__count">Nothing missing</span> · `;
     const add =
-        count === 0
-            ? ""
-            : `<form method="post" action="/recipes/${esc(recipeId)}/log/add-missing" class="fd-recipe-logged__add"><input type="hidden" name="from" value="${esc(logged.from)}"><input type="hidden" name="to" value="${esc(logged.to)}">${logged.missing.map((m) => `<input type="hidden" name="food_ids[]" value="${esc(m.foodId)}">`).join("")}<span class="fd-recipe-logged__count">${count} missing</span> · ${button({ variant: "link", size: "md", icon: "cart", label: "Add to groceries", type: "submit" })}</form>`;
-    return `<div class="fd-recipe-caption fd-recipe-logged" role="status"><p>Logged · ${esc(days)}</p>${add}</div>`;
+        logged.canAdd && logged.rows.length > 0
+            ? `<div class="fd-recipe-logged__add">${count}${String(button({ variant: "link", size: "md", icon: "cart", label: "Add to groceries", attrs: { command: "show-modal", commandfor: RECIPE_GROCERY_SHEET_ID } }))}</div>`
+            : "";
+    return `<div class="fd-recipe-caption fd-recipe-logged" role="status"><p>Logged · ${esc(loggedDays(logged))}</p>${add}</div>`;
+}
+
+/** What a row says under its name. */
+function groceryRowState(row: RecipeGroceryRow): string {
+    const say = (list: RecipeGroceryRow["listed"]) =>
+        list.map((e) => formatRecipeAmountParts(e.amount, e.unit)).join(", ");
+    const onList =
+        row.listed.length > 0 ? `On the list: ${say(row.listed)}` : "";
+    const have = row.have.length > 0 ? `You have ${say(row.have)}` : "";
+    switch (row.state) {
+        case "missing":
+            return ["Missing", onList, have].filter(Boolean).join(" · ");
+        case "on_list":
+            return onList || "On the list";
+        case "enough":
+            return "You have enough";
+        case "some":
+            return have || "You have some";
+        case "none":
+            return "None left";
+    }
+}
+
+/** "Add to groceries": a row per ingredient, ticked as the api says, posting the ticked ones. */
+function grocerySheet(recipeId: string, logged: RecipeLoggedView): string {
+    const rows = logged.rows.map((row) => {
+        const amount =
+            row.amount != null && row.unit != null
+                ? formatRecipeAmountParts(row.amount, row.unit)
+                : "";
+        const state = groceryRowState(row);
+        return itemRow({
+            title: row.name,
+            subtitle: state,
+            value: amount !== "" ? amount : undefined,
+            lead: {
+                kind: "checkbox",
+                label: [row.name, state, amount].filter(Boolean).join(", "),
+                checked: row.ticked,
+                name: "pick",
+                value: encodeGroceryPick({
+                    foodId: row.foodId,
+                    amount: row.amount,
+                    unit: row.unit,
+                    ticked: row.ticked,
+                    name: row.name,
+                }),
+            },
+        });
+    });
+    const err = logged.error
+        ? `<p class="fd-recipe-error" role="alert">${esc(logged.error)}</p>`
+        : "";
+    const body = `<form id="${RECIPE_GROCERY_FORM_ID}" method="post" action="/recipes/${esc(recipeId)}/log/add-missing">
+${err}<input type="hidden" name="from" value="${esc(logged.from)}"><input type="hidden" name="to" value="${esc(logged.to)}"><input type="hidden" name="log_key" value="${esc(logged.logKey)}"><input type="hidden" name="submit_key" value="${esc(logged.submitKey)}">
+${String(sheetSection({ kind: "rows", content: listGroup({ rows, label: "Ingredients" }) }))}
+</form>`;
+    return sheet({
+        id: RECIPE_GROCERY_SHEET_ID,
+        placement: "dialog",
+        header: {
+            kind: "title",
+            title: "Add to groceries",
+            subtitle: `Logged ${loggedDays(logged)}`,
+        },
+        body: raw(body),
+        actions: {
+            kind: "single",
+            primary: {
+                label: "Add to groceries",
+                type: "submit",
+                form: RECIPE_GROCERY_FORM_ID,
+            },
+        },
+        openOnLoad: logged.open === true,
+        focus: "panel",
+    });
 }
 
 /** Whose portions the "N portions" line counts: the viewer's, or the person whose version is shown. */
@@ -869,14 +981,17 @@ export function renderRecipeDetailBody(view: RecipeDetailV2View): string {
         // lines are not the viewer's to edit here) the page says it.
         !(view.edit && view.editable) &&
         (view.draft ||
-            (!view.cook?.open && !view.log?.open && !view.share?.open))
+            (!view.cook?.open &&
+                !view.log?.open &&
+                !view.share?.open &&
+                !view.logged?.open))
             ? `<p class="fd-recipe-error" role="alert">${esc(view.error)}</p>`
             : "";
     const header = join([
         detail,
         actionBar(view, recipe.id),
         raw(
-            `<div class="fd-recipe-head">${String(title)}${loggedLine(recipe.id, view.logged)}</div>`,
+            `<div class="fd-recipe-head">${String(title)}${loggedLine(view.logged)}</div>`,
         ),
     ]);
     const left = raw(
@@ -894,6 +1009,7 @@ export function renderRecipeDetailBody(view: RecipeDetailV2View): string {
 ${String(layout)}
 ${view.cook && !view.draft ? renderCookSheet(view.cook) : ""}
 ${view.log && !view.draft ? renderRecipeLogSheet(view.log) : ""}
+${view.logged?.canAdd && view.logged.rows.length > 0 && !view.draft ? grocerySheet(recipe.id, view.logged) : ""}
 ${view.draft?.leaveGuard && view.draft.canDiscard ? leaveSheet(recipe.id, view.draft.expiresOn) : ""}
 ${renderIngredientSheets(ingredientEditView(view), view.ingredients, new Set(view.onList ?? []), importLinesOf(view.draft?.problems ?? []))}
 ${
