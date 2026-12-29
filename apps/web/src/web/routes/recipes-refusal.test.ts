@@ -106,6 +106,9 @@ describe("POST /recipes/:id/log/add-missing", () => {
             toast: cookie
                 ? decodeToastFlash(readToastCookie(cookie) ?? "")
                 : null,
+            outcome: res.headers
+                .getSetCookie()
+                .find((h) => h.startsWith("foodable_grocery_outcome=")),
         };
     }
 
@@ -179,14 +182,14 @@ describe("POST /recipes/:id/log/add-missing", () => {
         expect(res.location).toBe(
             `/recipes/${RECIPE}?logged=2026-11-11&logged_through=2026-11-13&log_key=k9`,
         );
-        expect(res.toast).toEqual({
-            key: "missing.sheet.1",
-            params: { s1: "Added to groceries: Garlic." },
-            dismissMs: 3000,
-        });
+        // Said on the page's Logged line, once and on this recipe; no toast.
+        expect(res.toast).toBeNull();
+        expect(res.outcome).toBe(
+            `foodable_grocery_outcome=0.; Max-Age=60; Path=/recipes/${RECIPE}; HttpOnly; SameSite=Lax`,
+        );
     });
 
-    test("a repeated send shows the first one's words, and what it ticked beyond as not added", async () => {
+    test("a repeated send names what it ticked beyond the first one as not added", async () => {
         signedIn();
         fakeApi.on("POST", ADD, () =>
             answer({
@@ -198,14 +201,8 @@ describe("POST /recipes/:id/log/add-missing", () => {
             }),
         );
         const res = await post(sheet(garlic, eggs));
-        expect(res.toast).toEqual({
-            key: "missing.sheet.warn.2",
-            params: {
-                s1: "Already added: Garlic. Tick again to add more.",
-                s2: "Not added: Eggs.",
-            },
-            dismissMs: 6000,
-        });
+        expect(res.toast).toBeNull();
+        expect(res.outcome).toStartWith("foodable_grocery_outcome=1.Eggs;");
     });
 
     test("an older api's answer, without the newer fields, still says what was added", async () => {
@@ -221,9 +218,7 @@ describe("POST /recipes/:id/log/add-missing", () => {
         }));
         const res = await post(sheet(garlic));
         expect(res.status).toBe(303);
-        expect(res.toast?.params).toEqual({
-            s1: "Added to groceries: Garlic.",
-        });
+        expect(res.outcome).toStartWith("foodable_grocery_outcome=0.;");
     });
 
     test("nothing ticked says so and calls no api", async () => {

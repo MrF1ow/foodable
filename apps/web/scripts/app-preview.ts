@@ -35,15 +35,7 @@ import {
     pinServerClock,
     pinTimeZone,
 } from "./preview-clock.js";
-import type { ApiSchemas } from "@foodable/contract";
 import { utcTodayFromDate } from "../src/view/lib/stock.js";
-import { groceryAddMessage, groceryToastOf } from "../src/view/recipes.js";
-import { formatRecipeAmountParts } from "../src/web/pages/v2/amount-text.js";
-import {
-    formatToastText,
-    toastKindForKey,
-    toastSeedElement,
-} from "../src/web/components/toast.js";
 import { groceryRestockNotices } from "../src/view/lib/restock.js";
 import { renderShareViewPage } from "../src/web/pages/share-view.js";
 import { renderRecipesListV2Page } from "../src/web/pages/v2/recipes-list.js";
@@ -1979,40 +1971,6 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             open,
         };
     };
-    const ADD_ANSWER: ApiSchemas["PlanMissingAdded"] = {
-        missing: 2,
-        added: [],
-        on_list: [],
-        unknown: [],
-        skipped: [],
-        raised: [],
-        repeated: false,
-        not_added: [],
-    };
-    const ADD_LINE = (display_name: string, amount: number, unit: string) => ({
-        line_id: `line-${display_name}`,
-        food_id: null,
-        display_name,
-        amount,
-        unit,
-        store_id: null,
-        note: null,
-    });
-    // The page with the toast the add's redirect would leave on it.
-    const withAddMessage = (
-        html: string,
-        answer: ApiSchemas["PlanMissingAdded"],
-    ) => {
-        const toast = groceryToastOf(
-            groceryAddMessage(answer, [], formatRecipeAmountParts),
-        );
-        const text = formatToastText(toast.key, toast.params);
-        return html.replace(
-            "</body>",
-            () =>
-                `${toastSeedElement(toastKindForKey(toast.key), text, { dismissMs: toast.dismissMs })}</body>`,
-        );
-    };
     const recipeV2 = (
         cook: CookSheetView,
         shareOpen = false,
@@ -3039,36 +2997,41 @@ async function pages(theme: "light" | "dark"): Promise<Record<string, string>> {
             false,
             groceryLogged("past", true),
         ),
-        // The message after an add, after one that left a food out, and after the
-        // same sheet was sent again.
-        "recipe-logged-added": withAddMessage(
-            recipeV2(cookSheet, false, true, false, groceryLogged("none")),
+        // Right after an add: added, added with foods still missing, one food
+        // left out (a long name is cut), and several.
+        "recipe-logged-added": recipeV2(cookSheet, false, true, false, {
+            ...groceryLogged("none"),
+            outcome: { notAdded: 0, name: "" },
+        }),
+        "recipe-logged-added-missing": recipeV2(cookSheet, false, true, false, {
+            ...groceryLogged("missing"),
+            outcome: { notAdded: 0, name: "" },
+        }),
+        "recipe-logged-not-added": recipeV2(cookSheet, false, true, false, {
+            ...groceryLogged("none"),
+            outcome: { notAdded: 1, name: "Oyster sauce" },
+        }),
+        "recipe-logged-not-added-long": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
             {
-                ...ADD_ANSWER,
-                added: [ADD_LINE("Chicken thigh", 8, "oz")],
-                raised: [ADD_LINE("Chinese broccoli", 8, "cup")],
+                ...groceryLogged("none"),
+                outcome: {
+                    notAdded: 1,
+                    name: "Bonne Maman Four Fruits Preserves Family Size",
+                },
             },
         ),
-        "recipe-logged-partly-added": withAddMessage(
-            recipeV2(cookSheet, false, true, false, groceryLogged("none")),
+        "recipe-logged-not-added-several": recipeV2(
+            cookSheet,
+            false,
+            true,
+            false,
             {
-                ...ADD_ANSWER,
-                added: [ADD_LINE("Chicken thigh", 8, "oz")],
-                skipped: [
-                    {
-                        food_id: null,
-                        display_name: "Oyster sauce",
-                        reason: "Unknown food.",
-                    },
-                ],
-            },
-        ),
-        "recipe-logged-repeated": withAddMessage(
-            recipeV2(cookSheet, false, true, false, groceryLogged("none")),
-            {
-                ...ADD_ANSWER,
-                repeated: true,
-                added: [ADD_LINE("Chicken thigh", 8, "oz")],
+                ...groceryLogged("none"),
+                outcome: { notAdded: 2, name: "" },
             },
         ),
         "recipe-share": recipeV2(cookSheet, true),

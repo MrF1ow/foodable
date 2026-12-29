@@ -482,6 +482,34 @@ describe("renderRecipeDetailBody", () => {
             expect(line).toContain("Add to groceries");
         });
 
+        test("right after an add the line says Added, with what is still missing beside it", () => {
+            const outcome = { notAdded: 0, name: "" };
+            const words = (over: Partial<typeof logged>) =>
+                lineOf(page({ ...over, outcome }))
+                    .replace(/<[^>]+>/g, "")
+                    .replace(/^.*?Nov/, "");
+            expect(words({ missingCount: 0 })).toBe("Added · Add to groceries");
+            expect(words({ missingCount: 1 })).toBe(
+                "Added · 1 missing · Add to groceries",
+            );
+            expect(words({ missingCount: 0, past: true })).toBe(
+                "Added · Add to groceries",
+            );
+        });
+
+        test("a food that wasn't added is named in place of the count; several are counted", () => {
+            const line = lineOf(
+                page({ outcome: { notAdded: 1, name: "Salt <b>&" } }),
+            );
+            expect(line).toContain("Salt &lt;b&gt;&amp;</span> not added");
+            expect(line).toContain("fd-recipe-logged__left");
+            expect(line).not.toContain("Added");
+            expect(line).not.toContain("missing");
+            expect(
+                lineOf(page({ outcome: { notAdded: 2, name: "" } })),
+            ).toContain("2 foods not added");
+        });
+
         test("a past day shows the button alone, with no count", () => {
             const html = page({ past: true, missingCount: 0 });
             const line = lineOf(html);

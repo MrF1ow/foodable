@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { ApiProblem, ApiSchemas } from "@foodable/contract";
 import {
     renderDashboardPage,
@@ -47,17 +48,17 @@ import {
 } from "../pages/v2/recipes-page-cook.js";
 import { buildDidYouMeanModal } from "../components/did-you-mean.js";
 import { cookSheetToastFlash } from "../components/toast-flash.js";
-import { redirectWithToast } from "../components/toast.js";
+import { redirectWithToast, requestSecure } from "../components/toast.js";
 import { safeReturnPath } from "../usual-products-path.js";
 import { truncateToastParam } from "../truncate-toast-param.js";
 import {
     decodeGroceryPick,
     GROCERY_PICKS_MAX,
-    groceryAddMessage,
-    groceryToastOf,
+    decodeGroceryOutcome,
+    encodeGroceryOutcome,
+    groceryOutcomeOf,
     type GroceryPick,
 } from "../../view/recipes.js";
-import { formatRecipeAmountParts } from "../pages/v2/amount-text.js";
 import {
     importOutcomeMessage,
     importOutcomeParts,
@@ -506,7 +507,14 @@ recipesRoutes.post("/recipes/import", requireMember, async (c) => {
     return c.html(page.html, 422);
 });
 
+/** What the sheet's add did, for the page it goes back to: shown once. */
+const GROCERY_OUTCOME_COOKIE = "foodable_grocery_outcome";
+
 recipesRoutes.get("/recipes/:id", requireSiteUser, async (c) => {
+    const outcome = getCookie(c, GROCERY_OUTCOME_COOKIE);
+    if (outcome !== undefined) {
+        deleteCookie(c, GROCERY_OUTCOME_COOKIE, { path: c.req.path });
+    }
     const page = await renderRecipeDetailRoute(c, c.req.param("id"), {
         member: c.req.query("member"),
         openCook: c.req.query("cook") === "1",
@@ -531,6 +539,7 @@ recipesRoutes.get("/recipes/:id", requireSiteUser, async (c) => {
                           c.req.query("logged") ??
                           "",
                       logKey: cleanKey(c.req.query("log_key")),
+                      outcome: decodeGroceryOutcome(outcome),
                   }
                 : undefined,
         imported: c.req.query("imported") === "1",
@@ -853,7 +862,7 @@ function loggedAddress(
  * "Add to groceries" on the Log result. A post with a `submit_key` is the
  * sheet's: one `pick` per ticked row, sent to the api with the key, which takes
  * a key once, so the same sheet sent twice adds once and says so. The page
- * comes back with the same days and log key, a fresh sheet and the message. A
+ * comes back with the same days and log key, a fresh sheet and the outcome. A
  * post without a key is an old open page's: the foods it names, as before.
  */
 recipesRoutes.post("/recipes/:id/log/add-missing", requireMember, async (c) => {
@@ -952,12 +961,18 @@ async function addFromSheet(
         const { message } = refusalOf(err);
         return redirectWithToast(c, back, "missing.notice", { message });
     }
-    const toast = groceryToastOf(
-        groceryAddMessage(result, ok, formatRecipeAmountParts),
-    );
-    return redirectWithToast(c, back, toast.key, toast.params, {
-        dismissMs: toast.dismissMs,
-    });
+    const outcome = groceryOutcomeOf(result, ok);
+    if (outcome) {
+        setCookie(c, GROCERY_OUTCOME_COOKIE, encodeGroceryOutcome(outcome), {
+            path: `/recipes/${recipeId}`,
+            httpOnly: true,
+            sameSite: "Lax",
+            secure: requestSecure(c),
+            maxAge: 60,
+        });
+    }
+    // toast: none — the Logged line says it
+    return c.redirect(back, 303);
 }
 
 const UUID_SHAPE =

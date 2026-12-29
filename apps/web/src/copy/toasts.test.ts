@@ -3,9 +3,8 @@ import { TOASTS } from "./toasts.js";
 
 /**
  * A toast shows only when something failed or did not do what it looked like.
- * Every success toast is gone: the screen already shows it. The one exception is
- * the Logged sheet's add, whose page does not show the grocery list. Adding a
- * key here is a decision, so it is listed by name.
+ * Every success toast is gone: the screen already shows it. Adding a key here
+ * is a decision, so it is listed by name.
  */
 const KEEP_LIST = [
     "fridge.item.eaten.unknown",
@@ -16,14 +15,6 @@ const KEEP_LIST = [
     "missing.notice",
     "missing.added.unknown",
     "missing.sheet.none",
-    "missing.sheet.1",
-    "missing.sheet.2",
-    "missing.sheet.3",
-    "missing.sheet.4",
-    "missing.sheet.warn.1",
-    "missing.sheet.warn.2",
-    "missing.sheet.warn.3",
-    "missing.sheet.warn.4",
     "notice.added.check",
     "notice.error",
     "recipes.unverified.blocked",
@@ -34,16 +25,10 @@ test("TOASTS holds exactly the keep list", () => {
     expect(Object.keys(TOASTS).sort()).toEqual([...KEEP_LIST].sort());
 });
 
-test("no keep-list toast announces a success but the Logged sheet's add", () => {
-    const successes = Object.entries(TOASTS)
-        .filter(([, entry]) => entry.kind === "success")
-        .map(([key]) => key);
-    expect(successes).toEqual([
-        "missing.sheet.1",
-        "missing.sheet.2",
-        "missing.sheet.3",
-        "missing.sheet.4",
-    ]);
+test("no keep-list toast announces a success", () => {
+    for (const [key, entry] of Object.entries(TOASTS)) {
+        expect(entry.kind, key).not.toBe("success");
+    }
 });
 
 test("the blocked-recipe toast names no control the app lacks", () => {

@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import type { ApiSchemas } from "@foodable/contract";
 import {
+    decodeGroceryOutcome,
     decodeGroceryPick,
+    encodeGroceryOutcome,
     encodeGroceryPick,
-    groceryAddMessage,
-    groceryToastOf,
+    groceryOutcomeOf,
     type GroceryPick,
 } from "./recipes.js";
 import { importOf } from "./recipes.js";
@@ -186,240 +187,91 @@ test("whatever row the sheet draws, its value is one the post takes: a long name
     }
 });
 
-test("the message names what was added and the new total of a line that went up", () => {
-    const message = groceryAddMessage(
-        answerOf({
-            added: [lineOf(GARLIC, "Garlic")],
-            raised: [lineOf(RICE, "Rice", 8, "cup")],
-        }),
-        sent,
-        say,
-    );
-    expect(message).toEqual({
-        sentences: [
-            "Added to groceries: Garlic.",
-            "Now on the list: Rice 8 cup.",
-        ],
-        kind: "success",
-    });
-});
+const goneEggs = {
+    food_id: EGGS,
+    display_name: "",
+    reason: "Unknown food.",
+};
+const coveredGarlic = {
+    food_id: GARLIC,
+    display_name: "Garlic",
+    reason: "No longer missing.",
+};
+const listedGarlic = {
+    food_id: GARLIC,
+    display_name: "Garlic",
+    existing_line_id: "l",
+};
+const ADDED = { notAdded: 0, name: "" };
 
-test("a food no longer missing says so and that ticking again adds it anyway; a gone food is named from the sheet", () => {
-    const message = groceryAddMessage(
-        answerOf({
-            added: [lineOf(RICE, "Rice")],
-            on_list: [
-                {
-                    food_id: GARLIC,
-                    display_name: "Garlic",
-                    existing_line_id: "l",
-                },
-            ],
-            skipped: [
-                { food_id: EGGS, display_name: "", reason: "Unknown food." },
-            ],
-        }),
-        sent,
-        say,
-    );
-    expect(message.sentences).toEqual([
-        "Added to groceries: Rice.",
-        "No longer missing: Garlic. Tick again to add anyway.",
-        "Not added: Eggs (gone).",
-    ]);
-    expect(message.kind).toBe("warning");
-});
-
-test("a skipped food with no longer-missing reason is not added, with the api's reason", () => {
-    const message = groceryAddMessage(
-        answerOf({
-            skipped: [
-                {
-                    food_id: GARLIC,
-                    display_name: "Garlic",
-                    reason: "No longer missing.",
-                },
-                {
-                    food_id: EGGS,
-                    display_name: "Eggs",
-                    reason: "Amount is too large.",
-                },
-            ],
-        }),
-        sent,
-        say,
-    );
-    expect(message.sentences).toEqual([
-        "No longer missing: Garlic. Tick again to add anyway.",
-        "Not added: Eggs (amount is too large).",
-    ]);
-});
-
-test("a message warns only when a ticked food really wasn't added", () => {
-    const covered = {
-        food_id: GARLIC,
-        display_name: "Garlic",
-        reason: "No longer missing.",
-    };
-    const gone = { ...covered, reason: "Unknown food." };
+test("an add reads as added, and so does the same sheet sent again", () => {
     const added = [lineOf(RICE, "Rice")];
-    const kindOf = (over: Parameters<typeof answerOf>[0]) =>
-        groceryAddMessage(answerOf(over), sent, say).kind;
-    expect(kindOf({ added })).toBe("success");
-    expect(kindOf({ added, repeated: true })).toBe("success");
-    expect(kindOf({ added, skipped: [covered] })).toBe("success");
-    expect(kindOf({ added, skipped: [gone] })).toBe("warning");
-    expect(kindOf({ skipped: [covered] })).toBe("warning");
-});
-
-test("a repeated answer says Already added only when something was added, and names what this send added beyond it as not added", () => {
-    const again = groceryAddMessage(
-        answerOf({
-            repeated: true,
-            added: [lineOf(GARLIC, "Garlic")],
-            not_added: [{ food_id: EGGS, display_name: "Eggs", unit: "each" }],
-        }),
-        sent,
-        say,
-    );
-    expect(again.sentences).toEqual([
-        "Already added: Garlic. Tick again to add more.",
-        "Not added: Eggs.",
-    ]);
-    expect(again.kind).toBe("warning");
-    // The first send added nothing: no "Already added".
-    const none = groceryAddMessage(
-        answerOf({
-            repeated: true,
-            on_list: [
-                {
-                    food_id: GARLIC,
-                    display_name: "Garlic",
-                    existing_line_id: "l",
-                },
-            ],
-        }),
-        sent,
-        say,
-    );
-    expect(none.sentences.join(" ")).not.toContain("Already added");
-});
-
-test("a food gone by the time of a repeat is still named, from what the sheet sent", () => {
-    const message = groceryAddMessage(
-        answerOf({
-            repeated: true,
-            not_added: [{ food_id: EGGS, display_name: "", unit: "each" }],
-        }),
-        sent,
-        say,
-    );
-    expect(message.sentences).toContain("Not added: Eggs.");
-});
-
-test("a long list names as many foods as fit, then how many more", () => {
-    const names = Array.from(
-        { length: 12 },
-        (_, i) => `Ingredient number ${i + 1}`,
-    );
-    const message = groceryAddMessage(
-        answerOf({
-            added: names.map((name, i) => lineOf(`food-${i}`, name)),
-        }),
-        [],
-        say,
-    );
-    const [only] = message.sentences;
-    expect(message.sentences).toHaveLength(1);
-    expect(only!.length).toBeLessThanOrEqual(80);
-    expect(only).toMatch(
-        /^Added to groceries: Ingredient number 1,.* and \d+ more\.$/,
-    );
-    const shown = (only!.match(/Ingredient number/g) ?? []).length;
-    expect(only).toContain(`and ${12 - shown} more.`);
-});
-
-test("an answer that added nothing and left nothing out says nothing was added", () => {
-    expect(groceryAddMessage(answerOf(), sent, say)).toEqual({
-        sentences: ["Nothing was added."],
-        kind: "warning",
-    });
-});
-
-test("a message stays long enough to read: three seconds a sentence", () => {
-    const toastOf = (sentences: string[]) =>
-        groceryToastOf({ sentences, kind: "success" });
-    expect(toastOf(["One."])).toEqual({
-        key: "missing.sheet.1",
-        params: { s1: "One." },
-        dismissMs: 3000,
-    });
-    expect(toastOf(["One.", "Two.", "Three."]).dismissMs).toBe(9000);
-});
-
-test("a name too long for the message is cut itself, never the words after it", () => {
-    const long =
-        "Bonne Maman Four Fruits Preserves Family Size Original Recipe";
-    const said = (names: string[]) =>
-        groceryAddMessage(
-            answerOf({
-                repeated: true,
-                added: names.map((name) => lineOf(GARLIC, name)),
-            }),
-            [],
-            say,
-        ).sentences[0] ?? "";
-    expect(said([long])).toMatch(
-        /^Already added: Bonne Maman .*…\. Tick again to add more\.$/,
-    );
-    expect(said([long, "Rice", "Eggs"])).toMatch(
-        /^Already added: Bonne Maman .*… and 2 more\. Tick again to add more\.$/,
-    );
-    for (const names of [[long], [long, "Rice", "Eggs"]]) {
-        expect(said(names).length).toBeLessThanOrEqual(80);
+    const raised = [lineOf(RICE, "Rice", 8, "cup")];
+    for (const over of [
+        { added },
+        { raised },
+        { added, repeated: true },
+        { added, skipped: [coveredGarlic] },
+        { added, on_list: [listedGarlic] },
+    ]) {
+        expect(groceryOutcomeOf(answerOf(over), sent)).toEqual(ADDED);
     }
 });
 
-test("a long name never takes the new total, or why a food was left out, with it", () => {
-    const long =
-        "Bonne Maman Four Fruits Preserves Family Size Original Recipe";
-    const more = `${long} With Extra Fruit`;
-    const said = (over: Parameters<typeof answerOf>[0]) =>
-        groceryAddMessage(answerOf(over), [], say).sentences[0] ?? "";
-    const raised = said({ raised: [lineOf(RICE, more, 8, "cup")] });
-    expect(raised).toMatch(/^Now on the list: Bonne Maman .*… 8 cup\.$/);
-    const two = said({
-        raised: [lineOf(RICE, more, 8, "cup"), lineOf(GARLIC, "Garlic")],
-    });
-    expect(two).toMatch(
-        /^Now on the list: Bonne Maman .*… 8 cup and 1 more\.$/,
-    );
-    const gone = said({
-        skipped: [
-            { food_id: EGGS, display_name: more, reason: "Unknown food." },
-        ],
-    });
-    expect(gone).toMatch(/^Not added: Bonne Maman .*… \(gone\)\.$/);
-    for (const text of [raised, two, gone]) {
-        expect(text.length).toBeLessThanOrEqual(80);
-    }
-});
-
-test("a food with no name to show is still counted in the message", () => {
+test("one ticked food that wasn't added is named, from the sheet when the api has no name; several are counted", () => {
+    const added = [lineOf(RICE, "Rice")];
     expect(
-        groceryAddMessage(
-            answerOf({
-                added: [lineOf(GARLIC, "")],
-                skipped: [
-                    {
-                        food_id: EGGS,
-                        display_name: "",
-                        reason: "Unknown food.",
-                    },
-                ],
-            }),
-            [],
-            say,
-        ).sentences,
-    ).toEqual(["Added to groceries: a food.", "Not added: a food (gone)."]);
+        groceryOutcomeOf(answerOf({ added, skipped: [goneEggs] }), sent),
+    ).toEqual({ notAdded: 1, name: "Eggs" });
+    const more = [{ food_id: GARLIC, display_name: "Garlic", unit: "cloves" }];
+    expect(
+        groceryOutcomeOf(
+            answerOf({ added, repeated: true, not_added: more }),
+            sent,
+        ),
+    ).toEqual({ notAdded: 1, name: "Garlic" });
+    expect(
+        groceryOutcomeOf(
+            answerOf({ skipped: [goneEggs, coveredGarlic], not_added: more }),
+            sent,
+        ),
+    ).toEqual({ notAdded: 2, name: "" });
+    expect(groceryOutcomeOf(answerOf({ skipped: [goneEggs] }), [])).toEqual({
+        notAdded: 1,
+        name: "A food",
+    });
+});
+
+test("an add whose foods were all covered by then says nothing of its own", () => {
+    expect(
+        groceryOutcomeOf(answerOf({ skipped: [coveredGarlic] }), sent),
+    ).toBeNull();
+    expect(
+        groceryOutcomeOf(answerOf({ on_list: [listedGarlic] }), sent),
+    ).toBeNull();
+});
+
+test("an answer that says nothing of what was sent counts it as not added", () => {
+    expect(groceryOutcomeOf(answerOf(), sent.slice(0, 1))).toEqual({
+        notAdded: 1,
+        name: sent[0]!.name,
+    });
+});
+
+test("the outcome's cookie comes back as it was, the name cut to what a cookie holds", () => {
+    for (const outcome of [
+        ADDED,
+        { notAdded: 2, name: "" },
+        { notAdded: 1, name: 'St. Mary\'s 7.5% "crème"; 食 🧄' },
+    ]) {
+        expect(decodeGroceryOutcome(encodeGroceryOutcome(outcome))).toEqual(
+            outcome,
+        );
+    }
+    const long = encodeGroceryOutcome({ notAdded: 1, name: "🧄".repeat(120) });
+    expect(decodeGroceryOutcome(long)?.name).toBe("🧄".repeat(80));
+    expect(encodeURIComponent(long).length).toBeLessThan(3000);
+    for (const bad of [undefined, "", "1", "x.Eggs", "-1.Eggs"]) {
+        expect(decodeGroceryOutcome(bad)).toBeUndefined();
+    }
 });

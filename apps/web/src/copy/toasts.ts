@@ -29,17 +29,6 @@ export const TOASTS = {
         kind: "info",
         text: "Nothing was added. Tick a food first.",
     },
-    // What the Logged sheet's add did, one sentence a field (a field holds 80
-    // characters): the success ones when the foods are on the list, the warning
-    // ones when a ticked food really wasn't added.
-    "missing.sheet.1": { kind: "success", text: "{s1}" },
-    "missing.sheet.2": { kind: "success", text: "{s1} {s2}" },
-    "missing.sheet.3": { kind: "success", text: "{s1} {s2} {s3}" },
-    "missing.sheet.4": { kind: "success", text: "{s1} {s2} {s3} {s4}" },
-    "missing.sheet.warn.1": { kind: "warning", text: "{s1}" },
-    "missing.sheet.warn.2": { kind: "warning", text: "{s1} {s2}" },
-    "missing.sheet.warn.3": { kind: "warning", text: "{s1} {s2} {s3}" },
-    "missing.sheet.warn.4": { kind: "warning", text: "{s1} {s2} {s3} {s4}" },
     "notice.added.check": {
         kind: "warning",
         text: "Added {name} to the grocery list. Check what you have",

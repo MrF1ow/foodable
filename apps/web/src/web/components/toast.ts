@@ -8,8 +8,7 @@ const FLASH_MAX_AGE = 60;
 const MAX_PARAMS = 4;
 const MAX_PARAM_KEY_LEN = 16;
 const MAX_PARAM_VAL_LEN = 80;
-// Room for four full fields in any script; a browser takes a 4096-byte cookie.
-const MAX_ENCODED_LEN = 3000;
+const MAX_ENCODED_LEN = 512;
 
 export type ToastParams = Record<string, string | number>;
 
@@ -19,11 +18,9 @@ export type ToastFlash = {
     dismissMs?: number;
 };
 
-const PLACEHOLDER = /\{([a-z_][a-z0-9_]*)\}/gi;
-
 function placeholderNames(text: string): Set<string> {
     const names = new Set<string>();
-    for (const match of text.matchAll(PLACEHOLDER)) {
+    for (const match of text.matchAll(/\{([a-z_][a-z0-9_]*)\}/gi)) {
         if (match[1]) names.add(match[1]);
     }
     return names;
@@ -62,10 +59,9 @@ export function encodeToastFlash(flash: ToastFlash): string | null {
     const payload: Record<string, unknown> = { k: flash.key };
     if (params) payload.p = params;
     if (flash.dismissMs != null) payload.d = flash.dismissMs;
-    const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString(
-        "base64url",
-    );
-    return encoded.length > MAX_ENCODED_LEN ? null : encoded;
+    const json = JSON.stringify(payload);
+    if (json.length > MAX_ENCODED_LEN) return null;
+    return Buffer.from(json, "utf8").toString("base64url");
 }
 
 export function decodeToastFlash(
@@ -113,18 +109,24 @@ export function decodeToastFlash(
 
 export function formatToastText(key: ToastKey, params?: ToastParams): string {
     const entry = TOASTS[key];
-    // One pass over the catalog's own text, so a value holding `{s2}` or `$`
-    // is only ever text.
-    return entry.text.replace(PLACEHOLDER, (field, name: string) =>
-        String(params?.[name] ?? field),
-    );
+    let text: string = entry.text;
+    const allowed = placeholderNames(entry.text);
+    if (params && allowed.size > 0) {
+        for (const name of allowed) {
+            const raw = params[name];
+            if (raw == null) continue;
+            // A function replacement, so a `$` in a name is not a pattern.
+            text = text.replaceAll(`{${name}}`, () => String(raw));
+        }
+    }
+    return text;
 }
 
 export function toastKindForKey(key: ToastKey): ToastKind {
     return TOASTS[key].kind;
 }
 
-function requestSecure(c: Context): boolean {
+export function requestSecure(c: Context): boolean {
     return (
         c.req.header("x-forwarded-proto") === "https" ||
         new URL(c.req.url).protocol === "https:"

@@ -1,5 +1,8 @@
 import { shortDayLabel } from "../../../view/lib/day-label.js";
-import { encodeGroceryPick } from "../../../view/recipes.js";
+import {
+    encodeGroceryPick,
+    type GroceryOutcome,
+} from "../../../view/recipes.js";
 import type { FridgeItem, FridgeLocation } from "../../../view/lib/fridge.js";
 import { formatFridgeExpiryLabel } from "./kitchen-fridge.js";
 import {
@@ -22,6 +25,7 @@ import type { AppChromeBase } from "../../attention.js";
 import { formatRecipeAmountParts } from "./amount-text.js";
 import { button } from "../../components/v2/button.js";
 import { detailBar } from "../../components/v2/detail-bar.js";
+import { icon } from "../../components/v2/icon.js";
 import { esc, join, raw, type Html } from "../../components/v2/html.js";
 import { itemRow } from "../../components/v2/item-row.js";
 import { listGroup } from "../../components/v2/list-group.js";
@@ -91,6 +95,8 @@ export type RecipeLoggedView = {
     canAdd: boolean;
     /** Made when the page is drawn: the api takes one key once. */
     submitKey: string;
+    /** What the sheet's add just did, on the page it comes back to. */
+    outcome?: GroceryOutcome;
     /** The sheet opens on load (a refused add). */
     open?: boolean;
     error?: string;
@@ -733,15 +739,33 @@ function loggedDays(logged: RecipeLoggedView): string {
  * "Logged · Sat 12 Dec", then "3 missing · Add to groceries": what a Log just
  * wrote, and the button that opens the sheet of its ingredients. A past day
  * shows the button alone; with no rows from the api (an older api) or no right
- * to edit there is no button.
+ * to edit there is no button. Right after an add, "Added" stands where "Nothing
+ * missing" does, or the food that wasn't added.
  */
 function loggedLine(logged: RecipeDetailV2View["logged"]): string {
     if (!logged) return "";
-    const count = logged.past
-        ? ""
-        : logged.missingCount > 0
-          ? `<span class="fd-recipe-logged__count">${logged.missingCount} missing</span> · `
-          : `<span class="fd-recipe-logged__count">Nothing missing</span> · `;
+    const { outcome } = logged;
+    const added = outcome?.notAdded === 0;
+    const parts: string[] = [];
+    if (added) {
+        parts.push(
+            `<span class="fd-recipe-logged__added">${String(icon("check"))}Added</span>`,
+        );
+    } else if (outcome) {
+        const what =
+            outcome.notAdded === 1
+                ? `<span class="fd-recipe-logged__food">${esc(outcome.name)}</span>`
+                : `${outcome.notAdded} foods`;
+        parts.push(
+            `<span class="fd-recipe-logged__left">${String(icon("warning"))}${what} not added</span>`,
+        );
+    }
+    if (!logged.past && (!outcome || (added && logged.missingCount > 0))) {
+        parts.push(
+            `<span class="fd-recipe-logged__count">${logged.missingCount > 0 ? `${logged.missingCount} missing` : "Nothing missing"}</span>`,
+        );
+    }
+    const count = parts.map((part) => `${part} · `).join("");
     const add =
         logged.canAdd && logged.rows.length > 0
             ? `<div class="fd-recipe-logged__add">${count}${String(button({ variant: "link", size: "md", icon: "cart", label: "Add to groceries", attrs: { command: "show-modal", commandfor: RECIPE_GROCERY_SHEET_ID } }))}</div>`

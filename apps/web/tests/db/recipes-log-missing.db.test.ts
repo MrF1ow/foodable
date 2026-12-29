@@ -1,7 +1,7 @@
 // The Log result's "Add to groceries" sheet, through the web in front of the
 // real api: the page asks for this recipe's ingredients, the sheet posts the
-// ticked rows with its key, and the page comes back on the same days with a
-// message. The same form sent twice adds once; an old page's post still works.
+// ticked rows with its key, and the page comes back on the same days with what
+// the add did on its Logged line, once. The same form sent twice adds once; an old page's post still works.
 import { beforeEach, describe, expect, test } from "bun:test";
 import { describeDb, realApiAvailable } from "../support/db.js";
 import {
@@ -29,7 +29,24 @@ type Res = {
     html: string;
     /** The toast's words, as the page shows them. */
     said: string | null;
+    /** The cookie that carries an add's outcome to the page, or clears it. */
+    outcome: string | undefined;
 };
+
+const outcomeOf = (res: Response) =>
+    res.headers
+        .getSetCookie()
+        .find((h) => h.startsWith("foodable_grocery_outcome="));
+
+/** The words beside the button on the Logged line. */
+function lineOf(html: string): string {
+    const at = html.indexOf('<div class="fd-recipe-logged__add">');
+    if (at < 0) throw new Error("no Logged line with a button in the page");
+    return html
+        .slice(at, html.indexOf("<button", at))
+        .replace(/<[^>]+>/g, "")
+        .replace(/ · $/, "");
+}
 
 function saidOf(res: Response): string | null {
     const cookie = res.headers
@@ -147,15 +164,16 @@ describeDb(
             });
         });
 
-        async function get(path: string): Promise<Res> {
+        async function get(path: string, cookie = ""): Promise<Res> {
             const res = await app.request(`http://x${path}`, {
-                headers: { cookie: await web.cookieOf(ALICE) },
+                headers: { cookie: (await web.cookieOf(ALICE)) + cookie },
             });
             return {
                 status: res.status,
                 location: res.headers.get("location"),
                 html: await res.text(),
                 said: saidOf(res),
+                outcome: outcomeOf(res),
             };
         }
 
@@ -176,6 +194,7 @@ describeDb(
                 location: res.headers.get("location"),
                 html: await res.text(),
                 said: saidOf(res),
+                outcome: outcomeOf(res),
             };
         }
 
@@ -217,6 +236,13 @@ describeDb(
         const add = (form: [string, string][]) =>
             post(`/recipes/${recipeId}/log/add-missing`, form);
 
+        /** The page an add goes back to, with its cookies, as a browser opens it. */
+        const after = (res: Res) => {
+            expect(res.said).toBeNull();
+            return get(res.location!, `; ${res.outcome?.split(";")[0] ?? ""}`);
+        };
+        const lineAfter = async (res: Res) => lineOf((await after(res)).html);
+
         test("the sheet's rows are ticked as the api says, and its add comes back on the same days with what was added", async () => {
             const day = dayFromToday(1);
             const page = await logOn(day, "k1");
@@ -231,11 +257,15 @@ describeDb(
             expect(res.location).toBe(
                 `/recipes/${recipeId}?logged=${day}&log_key=k1`,
             );
-            expect(res.said).toBe("Added to groceries: Rice.");
             expect(await groceryFoods()).toEqual([rice]);
-            // The page it comes back to has a fresh sheet and nothing missing.
-            const back = await get(res.location!);
-            expect(back.html).toContain("Nothing missing");
+            // The page it comes back to says so once, and has a fresh sheet.
+            const back = await after(res);
+            expect(lineOf(back.html)).toBe("Added");
+            expect(back.outcome).toContain("Max-Age=0");
+            expect(back.outcome).toContain(`Path=/recipes/${recipeId}`);
+            expect(lineOf((await get(res.location!)).html)).toBe(
+                "Nothing missing",
+            );
             const fresh = sheetForm(back.html);
             expect(fresh.fields.find(([n]) => n === "submit_key")![1]).not.toBe(
                 sheetForm(page.html).fields.find(
@@ -244,16 +274,14 @@ describeDb(
             );
         });
 
-        test("the same form sent twice adds once and says so", async () => {
+        test("the same form sent twice adds once and says the same", async () => {
             const page = await logOn(dayFromToday(1), "k2");
             const form = sendOf(page, (p) => p.checked);
             const first = await add(form);
-            expect(first.said).toBe("Added to groceries: Rice.");
+            expect(await lineAfter(first)).toBe("Added");
             const second = await add(form);
             expect(second.status).toBe(303);
-            expect(second.said).toBe(
-                "Already added: Rice. Tick again to add more.",
-            );
+            expect(await lineAfter(second)).toBe("Added");
             const lines =
                 await sql()`select amount::float8 as amount from public.grocery_lines`;
             expect(lines).toHaveLength(1);
@@ -263,13 +291,11 @@ describeDb(
         test("Back with another tick on the old sheet names it as not added", async () => {
             const page = await logOn(dayFromToday(1), "k3");
             const first = await add(sendOf(page, (p) => p.name === "Rice"));
-            expect(first.said).toBe("Added to groceries: Rice.");
+            expect(await lineAfter(first)).toBe("Added");
             const again = await add(
                 sendOf(page, (p) => p.name === "Rice" || p.name === "Flour"),
             );
-            expect(again.said).toBe(
-                "Already added: Rice. Tick again to add more. Not added: Flour.",
-            );
+            expect(await lineAfter(again)).toBe("Flour not added");
             expect(await groceryFoods()).toEqual([rice]);
         });
 
@@ -281,7 +307,7 @@ describeDb(
             const { picks } = sheetForm(page.html);
             expect(picks.every((p) => !p.checked)).toBe(true);
             const res = await add(sendOf(page, (p) => p.name === "Flour"));
-            expect(res.said).toBe("Added to groceries: Flour.");
+            expect(await lineAfter(res)).toBe("Added");
             expect(await groceryFoods()).toEqual([flour]);
         });
 
@@ -322,8 +348,7 @@ describeDb(
             });
             const res = await add(form);
             expect(res.status).toBe(303);
-            expect(res.said).toContain("Added to groceries: Flour.");
-            expect(res.said).toContain("Not added: Rice (gone).");
+            expect(await lineAfter(res)).toBe("Rice not added");
             expect(await groceryFoods()).toEqual([flour]);
         });
 
@@ -336,9 +361,7 @@ describeDb(
                 unit: "g",
             });
             const res = await add(sendOf(page, (p) => p.checked));
-            expect(res.said).toBe(
-                "No longer missing: Rice. Tick again to add anyway.",
-            );
+            expect(await lineAfter(res)).toBe("Nothing missing");
             // The same row, ticked by the person this time, adds on top.
             const picks = sheetForm(page.html).picks.map((p) => ({
                 ...p,
@@ -356,7 +379,7 @@ describeDb(
                     .filter((p) => p.name === "Rice")
                     .map((p): [string, string] => ["pick", p.value]),
             ]);
-            expect(more.said).toContain("Rice");
+            expect(await lineAfter(more)).toBe("Added");
             const amount =
                 await sql()`select amount::float8 as amount from public.grocery_lines where food_id = ${rice}::uuid`;
             expect(amount.map((r: { amount: number }) => r.amount)).toEqual([
@@ -430,7 +453,7 @@ describeDb(
                 )
             `;
             const again = await add(form);
-            expect(again.said).toBe("Added to groceries: Rice.");
+            expect(await lineAfter(again)).toBe("Added");
             expect(await groceryFoods()).toEqual([rice]);
         });
     },

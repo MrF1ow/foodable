@@ -5,7 +5,6 @@
 // out exactly as it was from the TS stores. A write through a reader is a bug:
 // every write goes to the api.
 import type { ApiSchemas } from "@foodable/contract";
-import type { ToastKey } from "../copy/toasts.js";
 import type { EffectiveFood, Food, FoodReads } from "./lib/foods.js";
 import type { FridgeItem, FridgeSnapshot, FridgeReads } from "./lib/fridge.js";
 import type { RecipesListPrefetch } from "./lib/notices-for.js";
@@ -338,173 +337,58 @@ export function decodeGroceryPick(value: string): GroceryPick | null {
     };
 }
 
-/** What a toast's text holds: its params stop at 80 characters. */
-const SENTENCE_MAX = 80;
-
-/** A food in the message, and what is said of it: its new total, or why it was left out. */
-type Said = { name: string; about?: string };
+/**
+ * What the sheet's add did, as the Logged line says it: how many ticked foods
+ * really weren't added (0 reads "Added"), and the name of a single one.
+ */
+export type GroceryOutcome = { notAdded: number; name: string };
 
 /**
- * "Prefix A, B, C." fitted to one toast sentence: as many foods as fit, then
- * how many more ("Prefix A, B and 3 more."). When not even the first fits, its
- * name is cut and what is said of it stays.
+ * The outcome of an add, or null when nothing went on the list because every
+ * ticked food was covered by then: the line's own count says that. A repeated
+ * send is answered with what the first one did, so it reads the same.
  */
-function foodsSentence(prefix: string, foods: Said[], tail = ""): string {
-    const textOf = ({ name, about }: Said) =>
-        about ? `${name} ${about}` : name;
-    const unique = [...new Map(foods.map((f) => [textOf(f), f])).values()];
-    const sentence = (shown: string, more: number) =>
-        `${prefix}${shown}${more > 0 ? ` and ${more} more` : ""}.${tail}`;
-    for (let keep = unique.length; keep >= 1; keep--) {
-        const shown = unique.slice(0, keep).map(textOf).join(", ");
-        const text = sentence(shown, unique.length - keep);
-        if (text.length <= SENTENCE_MAX) return text;
-    }
-    const first = unique[0] ?? { name: "" };
-    const cut = (name: string) =>
-        sentence(
-            textOf({ ...first, name: `${name.trimEnd()}…` }),
-            unique.length - 1,
-        );
-    let name = "";
-    for (const character of first.name) {
-        if (cut(name + character).length > SENTENCE_MAX) break;
-        name += character;
-    }
-    return cut(name).slice(0, SENTENCE_MAX);
-}
-
-export type GroceryAddMessage = {
-    /** At most four sentences, each short enough for one toast field. */
-    sentences: string[];
-    /**
-     * `warning` when a ticked food really wasn't added. One that is no longer
-     * missing is already covered, so beside an add it is no warning.
-     */
-    kind: "success" | "warning";
-};
-
-/**
- * What the sheet's add did, in words: what was added, the new total of each
- * line that went up, what was left out and why. A repeated send says the first
- * send's words again, starting "Already added:" only when something was added,
- * and names what this send ticked beyond it as not added. `say` writes an
- * amount the way the pages do.
- */
-export function groceryAddMessage(
+export function groceryOutcomeOf(
     answer: ApiSchemas["PlanMissingAdded"],
     sent: readonly GroceryPick[],
-    say: (amount: number, unit: string) => string,
-): GroceryAddMessage {
-    const sentName = new Map(sent.map((p) => [p.foodId, p.name]));
-    const foodOf = (l: {
-        food_id: string | null;
-        display_name: string;
-    }): Said => ({
-        name:
-            l.display_name ||
-            (l.food_id != null && sentName.get(l.food_id)) ||
-            "a food",
-    });
-    const sentences: string[] = [];
-    const added = answer.added.map(foodOf);
-    // An older api answers without these two.
-    const raised = answer.raised ?? [];
-    const notAdded = answer.not_added ?? [];
-    if (answer.repeated) {
-        const foods = [...added, ...raised.map(foodOf)];
-        if (foods.length > 0) {
-            sentences.push(
-                foodsSentence(
-                    "Already added: ",
-                    foods,
-                    " Tick again to add more.",
-                ),
-            );
-        }
-    } else if (added.length > 0) {
-        sentences.push(foodsSentence("Added to groceries: ", added));
-    }
-    if (raised.length > 0) {
-        const totals = raised.map((l) => ({
-            ...foodOf(l),
-            about:
-                l.amount != null && l.unit != null
-                    ? say(l.amount, l.unit)
-                    : undefined,
-        }));
-        sentences.push(foodsSentence("Now on the list: ", totals));
-    }
-    const noLonger = [
-        ...answer.on_list.map(foodOf),
-        ...answer.skipped
-            .filter((l) => l.reason === "No longer missing.")
-            .map(foodOf),
-    ];
-    if (noLonger.length > 0) {
-        sentences.push(
-            foodsSentence(
-                "No longer missing: ",
-                noLonger,
-                " Tick again to add anyway.",
-            ),
-        );
-    }
-    const left = [
-        ...answer.skipped
-            .filter((l) => l.reason !== "No longer missing.")
-            .map((l) => {
-                const why =
-                    l.reason === "Unknown food."
-                        ? "gone"
-                        : l.reason.replace(/\.$/, "").toLowerCase();
-                return { ...foodOf(l), about: `(${why})` };
-            }),
-        ...notAdded.map(foodOf),
-    ];
-    if (left.length > 0) sentences.push(foodsSentence("Not added: ", left));
-    if (sentences.length === 0) sentences.push("Nothing was added.");
-    return {
-        sentences: sentences.slice(0, 4),
-        kind:
-            left.length > 0 || added.length + raised.length === 0
-                ? "warning"
-                : "success",
+): GroceryOutcome | null {
+    const notAdded = (
+        foods: readonly { food_id: string | null; display_name: string }[],
+    ): GroceryOutcome => {
+        const [first] = foods;
+        const name =
+            first?.display_name ||
+            sent.find((pick) => pick.foodId === first?.food_id)?.name ||
+            "A food";
+        return { notAdded: foods.length, name: foods.length === 1 ? name : "" };
     };
+    const left = [
+        // One no longer missing was listed or bought since the sheet was drawn.
+        ...answer.skipped.filter((l) => l.reason !== "No longer missing."),
+        // An older api answers without `not_added` and `raised`.
+        ...(answer.not_added ?? []),
+    ];
+    if (left.length > 0) return notAdded(left);
+    if (answer.added.length + (answer.raised ?? []).length > 0) {
+        return { notAdded: 0, name: "" };
+    }
+    if (answer.skipped.length + answer.on_list.length > 0) return null;
+    return notAdded(
+        sent.map((pick) => ({ food_id: pick.foodId, display_name: pick.name })),
+    );
 }
 
-/** The toast for one, two, three or four sentences. */
-const GROCERY_TOASTS = {
-    success: [
-        "missing.sheet.1",
-        "missing.sheet.2",
-        "missing.sheet.3",
-        "missing.sheet.4",
-    ],
-    warning: [
-        "missing.sheet.warn.1",
-        "missing.sheet.warn.2",
-        "missing.sheet.warn.3",
-        "missing.sheet.warn.4",
-    ],
-} as const satisfies Record<GroceryAddMessage["kind"], readonly ToastKey[]>;
+/** The outcome as its cookie's text. The name is cut: a cookie holds 4096 bytes. */
+export function encodeGroceryOutcome(outcome: GroceryOutcome): string {
+    return `${outcome.notAdded}.${[...outcome.name].slice(0, 80).join("")}`;
+}
 
-/** How long a toast stays for each sentence it holds. */
-const SENTENCE_MS = 3000;
-
-/** The toast that says a {@link GroceryAddMessage}: one field a sentence. */
-export function groceryToastOf(message: GroceryAddMessage): {
-    key: ToastKey;
-    params: Record<string, string>;
-    dismissMs: number;
-} {
-    const toasts = GROCERY_TOASTS[message.kind];
-    const sentences = message.sentences.slice(0, toasts.length);
-    return {
-        key: toasts[sentences.length - 1] ?? toasts[0],
-        dismissMs: SENTENCE_MS * sentences.length,
-        params: Object.fromEntries(
-            sentences.map((text, i) => [`s${i + 1}`, text]),
-        ),
-    };
+/** The outcome a cookie holds, or undefined for one {@link encodeGroceryOutcome} did not write. */
+export function decodeGroceryOutcome(
+    text: string | undefined,
+): GroceryOutcome | undefined {
+    const [, count, name] = /^(\d{1,3})\.(.{0,160})$/su.exec(text ?? "") ?? [];
+    return count === undefined
+        ? undefined
+        : { notAdded: Number(count), name: name ?? "" };
 }

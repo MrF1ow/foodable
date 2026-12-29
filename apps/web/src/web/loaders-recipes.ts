@@ -20,6 +20,7 @@ import {
     recipesReader,
     savedRecipesOf,
     variantsReader,
+    type GroceryOutcome,
     type RecipeSet,
 } from "../view/recipes.js";
 import { newId } from "../view/lib/ids.js";
@@ -551,6 +552,8 @@ export type RecipeDetailOpts = {
         to: string;
         /** The log's key, as the Log's redirect carried it. */
         logKey?: string;
+        /** What the sheet's add just did, shown once. */
+        outcome?: GroceryOutcome;
         /** The Add to groceries sheet opens on load (a refused add). */
         open?: boolean;
     };
@@ -890,6 +893,7 @@ export async function renderRecipeDetailRoute(
                     rows,
                     canAdd,
                     submitKey: newId(),
+                    outcome: days.outcome,
                     open: days.open === true && canAdd && rows.length > 0,
                     error: days.open === true ? opts.error : undefined,
                 };
