@@ -1702,7 +1702,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What the recipe meals from one day to another still need beyond the fridge */
+        /** What the recipe meals from one day to another still need beyond the fridge and the grocery list */
         get: operations["recipes_missing_for_meals"];
         put?: never;
         post?: never;
@@ -5678,11 +5678,14 @@ export interface components {
         };
         /**
          * MissingOut
-         * @description What the recipe meals in a range still need beyond the fridge.
+         * @description What the recipe meals in a range still need beyond the fridge and the grocery
+         *     list. ``reason`` is "past" when the range is wholly before today.
          */
         MissingOut: {
             /** Missing */
             missing: components["schemas"]["MissingLineOut"][];
+            /** Reason */
+            reason: "past" | null;
         };
         /** NewLoginSession */
         NewLoginSession: {
@@ -14415,6 +14418,7 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
+                recipe_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -14442,6 +14446,15 @@ export interface operations {
             };
             /** @description You are not in a household yet */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

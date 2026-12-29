@@ -955,9 +955,10 @@ async def list_recipe_eaten(
     )
 
 
-def _missing_out(lines: list[service.MissingLine]) -> MissingOut:
-    wires = [service.missing_wire(line) for line in lines]
+def _missing_out(reading: service.MissingReading) -> MissingOut:
+    wires = [service.missing_wire(line) for line in reading.lines]
     return MissingOut(
+        reason=reading.reason,
         missing=[
             MissingLineOut(
                 food_id=w["food_id"],
@@ -978,23 +979,33 @@ def _missing_out(lines: list[service.MissingLine]) -> MissingOut:
                 ],
             )
             for w in wires
-        ]
+        ],
     )
 
 
 @router.get(
     "/missing-foods",
     operation_id="recipes_missing_for_meals",
-    summary="What the recipe meals from one day to another still need beyond the fridge",
-    responses=problem_responses(*_ERRORS, Code.invalid_input),
+    summary="What the recipe meals from one day to another still need beyond the fridge and the grocery list",
+    responses=problem_responses(*_ERRORS, Code.not_found, Code.invalid_input),
 )
 async def missing_for_meals(
     from_: str = Query(alias="from"),
     to: str = Query(),
+    recipe_id: UUID | None = None,
     found: Viewer = Depends(member_viewer),  # noqa: B008
 ) -> MissingOut:
+    if recipe_id is not None:
+        await _require(found, recipe_id)
     return _missing_out(
-        await service.missing_for_meals(found.actor, _household(found), from_, to)
+        await service.missing_reading(
+            found.actor,
+            _household(found),
+            from_,
+            to,
+            None,
+            None if recipe_id is None else str(recipe_id),
+        )
     )
 
 

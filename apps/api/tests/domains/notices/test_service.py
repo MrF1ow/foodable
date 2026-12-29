@@ -2565,9 +2565,11 @@ async def _readers_of_missing(
             ACTOR, HOUSEHOLD_ID, today, zone, food
         )
     ]
-    log_line = await recipes.missing_for_meals(
-        ACTOR, HOUSEHOLD_ID, today, recipes.shift_day(today, 2)
-    )
+    log_line = (
+        await recipes.missing_reading(
+            ACTOR, HOUSEHOLD_ID, today, recipes.shift_day(today, 2)
+        )
+    ).lines
     return {
         "notice": sorted(
             n["params"]["name"] for n in await _notices("plan.missing_ingredient")
@@ -2936,9 +2938,11 @@ async def test_a_cook_that_named_a_meal_of_a_removed_member_is_read_without_thei
     )
     assert await _readers_of_missing() == EGGS_AND_FLOUR
     # The owner pool (the notices job) has no row level security to hide Ada's meal.
-    swept = await recipes.missing_for_meals(
-        SystemActor(), HOUSEHOLD_ID, TODAY, recipes.shift_day(TODAY, 2)
-    )
+    swept = (
+        await recipes.missing_reading(
+            SystemActor(), HOUSEHOLD_ID, TODAY, recipes.shift_day(TODAY, 2)
+        )
+    ).lines
     assert sorted(m.display_name for m in swept) == ["Eggs", "Flour"]
 
 

@@ -4939,9 +4939,11 @@ class MissingLineOut(BaseModel):
 
 
 class MissingOut(BaseModel):
-    """What the recipe meals in a range still need beyond the fridge."""
+    """What the recipe meals in a range still need beyond the fridge and the grocery
+    list. ``reason`` is "past" when the range is wholly before today."""
 
     missing: list[MissingLineOut]
+    reason: Literal["past"] | None
 
 
 class MissingGroceryCreate(BaseModel):

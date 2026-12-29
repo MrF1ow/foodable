@@ -8662,7 +8662,7 @@
                 "type": "object"
             },
             "MissingOut": {
-                "description": "What the recipe meals in a range still need beyond the fridge.",
+                "description": "What the recipe meals in a range still need beyond the fridge and the grocery\nlist. ``reason`` is \"past\" when the range is wholly before today.",
                 "properties": {
                     "missing": {
                         "items": {
@@ -8670,9 +8670,21 @@
                         },
                         "title": "Missing",
                         "type": "array"
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "const": "past",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Reason"
                     }
                 },
-                "required": ["missing"],
+                "required": ["missing", "reason"],
                 "title": "MissingOut",
                 "type": "object"
             },
@@ -23606,6 +23618,23 @@
                             "title": "To",
                             "type": "string"
                         }
+                    },
+                    {
+                        "in": "query",
+                        "name": "recipe_id",
+                        "required": false,
+                        "schema": {
+                            "anyOf": [
+                                {
+                                    "format": "uuid",
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ],
+                            "title": "Recipe Id"
+                        }
                     }
                 ],
                 "responses": {
@@ -23639,6 +23668,16 @@
                         },
                         "description": "You are not in a household yet"
                     },
+                    "404": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Not found"
+                    },
                     "422": {
                         "content": {
                             "application/problem+json": {
@@ -23650,7 +23689,7 @@
                         "description": "The request is not valid"
                     }
                 },
-                "summary": "What the recipe meals from one day to another still need beyond the fridge",
+                "summary": "What the recipe meals from one day to another still need beyond the fridge and the grocery list",
                 "tags": ["recipes"]
             }
         },

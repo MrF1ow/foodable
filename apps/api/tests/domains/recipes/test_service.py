@@ -75,6 +75,9 @@ from tests.domains.recipes.conftest import (
     ts_steps,
 )
 from tests.domains.recipes.test_routes import (
+    _log as log_recipe,  # pyright: ignore[reportPrivateUsage]
+)
+from tests.domains.recipes.test_routes import (
     _seed,  # pyright: ignore[reportPrivateUsage]
     omelette,
 )
@@ -87,6 +90,7 @@ from tests.support.bun_eval import SERVER_DIR, bun_eval
 from tests.support.fake_net import FakeNet, response
 from tests.support.ingredient_corpus import CORPUS
 from tests.support.mention_inputs import CASES as INPUTS
+from tests.support.missing_list_oracle import code_answer, oracle, random_household
 from tests.support.recipe_caption_corpus import CAPTIONS
 from tests.support.ts_server import run_ts, user_actor
 
@@ -3143,11 +3147,11 @@ def test_a_burrito_s_pieces_on_the_list_cover_no_grams_of_its_product(
         grams_per_each=120,
     )
     needed = service.Quantity(600, "g")
-    cover = service.cover_on_list(
-        service.MissingLine(
-            BIG_BURRITO, "Big burrito", needed, None, needed, False, False, []
-        ),
-        BIG_BURRITO,
+    line = service.MissingLine(
+        BIG_BURRITO, "Big burrito", needed, None, needed, False, False, []
+    )
+    netted = service.net_of_list(
+        [line],
         [
             kitchen.Line(
                 "l1",
@@ -3167,7 +3171,295 @@ def test_a_burrito_s_pieces_on_the_list_cover_no_grams_of_its_product(
         ],
         service.own_weights_of([plain, product]),
     )
-    assert (cover.covered, cover.amount) == (False, 600)
+    assert netted == [(line, None)]
+
+
+@pytest.mark.parametrize(
+    ("held", "listed", "expected"),
+    [
+        ([], [(100, "g")], (Quantity(150, "g"), False, None, Quantity(100, "g"))),
+        ([], [(0, "g")], (Quantity(250, "g"), False, None, None)),
+        ([], [(2, "each")], (Quantity(250, "g"), False, None, None)),
+        (
+            [(2, "each")],
+            [(100, "g")],
+            (Quantity(150, "g"), True, None, Quantity(100, "g")),
+        ),
+        ([(100, "g")], [(150, "g")], None),
+    ],
+    ids=[
+        "a line in the same unit",
+        "a line with no amount",
+        "a line that will not convert is no doubt about the stock",
+        "the stock cannot be counted, the list still is",
+        "the stock and the list together cover it",
+    ],
+)
+def test_the_list_is_taken_off_a_need_beside_the_stock(
+    held: list[tuple[float, str]],
+    listed: list[tuple[float, str]],
+    expected: tuple[Quantity, bool, Quantity | None, Quantity | None] | None,
+) -> None:
+    meal = service.MealNeed("m", "p", "P", WEEK_DAY, "dinner", 1, None)
+    recipe = _needs(1, ("Flour", FLOUR, 250, "g"))
+    needs = service.missing_from_needs(
+        [service.NeedEntry(meal, recipe.lines, 1)],
+        [service.StockRow(Quantity(a, u), FLOUR) for a, u in held],
+        {},
+    )
+    grocery = [
+        kitchen.Line(
+            f"l{i}",
+            HH,
+            STORE,
+            "",
+            "food",
+            "Flour",
+            a,
+            u,
+            FLOUR,
+            False,
+            "manual",
+            None,
+            None,
+        )
+        for i, (a, u) in enumerate(listed)
+    ]
+    lines = [
+        line
+        for line, covering in service.net_of_list(needs, grocery, {})
+        if not covering
+    ]
+    if expected is None:
+        assert lines == []
+        return
+    (line,) = lines
+    missing, unknown, have, _ = expected
+    assert (line.missing, line.unknown, line.have) == (missing, unknown, have)
+
+
+@_BURRITO_HELD_AS_PIECES
+async def test_the_missing_read_counts_the_list_s_pieces_of_a_burrito_by_the_weight_in_use(
+    week: RealDb, quick_logged: bool, usual: bool, added: list[float]
+) -> None:
+    """The same as the grocery add reads, now off the missing amount itself: 2
+    pieces on the list cover 680 g only where a piece has a weight to convert by."""
+    _eggs_as_a_burrito(week, quick_logged=quick_logged, weight=340, usual=usual)
+    db = service.Db(OWNER)
+    made = await service.create_recipe(
+        db, household_id=HH, creator_id=ALICE, name="Burrito bowl", yield_portions=1
+    )
+    await service.add_ingredient_by_id(db, HH, made.id, EGGS, amount=680, unit="g")
+    logged = await call_tool(
+        OWNER,
+        "log_recipe_for_people",
+        {
+            "recipe_id": made.id,
+            "date": plan_day(1),
+            "meal_type": "dinner",
+            "member_ids": [ALICE],
+            "portions": 1,
+        },
+    )
+    assert not failed(logged), tool_text(logged)
+    await _list_by_hand(EGGS, 2, "each")
+    lines = (await service.missing_reading(OWNER, HH, plan_day(1), plan_day(1))).lines
+    assert [(ln.missing.amount, ln.missing.unit) for ln in lines if ln.missing] == [
+        (a, "g") for a in added
+    ]
+
+
+async def _a_meal_needing(
+    food_id: str, amount: float, unit: str, *, in_days: int = 1, name: str = "Needs"
+) -> str:
+    """A recipe meal ``in_days`` days ahead (tomorrow) that needs ``amount`` of the
+    food; its day."""
+    db = service.Db(OWNER)
+    made = await service.create_recipe(
+        db, household_id=HH, creator_id=ALICE, name=name, yield_portions=1
+    )
+    await service.add_ingredient_by_id(
+        db, HH, made.id, food_id, amount=amount, unit=unit
+    )
+    logged = await call_tool(
+        OWNER,
+        "log_recipe_for_people",
+        {
+            "recipe_id": made.id,
+            "date": plan_day(in_days),
+            "meal_type": "dinner",
+            "member_ids": [ALICE],
+            "portions": 1,
+        },
+    )
+    assert not failed(logged), tool_text(logged)
+    return plan_day(in_days)
+
+
+def _flour_on_list(real: RealDb) -> list[float]:
+    return [
+        row[0]
+        for row in real.rows(
+            "select amount::float8 from public.grocery_lines "
+            "where food_id = %s and not checked order by created_at",
+            (FLOUR,),
+        )
+    ]
+
+
+async def test_two_adds_at_once_of_a_partly_listed_food_end_with_exactly_the_need(
+    week: RealDb,
+) -> None:
+    """Both read 300 g missing beside 200 g listed; under the lock the second sees the
+    first's line, so the list ends at 500 g, not 800."""
+    day = await _a_meal_needing(FLOUR, 500, "g")
+    await _list_by_hand(FLOUR, 200, "g")
+    reading = await service.missing_reading(OWNER, HH, day, day)
+    assert [ln.missing for ln in reading.lines] == [Quantity(300, "g")]
+    first, second = await asyncio.gather(
+        _add_missing(reading.needs), _add_missing(reading.needs)
+    )
+    assert sorted(len(r.added) for r in (first, second)) == [0, 1]
+    assert sorted(len(r.on_list) for r in (first, second)) == [0, 1]
+    assert sorted(_flour_on_list(week)) == [200, 300]
+
+
+@pytest.mark.parametrize(
+    ("change", "added", "on_list", "listed_after"),
+    [
+        ("add", [], 1, [200, 300]),
+        ("raise", [150], 0, [350, 150]),
+        ("check", [500], 0, [500]),
+        ("delete", [500], 0, [500]),
+    ],
+    ids=[
+        "a line was added",
+        "the line was raised",
+        "the line was checked off",
+        "the line was deleted",
+    ],
+)
+async def test_an_add_counts_the_list_as_it_is_under_the_lock_not_as_it_was_read(
+    week: RealDb,
+    change: str,
+    added: list[float],
+    on_list: int,
+    listed_after: list[float],
+) -> None:
+    day = await _a_meal_needing(FLOUR, 500, "g")
+    line_id = await _list_by_hand(FLOUR, 200, "g")
+    reading = await service.missing_reading(OWNER, HH, day, day)
+    assert [ln.missing for ln in reading.lines] == [Quantity(300, "g")]
+    if change == "add":
+        await _list_by_hand(FLOUR, 300, "g")
+    elif change == "raise":
+        week.execute(
+            "update public.grocery_lines set amount = 350 where id = %s", (line_id,)
+        )
+    elif change == "check":
+        week.execute(
+            "update public.grocery_lines set checked = true where id = %s", (line_id,)
+        )
+    else:
+        week.execute("delete from public.grocery_lines where id = %s", (line_id,))
+    result = await _add_missing(reading.needs)
+    assert [ln.amount for ln in result.added] == added
+    assert len(result.on_list) == on_list
+    assert _flour_on_list(week) == listed_after
+
+
+@_BURRITO_READINGS
+async def test_the_missing_read_and_the_add_count_the_list_alike_whichever_weight_a_food_has(
+    week: RealDb,
+    quick_logged: bool,
+    weight: float | None,
+    usual: bool,
+    usual_weight: float | None,
+    converts: bool,
+) -> None:
+    """A food whose own columns and its usual product's disagree: the read and the add
+    take the same grams off, by the food's own weight."""
+    _eggs_as_a_burrito(
+        week,
+        quick_logged=quick_logged,
+        weight=weight,
+        usual=usual,
+        usual_weight=usual_weight,
+    )
+    day = await _a_meal_needing(EGGS, 2040, "g")
+    await _list_by_hand(EGGS, 2, "each")
+    reading = await service.missing_reading(OWNER, HH, day, day)
+    shown = 1360 if converts else 2040
+    assert [ln.missing for ln in reading.lines] == [Quantity(shown, "g")]
+    result = await _add_missing(reading.needs)
+    assert [(ln.amount, ln.unit) for ln in result.added] == [(shown, "g")]
+
+
+async def test_the_notice_of_a_partly_listed_food_names_what_is_still_needed(
+    week: RealDb,
+) -> None:
+    """500 g needed, 200 g listed: the notice says 300 g, as the list's own cover
+    did before the read counted the list."""
+    day = await _a_meal_needing(FLOUR, 500, "g")
+    await _list_by_hand(FLOUR, 200, "g")
+    needs = (await service.missing_reading(OWNER, HH, day, day)).needs
+    async with service.Db(OWNER).tx() as tx:
+        listed = await service.foods.list_foods(service.FoodsStore(tx), HH)
+        grocery = await kitchen.list_lines(tx, HH)
+    found = service.plan_missing_notices(
+        missing=needs,
+        lines=grocery,
+        foods_by_id=service.own_weights_of(listed),
+        today=plan_day(0),
+    )
+    assert [n.params["amounts"] for n in found] == ["300 g"]
+
+
+async def test_the_add_missing_tool_says_why_a_past_range_adds_nothing(
+    week: RealDb,
+) -> None:
+    """The agent's answer says past days do not add to the list; a range that
+    reaches today with nothing to buy does not say it."""
+    for preview in (True, False):
+        past = await call_tool(
+            OWNER,
+            "add_missing_to_groceries",
+            {"from": plan_day(-4), "to": plan_day(-2), "preview": preview},
+        )
+        assert not failed(past), tool_text(past)
+        assert "Past days don't add to the grocery list." in tool_text(past)
+        ahead = await call_tool(
+            OWNER,
+            "add_missing_to_groceries",
+            {"from": plan_day(0), "to": plan_day(2), "preview": preview},
+        )
+        assert not failed(ahead), tool_text(ahead)
+        assert "Past days" not in tool_text(ahead)
+    assert _listed(week) == []
+
+
+async def test_the_add_missing_tool_names_the_foods_already_on_the_list(
+    kitchen: RealDb,
+) -> None:
+    """A second add writes nothing and says which foods the list holds already; a
+    preview says nothing is missing."""
+    rid = (await omelette(kitchen))["id"]
+    assert (await log_recipe(kitchen, rid, date=plan_day(1))).status_code == 201
+    args = {"from": plan_day(1), "to": plan_day(1), "preview": False}
+    first = await call_tool(OWNER, "add_missing_to_groceries", args)
+    assert "Added 2 to the grocery list" in tool_text(first)
+    rows = "select id, amount from public.grocery_lines order by id"
+    before = kitchen.rows(rows)
+    again = tool_text(await call_tool(OWNER, "add_missing_to_groceries", args))
+    assert "Added 0 to the grocery list." in again
+    held = again.split("Already on the list: ")[1]
+    assert "Eggs" in held
+    assert "Milk" in held
+    assert kitchen.rows(rows) == before
+    preview = await call_tool(
+        OWNER, "add_missing_to_groceries", args | {"preview": True}
+    )
+    assert "Nothing is missing" in tool_text(preview)
 
 
 # ----------------------------------------------------------------------------
@@ -13613,3 +13905,99 @@ async def test_macros_on_a_settled_line_need_the_right_to_edit_foods_and_the_fla
     )
     assert (denied.status_code, denied.json()["code"]) == (403, "forbidden")
     assert table_state(import_house) == before
+
+
+EGG_PRODUCT = "00000000-0000-4000-8000-060000000051"
+
+
+@pytest.mark.parametrize(
+    ("grams_first", "still_missing"),
+    [(True, Quantity(1, "each")), (False, Quantity(100, "g"))],
+    ids=["the grams need is first", "the each need is first"],
+)
+async def test_one_grocery_line_is_spent_once_across_a_food_s_grams_and_each_needs(
+    week: RealDb, grams_first: bool, still_missing: Quantity
+) -> None:
+    """Plain Eggs has no weight per piece, its product weighs 100 g a piece. The meals
+    need 200 g and 2 each; the list holds 3 of the product (300 g). The soonest meal
+    takes its share, the other gets what is left: the read, the tool's preview and add,
+    and the notice say the same, and the list ends holding the need and no more."""
+    week.execute("update public.foods set grams_per_each = null where id = %s", (EGGS,))
+    week.execute(
+        "insert into public.foods (id, household_id, kind, name, normalized_name, "
+        "default_unit, generic_food_id, grams_per_each) values (%s, %s, 'food', "
+        "'Egg carton', 'egg carton', 'each', %s, 100)",
+        (EGG_PRODUCT, HH, EGGS),
+    )
+    grams, each = (200, "g"), (2, "each")
+    first, second = (grams, each) if grams_first else (each, grams)
+    await _a_meal_needing(EGGS, *first, in_days=1, name="Soon")
+    day = await _a_meal_needing(EGGS, *second, in_days=2, name="Later")
+    await _list_by_hand(EGG_PRODUCT, 3, "each")
+    window = {"from": plan_day(1), "to": day}
+
+    reading = await service.missing_reading(OWNER, HH, plan_day(1), day)
+    assert [ln.missing for ln in reading.lines] == [still_missing]
+    wire = (still_missing.amount, still_missing.unit)
+    preview = await call_tool(
+        OWNER, "add_missing_to_groceries", {**window, "preview": True}
+    )
+    assert not failed(preview), tool_text(preview)
+    assert [
+        (m["amount"], m["unit"]) for m in preview["structuredContent"]["missing"]
+    ] == [wire]
+
+    async def notice_amounts() -> list[str]:
+        found = await service.open_plan_notices(OWNER, HH, plan_day(0), "UTC")
+        return [str(n.params["amounts"]) for n in found]
+
+    assert await notice_amounts() == [f"{number_to_string(wire[0])} {wire[1]}"]
+
+    added = await call_tool(OWNER, "add_missing_to_groceries", window)
+    assert not failed(added), tool_text(added)
+    assert [(a["amount"], a["unit"]) for a in added["structuredContent"]["added"]] == [
+        wire
+    ]
+    assert added["structuredContent"]["on_list"] == []
+    again = await call_tool(OWNER, "add_missing_to_groceries", window)
+    assert again["structuredContent"]["added"] == []
+    assert [row[:3] for row in _listed(week)] == [
+        ("Egg carton", 3, "each"),
+        ("Eggs", *wire),
+    ]
+    assert (await service.missing_reading(OWNER, HH, plan_day(1), day)).lines == []
+    assert await notice_amounts() == []
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_the_read_nets_a_family_s_list_as_the_oracle_does(seed: int) -> None:
+    rng = random.Random(  # noqa: S311 - a seeded sweep, not secrets
+        seed
+    )
+    household = random_household(rng)
+    want = oracle(*household)
+    got = code_answer(*household)
+    assert [(round(a, 6), u, k) for a, u, k in got] == want, household
+
+
+def test_the_missing_list_sweep_meets_the_cases_it_is_for() -> None:
+    """The seeds hold lines the list covers wholly, partly and not at all, and two
+    kinds of unit in one family."""
+    seen: set[str] = set()
+    for seed in range(200):
+        household = random_household(
+            random.Random(  # noqa: S311 - a seeded sweep, not secrets
+                seed
+            )
+        )
+        before = code_answer(household[0], household[1], household[2], household[3], [])
+        after = code_answer(*household)
+        if len(before) == 2:
+            seen.add("two units")
+        if len(after) < len(before):
+            seen.add("covered wholly")
+        if [x[0] for x in after] != [x[0] for x in before] and len(after) == len(
+            before
+        ):
+            seen.add("covered partly")
+    assert seen == {"two units", "covered wholly", "covered partly"}

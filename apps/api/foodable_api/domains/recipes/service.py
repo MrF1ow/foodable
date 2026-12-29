@@ -7451,7 +7451,9 @@ def missing_from_needs(
     catalog: Mapping[str, EffectiveFood],
 ) -> list[MissingLine]:
     """The shortfall of ``entries`` beyond the stock, per food family and kind of
-    unit (the half of ``missingForPlan`` after each meal's lines are worked out)."""
+    unit (the half of ``missingForPlan`` after each meal's lines are worked out). The
+    grocery list is not counted here: ``net_of_list`` takes it off, across all of a
+    family's lines at once."""
     groups: dict[str, _Group] = {}
     for entry in entries:
         info, lines, scale = entry.info, entry.lines, entry.scale
@@ -7582,6 +7584,63 @@ def missing_from_needs(
     return sorted(out, key=functools.cmp_to_key(compare))
 
 
+def net_of_list(
+    lines: Sequence[MissingLine],
+    grocery: Sequence[kitchen.Line],
+    own: Mapping[str, EffectiveFood],
+) -> list[tuple[MissingLine, kitchen.Line | None]]:
+    """What the open grocery lines of each food family already hold, taken off the
+    missing amounts (``lines``, each food's whole needs beyond the stock): the line
+    with ``missing`` the need not covered by the list, or, with the first grocery line
+    that covers it, a line the list covers wholly. The one rule the missing read, the
+    grocery add and the notice count the list by. A grocery line's amount is spent
+    once across the family's needs, in the order given (the soonest meal first): what
+    one need leaves over goes to the next, in that need's unit. A line
+    that is checked, has no amount or whose unit will not convert to the need's unit
+    (by each food's own weights, ``own``) takes nothing off."""
+    held = [
+        g for g in grocery if not g.checked and g.food_id is not None and g.amount > 0
+    ]
+    left = {g.id: g.amount for g in held}
+    answers: list[tuple[MissingLine, kitchen.Line | None]] = []
+    for line in lines:
+        if line.missing is None or line.food_id is None:
+            answers.append((line, None))
+            continue
+        unit = line.missing.unit
+        family = family_id_of(line.food_id, own)
+        short = line.missing.amount
+        first: kitchen.Line | None = None
+        for row in held:
+            if not short > 0:
+                break
+            if left[row.id] <= 0 or family_id_of(cast(str, row.food_id), own) != family:
+                continue
+            converted = _amount_between(
+                left[row.id],
+                row.unit,
+                unit,
+                _plain_factors(own.get(cast(str, row.food_id))),
+                _plain_factors(own.get(line.food_id)),
+            )
+            if converted is None or not converted > 0:
+                continue
+            first = first or row
+            if round_amount(converted - short) <= 0:
+                short = round_amount(short - converted)
+                left[row.id] = 0
+            else:
+                left[row.id] *= 1 - short / converted
+                short = 0
+        if first is None:
+            answers.append((line, None))
+        elif not short > 0:
+            answers.append((line, first))
+        else:
+            answers.append((replace(line, missing=Quantity(short, unit)), None))
+    return answers
+
+
 def unknown_missing_notice(line: MissingLine, added: Quantity | None) -> str:
     full = (
         line.missing is not None
@@ -7615,8 +7674,9 @@ def cover_on_list(
     lines: Sequence[kitchen.Line],
     foods_by_id: Mapping[str, EffectiveFood],
 ) -> ListCover:
-    """``coverOnList``: whether the list already covers a missing line; the one
-    dedupe "add to groceries" and the missing-food notice share."""
+    """``coverOnList``: whether the list already covers an unmeasured line, and the
+    open lines of the food beside a measured one (its amount is net: ``net_of_list``);
+    the one dedupe "add to groceries" and the missing-food notice share."""
     family = family_id_of(food_id, foods_by_id)
     same_food = [
         r
@@ -7629,25 +7689,8 @@ def cover_on_list(
         if same_food:
             return ListCover(True, same_food[0])
         return ListCover(False, None, amount, open_lines)
-    covered = 0.0
-    first: kitchen.Line | None = None
-    for row in open_lines:
-        converted = _amount_between(
-            row.amount,
-            row.unit,
-            line.missing.unit,
-            _plain_factors(foods_by_id.get(cast(str, row.food_id))),
-            _plain_factors(foods_by_id.get(food_id)),
-        )
-        if converted is None:
-            continue
-        covered += converted
-        first = first or row
-    if first is not None:
-        rest = round_amount(line.missing.amount - covered)
-        if rest <= 0:
-            return ListCover(True, first)
-        amount = rest
+    # ``missing`` is already net of the open lines (``net_of_list``): what they hold
+    # is not taken off a second time, whatever was netted before.
     return ListCover(False, None, amount, open_lines)
 
 
@@ -7681,9 +7724,10 @@ async def add_missing_to_groceries(
     *,
     store_id: str | None = None,
 ) -> MissingAdded:
-    """``addMissingToGroceries``: the missing lines on the list with source ``plan``,
-    never doubling what the list holds, under the household's ``plan-missing``
-    lock."""
+    """``addMissingToGroceries``: what ``lines`` (each food's whole needs beyond the
+    stock, ``MissingReading.needs``) still lack once the list is counted, on the list
+    with source ``plan``, never doubling what the list holds, under the household's
+    ``plan-missing`` lock."""
     async with run(actor) as tx:
         await advisory_xact_lock(tx, repo.plan_lock_key("plan-missing", household_id))
         stores = await kitchen.list_stores(tx, household_id)
@@ -7693,9 +7737,15 @@ async def add_missing_to_groceries(
         foods_by_id = own_weights_of(listed)
         before = await kitchen.list_lines(tx, household_id)
         result = MissingAdded()
-        for line in lines:
+        # The list as it is now, under the lock, taken off what each line needs: a
+        # line added, raised, checked or deleted since the read counts as it stands.
+        netted = net_of_list(lines, before, foods_by_id)
+        for given, (line, covering) in zip(lines, netted, strict=True):
             if not line.food_id:
                 result.skipped.append((line, "no food"))
+                continue
+            if covering is not None:
+                result.on_list.append((given, covering))
                 continue
             cover = cover_on_list(line, line.food_id, before, foods_by_id)
             if cover.covered:
@@ -7737,6 +7787,10 @@ async def add_missing_to_groceries(
                     )
             except kitchen.KitchenInputError as err:
                 result.skipped.append((line, err.detail or str(err)))
+        # A food that got a line now is not also "already on the list" for the
+        # other unit its meals need.
+        got = {line.food_id for line in result.added}
+        result.on_list = [(m, row) for m, row in result.on_list if m.food_id not in got]
         return result
 
 
@@ -7843,8 +7897,8 @@ def plan_missing_notices(
     on the list. A dismissal is held for the week (``week:<Monday of today>``), so it
     outlives the meal behind it."""
     by_food: dict[str, tuple[list[MissingLine], list[Quantity], list[bool]]] = {}
-    for line in missing:
-        if not line.food_id:
+    for line, covering in net_of_list(missing, lines, foods_by_id):
+        if not line.food_id or covering is not None:
             continue
         cover = cover_on_list(line, line.food_id, lines, foods_by_id)
         if cover.covered or not line.needed_by:
@@ -7913,17 +7967,11 @@ async def open_plan_notices(
         )
         listed = await foods.list_foods(FoodsStore(tx), household_id)
         lines = await kitchen.list_lines_once(actor, tx, household_id)
-    missing = await missing_for_meals(
-        actor,
-        household_id,
-        today,
-        shift_day(today, MISSING_NOTICE_DAYS - 1),
-        household_days(zone),
-    )
+    missing = await missing_needs(actor, household_id, today, zone)
     found = plan_missing_notices(
         missing=missing,
         lines=lines,
-        foods_by_id=foods.effective_foods_from_listed(listed),
+        foods_by_id=own_weights_of(listed),
         today=today,
     )
     return sort_notices(
@@ -7933,20 +7981,31 @@ async def open_plan_notices(
     )
 
 
+async def missing_needs(
+    actor: Actor, household_id: str, today: str, zone: str
+) -> list[MissingLine]:
+    """The whole needs (``MissingReading.needs``) of the recipe meals of the next
+    ``MISSING_NOTICE_DAYS`` days, each member's days from their own today."""
+    return (
+        await missing_reading(
+            actor,
+            household_id,
+            today,
+            shift_day(today, MISSING_NOTICE_DAYS - 1),
+            household_days(zone),
+        )
+    ).needs
+
+
 async def plan_missing_lines_of_food(
     actor: Actor, household_id: str, today: str, zone: str, food_id: str
 ) -> list[MissingLine]:
     """The notice's one-tap action (``notice-actions.ts`` ``addPlanMissing``): what
     the recipe meals of the next ``MISSING_NOTICE_DAYS`` days are missing of this one
     food, worked out from the meals as they are now (one line per kind of unit),
-    over the same days as ``open_plan_notices``."""
-    missing = await missing_for_meals(
-        actor,
-        household_id,
-        today,
-        shift_day(today, MISSING_NOTICE_DAYS - 1),
-        household_days(zone),
-    )
+    over the same days as ``open_plan_notices``. The lines are the food's whole needs:
+    ``add_missing_to_groceries`` takes the list off them."""
+    missing = await missing_needs(actor, household_id, today, zone)
     return [line for line in missing if line.food_id == food_id]
 
 
@@ -8061,14 +8120,17 @@ async def add_missing_read(
     zone = await kitchen.household_timezone(actor, household_id)
     # With no ``from`` the window opens on the household's today, so each member's
     # days begin on their own (as the notice reads them); a ``from`` is literal.
-    missing = await missing_for_meals(
+    reading = await missing_reading(
         actor,
         household_id,
         first,
         last,
         household_days(zone) if start is None else None,
     )
-    lines = pick_missing_lines(missing, food_ids)
+    # An add works from the whole needs, so a food the list already holds is answered
+    # as on the list; a preview lists only what is still missing.
+    pool = reading.lines if preview else reading.needs
+    chosen = pick_missing_lines(pool, food_ids)
     span = first if first == last else f"{first} to {last}"
     marks: list[dict[str, Any]] = []
     if preview:
@@ -8080,7 +8142,9 @@ async def add_missing_read(
         "from": first,
         "to": last,
         "preview": preview,
-        "missing": [missing_wire(m) for m in lines],
+        "missing": [
+            missing_wire(m) for m in pick_missing_lines(reading.lines, food_ids)
+        ],
         "added": [],
         "on_list": [],
         "unknown": [],
@@ -8091,8 +8155,12 @@ async def add_missing_read(
     def food_tag(row: Mapping[str, Any]) -> str:
         return id_tag(row["food_id"], "food_id") if row["food_id"] else ""
 
-    if not lines:
-        if not missing:
+    if not chosen:
+        if reading.reason == "past":
+            text = (
+                f"Nothing is missing for the recipe meals on {span}. {PAST_DAYS_NOTE}"
+            )
+        elif not pool:
             text = f"Nothing is missing for the recipe meals on {span}."
         elif food_ids is not None and len(food_ids) == 0:
             text = "No foods were chosen, so nothing was added."
@@ -8118,7 +8186,7 @@ async def add_missing_read(
         )
         return text, structured
     try:
-        result = await add_missing_to_groceries(actor, household_id, lines)
+        result = await add_missing_to_groceries(actor, household_id, chosen)
     except kitchen.KitchenInputError as err:
         raise ApiError(Code.invalid_input, err.detail or str(err)) from err
     _structure_added(result, structured)
@@ -13073,24 +13141,59 @@ async def cooked_meal_ids(
     )
 
 
-async def missing_for_meals(
+@dataclass(frozen=True, slots=True)
+class MissingReading:
+    """What ``missing_reading`` answers: ``lines``, what is still missing once the
+    grocery list is counted; ``needs``, every food's whole needs beyond the stock, the
+    list not counted, which the add and the notice net from on the list as it is then
+    (a need the list covers now may not once a line is gone); and ``reason`` ("past")
+    when the range lies wholly before today, which is why there is nothing to buy."""
+
+    lines: list[MissingLine]
+    needs: list[MissingLine] = field(default_factory=lambda: [])
+    reason: Literal["past"] | None = None
+
+
+PAST_DAYS_NOTE = "Past days don't add to the grocery list."
+
+
+async def missing_reading(
     actor: Actor,
     household_id: str,
     start: str,
     end: str,
     household: nutrition.HouseholdDays | None = None,
-) -> list[MissingLine]:
-    """What the recipe meals from ``start`` to ``end`` still need beyond the fridge:
-    the missing-ingredient math the week plan used, over the meals, their portions
-    summed per recipe, day and version (``base``, or each owner's own). A meal
-    already cooked that day (``cooked_meal_ids``) needs nothing. ``household`` is as
-    in ``upcoming_recipe_needs``."""
+    recipe_id: str | None = None,
+) -> MissingReading:
+    """What the recipe meals from ``start`` to ``end`` still need beyond the fridge
+    and what the grocery list already holds: the missing-ingredient math the week
+    plan used, over the meals, their portions summed per recipe, day and version
+    (``base``, or each owner's own). Only a meal on its owner's own today or later
+    counts, and a meal already cooked that day (``cooked_meal_ids``) needs nothing;
+    the household's unchecked grocery lines of a food family are taken off its
+    need as the stock is. ``household`` is as in ``upcoming_recipe_needs``.
+    ``recipe_id`` keeps the foods a meal of that recipe needs. They are kept once
+    everything is counted, so what the range's other meals need of the same food
+    still counts: two recipes that share the last eggs both lack them.
+
+    A range that is before today for every member with a meal in it (the
+    household's today when it holds none) answers no lines with ``reason`` "past"."""
     async with run(actor) as tx:
         found = await upcoming_recipe_needs(tx, household_id, start, end, household)
-        cooked = await cooked_meal_ids(tx, household_id, found)
-        meals = [m for m in found if m.meal_id not in cooked]
+        last = check_missing_range(start, end)[1]
+        if found:
+            todays = {m.owner_today for m in found}
+        elif household is not None:
+            todays = {profile.date_in_tz(household.now, household.zone)}
+        else:
+            todays = {await kitchen.household_today(actor, household_id)}
+        if all(last < today for today in todays):
+            return MissingReading([], [], "past")
+        upcoming = [m for m in found if m.day >= m.owner_today]
+        cooked = await cooked_meal_ids(tx, household_id, upcoming)
+        meals = [m for m in upcoming if m.meal_id not in cooked]
         if not meals:
-            return []
+            return MissingReading([])
         db = Db(actor, tx)
         grouped: dict[tuple[str, str, str], list[UpcomingRecipeMeal]] = {}
         for meal in meals:
@@ -13099,16 +13202,19 @@ async def missing_for_meals(
         recipes: dict[str, Recipe] = {}
         bases: dict[str, list[Ingredient]] = {}
         overrides: dict[str, list[Override]] = {}
-        for recipe_id in dict.fromkeys(m.recipe_id for m in meals):
-            recipe = await db.get_recipe(household_id, recipe_id)
+        for needed in dict.fromkeys(m.recipe_id for m in meals):
+            recipe = await db.get_recipe(household_id, needed)
             if recipe is None or not recipe.yield_portions > 0:
                 continue
-            recipes[recipe_id] = recipe
-            bases[recipe_id] = list(await db.list_ingredients(household_id, recipe_id))
-            overrides[recipe_id] = list(
-                await db.list_overrides(household_id, recipe_id)
-            )
+            recipes[needed] = recipe
+            bases[needed] = list(await db.list_ingredients(household_id, needed))
+            overrides[needed] = list(await db.list_overrides(household_id, needed))
         items = await kitchen.list_items_once(actor, tx, household_id)
+        on_list = [
+            line
+            for line in await kitchen.list_lines_once(actor, tx, household_id)
+            if not line.checked and line.food_id is not None
+        ]
         catalog = await foods.effective_foods_by_ids(
             FoodsStore(tx),
             household_id,
@@ -13116,26 +13222,27 @@ async def missing_for_meals(
                 *(i.food_id for r in bases.values() for i in r if i.food_id),
                 *(o.food_id for r in overrides.values() for o in r if o.food_id),
                 *(i.food_id for i in items if i.food_id),
+                *(line.food_id for line in on_list),
             ],
         )
         entries: list[NeedEntry] = []
-        for (recipe_id, day, version), rows in grouped.items():
-            recipe = recipes.get(recipe_id)
+        for (needed, day, version), rows in grouped.items():
+            recipe = recipes.get(needed)
             if recipe is None:
                 continue
             portions = js_sum(r.portions for r in rows)
             lines = recipe_needs(
-                ingredients=bases[recipe_id],
+                ingredients=bases[needed],
                 yield_portions=recipe.yield_portions,
-                overrides=overrides[recipe_id] if version != "base" else [],
+                overrides=overrides[needed] if version != "base" else [],
                 members=[] if version == "base" else [MemberPortion(version, portions)],
                 total_portions=portions,
-                recipe_id=recipe_id,
+                recipe_id=needed,
                 catalog=catalog,
             )
             info = MealNeed(
                 rows[0].meal_id,
-                recipe_id,
+                needed,
                 recipe.name,
                 day,
                 rows[0].meal_type or "snack",
@@ -13146,7 +13253,19 @@ async def missing_for_meals(
             )
             entries.append(NeedEntry(info, lines, 1.0))
         stock = [StockRow(Quantity(i.amount, i.unit), i.food_id) for i in items]
-        return missing_from_needs(entries, stock, catalog)
+        own = own_weights_of(await foods.list_foods(FoodsStore(tx), household_id))
+        needs = missing_from_needs(entries, stock, catalog)
+        lines = [
+            line for line, covering in net_of_list(needs, on_list, own) if not covering
+        ]
+        if recipe_id is not None:
+            wanted = recipe_id.lower()
+            lines = [
+                line
+                for line in lines
+                if any(need.recipe_id == wanted for need in line.needed_by)
+            ]
+        return MissingReading(lines, needs)
 
 
 async def add_meal_missing_counted(
@@ -13158,23 +13277,23 @@ async def add_meal_missing_counted(
 ) -> tuple[dict[str, Any], int]:
     """The missing foods of the recipe meals from ``start`` to ``end`` on the
     grocery list (source ``plan``, never doubling the list), and how many lines were
-    missing before any was added."""
-    missing = await missing_for_meals(actor, household_id, start, end)
-    lines = pick_missing_lines(missing, food_ids)
+    missing before any was added. A food the list already holds is answered as on it."""
+    reading = await missing_reading(actor, household_id, start, end)
+    chosen = pick_missing_lines(reading.needs, food_ids)
     structured: dict[str, list[dict[str, Any]]] = {
         "added": [],
         "on_list": [],
         "unknown": [],
         "skipped": [],
     }
-    if not lines:
-        return structured, len(missing)
+    if not chosen:
+        return structured, len(reading.lines)
     try:
-        result = await add_missing_to_groceries(actor, household_id, lines)
+        result = await add_missing_to_groceries(actor, household_id, chosen)
     except kitchen.KitchenInputError as err:
         raise ApiError(Code.invalid_input, err.detail or str(err)) from err
     _structure_added(result, structured)
-    return structured, len(missing)
+    return structured, len(reading.lines)
 
 
 async def recipe_eaten(
