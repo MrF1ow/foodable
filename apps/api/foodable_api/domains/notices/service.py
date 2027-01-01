@@ -1122,6 +1122,10 @@ async def inbox_rows(
 async def has_unread(
     actor: Actor, household_id: str, user_id: str, now: datetime
 ) -> bool:
+    """Whether load_inbox would count anything unread, asked in SQL.
+
+    Keep repo.has_unread in step with inbox_for and is_new.
+    """
     async with run(actor) as tx:
         prefs = await settings.prefs_of(tx, household_id, user_id)
         return await repo.has_unread(

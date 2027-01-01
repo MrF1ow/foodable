@@ -662,6 +662,27 @@ async def test_unread_exists_matches_the_inbox(
     assert await service.has_unread(actor, HOUSEHOLD_ID, OWNER_ID, NOON) is expected
 
 
+@pytest.mark.parametrize("column", ["dismissed_at", "resolved_at"])
+async def test_a_dismissed_or_resolved_row_is_not_unread(
+    kitchen: RealDb, column: str
+) -> None:
+    actor = UserActor(OWNER_ID, HOUSEHOLD_ID)
+    notification_id = kitchen.scalar(
+        "insert into public.notifications (household_id, recipient_user_id, kind, "
+        "bucket, source, notice_key) values "
+        "(%s, %s, 'food_expiring', 'household', 'condition', %s) returning id",
+        (HOUSEHOLD_ID, OWNER_ID, f"fridge.expiring|food|{MILK}|"),
+    )
+    assert await service.has_unread(actor, HOUSEHOLD_ID, OWNER_ID, NOON) is True
+    kitchen.execute(
+        "update public.notifications set dismissed_at = %s where id = %s"
+        if column == "dismissed_at"
+        else "update public.notifications set resolved_at = %s where id = %s",
+        (NOON, notification_id),
+    )
+    assert await service.has_unread(actor, HOUSEHOLD_ID, OWNER_ID, NOON) is False
+
+
 def _ids() -> Any:
     n = 0
 
