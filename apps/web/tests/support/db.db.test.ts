@@ -29,6 +29,12 @@ describeDb(pgAvailable, "truncateAll", (getCtx) => {
         try {
             let truncated: Promise<void> | undefined;
             await job.begin(async (tx) => {
+                // Postgres aborts whichever side's deadlock check runs first,
+                // and both start within a few milliseconds of each other, so
+                // left alone the job can lose and the TRUNCATE is never retried.
+                // This side waits ten times longer than the default second, so
+                // the TRUNCATE's check is always the one that finds the cycle.
+                await tx`set local deadlock_timeout = '10s'`;
                 // The job holds the last table first …
                 await tx.unsafe(`lock table ${last} in access share mode`);
                 truncated = truncateAll();
@@ -43,8 +49,9 @@ describeDb(pgAvailable, "truncateAll", (getCtx) => {
                     `) as { n: number }[];
                     waiting = row!.n;
                 }
-                // … and the job then reads the first: a cycle. The TRUNCATE has
-                // waited longest, so its check finds the deadlock and it fails.
+                // … and the job then reads the first: a cycle. The TRUNCATE's
+                // check comes nine seconds before the job's, so it is the one
+                // that fails.
                 await tx.unsafe(`lock table ${first} in access share mode`);
             });
             await truncated;

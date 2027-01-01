@@ -47,6 +47,7 @@ async def test_the_owner_lists_every_flag_on_its_fallback(
         "barcode-camera",
         "restock-runner",
         "mcp-share-links",
+        "off-follow",
     ]
     share = flags["mcp-share-links"]
     assert share == {
@@ -207,6 +208,8 @@ async def test_a_flag_the_environment_decides_shows_that_value_and_says_so(
         "mcp-share-links": (True, False, True),
         "barcode-camera": (True, False, False),
         "restock-runner": (True, False, False),
+        # nothing overlays it and nobody has switched it on
+        "off-follow": (False, False, False),
     }
     rows = real_db.rows(
         "select name, value from public.feature_flag_values where household_id = %s",

@@ -97,7 +97,8 @@ async def list_items(tx: Tx, household_id: str) -> list[Row]:
 #      foreign key would take, taken first). Only a delete waits for a key share.
 #   0. foods (``FoodsStore.lock_foods``), by id: ``update`` for both foods of a
 #      merge and for a food being archived; ``no key update`` for a food an edit
-#      rewrites, including a food whose link it rewrites (a merge repoints the
+#      rewrites (the Open Food Facts follow step, ``core/off_sync.py``, takes the
+#      foods it writes so, and no recipe), including a food whose link it rewrites (a merge repoints the
 #      products and usual products of the dropped food; archiving a food unlinks
 #      its plain food, products and usual product; re-filing a product clears its
 #      old plain food's usual) and a food whose usual store a store delete clears;
@@ -159,6 +160,13 @@ async def list_items(tx: Tx, household_id: str) -> list[Row]:
 # "Unknown food.", as a write made after the merge is. A write that reached an item
 # first (an eat names the item) locks the item's food before the item when it can
 # read it first, and the food the merge moved it to after.
+#
+# An undo of an agent action (``core/guard.py``) stands in the same order. It locks
+# its ``agent_actions`` row first, then the recipes it edits (``no key update``) or
+# files a row under (``key share``), then every food it writes or locks (``for
+# update``, the one strength, so none is raised later), then its fridge items,
+# places, stores and lines (steps 1 to 3), all by id and up front. Only then does it
+# write, and its other rows go in the order ``order_for_undo`` gives.
 #
 # Filing an item into a place, or a line into a store, takes the key-share lock on
 # that row just before the write, where the foreign key would take it, after the

@@ -93,6 +93,15 @@ FLAGS: Mapping[str, Flag] = MappingProxyType(
             "Share links: the four sharing MCP tools, the public /s/ pages, and the "
             "app's share, shared-link and shared-recipe import screens and routes.",
         ),
+        "off-follow": Flag(
+            frozenset({"api"}),
+            "temporary",
+            "household",
+            False,
+            "Keep the products that came from Open Food Facts in step with it: when "
+            "its numbers or quality tags for a product change, a product nobody has "
+            "edited takes them.",
+        ),
     }
 )
 

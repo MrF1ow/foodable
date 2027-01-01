@@ -14,6 +14,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from psycopg import errors as pg_errors
 from psycopg.conninfo import conninfo_to_dict
 
 from foodable_api.core.db import Pool, Pools
@@ -33,7 +34,7 @@ from tests.migrate.conftest import (
     rows,
     scalar,
 )
-from tests.support.pg import TempPostgres, find_pg_bin, temp_postgres
+from tests.support.pg import APP_ROLE, TempPostgres, find_pg_bin, temp_postgres
 
 LEDGER = "select version, name, statements from foodable_migrations.schema_migrations"
 ROLES = (
@@ -1039,3 +1040,205 @@ def test_the_contract_file_holds_only_the_listed_forms(
         assert any(expected in p for p in problems), (label, problems)
     else:
         assert problems == [], label
+
+
+# ---- the migration that gives the Open Food Facts copy its concepts ----------------
+
+CONCEPTS_FILE = "add_off_concepts"
+CONCEPTS_SEED = """
+insert into public.off_products (code, product, last_modified_t)
+    values ('0012345678905', '{"product_name": "Rolled oats"}', 10);
+insert into public.off_sync_state (id, region, ready, row_count)
+    values (1, 'us', true, 1);
+"""
+
+
+@pytest.fixture(scope="module")
+async def before_the_concepts(
+    pg: TempPostgres, tmp_path_factory: pytest.TempPathFactory
+) -> AsyncIterator[str]:
+    """A database holding every migration but this one, with a product in the copy
+    (never connected to by a test: each makes its own copy)."""
+    folder = tmp_path_factory.mktemp("before_the_concepts")
+    for file in list_migration_files():
+        if file.name != CONCEPTS_FILE:
+            (folder / f"{file.label}.sql").write_text(
+                file.text(), encoding="utf-8", newline=""
+            )
+    name = create_database(pg)
+    pools = await Pools.open(pg.url_for("postgres", name), None)
+    try:
+        await migrate(pools.owner, directory=folder)
+    finally:
+        await pools.close()
+    execute(pg.url_for("postgres", name), CONCEPTS_SEED)
+    try:
+        yield name
+    finally:
+        drop_database(pg, name)
+
+
+@pytest.fixture
+def concepts_url(pg: TempPostgres, before_the_concepts: str) -> Iterator[str]:
+    name = create_database(pg, template=before_the_concepts)
+    try:
+        yield pg.url_for("postgres", name)
+    finally:
+        drop_database(pg, name)
+
+
+def concepts_file_text() -> str:
+    return next(f for f in list_migration_files() if f.name == CONCEPTS_FILE).text()
+
+
+def as_app(url: str) -> str:
+    return url.replace("postgres@", f"{APP_ROLE}@", 1)
+
+
+CONCEPTS_COLUMNS = (
+    "select column_name, data_type, is_nullable, column_default "
+    "from information_schema.columns where table_schema = 'public' "
+    "and table_name = %s order by ordinal_position"
+)
+
+
+def column_rows(url: str, table: str) -> list[tuple[object, ...]]:
+    with psycopg.connect(url, autocommit=True) as conn:
+        return conn.execute(CONCEPTS_COLUMNS, (table,)).fetchall()  # pyright: ignore[reportArgumentType]
+
+
+async def test_the_migration_adds_columns_a_table_and_indexes_and_keeps_every_row(
+    concepts_url: str,
+) -> None:
+    assert scalar(concepts_url, "select to_regclass('public.off_concepts') is null")
+
+    applied = await run(concepts_url)
+
+    assert [label.split("_", 1)[1] for label in applied] == [CONCEPTS_FILE]
+    # The taxonomy table: the id, its English name, the two folded keys and the parents.
+    assert column_rows(concepts_url, "off_concepts") == [
+        ("id", "text", "NO", None),
+        ("name_en", "text", "YES", None),
+        ("folded", "text", "NO", None),
+        ("folded_slug", "text", "NO", None),
+        ("parents", "ARRAY", "NO", "'{}'::text[]"),
+    ]
+    assert scalar(
+        concepts_url,
+        "select pg_get_constraintdef(oid) from pg_constraint "
+        "where conrelid = 'public.off_concepts'::regclass and contype = 'p'",
+    ) == ("PRIMARY KEY (id)")
+    # A product's concept and the sync's kept version, with the rows already there.
+    assert [
+        r for r in column_rows(concepts_url, "off_products") if r[0] == "concept"
+    ] == [("concept", "text", "YES", None)]
+    assert [
+        r for r in column_rows(concepts_url, "off_sync_state") if r[0] == "kept_version"
+    ] == [("kept_version", "integer", "NO", "0")]
+    assert rows(concepts_url, "select code, concept from public.off_products") == [
+        ("0012345678905", None)
+    ]
+    assert scalar(concepts_url, "select kept_version from public.off_sync_state") == 0
+    # One index on each of the lookups the name match and the concept routes make.
+    indexes = {
+        r[0]
+        for r in rows(
+            concepts_url,
+            "select indexname from pg_indexes where schemaname = 'public' "
+            "and tablename in ('off_concepts', 'off_products')",
+        )
+    }
+    assert {
+        "off_concepts_folded_idx",
+        "off_concepts_folded_slug_idx",
+        "off_products_concept_idx",
+    } <= indexes
+    # Row level security is on, and the sync's role may write the table.
+    assert scalar(
+        concepts_url,
+        "select relrowsecurity from pg_class where oid = 'public.off_concepts'::regclass",
+    )
+    for privilege in ("select", "insert", "update", "delete"):
+        assert scalar(
+            concepts_url,
+            "select has_table_privilege('service_role', 'public.off_concepts', "
+            f"'{privilege}')",
+        ), privilege
+    # A second run finds nothing to do, and the file itself can be applied again.
+    assert await run(concepts_url) == []
+    execute(concepts_url, concepts_file_text())
+    assert scalar(concepts_url, "select count(*) from public.off_products") == 1
+
+
+async def test_a_person_reads_the_copy_and_its_taxonomy_but_writes_neither(
+    concepts_url: str,
+) -> None:
+    await run(concepts_url)
+    execute(
+        concepts_url,
+        "insert into public.off_concepts (id, name_en, folded, folded_slug) "
+        "values ('en:oat', 'oat', 'oat', 'oat')",
+    )
+    with psycopg.connect(as_app(concepts_url), autocommit=True) as app:
+        assert app.execute("select count(*) from public.off_concepts").fetchone() == (
+            1,
+        )
+        assert app.execute("select count(*) from public.off_products").fetchone() == (
+            1,
+        )
+        assert app.execute("select count(*) from public.off_sync_state").fetchone() == (
+            0,
+        )
+        with pytest.raises(pg_errors.InsufficientPrivilege):
+            app.execute(
+                "insert into public.off_concepts (id, folded, folded_slug) "
+                "values ('en:rye', 'rye', 'rye')"
+            )
+        with pytest.raises(pg_errors.InsufficientPrivilege):
+            app.execute("insert into public.off_products values ('1', '{}', 1)")
+        assert app.execute("update public.off_concepts set folded = 'x'").rowcount == 0
+        assert app.execute("delete from public.off_products").rowcount == 0
+    assert scalar(concepts_url, "select count(*) from public.off_products") == 1
+
+
+async def test_a_failing_statement_stops_the_deploy_and_changes_nothing(
+    concepts_url: str,
+) -> None:
+    # A table of that name already stands without the columns the file indexes. The
+    # file is one transaction, so the columns it added first go with it, and the
+    # ledger does not record it.
+    execute(concepts_url, "create table public.off_concepts (id text primary key)")
+    ledger_before = rows(concepts_url, DROP_LEDGER)
+
+    with pytest.raises(MigrationError, match=f"_{CONCEPTS_FILE}"):
+        await run(concepts_url)
+
+    assert rows(concepts_url, DROP_LEDGER) == ledger_before
+    assert column_rows(concepts_url, "off_concepts") == [("id", "text", "NO", None)]
+    assert not [
+        r for r in column_rows(concepts_url, "off_products") if r[0] == "concept"
+    ]
+    assert not [
+        r for r in column_rows(concepts_url, "off_sync_state") if r[0] == "kept_version"
+    ]
+    assert scalar(concepts_url, "select count(*) from public.off_products") == 1
+
+
+async def test_a_lookup_under_way_finishes_while_the_migration_waits(
+    concepts_url: str,
+) -> None:
+    waiting = (
+        "select count(*) from pg_locks where not granted and database = "
+        "(select oid from pg_database where datname = current_database())"
+    )
+    # A lookup reads whether the copy is ready and then the product, in one
+    # transaction. The migration must not hold the second table while it waits for
+    # the first.
+    with psycopg.connect(concepts_url) as lookup:
+        lookup.execute("select ready from public.off_sync_state where id = 1")
+        deploy = asyncio.create_task(run(concepts_url))
+        await until(lambda: scalar(concepts_url, waiting) == 1, "the migration to wait")
+        lookup.execute("set local lock_timeout = '2s'")
+        found = lookup.execute("select code from public.off_products").fetchall()
+        assert found == [("0012345678905",)]
+    assert len(await deploy) == 1

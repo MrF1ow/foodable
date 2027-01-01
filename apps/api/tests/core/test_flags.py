@@ -11,6 +11,7 @@ from foodable_api.core.errors import ApiError
 from foodable_api.core.flags import (
     CACHE,
     FLAGS,
+    Flag,
     FlagCache,
     configure_overlay,
     enabled_api_flags,
@@ -40,6 +41,7 @@ FALLBACKS = {
     "barcode-camera": True,
     "restock-runner": True,
     "mcp-share-links": False,
+    "off-follow": False,
 }
 
 
@@ -313,3 +315,26 @@ async def test_internal_gives_each_viewer_one_answer_in_me_routes_tools_and_link
     # the overlay changes no stored row
     rows = real_db.rows("select name from public.feature_flag_values")
     assert rows == []
+
+
+async def test_off_follow_reads_off_until_the_owner_switches_it_on(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    assert FLAGS["off-follow"] == Flag(
+        frozenset({"api"}),
+        "temporary",
+        "household",
+        False,
+        FLAGS["off-follow"].why,
+    )
+    # no row, a stored value that is no boolean, and a household beside it
+    assert (await flag_values(HOUSEHOLD_ID))["off-follow"] is False
+    set_value(real_db, HOUSEHOLD_ID, "off-follow", '"on"')
+    CACHE.invalidate()
+    assert (await flag_values(HOUSEHOLD_ID))["off-follow"] is False
+    set_value(real_db, HOUSEHOLD_ID, "off-follow", "true")
+    CACHE.invalidate()
+    assert (await flag_values(HOUSEHOLD_ID))["off-follow"] is True
+    assert (await flag_values(OTHER_HOUSEHOLD_ID))["off-follow"] is False
+    assert await flag_values(None) == FALLBACKS
