@@ -9,7 +9,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 
 from foodable_api.core.auth.routes import DEFAULT_LIMITER, me
 from foodable_api.core.auth.viewer import Viewer, viewer
@@ -25,6 +25,7 @@ from foodable_api.domains.household.schemas import InviteList
 from foodable_api.domains.kitchen import routes as kitchen
 from foodable_api.domains.kitchen import service as kitchen_service
 from foodable_api.domains.notices import routes as notices
+from foodable_api.domains.notices import service as notices_service
 from foodable_api.domains.profile import routes as profile
 from foodable_api.domains.profile import service as profile_service
 from foodable_api.domains.recipes import routes as recipes
@@ -647,13 +648,21 @@ async def get_settings_shared_links(
     summary="The shell around every page: household, pictures, bell and open notices",
     responses=problem_responses(*_ERRORS),
 )
-async def get_shell(found: Viewer = Depends(viewer)) -> ShellView:  # noqa: B008
-    """Reading it brings the household's stored notifications up to date, as every
-    page load did."""
+async def get_shell(
+    background: BackgroundTasks,
+    found: Viewer = Depends(viewer),  # noqa: B008
+) -> ShellView:
     if found.household_id is None:
         return ShellView(viewer=await me(found), page=None)
     who = await me(found)
-    page = await service.shell(found, found.household_id)
+    defer_sync = who.flags.api["defer-shell-notification-sync"]
+    page = await service.shell(
+        found, found.household_id, sync_notifications=not defer_sync
+    )
+    if defer_sync:
+        background.add_task(
+            notices_service.refresh_after_shell, found.actor, found.household_id
+        )
     return ShellView(viewer=who, page=ShellPage.model_validate(page))
 
 

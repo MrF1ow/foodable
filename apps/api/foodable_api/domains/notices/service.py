@@ -15,10 +15,12 @@ household, settings), never from its repository.
 import logging
 import math
 import re
+from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from functools import cmp_to_key
+from time import monotonic
 from typing import Any, Literal, cast
 
 from foodable_api.core import clock, js_date, request_reads
@@ -1020,6 +1022,30 @@ async def try_sync_household(
             "[notifications] household=%s sync failed: %s", household_id[:8], err
         )
         return None
+
+
+_deferred_syncs: set[str] = set()
+_last_deferred_refresh: OrderedDict[str, float] = OrderedDict()
+_SHELL_REFRESH_SECONDS = 5.0
+_SHELL_REFRESH_HOUSEHOLDS = 128
+
+
+async def refresh_after_shell(actor: Actor, household_id: str) -> None:
+    """Limit deferred refreshes per household in this worker, without caching rows."""
+    last = _last_deferred_refresh.get(household_id)
+    if household_id in _deferred_syncs or (
+        last is not None and monotonic() - last < _SHELL_REFRESH_SECONDS
+    ):
+        return
+    _deferred_syncs.add(household_id)
+    try:
+        if await try_sync_household(actor, household_id) is not None:
+            _last_deferred_refresh[household_id] = monotonic()
+            _last_deferred_refresh.move_to_end(household_id)
+            if len(_last_deferred_refresh) > _SHELL_REFRESH_HOUSEHOLDS:
+                _last_deferred_refresh.popitem(last=False)
+    finally:
+        _deferred_syncs.remove(household_id)
 
 
 # ---------------------------------------------------------------------------

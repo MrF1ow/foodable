@@ -1419,6 +1419,7 @@ async def test_me_names_the_viewer_household_role_actions_and_ui_flags(
         "api": {
             "recipe-link-reader": True,
             "restock-runner": True,
+            "defer-shell-notification-sync": False,
             "mcp-share-links": False,
         },
     }
