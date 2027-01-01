@@ -31,7 +31,11 @@ import { formatAmountText } from "./amount-text.js";
 import { quickAction } from "../../components/v2/quick-action.js";
 import { searchField } from "../../components/v2/search-field.js";
 import { sectionHeader } from "../../components/v2/section-header.js";
-import { sheet, sheetSection } from "../../components/v2/sheet.js";
+import {
+    deferredSheet,
+    sheet,
+    sheetSection,
+} from "../../components/v2/sheet.js";
 import { stepperControl } from "../../components/v2/stepper-control.js";
 import { APP_PATHS } from "../../route-map.js";
 import { renderAppShell } from "../../shell.js";
@@ -393,7 +397,10 @@ function formRow(id: string, action: string, fields: Record<string, string>) {
     return `<form id="${esc(id)}" method="post" action="${esc(action)}" class="fd-visually-hidden" aria-hidden="true">${hidden}</form>`;
 }
 
-function itemSheet(item: FridgeItem, view: KitchenFridgeV2View): string {
+export function renderFridgeItemSheet(
+    item: FridgeItem,
+    view: KitchenFridgeV2View,
+): string {
     const open = view.openItemId === item.id;
     const sheetId = fridgeItemSheetId(item.id);
     const food = item.foodId ? view.foodsById?.get(item.foodId) : undefined;
@@ -738,7 +745,18 @@ ${kitchenTopTools(addButton())}
 ${view.error && !view.openItemId && !view.openAdd ? String(settingsErrorBanner(view.error)) : ""}
 ${String(layout)}
 ${String(empty)}
-${view.items.map((item) => itemSheet(item, view)).join("")}
+${view.items
+    .map((item) => {
+        if (item.id === view.openItemId)
+            return renderFridgeItemSheet(item, view);
+        const id = encodeURIComponent(item.id);
+        return deferredSheet(
+            fridgeItemSheetId(item.id),
+            `${FRIDGE_RETURN_TO}/items/${id}/sheet`,
+            `${FRIDGE_RETURN_TO}?item=${id}`,
+        );
+    })
+    .join("")}
 ${addItemSheet(view)}
 </div>`;
 }

@@ -69,7 +69,9 @@ import { alreadyHaveTag } from "../view/lib/linking.js";
 import { listRecipes } from "../view/lib/recipes.js";
 import {
     lowStockLevels,
+    renderFridgeItemSheet,
     renderKitchenFridgeV2Page,
+    type KitchenFridgeV2View,
     type FridgeAddUsual,
     type KitchenFridgeFoodMeta,
 } from "./pages/v2/kitchen-fridge.js";
@@ -78,7 +80,9 @@ import {
     addStoreIdFromModal,
     isGroceryAddModal,
     lowLeftFromReason,
+    renderGroceryLineSheet,
     renderKitchenGroceriesV2Page,
+    type KitchenGroceriesV2View,
     type GroceryAllergenRetry,
     type GroceryLineView,
     type GroceryAddUsual,
@@ -318,8 +322,8 @@ export async function renderFridgeInventoryPage(
     extras?: {
         didYouMean?: import("./components/did-you-mean.js").DidYouMeanModal;
     },
-    opts: { openItemId?: string; openAdd?: boolean } = {},
-): Promise<{ status: 200 | 403; html: string }> {
+    opts: { openItemId?: string; openAdd?: boolean; sheetItemId?: string } = {},
+): Promise<{ status: 200 | 403 | 404; html: string }> {
     const base = await kitchenBase(c, KITCHEN_FRIDGE_VIEW);
     if ("html" in base) return base;
     const { page, notices: noticeResult } = base;
@@ -351,34 +355,38 @@ export async function renderFridgeInventoryPage(
         base.chrome,
         groceryLines,
     );
-    return {
-        status: 200,
-        html: renderKitchenFridgeV2Page({
-            locations: snapshot.locations,
-            items: snapshot.items,
-            today,
-            chrome: chromeWithCount,
-            error,
-            openItemId: itemId,
-            openAdd: openFridgeAddSheet(openModalId, opts.openAdd),
-            openModalId,
-            didYouMean: extras?.didYouMean,
-            foodsById,
-            // From the recipes the notices already loaded: no extra query.
-            useSoonUses: useSoonFor(
-                recipesPrefetchOf(
-                    recipeSetOf(page.recipes),
-                    snapshot.items,
-                    catalogOf(page.foods),
-                ),
-                listExpiring(snapshot.items, today, 7),
-            ).uses,
-            freezeDefaultExpiry: defaultFreezeExpiry(today),
-            lowStock: lowStockLevels(noticeResult.notices, allFoods),
-            scores,
-            usuals: addableUsuals(allFoods),
-        }),
+    const view: KitchenFridgeV2View = {
+        locations: snapshot.locations,
+        items: snapshot.items,
+        today,
+        chrome: chromeWithCount,
+        error,
+        openItemId: itemId,
+        openAdd: openFridgeAddSheet(openModalId, opts.openAdd),
+        openModalId,
+        didYouMean: extras?.didYouMean,
+        foodsById,
+        // From the recipes the notices already loaded: no extra query.
+        useSoonUses: useSoonFor(
+            recipesPrefetchOf(
+                recipeSetOf(page.recipes),
+                snapshot.items,
+                catalogOf(page.foods),
+            ),
+            listExpiring(snapshot.items, today, 7),
+        ).uses,
+        freezeDefaultExpiry: defaultFreezeExpiry(today),
+        lowStock: lowStockLevels(noticeResult.notices, allFoods),
+        scores,
+        usuals: addableUsuals(allFoods),
     };
+    if (opts.sheetItemId !== undefined) {
+        const item = snapshot.items.find((row) => row.id === opts.sheetItemId);
+        return item
+            ? { status: 200, html: renderFridgeItemSheet(item, view) }
+            : { status: 404, html: "" };
+    }
+    return { status: 200, html: renderKitchenFridgeV2Page(view) };
 }
 
 /** The usuals the Add sheets offer, each with the plain food it belongs to. */
@@ -535,12 +543,13 @@ export async function renderGroceryListPage(
         didYouMean?: import("./components/did-you-mean.js").DidYouMeanModal;
         openModalId?: string;
         openLineId?: string;
+        sheetLineId?: string;
         openPutAway?: boolean;
         putAwayDraft?: PutAwayDraft;
         /** The stores to show (a store id, or several); none shows every store. */
         storeFilter?: string | readonly string[];
     } = {},
-): Promise<{ status: 200 | 403; html: string }> {
+): Promise<{ status: 200 | 403 | 404; html: string }> {
     const base = await kitchenBase(c, KITCHEN_GROCERIES_VIEW);
     if ("html" in base) return base;
     const { page, notices: noticeResult, chrome } = base;
@@ -787,40 +796,44 @@ export async function renderGroceryListPage(
         const left = lowLeftFromReason(notice.params.reason);
         if (left != null) lowLeft.set(notice.subject.id, left);
     }
-    return {
-        status: 200,
-        html: renderKitchenGroceriesV2Page({
-            chrome: chromeWithCount,
-            stores,
-            noStoreLines,
-            checkedLines,
-            locations,
-            lineMeta,
-            openLineCount: groceryOpenLineCount(snapshot.lines),
-            selectedStoreIds,
-            error: opts.error,
-            unknownAllergen: unknownAllergen && !opts.allergenNotices?.length,
-            openLineId: opts.openLineId,
-            openPutAway: opts.openPutAway,
-            putAwayDraft: opts.putAwayDraft,
-            openAdd: isGroceryAddModal(opts.openModalId),
-            shareEnabled: chrome.flags.mcpShareLinks,
-            openShare: opts.openModalId === GROCERY_SHARE_SHEET_ID,
-            addStoreId,
-            usuals: groceryAddUsuals(
-                allFoods,
-                snapshot.lines,
-                {
-                    below: lowStockLevels(noticeResult.notices, allFoods),
-                    left: lowLeft,
-                },
-                new Map(snapshot.stores.map((store) => [store.id, store.name])),
-            ),
-            allergenNotices: opts.allergenNotices,
-            allergenRetry: opts.allergenRetry,
-            didYouMean: opts.didYouMean,
-        }),
+    const view: KitchenGroceriesV2View = {
+        chrome: chromeWithCount,
+        stores,
+        noStoreLines,
+        checkedLines,
+        locations,
+        lineMeta,
+        openLineCount: groceryOpenLineCount(snapshot.lines),
+        selectedStoreIds,
+        error: opts.error,
+        unknownAllergen: unknownAllergen && !opts.allergenNotices?.length,
+        openLineId: opts.openLineId,
+        openPutAway: opts.openPutAway,
+        putAwayDraft: opts.putAwayDraft,
+        openAdd: isGroceryAddModal(opts.openModalId),
+        shareEnabled: chrome.flags.mcpShareLinks,
+        openShare: opts.openModalId === GROCERY_SHARE_SHEET_ID,
+        addStoreId,
+        usuals: groceryAddUsuals(
+            allFoods,
+            snapshot.lines,
+            {
+                below: lowStockLevels(noticeResult.notices, allFoods),
+                left: lowLeft,
+            },
+            new Map(snapshot.stores.map((store) => [store.id, store.name])),
+        ),
+        allergenNotices: opts.allergenNotices,
+        allergenRetry: opts.allergenRetry,
+        didYouMean: opts.didYouMean,
     };
+    if (opts.sheetLineId !== undefined) {
+        const html = renderGroceryLineSheet(view, opts.sheetLineId);
+        return html === null
+            ? { status: 404, html: "" }
+            : { status: 200, html };
+    }
+    return { status: 200, html: renderKitchenGroceriesV2Page(view) };
 }
 
 export async function renderSettingsSavedV2Route(

@@ -403,6 +403,14 @@ export function sheet(opts: SheetOptions): string {
     return partsSheet(opts);
 }
 
+export function deferredSheet(
+    id: string,
+    src: string,
+    fallback: string,
+): string {
+    return `<template id="${esc(id)}" data-fd-sheet-src="${esc(src)}" data-fd-sheet-fallback="${esc(fallback)}"></template>`;
+}
+
 export function sheetTrigger(opts: {
     target: string;
     label: string;

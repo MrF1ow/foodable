@@ -3652,7 +3652,14 @@ try {
         await goto("/kitchen/groceries");
         await setMarker();
         await control("reset=posts");
-        await clickSel("#fd-grocery-row-gl-milk .fd-item-row__face");
+        if (width < 800) {
+            await clickSel("#fd-grocery-row-gl-milk .fd-item-row__face");
+        } else {
+            await clickSel("#fd-grocery-row-gl-milk [data-fd-menu-trigger]");
+            await clickSel(
+                '#fd-grocery-row-gl-milk [commandfor="fd-grocery-line-gl-milk"]',
+            );
+        }
         await sleep(400);
         const sheet = await ev<{
             open: string[];

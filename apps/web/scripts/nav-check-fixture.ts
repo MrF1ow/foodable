@@ -11,10 +11,12 @@
  */
 import {
     buildPreviewKitchenFridgeView,
+    renderFridgeItemSheet,
     renderKitchenFridgeV2Page,
 } from "../src/web/pages/v2/kitchen-fridge.js";
 import {
     buildPreviewKitchenGroceriesView,
+    renderGroceryLineSheet,
     renderKitchenGroceriesV2Page,
     type GroceryLineView,
     type GroceryStoreView,
@@ -2324,6 +2326,33 @@ const server = Bun.serve({
                 ),
                 { headers: { "content-type": "text/html; charset=utf-8" } },
             );
+        }
+        const fridgeSheet = /^\/kitchen\/fridge\/items\/([^/]+)\/sheet$/.exec(
+            path,
+        );
+        const grocerySheet =
+            /^\/kitchen\/groceries\/lines\/([^/]+)\/sheet$/.exec(path);
+        if (req.method === "GET" && (fridgeSheet || grocerySheet)) {
+            const chrome = fixtureChrome(themeFileSuffix(), inboxUnread);
+            let html: string | null;
+            if (fridgeSheet) {
+                const view = fixtureFridgeView(chrome);
+                const item = view.items.find(
+                    (row) => row.id === fridgeSheet[1],
+                );
+                html = item ? renderFridgeItemSheet(item, view) : null;
+            } else {
+                html = renderGroceryLineSheet(
+                    fixtureGroceriesView(chrome, {
+                        selectedStoreIds: url.searchParams.getAll("store"),
+                    }),
+                    grocerySheet?.[1],
+                );
+            }
+            return new Response(html, {
+                status: html === null ? 404 : 200,
+                headers: { "content-type": "text/html; charset=utf-8" },
+            });
         }
         if (path === "/login-test") {
             const asked = url.searchParams.get("state");

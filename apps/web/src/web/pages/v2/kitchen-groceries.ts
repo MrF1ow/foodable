@@ -22,7 +22,11 @@ import { listGroup } from "../../components/v2/list-group.js";
 import { menu, menuRow, type MenuItem } from "../../components/v2/menu.js";
 import { pageLayout } from "../../components/v2/page-layout.js";
 import { sectionHeader } from "../../components/v2/section-header.js";
-import { sheet, sheetSection } from "../../components/v2/sheet.js";
+import {
+    deferredSheet,
+    sheet,
+    sheetSection,
+} from "../../components/v2/sheet.js";
 import { stepperControl } from "../../components/v2/stepper-control.js";
 import type { AlreadyHaveTag } from "../../../view/lib/linking.js";
 import type { StoreRule } from "../../../view/lib/rules.js";
@@ -945,6 +949,20 @@ function shownGroups(view: KitchenGroceriesV2View): GroceryV2StoreGroup[] {
     });
 }
 
+export function renderGroceryLineSheet(
+    view: KitchenGroceriesV2View,
+    lineId: string | undefined,
+): string | null {
+    if (!lineId) return null;
+    const line = shownGroups(view)
+        .flatMap((group) => group.sections)
+        .flatMap((section) => section.lines)
+        .find((row) => row.id === lineId);
+    return line
+        ? lineSheet(line, view, groceryV2ReturnTo(view.selectedStoreIds))
+        : null;
+}
+
 function sectionBlock(
     group: GroceryV2StoreGroup,
     section: GroceryV2SectionGroup,
@@ -1058,7 +1076,16 @@ export function renderKitchenGroceriesBody(
             ? String(settingsErrorBanner(view.error))
             : "";
     const sheets = shownLines
-        .map((line) => lineSheet(line, view, returnTo))
+        .map((line) => {
+            if (line.id === view.openLineId)
+                return lineSheet(line, view, returnTo);
+            const query = returnTo.slice(GROCERY_V2_RETURN_TO.length);
+            return deferredSheet(
+                groceryLineSheetId(line.id),
+                `${GROCERY_V2_RETURN_TO}/lines/${encodeURIComponent(line.id)}/sheet${query}`,
+                groceryV2ReturnTo(view.selectedStoreIds, line.id),
+            );
+        })
         .join("");
     const clearForm =
         checkedCount > 0

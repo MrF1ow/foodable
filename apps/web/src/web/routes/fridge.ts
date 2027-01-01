@@ -62,6 +62,23 @@ fridgeRoutes.get("/kitchen/fridge", requireSiteUser, async (c) => {
     return c.html(page.html, page.status);
 });
 
+fridgeRoutes.get(
+    "/kitchen/fridge/items/:id/sheet",
+    requireMember,
+    async (c) => {
+        const page = await renderFridgeInventoryPage(
+            c,
+            undefined,
+            undefined,
+            undefined,
+            {
+                sheetItemId: c.req.param("id"),
+            },
+        );
+        return c.html(page.html, page.status, { "Cache-Control": "no-store" });
+    },
+);
+
 fridgeRoutes.post("/kitchen/fridge/items", requireMember, async (c) => {
     const body = await c.req.parseBody();
     const locationId = formText(body, "location_id");

@@ -19,6 +19,7 @@ import {
     formatFridgeExpiryLabel,
     formatSheetExpiryLine,
     groupFridgeItemsByLocation,
+    renderFridgeItemSheet,
     renderKitchenFridgeBody,
     renderKitchenFridgeV2Page,
 } from "./kitchen-fridge.js";
@@ -523,6 +524,7 @@ describe("renderKitchenFridgeV2Page", () => {
 
     test("an item with no date offers No date chosen and Pick a date", () => {
         const html = body({
+            openItemId: "a",
             items: [item({ id: "a", displayName: "Rice", expiresOn: null })],
         });
         expect(html).toContain('name="expires_mode" value="none" checked');
@@ -565,11 +567,14 @@ describe("renderKitchenFridgeV2Page", () => {
         });
         const html = renderKitchenFridgeBody(view);
         const sheet = (id: string) =>
-            html.match(
-                new RegExp(
-                    `<dialog[^>]*id="${fridgeItemSheetId(id)}"[\\s\\S]*?</dialog>`,
-                ),
-            )?.[0] ?? "";
+            renderFridgeItemSheet(
+                view.items.find((item) => item.id === id)!,
+                view,
+            );
+        expect(html).not.toMatch(/<dialog[^>]*id="fd-fridge-item-/);
+        expect(html).toContain(
+            'data-fd-sheet-src="/kitchen/fridge/items/soon/sheet"',
+        );
         expect(sheet("soon")).toContain(">Use in</h3>");
         expect(sheet("soon")).toContain("Salmon &amp; &lt;rice&gt;");
         expect(sheet("soon")).toContain("Uses 2 things expiring");
