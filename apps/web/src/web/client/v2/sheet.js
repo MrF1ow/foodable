@@ -618,9 +618,18 @@ function deferredSheetFallback(slot) {
     const fallback = slot.getAttribute("data-fd-sheet-fallback") || "";
     const match = /^\/kitchen\/(fridge|groceries)\?(.+)$/.exec(fallback);
     if (!match) return null;
-    const path =
-        match[1] === "fridge" ? "/kitchen/fridge" : "/kitchen/groceries";
-    return `${path}?${new URLSearchParams(match[2])}`;
+    const params = new URLSearchParams(match[2]);
+    if (match[1] === "fridge") {
+        const item = params.get("item");
+        return item ? `/kitchen/fridge?item=${encodeURIComponent(item)}` : null;
+    }
+    const line = params.get("line");
+    if (!line) return null;
+    const stores = params
+        .getAll("store")
+        .map((store) => `store=${encodeURIComponent(store)}&`)
+        .join("");
+    return `/kitchen/groceries?${stores}line=${encodeURIComponent(line)}`;
 }
 
 window.FoodableApp.openDeferredSheet = function (slot, invoker) {

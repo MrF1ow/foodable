@@ -268,11 +268,12 @@ test.each([
     [
         "native groceries",
         false,
-        "/kitchen/groceries?store=a&store=b&line=one",
-        ["/kitchen/groceries?store=a&store=b&line=one"],
+        "/kitchen/groceries?store=a&store=b%26c&line=one%3Ftwo",
+        ["/kitchen/groceries?store=a&store=b%26c&line=one%3Ftwo"],
     ],
     ["an external URL", false, "//example.test/kitchen/fridge?item=one", []],
     ["a non-HTTP URL", false, "javascript:0", []],
+    ["a missing row", true, "/kitchen/groceries?store=a", []],
     ["a missing target", true, null, []],
 ] as const)(
     "a missing deferred fragment only navigates to a kitchen deep link (%s)",
