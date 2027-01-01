@@ -1,4 +1,4 @@
-import { test, expect } from "bun:test";
+import { test, expect, spyOn } from "bun:test";
 import {
     validateTz,
     dateInTz,
@@ -16,6 +16,21 @@ test("dateInTz maps an instant to the local calendar day", () => {
     expect(dateInTz(inst, "America/Los_Angeles")).toBe("2024-02-29");
     expect(dateInTz(inst, "UTC")).toBe("2024-03-01");
     expect(dateInTz(inst, "Asia/Tokyo")).toBe("2024-03-01");
+});
+
+test("dateInTz reuses the formatter for the same zone", () => {
+    const formatter = spyOn(Intl, "DateTimeFormat");
+    try {
+        expect(dateInTz("2024-03-01T07:00:00Z", "Pacific/Chatham")).toBe(
+            "2024-03-01",
+        );
+        expect(dateInTz("2024-03-01T12:00:00Z", "Pacific/Chatham")).toBe(
+            "2024-03-02",
+        );
+        expect(formatter).toHaveBeenCalledTimes(1);
+    } finally {
+        formatter.mockRestore();
+    }
 });
 
 test("formatLocalDateTime renders wall-clock time, normalizing hour 24 to 00", () => {
