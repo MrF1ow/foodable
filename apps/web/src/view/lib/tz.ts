@@ -1,8 +1,46 @@
 import { now as clockNow } from "./clock.js";
+
+function cachedFormatter(
+    locale: string,
+    options: Intl.DateTimeFormatOptions,
+): (timeZone: string) => Intl.DateTimeFormat {
+    const formatters = new Map<string, Intl.DateTimeFormat>();
+    return (timeZone) => {
+        const cached = formatters.get(timeZone);
+        if (cached) return cached;
+        const formatter = new Intl.DateTimeFormat(locale, {
+            ...options,
+            timeZone,
+        });
+        if (formatters.size >= 128) {
+            const oldest = formatters.keys().next();
+            if (!oldest.done) formatters.delete(oldest.value);
+        }
+        formatters.set(timeZone, formatter);
+        return formatter;
+    };
+}
+
+const dateFormatter = cachedFormatter("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+});
+const wallClockFormatter = cachedFormatter("en-US", {
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+});
+const weekdayFormatter = cachedFormatter("en-US", { weekday: "long" });
+
 export function validateTz(tz: string): boolean {
     try {
         // The TZ constructor throws RangeError on unknown identifiers.
-        new Intl.DateTimeFormat("en-US", { timeZone: tz });
+        dateFormatter(tz);
         return true;
     } catch {
         return false;
@@ -11,23 +49,13 @@ export function validateTz(tz: string): boolean {
 
 /** Current local date (YYYY-MM-DD) in the given IANA timezone. */
 export function todayInTz(tz: string): string {
-    return new Intl.DateTimeFormat("en-CA", {
-        timeZone: tz,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-    }).format(clockNow());
+    return dateFormatter(tz).format(clockNow());
 }
 
 /** Local date (YYYY-MM-DD) of an absolute instant in the given IANA timezone. */
 export function dateInTz(instant: Date | string, tz: string): string {
     const d = instant instanceof Date ? instant : new Date(instant);
-    return new Intl.DateTimeFormat("en-CA", {
-        timeZone: tz,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-    }).format(d);
+    return dateFormatter(tz).format(d);
 }
 
 /**
@@ -39,16 +67,7 @@ export function formatLocalDateTime(
     tz: string,
 ): string {
     const d = instant instanceof Date ? instant : new Date(instant);
-    const parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: tz,
-        hour12: false,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-    }).formatToParts(d);
+    const parts = wallClockFormatter(tz).formatToParts(d);
     const get = (t: string) => parts.find((p) => p.type === t)!.value;
     const hour = get("hour") === "24" ? "00" : get("hour");
     return `${get("year")}-${get("month")}-${get("day")} ${hour}:${get("minute")}:${get("second")}`;
@@ -69,10 +88,7 @@ export function guessMealType(tz: string, now: Date = clockNow()): string {
 /** Local weekday name ("Monday") of an absolute instant in the given IANA timezone. */
 export function weekdayInTz(instant: Date | string, tz: string): string {
     const d = instant instanceof Date ? instant : new Date(instant);
-    return new Intl.DateTimeFormat("en-US", {
-        timeZone: tz,
-        weekday: "long",
-    }).format(d);
+    return weekdayFormatter(tz).format(d);
 }
 /**
  * Wall-clock fields of an absolute instant in `tz`, re-encoded as a UTC
@@ -80,16 +96,7 @@ export function weekdayInTz(instant: Date | string, tz: string): string {
  * offset at instant `t` is `wallAsUtc(t) - t`.
  */
 function wallAsUtc(instantMs: number, tz: string): number {
-    const parts = new Intl.DateTimeFormat("en-US", {
-        timeZone: tz,
-        hour12: false,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-    }).formatToParts(new Date(instantMs));
+    const parts = wallClockFormatter(tz).formatToParts(new Date(instantMs));
     const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
     const hour = get("hour") === 24 ? 0 : get("hour");
     return Date.UTC(

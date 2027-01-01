@@ -7,6 +7,7 @@ import {
     zonedWallClockToUtc,
     shiftLocalDate,
     guessMealType,
+    weekdayInTz,
 } from "./tz.js";
 
 test("dateInTz maps an instant to the local calendar day", () => {
@@ -25,6 +26,27 @@ test("formatLocalDateTime renders wall-clock time, normalizing hour 24 to 00", (
     expect(
         formatLocalDateTime("2024-03-01T08:00:00Z", "America/Los_Angeles"),
     ).toBe("2024-03-01 00:00:00");
+});
+
+test("repeated formatting keeps zones and formatter options separate", () => {
+    const instant = new Date("2024-03-01T07:00:00Z");
+    const zone = "America/Los_Angeles";
+    for (let i = 0; i < 2; i++) {
+        expect(dateInTz(instant, zone)).toBe("2024-02-29");
+        expect(weekdayInTz(instant, zone)).toBe("Thursday");
+        expect(formatLocalDateTime(instant, zone)).toBe("2024-02-29 23:00:00");
+        expect(weekdayInTz(instant, "UTC")).toBe("Friday");
+    }
+});
+
+test("formatting still rejects empty and unknown time zones", () => {
+    const instant = "2024-03-01T07:00:00Z";
+    for (const zone of ["", "Mars/Phobos"]) {
+        expect(validateTz(zone)).toBe(false);
+        expect(() => dateInTz(instant, zone)).toThrow(RangeError);
+        expect(() => weekdayInTz(instant, zone)).toThrow(RangeError);
+        expect(() => formatLocalDateTime(instant, zone)).toThrow(RangeError);
+    }
 });
 test("zonedDayStartUtc handles DST transitions and fractional offsets", () => {
     expect(
