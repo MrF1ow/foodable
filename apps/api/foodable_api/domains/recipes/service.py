@@ -1339,6 +1339,17 @@ class Db:
             rows = await repo.list_household_ingredients(tx, household_id)
         return [ingredient_from_row(r) for r in rows]
 
+    async def ingredients_by_recipe(
+        self, household_id: str, recipe_ids: Sequence[str]
+    ) -> dict[str, list[Ingredient]]:
+        async with self.tx() as tx:
+            rows = await repo.list_ingredients_for_recipes(tx, household_id, recipe_ids)
+        grouped: dict[str, list[Ingredient]] = {}
+        for row in rows:
+            ingredient = ingredient_from_row(row)
+            grouped.setdefault(ingredient.recipe_id, []).append(ingredient)
+        return grouped
+
     async def insert_ingredient(self, ingredient: Ingredient) -> Ingredient:
         async with self.tx() as tx:
             row = await repo.insert_ingredient(tx, ingredient_to_row(ingredient))
@@ -7069,6 +7080,7 @@ async def open_plan_notices(
     zone: str,
     *,
     include_dismissed: bool = False,
+    ingredients: Sequence[Ingredient] | None = None,
 ) -> list[Notice]:
     """The missing-ingredient half of ``noticesFor`` (``actionable``): what the recipe
     meals of the next ``MISSING_NOTICE_DAYS`` days still need (each member's days
@@ -7077,8 +7089,12 @@ async def open_plan_notices(
     ``include_dismissed`` (``dismissNotice`` looks a mark up that way)."""
     db = Db(actor)
     async with db.tx() as tx:
-        dismissed = dismissed_key_set(
-            await list_for_household_once(actor, tx, household_id)
+        dismissed: set[str] = (
+            set()
+            if include_dismissed
+            else dismissed_key_set(
+                await list_for_household_once(actor, tx, household_id)
+            )
         )
         listed = await foods.list_foods(FoodsStore(tx), household_id)
         lines = await kitchen.list_lines_once(actor, tx, household_id)
@@ -7088,6 +7104,7 @@ async def open_plan_notices(
         today,
         shift_day(today, MISSING_NOTICE_DAYS - 1),
         household_days(zone),
+        ingredients=ingredients,
     )
     found = plan_missing_notices(
         missing=missing,
@@ -11775,6 +11792,7 @@ class UpcomingRecipeMeal:
     owner_id: str
     recipe_id: str
     recipe_name: str
+    yield_portions: float
     recipe_version: str | None
     day: str
     meal_type: str | None
@@ -11831,18 +11849,13 @@ async def upcoming_recipe_needs(
     rows = await nutrition.recipe_meals_between(
         tx, household_id, first, last, household
     )
-    db = Db(None, tx)
-    names: dict[str, str] = {}
-    for recipe_id in dict.fromkeys(r.recipe_id for r in rows):
-        recipe = await db.get_recipe(household_id, recipe_id)
-        if recipe is not None:
-            names[recipe_id] = recipe.name
     return [
         UpcomingRecipeMeal(
             r.meal_id,
             r.owner_id,
             r.recipe_id,
-            names[r.recipe_id],
+            r.recipe_name,
+            r.yield_portions,
             r.recipe_version,
             r.day,
             r.meal_type,
@@ -11850,7 +11863,6 @@ async def upcoming_recipe_needs(
             r.owner_today,
         )
         for r in rows
-        if r.recipe_id in names
     ]
 
 
@@ -11908,6 +11920,8 @@ async def missing_for_meals(
     start: str,
     end: str,
     household: nutrition.HouseholdDays | None = None,
+    *,
+    ingredients: Sequence[Ingredient] | None = None,
 ) -> list[MissingLine]:
     """What the recipe meals from ``start`` to ``end`` still need beyond the fridge:
     the missing-ingredient math the week plan used, over the meals, their portions
@@ -11917,7 +11931,7 @@ async def missing_for_meals(
     async with run(actor) as tx:
         found = await upcoming_recipe_needs(tx, household_id, start, end, household)
         cooked = await cooked_meal_ids(tx, household_id, found)
-        meals = [m for m in found if m.meal_id not in cooked]
+        meals = [m for m in found if m.meal_id not in cooked and m.yield_portions > 0]
         if not meals:
             return []
         db = Db(actor, tx)
@@ -11925,18 +11939,19 @@ async def missing_for_meals(
         for meal in meals:
             version = "base" if meal.recipe_version == "base" else meal.owner_id
             grouped.setdefault((meal.recipe_id, meal.day, version), []).append(meal)
-        recipes: dict[str, Recipe] = {}
-        bases: dict[str, list[Ingredient]] = {}
+        recipe_ids = list(dict.fromkeys(m.recipe_id for m in meals))
+        bases: dict[str, list[Ingredient]]
+        if ingredients is None:
+            bases = await db.ingredients_by_recipe(household_id, recipe_ids)
+        else:
+            bases = {}
+            wanted = set(recipe_ids)
+            for ingredient in ingredients:
+                if ingredient.recipe_id in wanted:
+                    bases.setdefault(ingredient.recipe_id, []).append(ingredient)
         overrides: dict[str, list[Override]] = {}
-        for recipe_id in dict.fromkeys(m.recipe_id for m in meals):
-            recipe = await db.get_recipe(household_id, recipe_id)
-            if recipe is None or not recipe.yield_portions > 0:
-                continue
-            recipes[recipe_id] = recipe
-            bases[recipe_id] = list(await db.list_ingredients(household_id, recipe_id))
-            overrides[recipe_id] = list(
-                await db.list_overrides(household_id, recipe_id)
-            )
+        for override in await db.list_overrides_for_recipes(household_id, recipe_ids):
+            overrides.setdefault(override.recipe_id, []).append(override)
         items = await kitchen.list_items_once(actor, tx, household_id)
         catalog = await foods.effective_foods_by_ids(
             FoodsStore(tx),
@@ -11949,25 +11964,23 @@ async def missing_for_meals(
         )
         entries: list[NeedEntry] = []
         for (recipe_id, day, version), rows in grouped.items():
-            recipe = recipes.get(recipe_id)
-            if recipe is None:
-                continue
+            meal = rows[0]
             portions = js_sum(r.portions for r in rows)
             lines = recipe_needs(
-                ingredients=bases[recipe_id],
-                yield_portions=recipe.yield_portions,
-                overrides=overrides[recipe_id] if version != "base" else [],
+                ingredients=bases.get(recipe_id, []),
+                yield_portions=meal.yield_portions,
+                overrides=overrides.get(recipe_id, []) if version != "base" else [],
                 members=[] if version == "base" else [MemberPortion(version, portions)],
                 total_portions=portions,
                 recipe_id=recipe_id,
                 catalog=catalog,
             )
             info = MealNeed(
-                rows[0].meal_id,
+                meal.meal_id,
                 recipe_id,
-                recipe.name,
+                meal.recipe_name,
                 day,
-                rows[0].meal_type or "snack",
+                meal.meal_type or "snack",
                 portions,
                 None,
                 # The soonest of the owners: the meal reads as today for any of them.

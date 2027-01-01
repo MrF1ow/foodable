@@ -558,6 +558,110 @@ NOON_ISO = "2026-11-21T12:00:00.000Z"
 DAY = timedelta(days=1)
 
 
+@pytest.mark.parametrize(
+    (
+        "kind",
+        "bucket",
+        "source",
+        "enabled",
+        "dismissed_by",
+        "read_at",
+        "snooze",
+        "expected",
+    ),
+    [
+        ("food_expiring", "household", "condition", None, None, None, None, True),
+        ("food_expiring", "household", "condition", False, None, None, None, False),
+        ("recipe_changes", "household", "event", None, None, None, None, False),
+        ("recipe_changes", "household", "event", True, MEMBER_ID, None, None, True),
+        ("food_expiring", "household", "condition", None, MEMBER_ID, None, None, False),
+        ("weigh_in_due", "personal", "condition", True, MEMBER_ID, None, None, True),
+        ("weigh_in_due", "personal", "condition", True, OWNER_ID, None, None, False),
+        ("allergens", "household", "condition", False, OWNER_ID, None, None, True),
+        ("food_expiring", "household", "condition", None, None, NOON_ISO, None, False),
+        (
+            "food_expiring",
+            "household",
+            "condition",
+            None,
+            None,
+            None,
+            "12:01:00",
+            False,
+        ),
+        (
+            "food_expiring",
+            "household",
+            "condition",
+            None,
+            None,
+            "11:59:00",
+            "12:00:00.000999",
+            True,
+        ),
+        (
+            "food_expiring",
+            "household",
+            "condition",
+            None,
+            None,
+            "12:00:00",
+            "12:00:00.000999",
+            False,
+        ),
+    ],
+)
+async def test_unread_exists_matches_the_inbox(
+    kitchen: RealDb,
+    kind: str,
+    bucket: str,
+    source: str,
+    enabled: bool | None,
+    dismissed_by: str | None,
+    read_at: str | None,
+    snooze: str | None,
+    expected: bool,
+) -> None:
+    actor = UserActor(OWNER_ID, HOUSEHOLD_ID)
+    assert not await service.has_unread(actor, HOUSEHOLD_ID, OWNER_ID, NOON)
+    if enabled is not None:
+        kitchen.execute(
+            "insert into public.notification_prefs "
+            "(household_id, user_id, kind, enabled) values (%s, %s, %s, %s)",
+            (HOUSEHOLD_ID, OWNER_ID, kind, enabled),
+        )
+    if dismissed_by is not None:
+        kitchen.execute(
+            "insert into public.notice_dismissals "
+            "(household_id, code, subject_kind, subject_id, dismissed_by) "
+            "values (%s, 'fridge.expiring', 'food', %s, %s)",
+            (HOUSEHOLD_ID, MILK, dismissed_by),
+        )
+    if read_at is not None and "T" not in read_at:
+        read_at = f"2026-11-21T{read_at}Z"
+    kitchen.execute(
+        "insert into public.notifications "
+        "(household_id, recipient_user_id, kind, bucket, source, notice_key, "
+        "created_at, read_at, snoozed_until) values (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (
+            HOUSEHOLD_ID,
+            OWNER_ID,
+            kind,
+            bucket,
+            source,
+            f"fridge.expiring|food|{MILK}|",
+            NOON_ISO,
+            read_at,
+            None if snooze is None else f"2026-11-21T{snooze}Z",
+        ),
+    )
+    inbox = await service.load_inbox(
+        actor, HOUSEHOLD_ID, OWNER_ID, now=NOON, timezone="UTC"
+    )
+    assert bool(inbox.unread) is expected
+    assert await service.has_unread(actor, HOUSEHOLD_ID, OWNER_ID, NOON) is expected
+
+
 def _ids() -> Any:
     n = 0
 
