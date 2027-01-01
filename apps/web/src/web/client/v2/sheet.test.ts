@@ -258,38 +258,59 @@ function load(ctx: ReturnType<typeof setup>) {
     new Function("window", "document", source)(ctx.window, ctx.doc);
 }
 
-test("a deferred sheet falls back to its page if the fragment is unavailable", async () => {
-    const ctx = setup();
-    const visits: string[] = [];
-    const window = Object.assign(ctx.window, {
-        Turbo: { visit: (url: string) => visits.push(url) },
-    });
-    const loadDeferred = new Function(
-        "window",
-        "document",
-        "fetch",
-        `${source}\nreturn window.FoodableApp.openDeferredSheet;`,
-    )(window, ctx.doc, async () => new Response(null, { status: 404 }));
-    const slot = {
-        isConnected: true,
-        getAttribute(name: string) {
-            return name === "data-fd-sheet-src"
-                ? "/items/one/sheet"
-                : "/fridge?item=one";
-        },
-    };
-    const busy = new Set<string>();
-    const invoker = {
-        setAttribute: (name: string) => busy.add(name),
-        removeAttribute: (name: string) => busy.delete(name),
-    };
-    expect(loadDeferred(null, invoker)).toBe(false);
-    expect(loadDeferred(slot, invoker)).toBe(true);
-    expect(busy.has("aria-busy")).toBe(true);
-    await Promise.resolve();
-    expect(visits).toEqual(["/fridge?item=one"]);
-    expect(busy.has("aria-busy")).toBe(false);
-});
+test.each([
+    [
+        "Turbo fridge",
+        true,
+        "/kitchen/fridge?item=one",
+        ["/kitchen/fridge?item=one"],
+    ],
+    [
+        "native groceries",
+        false,
+        "/kitchen/groceries?store=a&store=b&line=one",
+        ["/kitchen/groceries?store=a&store=b&line=one"],
+    ],
+    ["an external URL", false, "//example.test/kitchen/fridge?item=one", []],
+    ["a non-HTTP URL", false, "javascript:0", []],
+    ["a missing target", true, null, []],
+] as const)(
+    "a missing deferred fragment only navigates to a kitchen deep link (%s)",
+    async (_label, turbo, fallback, expected) => {
+        const ctx = setup();
+        const visits: string[] = [];
+        const visit = (url: string) => visits.push(url);
+        const window = Object.assign(ctx.window, {
+            Turbo: turbo ? { visit } : undefined,
+            location: { assign: visit },
+        });
+        const loadDeferred = new Function(
+            "window",
+            "document",
+            "fetch",
+            `${source}\nreturn window.FoodableApp.openDeferredSheet;`,
+        )(window, ctx.doc, async () => new Response(null, { status: 404 }));
+        const slot = {
+            isConnected: true,
+            getAttribute(name: string) {
+                return name === "data-fd-sheet-src"
+                    ? "/items/one/sheet"
+                    : fallback;
+            },
+        };
+        const busy = new Set<string>();
+        const invoker = {
+            setAttribute: (name: string) => busy.add(name),
+            removeAttribute: (name: string) => busy.delete(name),
+        };
+        expect(loadDeferred(null, invoker)).toBe(false);
+        expect(loadDeferred(slot, invoker)).toBe(true);
+        expect(busy.has("aria-busy")).toBe(true);
+        await Promise.resolve();
+        expect(visits).toEqual([...expected]);
+        expect(busy.has("aria-busy")).toBe(false);
+    },
+);
 
 function rig(
     opts: Parameters<typeof setup>[0] = {},

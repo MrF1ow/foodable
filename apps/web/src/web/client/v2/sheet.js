@@ -614,6 +614,15 @@ if (
 
 window.FoodableApp.onLoad(initSheets);
 
+function deferredSheetFallback(slot) {
+    const fallback = slot.getAttribute("data-fd-sheet-fallback") || "";
+    const match = /^\/kitchen\/(fridge|groceries)\?(.+)$/.exec(fallback);
+    if (!match) return null;
+    const path =
+        match[1] === "fridge" ? "/kitchen/fridge" : "/kitchen/groceries";
+    return `${path}?${new URLSearchParams(match[2])}`;
+}
+
 window.FoodableApp.openDeferredSheet = function (slot, invoker) {
     const src = slot?.getAttribute("data-fd-sheet-src");
     if (!src) return false;
@@ -645,7 +654,7 @@ window.FoodableApp.openDeferredSheet = function (slot, invoker) {
             invoker.focus({ preventScroll: true });
             dialog.showModal();
         } catch {
-            const fallback = slot.getAttribute("data-fd-sheet-fallback");
+            const fallback = deferredSheetFallback(slot);
             if (current() && fallback) {
                 if (window.Turbo) window.Turbo.visit(fallback);
                 else window.location.assign(fallback);
