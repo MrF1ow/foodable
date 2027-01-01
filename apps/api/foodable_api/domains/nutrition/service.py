@@ -1170,6 +1170,8 @@ class RecipeMeal:
     meal_id: str
     owner_id: str
     recipe_id: str
+    recipe_name: str
+    yield_portions: float
     recipe_version: str | None
     day: str
     meal_type: str | None
@@ -1242,6 +1244,8 @@ async def recipe_meals_between(
             str(r["meal_id"]),
             str(r["owner_id"]),
             str(r["recipe_id"]),
+            str(r["recipe_name"]),
+            float(r["yield_portions"]),
             None if r["recipe_version"] is None else str(r["recipe_version"]),
             ins.date_in_tz(r["logged_at"], zones[str(r["owner_id"])]),
             None if r["meal_type"] is None else str(r["meal_type"]),

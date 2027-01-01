@@ -44,13 +44,7 @@ def scored_hits(
 
 
 async def notifications_unread(found: Viewer, household_id: str, now: datetime) -> bool:
-    """``loadNotificationsUnread``: something new is in the person's inbox (read in
-    UTC, as the bell always read it)."""
-    inbox = await notices.load_inbox(
-        found.actor, household_id, found.user_id, now=now, timezone="UTC"
-    )
-    now_iso = profile.js_iso(now)
-    return any(notices.is_new(r, now_iso) for r in (*inbox.today, *inbox.earlier))
+    return await notices.has_unread(found.actor, household_id, found.user_id, now)
 
 
 async def shell(found: Viewer, household_id: str) -> dict[str, object]:

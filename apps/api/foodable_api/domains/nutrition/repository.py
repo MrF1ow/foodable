@@ -507,7 +507,8 @@ async def recipe_meals_between(
     with failing_as("get upcoming recipe meals"):
         return await tx.rows(
             "select m.id::text as meal_id, m.user_id::text as owner_id, "
-            "mi.recipe_id::text as recipe_id, mi.recipe_version, "
+            "mi.recipe_id::text as recipe_id, r.name as recipe_name, "
+            "r.yield_portions, mi.recipe_version, "
             "m.logged_at, m.meal_type, mi.portions "
             "from unnest(%s::uuid[], %s::timestamptz[], %s::timestamptz[]) "
             "as w(user_id, lo, hi) "

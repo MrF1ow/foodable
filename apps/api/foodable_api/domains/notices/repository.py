@@ -83,6 +83,36 @@ async def list_for_recipient(tx: Tx, household_id: str, user_id: str) -> list[Ro
         )
 
 
+async def has_unread(
+    tx: Tx,
+    household_id: str,
+    user_id: str,
+    now_iso: str,
+    enabled: Sequence[str],
+    locked: Sequence[str],
+) -> bool:
+    with failing_as("check for unread notifications"):
+        row = await tx.one(
+            "select exists (select 1 from public.notifications n "
+            "where n.household_id = %s::uuid and n.recipient_user_id = %s::uuid "
+            "and n.resolved_at is null and n.dismissed_at is null "
+            "and n.kind = any(%s::text[]) "
+            "and (n.snoozed_until is null "
+            "or date_trunc('milliseconds', n.snoozed_until) <= %s::timestamptz) "
+            "and (n.read_at is null or date_trunc('milliseconds', n.read_at) "
+            "< date_trunc('milliseconds', n.snoozed_until)) "
+            "and (n.source <> 'condition' or n.kind = any(%s::text[]) "
+            "or not exists (select 1 from public.notice_dismissals d "
+            "where d.household_id = n.household_id "
+            "and concat(d.code, '|', d.subject_kind, '|', d.subject_id, '|', d.related_key) "
+            "= n.notice_key and (n.bucket <> 'personal' "
+            "or d.dismissed_by = n.recipient_user_id)))) as unread",
+            (household_id, user_id, list(enabled), now_iso, list(locked)),
+            "check for unread notifications",
+        )
+    return bool(row["unread"])
+
+
 async def get(tx: Tx, household_id: str, notification_id: str) -> Row | None:
     if not is_uuid(notification_id):
         return None

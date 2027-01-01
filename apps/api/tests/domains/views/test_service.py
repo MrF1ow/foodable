@@ -14,6 +14,7 @@ from foodable_api.core import request_reads
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.clock import PARITY_NOW_ENV
 from tests.core.conftest import (
+    HOUSEHOLD_ID,
     MEMBER_ID,
     OTHER_OWNER_ID,
     OWNER_ID,
@@ -21,6 +22,7 @@ from tests.core.conftest import (
     auth_app,
     served,
 )
+from tests.domains.kitchen.conftest import FLOUR
 from tests.support.shell_scenarios import SCENARIOS, THEIR_ITEM
 
 SHELL = "/api/v1/views/app-pages/shell"
@@ -166,8 +168,8 @@ async def test_the_shell_reads_each_table_once_where_it_read_it_several_times(
 # say and on one with every kind of notice. What they were before the memo: 74 and
 # 18, 98 and 22. Raise a ceiling only for a read the shell cannot do without.
 CEILINGS = {
-    "nothing_to_say": (62, 15),
-    "everything_at_once": (85, 19),
+    "nothing_to_say": (61, 15),
+    "everything_at_once": (74, 16),
 }
 
 
@@ -181,6 +183,42 @@ async def test_the_shell_stays_under_its_statement_ceiling(
     statements, most_transactions = CEILINGS[name]
     assert len(seen) <= statements
     assert transactions(seen) <= most_transactions
+
+
+async def test_more_planned_recipes_cost_the_shell_no_more_statements(
+    kitchen: RealDb,
+) -> None:
+    SCENARIOS["everything_at_once"](kitchen)
+    before, one = await read_shell_counted(kitchen, OWNER_ID)
+    assert before.status_code == 200
+    for i in range(2, 7):
+        name = f"Pilaf {i}"
+        recipe_id = kitchen.scalar(
+            "insert into public.recipes (household_id, creator_id, name, "
+            "yield_portions, verification) values (%s, %s, %s, 4, 'verified') "
+            "returning id",
+            (HOUSEHOLD_ID, OWNER_ID, name),
+        )
+        kitchen.execute(
+            "insert into public.recipe_ingredients (household_id, recipe_id, kind, "
+            "display_name, amount, unit, food_id) values "
+            "(%s, %s, 'food', 'Flour', 200, 'g', %s)",
+            (HOUSEHOLD_ID, recipe_id, FLOUR),
+        )
+        meal_id = kitchen.scalar(
+            "insert into public.meals (user_id, description, logged_at, calories, "
+            "idempotency_key) values (%s, %s, '2026-12-01T18:00:00Z', 0, %s) "
+            "returning id",
+            (MEMBER_ID, name, f"plan-{i}"),
+        )
+        kitchen.execute(
+            "insert into public.meal_items (meal_id, user_id, household_id, "
+            "recipe_id, label, portions, sort_order) values (%s, %s, %s, %s, %s, 2, 0)",
+            (meal_id, MEMBER_ID, HOUSEHOLD_ID, recipe_id, name),
+        )
+    after, six = await read_shell_counted(kitchen, OWNER_ID)
+    assert after.status_code == 200
+    assert len(six) == len(one)
 
 
 # ---- Nothing crosses

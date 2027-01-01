@@ -471,6 +471,20 @@ async def list_household_ingredients(tx: Tx, household_id: str) -> list[Row]:
         )
 
 
+async def list_ingredients_for_recipes(
+    tx: Tx, household_id: str, recipe_ids: Sequence[str]
+) -> list[Row]:
+    if not recipe_ids:
+        return []
+    with failing_as("list ingredients for recipes"):
+        return await tx.rows(
+            f"select {INGREDIENT_COLS} from public.recipe_ingredients "  # noqa: S608 - fixed text
+            "where household_id = %s and recipe_id = any(%s::uuid[]) "
+            "order by recipe_id asc, sort_order asc",
+            (household_id, list(recipe_ids)),
+        )
+
+
 async def insert_ingredient(tx: Tx, row: Row) -> Row:
     with failing_as("add recipe ingredient"):
         saved = await tx.one(
