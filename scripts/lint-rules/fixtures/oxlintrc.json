@@ -4,23 +4,11 @@
     "categories": { "correctness": "off" },
     "jsPlugins": ["../plugin.js"],
     "rules": {
-        "foodable/no-db-mock-outside-windows": [
-            "error",
-            {
-                "allow": {
-                    "scripts/lint-rules/fixtures/no-db-mock-outside-windows/allowed.ts": [
-                        "src/db/tokens"
-                    ]
-                }
-            }
-        ],
         "foodable/no-raw-role-check": "error",
         "foodable/no-restore-from-live-import": "error",
         "foodable/no-string-replacement-patterns": "error",
         "foodable/no-wall-clock-waits": "error",
         "foodable/no-per-test-timeout": "error",
-        "foodable/skip-needs-reason": "error",
-        "foodable/mcp-schema-object": "error",
-        "foodable/gated-tool": "error"
+        "foodable/skip-needs-reason": "error"
     }
 }

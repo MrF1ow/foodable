@@ -1,7 +1,7 @@
 // oxlint-disable-next-line foodable/no-wall-clock-waits -- the retry loop under test is time-based
 export const a = 1;
 
-export const b = 2; // oxlint-disable-line foodable/gated-tool -- reason on the same line
+export const b = 2; // oxlint-disable-line foodable/no-raw-role-check -- reason on the same line
 
 // eslint-disable-next-line no-console, no-debugger -- two rules, one reason
 export const c = 3;

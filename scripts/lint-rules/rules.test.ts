@@ -4,9 +4,10 @@
 // The fixtures under fixtures/<rule>/ are not tests (no .test.ts suffix) and are
 // excluded from the repo lint run; here they are linted with fixtures/oxlintrc.json,
 // which enables every rule everywhere (the repo config scopes rules to tests or
-// src/mcp with overrides). The pinned oxlint binary runs, so this also proves
+// apps/web/src with overrides). The pinned oxlint binary runs, so this also proves
 // the JS-plugin loader works on this machine.
 import { beforeAll, describe, expect, test } from "bun:test";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import plugin from "./plugin.js";
 
@@ -65,9 +66,6 @@ beforeAll(async () => {
  * so these stay put; edit a bad.ts and re-pin its lines here.
  */
 const EXPECTED_BAD: Record<string, number[]> = {
-    "gated-tool": [9, 12, 13, 18],
-    "mcp-schema-object": [14, 17, 20, 21],
-    "no-db-mock-outside-windows": [5, 6, 7, 8],
     "no-per-test-timeout": [3, 5, 6, 7, 8, 9, 11],
     "no-raw-role-check": [4, 5, 6, 7, 8, 9, 9],
     "no-restore-from-live-import": [22, 24, 26, 28],
@@ -103,25 +101,12 @@ describe("foodable lint rules", () => {
         const stray: string[] = [];
         for (const [rule, byFile] of fired) {
             for (const [file, lines] of byFile) {
-                if (
-                    !file.endsWith("/bad.ts") &&
-                    !file.endsWith("/allowed.ts")
-                ) {
+                if (!file.endsWith("/bad.ts")) {
                     stray.push(`${rule} fired on ${file}:${lines.join(",")}`);
                 }
             }
         }
         expect(stray).toEqual([]);
-    });
-
-    test("no-db-mock-outside-windows honours its allow list", () => {
-        // allowed.ts is listed in fixtures/oxlintrc.json for src/db/tokens only:
-        // the tokens mock (line 5) passes, the sql mock (line 7) does not.
-        expect(
-            fired
-                .get("no-db-mock-outside-windows")
-                ?.get("no-db-mock-outside-windows/allowed.ts"),
-        ).toEqual([7]);
     });
 
     test("each bad.ts fires only its own rule", () => {
@@ -161,5 +146,71 @@ describe("repo .oxlintrc.json", () => {
         }
         expect(config.ignorePatterns).toContain(`${FIXTURES}/**`);
         expect(config.categories?.correctness).toBe("off");
+    });
+
+    test("every src/ path named in a lint rule exists under apps/web", () => {
+        const rulesDir = join(import.meta.dir, "rules");
+        const missing: string[] = [];
+        for (const file of readdirSync(rulesDir).sort()) {
+            if (!file.endsWith(".js")) continue;
+            const source = readFileSync(join(rulesDir, file), "utf8");
+            for (const match of source.matchAll(
+                /\b(src\/[a-zA-Z0-9/_-]+\.(?:ts|js))\b/g,
+            )) {
+                const rel = match[1]!;
+                if (!existsSync(join(ROOT, "apps/web", rel))) {
+                    missing.push(`${file} -> ${rel}`);
+                }
+            }
+        }
+        expect(
+            [...new Set(missing)],
+            "A lint rule names a deleted or moved apps/web path; update its message or drop the retired rule.",
+        ).toEqual([]);
+    });
+
+    test("every file path keyed in .oxlintrc.json rule options exists", async () => {
+        const config = JSON.parse(
+            await Bun.file(join(ROOT, ".oxlintrc.json")).text(),
+        ) as {
+            rules?: Record<string, unknown>;
+            overrides?: { rules?: Record<string, unknown> }[];
+        };
+        const missing: string[] = [];
+        for (const rules of [
+            config.rules ?? {},
+            ...(config.overrides ?? []).map((o) => o.rules ?? {}),
+        ]) {
+            for (const [ruleName, value] of Object.entries(rules)) {
+                if (!Array.isArray(value)) continue;
+                for (const option of value.slice(1)) {
+                    if (!option || typeof option !== "object") continue;
+                    for (const nested of Object.values(
+                        option as Record<string, unknown>,
+                    )) {
+                        if (
+                            !nested ||
+                            typeof nested !== "object" ||
+                            Array.isArray(nested)
+                        ) {
+                            continue;
+                        }
+                        for (const key of Object.keys(
+                            nested as Record<string, unknown>,
+                        )) {
+                            if (!/\.(ts|tsx|js|mjs|cjs)$/.test(key)) continue;
+                            const found =
+                                existsSync(join(ROOT, key)) ||
+                                existsSync(join(ROOT, "apps/web", key));
+                            if (!found) missing.push(`${ruleName}: ${key}`);
+                        }
+                    }
+                }
+            }
+        }
+        expect(
+            missing,
+            "Remove deleted file paths from .oxlintrc.json rule options (or drop the retired rule).",
+        ).toEqual([]);
     });
 });

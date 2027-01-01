@@ -15,8 +15,8 @@ export const bareLine = 5; // oxlint-disable-line
 // oxlint-disable-next-line -- a reason but no rule name
 export const noRuleName = 6;
 
-// oxlint-disable-next-line foodable/gated-tool
+// oxlint-disable-next-line foodable/no-raw-role-check
 export const noReason = 7;
 
-// eslint-disable-next-line foodable/gated-tool --
+// eslint-disable-next-line foodable/no-raw-role-check --
 export const emptyReason = 8;
