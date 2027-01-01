@@ -32,6 +32,8 @@ Response codes:
 - Validation errors render **4xx** HTML in place (sheets reopen via `data-sheet-open-on-load`).
 - Expired-session login on POST is **401** (GET stays **200**), so Turbo renders the login page instead of dropping the response.
 
+Fridge and Groceries render closed row edit sheets as `deferredSheet` placeholders. `FoodableApp.openDeferredSheet` fetches the dialog from a member-only `Cache-Control: no-store` fragment endpoint. A failed or 8-second timed-out fetch falls back to the row's deep link unless navigation has started or another dialog is open. Deep-linked sheets and sheets reopened for form errors still render inline.
+
 Flows that opt out of Turbo (each answers with something Turbo cannot render as a page, or must be a real load):
 
 - the login `/approve` form;

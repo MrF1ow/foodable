@@ -313,6 +313,115 @@ test.each([
     },
 );
 
+function deferredSheetRig(
+    fetchFragment: (
+        url: string,
+        options: { signal: AbortSignal },
+    ) => Promise<Response>,
+    abortSignal: Pick<typeof AbortSignal, "any" | "timeout"> = AbortSignal,
+) {
+    const ctx = setup();
+    const id = "fd-fridge-item-one";
+    const dialog = Object.assign(new FakeDialog(ctx.doc), {
+        id,
+        matches: (selector: string) => selector === "dialog.fd-sheet",
+    });
+    const doc = Object.assign(ctx.doc, {
+        createElement: () => ({ content: { firstElementChild: dialog } }),
+    });
+    const visits: string[] = [];
+    const window = Object.assign(ctx.window, {
+        Turbo: { visit: (url: string) => visits.push(url) },
+    });
+    Object.assign(window.FoodableApp, { reinit() {} });
+    const loadDeferred = new Function(
+        "window",
+        "document",
+        "fetch",
+        "AbortSignal",
+        `${source}\nreturn window.FoodableApp.openDeferredSheet;`,
+    )(window, doc, fetchFragment, abortSignal);
+    const inserted: FakeDialog[] = [];
+    const slot = {
+        id,
+        isConnected: true,
+        getAttribute(name: string) {
+            return name === "data-fd-sheet-src"
+                ? "/kitchen/fridge/items/one/sheet"
+                : "/kitchen/fridge?item=one";
+        },
+        replaceWith(replacement: FakeDialog) {
+            inserted.push(replacement);
+        },
+    };
+    const busy = new Set<string>();
+    const invoker = {
+        setAttribute: (name: string) => busy.add(name),
+        removeAttribute: (name: string) => busy.delete(name),
+        focus() {},
+    };
+    return {
+        doc,
+        dialog,
+        visits,
+        inserted,
+        busy,
+        open: () => loadDeferred(slot, invoker),
+    };
+}
+
+test.each([200, 404])(
+    "a deferred fetch (%i) leaves a dialog opened while waiting alone",
+    async (status) => {
+        let respond!: (response: Response) => void;
+        const pending = new Promise<Response>((resolve) => {
+            respond = resolve;
+        });
+        const { doc, dialog, visits, inserted, busy, open } = deferredSheetRig(
+            () => pending,
+        );
+        expect(open()).toBe(true);
+        expect(busy.has("aria-busy")).toBe(true);
+        const other = new FakeForeignDialog(doc);
+        other.showModal();
+        respond(new Response(null, { status }));
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(other.open).toBe(true);
+        expect(inserted).toEqual([]);
+        expect(dialog.showCalls).toBe(0);
+        expect(visits).toEqual([]);
+        expect(busy.has("aria-busy")).toBe(false);
+    },
+);
+
+test("a deferred fetch times out after eight seconds and uses the deep link", async () => {
+    const deadline = new AbortController();
+    const timeouts: number[] = [];
+    const { visits, inserted, busy, open } = deferredSheetRig(
+        (_url, { signal }) =>
+            new Promise((_resolve, reject) => {
+                signal.addEventListener("abort", () => reject(signal.reason), {
+                    once: true,
+                });
+            }),
+        {
+            any: AbortSignal.any.bind(AbortSignal),
+            timeout(ms) {
+                timeouts.push(ms);
+                return deadline.signal;
+            },
+        },
+    );
+    expect(open()).toBe(true);
+    expect(timeouts).toEqual([8000]);
+    expect(busy.has("aria-busy")).toBe(true);
+    deadline.abort(new DOMException("Fetch timed out", "TimeoutError"));
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(visits).toEqual(["/kitchen/fridge?item=one"]);
+    expect(inserted).toEqual([]);
+    expect(busy.has("aria-busy")).toBe(false);
+});
+
 function rig(
     opts: Parameters<typeof setup>[0] = {},
     dialogOpts: { field?: boolean; reopen?: boolean } = {},

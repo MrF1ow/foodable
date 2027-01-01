@@ -316,7 +316,8 @@ describe("/app.js (the shell client files)", () => {
         // +~2.7 KB The leave guard also holds a Turbo visit and a form that would leave the importer's landing, and a discard clears Turbo's cache.
         // +~2.5 KB Menu: a panel inside a sheet is placed in the part of the screen above the keyboard (visual viewport, else the window), again whenever that changes, and the `<details>` menu is placed the same way inside a sheet.
         // +~2.9 KB Recipe sheets: the Log sheet's Log for N follows who is ticked and its Day and Through rows read the day picked; the cook sheet's chips turn each person's hidden field on and off.
-        expect(js.length).toBeLessThan(238_000);
+        // +~3.3 KB Sheets: a closed Fridge or Groceries edit sheet loads when its row opens it.
+        expect(js.length).toBeLessThan(239_000);
         expect(js).not.toContain("readBarcodes");
         expect(js).not.toContain("prepareZXingModule");
     });

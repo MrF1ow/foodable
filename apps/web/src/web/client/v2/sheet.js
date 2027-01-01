@@ -641,14 +641,17 @@ window.FoodableApp.openDeferredSheet = function (slot, invoker) {
     const controller = new AbortController();
     pendingSheet = { slot, controller };
     const { signal } = controller;
-    const current = () => !signal.aborted && slot.isConnected;
+    const current = () =>
+        !signal.aborted &&
+        slot.isConnected &&
+        !dialogStack.some((dialog) => dialog.open && isConnected(dialog));
     invoker.setAttribute("aria-busy", "true");
     void (async () => {
         try {
             const response = await fetch(src, {
                 credentials: "same-origin",
                 headers: { Accept: "text/html" },
-                signal,
+                signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
             });
             if (!response.ok) throw new Error("Could not load sheet");
             const holder = document.createElement("template");
