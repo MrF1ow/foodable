@@ -26,7 +26,6 @@ def test_extra_redirect_uris_parse_a_comma_separated_list() -> None:
     [
         "https://claude.ai/api/mcp/auth_callback",
         "https://claude.com/api/mcp/auth_callback",
-        "https://chatgpt.com/connector/oauth/my-callback-id",
         "https://chatgpt.com/connector_platform_oauth_redirect",
         "http://localhost:3118/callback",
         "http://127.0.0.1:8765/",
@@ -47,6 +46,17 @@ def test_an_extra_entry_matches_after_normalization() -> None:
     assert not is_allowed_redirect_uri("https://bot.example/cb2", extra)
 
 
+def test_a_chatgpt_connector_callback_is_allowed_only_when_listed_exactly() -> None:
+    # Anyone can make a ChatGPT connector: only the owner's own are allowed.
+    listed = "https://chatgpt.com/connector/oauth/my-callback-id"
+    extra = extra_redirect_uris(listed)
+    assert not is_allowed_redirect_uri(listed)
+    assert is_allowed_redirect_uri(listed, extra)
+    assert not is_allowed_redirect_uri(
+        "https://chatgpt.com/connector/oauth/x123", extra
+    )
+
+
 @pytest.mark.parametrize(
     "uri",
     [
@@ -61,6 +71,7 @@ def test_an_extra_entry_matches_after_normalization() -> None:
         "https://evil.com/?x=https://claude.ai/api/mcp/auth_callback",
         "https://chatgpt.com/connector/oauth/a/b",
         "https://chatgpt.com/connector/oauth/",
+        "https://chatgpt.com/connector/oauth/x123",
         "https://example.com/cb",
         "https://claude.ai/api/mcp/auth_callback?evil=1",
         "not a url",
@@ -129,10 +140,6 @@ def test_a_chatgpt_callback_that_resolves_out_of_its_prefix_is_refused(
         (
             "https://claude.ai/api/mcp/auth_callback\n",
             "https://claude.ai/api/mcp/auth_callback",
-        ),
-        (
-            "https://chatgpt.com/connector/oauth/abc?",
-            "https://chatgpt.com/connector/oauth/abc",
         ),
     ],
 )

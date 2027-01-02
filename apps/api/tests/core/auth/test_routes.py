@@ -190,6 +190,7 @@ async def test_a_full_code_pkce_and_refresh_round_trip(
             "purpose": "oauth",
             "client_name": None,
             "redirect_host": "claude.ai",
+            "redirect_uri": CLAUDE,
             "next": None,
             "signup_policy": "closed",
         }
@@ -679,6 +680,48 @@ async def test_a_chatgpt_callback_that_resolves_out_of_its_prefix_is_refused_as_
     )
 
 
+CONNECTOR = "https://chatgpt.com/connector/oauth/x123"
+
+
+async def test_an_unlisted_chatgpt_connector_callback_is_refused(
+    real_db: RealDb, app: Any
+) -> None:
+    # Anyone can make a ChatGPT connector; only the owner's listed ones may register.
+    async with served(app, real_db) as client:
+        registered = await client.post("/register", json={"redirect_uris": [CONNECTOR]})
+        started = await authorize(client, redirect_uri=CONNECTOR)
+    assert (registered.status_code, registered.json()) == (
+        400,
+        {"error": "invalid_redirect_uri"},
+    )
+    assert started.status_code == 400
+
+
+async def test_a_listed_chatgpt_connector_callback_is_shown_whole_on_the_sign_in_page(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    app = auth_app(real_db, ALLOWED_REDIRECT_URIS=CONNECTOR)
+    async with served(app, real_db) as client:
+        registered = await client.post(
+            "/register",
+            json={"client_name": "ChatGPT", "redirect_uris": [CONNECTOR]},
+        )
+        assert registered.status_code == 200
+        start = await authorize(
+            client,
+            client_id=registered.json()["client_id"],
+            redirect_uri=CONNECTOR,
+        )
+        ls = parse_qs(urlsplit(start.headers["location"]).query)["ls"][0]
+        page = (await client.get(f"/auth/login-sessions/{ls}")).json()
+    assert (page["client_name"], page["redirect_host"], page["redirect_uri"]) == (
+        "ChatGPT",
+        "chatgpt.com",
+        CONNECTOR,
+    )
+
+
 async def test_the_sign_in_page_names_the_host_the_code_will_go_to(
     real_db: RealDb, app: Any
 ) -> None:
@@ -898,6 +941,7 @@ async def test_a_site_sign_in_returns_to_its_share_path_with_a_session(
             "purpose": "site",
             "client_name": None,
             "redirect_host": None,
+            "redirect_uri": None,
             "next": "/share?url=https%3A%2F%2Fx.test",
             "signup_policy": "closed",
         }

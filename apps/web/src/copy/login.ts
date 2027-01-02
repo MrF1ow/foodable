@@ -22,8 +22,8 @@ export interface LoginDoc {
     consentNote: string;
     termsLinkText: string;
     privacyLinkText: string;
-    /** MCP OAuth login: "Sign in to connect" before the redirect hostname,
-     * in place of the tagline. */
+    /** MCP OAuth login: "Sign in to connect" before the client's name and the
+     * whole callback the code goes to, in place of the tagline. */
     signingInToConnect: string;
 }
 
