@@ -626,14 +626,16 @@ class BarcodeOpened(BaseModel):
 class BarcodeLookup(BaseModel):
     """A scanned barcode, read without writing. ``food``: open ``food_id``.
     ``product``: Open Food Facts has it (``name``, ``brand``) and no household food
-    does yet. ``unknown``: no such product. ``lookup_failed``: in ``error``'s
-    words. ``barcode`` is the code as its digits."""
+    does yet; ``match_id`` is the row of the same product (another pack) a usual
+    from it would reuse. ``unknown``: no such product. ``lookup_failed``: in
+    ``error``'s words. ``barcode`` is the code as its digits."""
 
     outcome: Literal["food", "product", "unknown", "lookup_failed"]
     barcode: str
     food_id: str | None
     name: str | None
     brand: str | None
+    match_id: str | None
     error: str | None
 
 

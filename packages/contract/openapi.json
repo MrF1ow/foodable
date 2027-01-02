@@ -436,7 +436,7 @@
                 "type": "object"
             },
             "BarcodeLookup": {
-                "description": "A scanned barcode, read without writing. ``food``: open ``food_id``.\n``product``: Open Food Facts has it (``name``, ``brand``) and no household food\ndoes yet. ``unknown``: no such product. ``lookup_failed``: in ``error``'s\nwords. ``barcode`` is the code as its digits.",
+                "description": "A scanned barcode, read without writing. ``food``: open ``food_id``.\n``product``: Open Food Facts has it (``name``, ``brand``) and no household food\ndoes yet; ``match_id`` is the row of the same product (another pack) a usual\nfrom it would reuse. ``unknown``: no such product. ``lookup_failed``: in\n``error``'s words. ``barcode`` is the code as its digits.",
                 "properties": {
                     "barcode": {
                         "title": "Barcode",
@@ -475,6 +475,17 @@
                         ],
                         "title": "Food Id"
                     },
+                    "match_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Match Id"
+                    },
                     "name": {
                         "anyOf": [
                             {
@@ -498,6 +509,7 @@
                     "food_id",
                     "name",
                     "brand",
+                    "match_id",
                     "error"
                 ],
                 "title": "BarcodeLookup",

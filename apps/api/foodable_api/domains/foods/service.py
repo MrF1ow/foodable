@@ -5528,6 +5528,7 @@ class BarcodeLookedUp:
     food_id: str | None = None
     name: str | None = None
     brand: str | None = None
+    match_id: str | None = None
     error: str | None = None
 
 
@@ -5552,12 +5553,30 @@ async def look_up_barcode(actor: Actor, household_id: str, raw: str) -> BarcodeL
         )
     if hit is None:
         return BarcodeLookedUp("unknown", normalized)
+    name = str(hit.get("name") or "")
     brand = hit.get("brand")
+    # The row a scanned usual would reuse (another pack of the same product),
+    # found as ``find_or_create_food_by_barcode_from_hit`` finds it, unwritten.
+    async with run(actor) as tx:
+        store = FoodsStore(tx)
+        by_off = await store.get_by_off_source_id(household_id, normalized)
+        match = (
+            food_from_row(by_off)
+            if by_off is not None
+            else await find_food_by_name_and_brand(
+                store, household_id, "food", name, brand
+            )
+            if normalize_brand(brand) is not None
+            else await _existing_by_name_or_alias(
+                store, household_id, "food", normalize_food_name(name)
+            )
+        )
     return BarcodeLookedUp(
         "product",
         normalized,
-        name=str(hit.get("name") or ""),
+        name=name,
         brand=brand if isinstance(brand, str) and brand.strip() else None,
+        match_id=None if match is None or match.archived_at else match.id,
     )
 
 

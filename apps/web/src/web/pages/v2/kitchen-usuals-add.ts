@@ -692,8 +692,11 @@ export type UsualAddFound = {
     code: string;
     /** The catalog row, or "" for a product the copy knows and no row holds. */
     productId: string;
-    /** That product's name and brand, when `productId` is "". */
-    preview?: { name: string; brand: string | null };
+    /**
+     * That product's name and brand, when `productId` is "", and the row of
+     * the same product (another pack) confirming would reuse.
+     */
+    preview?: { name: string; brand: string | null; matchId?: string | null };
     /** A food id or "new", when the person already chose (an error re-render). */
     choice?: string;
     newName?: string;
@@ -741,10 +744,16 @@ export function usualAddFoundView(
     const byId = new Map(foods.map((f) => [f.id, f]));
     const row = found.productId ? byId.get(found.productId) : undefined;
     if (row?.archivedAt) return null;
-    // A product not yet in the catalog is made when the usual is (the POST).
-    const product = row ?? previewRow(found.preview);
+    // A code not yet filed is filed (its product made when new) when the usual
+    // is confirmed (the POST); another pack's row stands in for it meanwhile.
+    const matchId = found.preview?.matchId;
+    const match = matchId ? byId.get(matchId) : undefined;
+    const known = row ?? (match && !match.archivedAt ? match : undefined);
+    const product = known
+        ? { ...known, id: row ? known.id : "" }
+        : previewRow(found.preview);
     if (!product) return null;
-    const self = row ? isPlainFoodRow(row) : false;
+    const self = known ? isPlainFoodRow(known) : false;
     const query = found.query?.trim() ?? "";
     const { filed, matches } = suggestUsualFoods(
         product,

@@ -797,6 +797,7 @@ async def test_looking_up_a_barcode_writes_nothing(seeded: RealDb) -> None:
         "food_id": None,
         "name": None,
         "brand": None,
+        "match_id": None,
         "error": None,
     }
     bad = await call(seeded, MEMBER_ID, "GET", f"{path}/12")

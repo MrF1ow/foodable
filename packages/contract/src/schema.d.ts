@@ -3099,8 +3099,9 @@ export interface components {
          * BarcodeLookup
          * @description A scanned barcode, read without writing. ``food``: open ``food_id``.
          *     ``product``: Open Food Facts has it (``name``, ``brand``) and no household food
-         *     does yet. ``unknown``: no such product. ``lookup_failed``: in ``error``'s
-         *     words. ``barcode`` is the code as its digits.
+         *     does yet; ``match_id`` is the row of the same product (another pack) a usual
+         *     from it would reuse. ``unknown``: no such product. ``lookup_failed``: in
+         *     ``error``'s words. ``barcode`` is the code as its digits.
          */
         BarcodeLookup: {
             /** Barcode */
@@ -3111,6 +3112,8 @@ export interface components {
             error: string | null;
             /** Food Id */
             food_id: string | null;
+            /** Match Id */
+            match_id: string | null;
             /** Name */
             name: string | null;
             /**

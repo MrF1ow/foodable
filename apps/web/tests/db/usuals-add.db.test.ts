@@ -393,7 +393,6 @@ describeDb(
                     await t.get(`/kitchen/usuals/add/barcode/${FILED}`)
                 ).text();
                 expect(html).toContain("added as it is");
-                expect(html).not.toContain('name="food_choice"');
                 const res = await t.post("/kitchen/usuals/add/product", {
                     product_id: typed,
                     return_to: "/kitchen/usuals",
@@ -456,6 +455,14 @@ describeDb(
                 expect(second.status).toBe(200);
                 const html = await second.text();
                 expect(html).toContain("What is it?");
+                expect(html).toContain('name="product_id" value=""');
+                // The pack already filed is offered under the food it has.
+                expect(html).toContain("Filed under this");
+                expect(html).toMatch(
+                    new RegExp(
+                        `name="food_choice" value="${plain.id}" checked`,
+                    ),
+                );
                 expect(await t.barcodeFood(SECOND_PACK)).toBeNull();
                 const confirmed = await t.post("/kitchen/usuals/add/product", {
                     product_id: "",
@@ -480,14 +487,10 @@ describeDb(
                 expect(res.status).toBe(200);
                 const html = await res.text();
                 expect(html).toContain("What is it?");
-                expect(html).toMatch(
-                    new RegExp(`name="food_choice" value="${cream}" checked`),
-                );
                 expect(await t.barcodeFood(UNBRANDED)).toBeNull();
                 const confirmed = await t.post("/kitchen/usuals/add/product", {
                     product_id: "",
                     scan_code: UNBRANDED,
-                    food_choice: cream,
                     return_to: "/kitchen/usuals",
                 });
                 expect(confirmed.status).toBe(303);

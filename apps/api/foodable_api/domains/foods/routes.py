@@ -991,6 +991,7 @@ async def get_barcode(
         food_id=looked.food_id,
         name=looked.name,
         brand=looked.brand,
+        match_id=looked.match_id,
         error=looked.error,
     )
 

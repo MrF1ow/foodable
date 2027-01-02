@@ -130,7 +130,11 @@ type Scan =
           kind: "found";
           code: string;
           productId: string;
-          preview?: { name: string; brand: string | null };
+          preview?: {
+              name: string;
+              brand: string | null;
+              matchId?: string | null;
+          };
       };
 
 /**
@@ -164,7 +168,11 @@ async function resolveScan(c: Context, raw: string): Promise<Scan> {
             kind: "found",
             code: scan.barcode,
             productId: "",
-            preview: { name: scan.name ?? "", brand: scan.brand },
+            preview: {
+                name: scan.name ?? "",
+                brand: scan.brand,
+                matchId: scan.match_id,
+            },
         };
     }
     return {
