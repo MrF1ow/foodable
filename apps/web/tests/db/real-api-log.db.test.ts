@@ -123,7 +123,10 @@ describeDb(
         ): Promise<Answer> {
             return answer(
                 await app.request(`http://x${path}`, {
-                    headers: userId ? { cookie: await cookieOf(userId) } : {},
+                    headers: {
+                        "sec-fetch-site": "same-origin",
+                        ...(userId ? { cookie: await cookieOf(userId) } : {}),
+                    },
                 }),
             );
         }
