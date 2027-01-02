@@ -42,11 +42,13 @@ CLIENT = "00000000-0000-4000-8000-1a0000000001"
 
 
 def ts_store_token(real: RealDb, user_id: str, client_id: str | None = None) -> str:
-    """An access token row as the token endpoint stores one: only its hash."""
+    """An access token row as apps/server/src/db/tokens.ts storeToken wrote it (the
+    recorded TS calls saw its year-long expiry), its token stored hashed as the api
+    stores it."""
     token = str(uuid.uuid4())
     real.execute(
         "insert into public.oauth_tokens (token, user_id, expires_at, client_id) "
-        "values (%s, %s, now() + interval '1 hour', %s)",
+        "values (%s, %s, now() + interval '365 days', %s)",
         (token_hash(token), user_id, client_id),
     )
     return token
