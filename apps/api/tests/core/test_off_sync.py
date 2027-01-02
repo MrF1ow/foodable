@@ -6,6 +6,8 @@ import gzip
 import json
 import logging
 import threading
+import tracemalloc
+import zlib
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -567,6 +569,48 @@ async def test_bytes_after_the_last_gzip_member_fail_the_run(
         )
     assert "9999999999999" in _codes(real_db)
     assert _field(real_db, "retry_at") is not None
+
+
+async def test_a_redirect_off_open_food_facts_is_refused(real_db: RealDb) -> None:
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        if request.url.host == "static.openfoodfacts.org":
+            return _response(b"", status=302, location="https://10.0.0.5/x")
+        return _response(_gzip([_product("1111111111111", US)]))
+
+    with pytest.raises(SyncError, match="redirect leaves Open Food Facts"):
+        await off_sync.full_import("us", transport=httpx.MockTransport(answer))
+    assert asked == ["static.openfoodfacts.org"]
+
+
+async def test_a_redirect_within_open_food_facts_is_followed(real_db: RealDb) -> None:
+    body = _gzip([_product("1111111111111", US)])
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("openfoodfacts-products.jsonl.gz"):
+            return _response(b"", status=302, location="/data/mirror.jsonl.gz")
+        return _response(body)
+
+    summary = await off_sync.full_import("us", transport=httpx.MockTransport(answer))
+    assert summary.kept == 1
+
+
+def test_a_gzip_bomb_inflates_in_bounded_steps() -> None:
+    packer = zlib.compressobj(9, zlib.DEFLATED, 16 + zlib.MAX_WBITS)
+    zeros = bytes(1024 * 1024)
+    bomb = b"".join(packer.compress(zeros) for _ in range(64)) + packer.flush()
+    tracemalloc.start()
+    try:
+        lines = list(
+            off_sync._gunzip_lines(_response(bomb), threading.Event(), "download")  # pyright: ignore[reportPrivateUsage]
+        )
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert lines == []
+    assert peak < 16 * 1024 * 1024
 
 
 async def test_kept_counts_each_code_once_across_batches(
