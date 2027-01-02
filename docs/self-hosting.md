@@ -78,7 +78,7 @@ psql "$DATABASE_URL" -c "alter role foodable_app password '<a long random passwo
 # DATABASE_APP_URL = DATABASE_URL with foodable_app:<that password> as the user and password
 ```
 
-When `DATABASE_APP_URL` is unset, both pools use `DATABASE_URL` and the policies are not enforced: that is the state before you set it, and unsetting it is the rollback. The api logs at boot which one it uses (it never prints the URL). A transaction that names no actor fails instead of running as nobody.
+With `APP_ENV=production` (the images set it) the api refuses to boot without `DATABASE_APP_URL`. Locally, when it is unset, both pools use `DATABASE_URL` and the policies are not enforced. The api logs at boot which one it uses (it never prints the URL). A transaction that names no actor fails instead of running as nobody.
 
 ### How migrations work
 
@@ -258,7 +258,7 @@ Each service reads only its own; `.env.example` describes every name, and `deplo
 | Variable                   | Required                      | Purpose                                                                                                                                                   |
 | -------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`             | yes                           | Postgres connection string (the owner role; migrations always use it)                                                                                     |
-| `DATABASE_APP_URL`         | recommended                   | The database as `foodable_app`, so row level security applies (see [Database](#database))                                                                 |
+| `DATABASE_APP_URL`         | in production                 | The database as `foodable_app`, so row level security applies (see [Database](#database))                                                                 |
 | `OAUTH_CLIENT_ID`          | no                            | A pre-registered MCP OAuth client's id (`bun run generate-oauth-creds`). Unset, only clients that register themselves (`POST /register`) connect          |
 | `OAUTH_CLIENT_SECRET`      | this or `SESSION_SECRET`      | That client's secret. With neither this nor `SESSION_SECRET` set the api does not start                                                                   |
 | `SESSION_SECRET`           | this or `OAUTH_CLIENT_SECRET` | Signs export download links (min 32 chars; `generate-oauth-creds`); unset, `OAUTH_CLIENT_SECRET` is used. A new value voids the links already handed out. |
@@ -389,7 +389,7 @@ With `PUBLIC_ORIGIN=https://foodable.example.com` the advertised OAuth `/authori
 
 ## Docker Compose
 
-`deploy/compose.yml` runs the whole deploy on one machine: Postgres 17, a one-shot `migrate` step (`python -m foodable_api.migrate`, from the api image), the api, the web and Caddy, on one origin at `FOODABLE_PORT` (default 8080).
+`deploy/compose.yml` runs the whole deploy on one machine: Postgres 17, a one-shot `migrate` step (`python -m foodable_api.migrate`, from the api image), a one-shot `app-role` step that gives `foodable_app` the password `DATABASE_APP_PASSWORD` (so the api's requests run under row level security), the api, the web and Caddy, on one origin at `FOODABLE_PORT` (default 8080).
 
 ```bash
 docker compose -f deploy/compose.yml up -d            # the released images from GHCR
@@ -407,7 +407,7 @@ Each release publishes `ghcr.io/mrf1ow/foodable-api`, `-web` and `-caddy` for am
 
 A rebuilt older release moves only its exact tag.
 
-Compose reads its variables from the shell or from `deploy/.env` beside the file, never the repo's `.env`. Set `DATABASE_PASSWORD` (letters and digits only: it goes into a URL), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET` and `OFF_USER_AGENT`; the file refuses to start without them. `OFF_REGION` defaults to `us`. `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`, `ALLOWED_REDIRECT_URIS`, `FOODABLE_SIGNUP_POLICY`, `FOODABLE_FLAGS`, `CLOUDFLARE_ORIGIN_SECRET` and Caddy's `TRUSTED_PROXIES` are optional. The api and the web start only after `migrate` succeeds, and each service gets only the variables it reads.
+Compose reads its variables from the shell or from `deploy/.env` beside the file, never the repo's `.env`. Set `DATABASE_PASSWORD` and `DATABASE_APP_PASSWORD` (two different values, letters and digits only: they go into URLs), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET` and `OFF_USER_AGENT`; the file refuses to start without them. `OFF_REGION` defaults to `us`. `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`, `ALLOWED_REDIRECT_URIS`, `FOODABLE_SIGNUP_POLICY`, `FOODABLE_FLAGS`, `CLOUDFLARE_ORIGIN_SECRET` and Caddy's `TRUSTED_PROXIES` are optional. The web starts only after `migrate` succeeds and the api only after `app-role` does, and each service gets only the variables it reads.
 
 ### Updating
 
@@ -416,7 +416,7 @@ docker compose -f deploy/compose.yml pull
 docker compose -f deploy/compose.yml up -d
 ```
 
-`up -d` reruns `migrate` with the new api image, and the new api and web start only once it succeeds; if it fails, the old containers keep running. Take a database backup first (`docker compose -f deploy/compose.yml exec postgres pg_dump -U postgres foodable > backup.sql`): migrations only move forward.
+A deploy from before the `app-role` step needs `DATABASE_APP_PASSWORD` added to `deploy/.env` first; Compose refuses to start without it. `up -d` reruns `migrate` with the new api image, and the new api and web start only once it succeeds; if it fails, the old containers keep running. Take a database backup first (`docker compose -f deploy/compose.yml exec postgres pg_dump -U postgres foodable > backup.sql`): migrations only move forward.
 
 To update automatically, run those two commands on a schedule (cron or a systemd timer), with `FOODABLE_VERSION` on a release line. Do not use a container updater such as Watchtower to replace the api: it restarts the container without running `migrate`, so the new code meets the old schema. Use one in notify-only mode (or Diun, or a watch on the GitHub releases) if you just want to know when a release is out.
 

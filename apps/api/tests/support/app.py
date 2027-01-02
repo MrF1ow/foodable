@@ -17,10 +17,12 @@ def make_settings(**env: str) -> Settings:
     """Settings for a test: a database nobody listens on unless the test names one."""
     base = {"DATABASE_URL": DEAD_DATABASE, "SESSION_SECRET": SECRET, "APP_ENV": "test"}
     merged = {**base, **env}
-    # Production refuses to boot without an explicit source; a test that is about
-    # something else gets the socket, the default everywhere else.
+    # Production refuses to boot without an explicit source or an app URL; a test
+    # that is about something else gets the socket, the default everywhere else,
+    # and the same dead database as the app role.
     if merged["APP_ENV"] == "production":
         merged.setdefault("CLIENT_IP_SOURCE", "socket")
+        merged.setdefault("DATABASE_APP_URL", DEAD_DATABASE)
     return Settings.from_env(merged)
 
 
