@@ -435,6 +435,86 @@
                 "title": "BarcodeFoodAdded",
                 "type": "object"
             },
+            "BarcodeLookup": {
+                "description": "A scanned barcode, read without writing. ``food``: open ``food_id``.\n``product``: Open Food Facts has it (``name``, ``brand``) and no household food\ndoes yet; ``match_id`` is the row of the same product (another pack) a usual\nfrom it would reuse. ``unknown``: no such product. ``lookup_failed``: in\n``error``'s words. ``barcode`` is the code as its digits.",
+                "properties": {
+                    "barcode": {
+                        "title": "Barcode",
+                        "type": "string"
+                    },
+                    "brand": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Brand"
+                    },
+                    "error": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Error"
+                    },
+                    "food_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Food Id"
+                    },
+                    "match_id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Match Id"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Name"
+                    },
+                    "outcome": {
+                        "enum": ["food", "product", "unknown", "lookup_failed"],
+                        "title": "Outcome",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "outcome",
+                    "barcode",
+                    "food_id",
+                    "name",
+                    "brand",
+                    "match_id",
+                    "error"
+                ],
+                "title": "BarcodeLookup",
+                "type": "object"
+            },
             "BarcodeOpen": {
                 "properties": {
                     "barcode": {
@@ -11743,17 +11823,6 @@
                 "title": "SavedBulkArchive",
                 "type": "object"
             },
-            "ScanCreate": {
-                "properties": {
-                    "barcode": {
-                        "title": "Barcode",
-                        "type": "string"
-                    }
-                },
-                "required": ["barcode"],
-                "title": "ScanCreate",
-                "type": "object"
-            },
             "ScoreBreakdownEntry": {
                 "properties": {
                     "display": {
@@ -14246,8 +14315,19 @@
                 "type": "object"
             },
             "UsualFromProduct": {
-                "description": "A product made a usual: under ``food_id``, or a food named\n``new_food_name`` (found or made; ``new_food`` says the sheet asked for a new\none), or the food it is filed under. The store and amount are optional; a key\nleft out keeps what the usual has.",
+                "description": "A product made a usual: under ``food_id``, or a food named\n``new_food_name`` (found or made; ``new_food`` says the sheet asked for a new\none), or the food it is filed under. The product is ``product_id``, or the\nrow a scanned ``barcode`` names (made from Open Food Facts when new). The store\nand amount are optional; a key left out keeps what the usual has.",
                 "properties": {
+                    "barcode": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Barcode"
+                    },
                     "food_id": {
                         "anyOf": [
                             {
@@ -14277,9 +14357,16 @@
                         "title": "New Food Name"
                     },
                     "product_id": {
-                        "format": "uuid",
-                        "title": "Product Id",
-                        "type": "string"
+                        "anyOf": [
+                            {
+                                "format": "uuid",
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Product Id"
                     },
                     "usual_amount": {
                         "anyOf": [
@@ -14303,7 +14390,6 @@
                         "title": "Usual Store Id"
                     }
                 },
-                "required": ["product_id"],
                 "title": "UsualFromProduct",
                 "type": "object"
             },
@@ -14403,38 +14489,6 @@
                 },
                 "required": ["product_id"],
                 "title": "UsualProductSet",
-                "type": "object"
-            },
-            "UsualScan": {
-                "description": "What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when the\nproduct database could not be read); or ``found``, the product row the\nhousehold has for it now.",
-                "properties": {
-                    "code": {
-                        "title": "Code",
-                        "type": "string"
-                    },
-                    "kind": {
-                        "enum": ["invalid", "miss", "found"],
-                        "title": "Kind",
-                        "type": "string"
-                    },
-                    "lookup_failed": {
-                        "title": "Lookup Failed",
-                        "type": "boolean"
-                    },
-                    "product_id": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "title": "Product Id"
-                    }
-                },
-                "required": ["kind", "code", "product_id", "lookup_failed"],
-                "title": "UsualScan",
                 "type": "object"
             },
             "VariantAction": {
@@ -15635,6 +15689,67 @@
                 "tags": ["foods"]
             }
         },
+        "/api/v1/foods/barcodes/{barcode}": {
+            "get": {
+                "description": "Reads only: a product no household food holds is answered as ``product``\nand made only by a write the person confirms. A barcode that is not 8 to 14\ndigits is a 422 with ``field: barcode``; an unknown product and a failed lookup\nare answers, not errors.",
+                "operationId": "foods_get_barcode",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "barcode",
+                        "required": true,
+                        "schema": {
+                            "title": "Barcode",
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BarcodeLookup"
+                                }
+                            }
+                        },
+                        "description": "Successful Response"
+                    },
+                    "401": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Sign in required"
+                    },
+                    "403": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "You are not in a household yet"
+                    },
+                    "422": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "The request is not valid"
+                    }
+                },
+                "summary": "Look up a scanned barcode: the household's food, else Open Food Facts'",
+                "tags": ["foods"]
+            }
+        },
         "/api/v1/foods/barcodes/{barcode}/score": {
             "get": {
                 "description": "A barcode no household food holds is looked up in the local copy; when that\nlookup fails (the copy is still loading, or could not be read) the answer is 502\n``lookup_failed`` with the failure's words in ``detail``, which the web's barcode\npage shows.",
@@ -16746,66 +16861,6 @@
                     }
                 },
                 "summary": "Delete several saved foods at once (each is archived), all or nothing",
-                "tags": ["foods"]
-            }
-        },
-        "/api/v1/foods/scans": {
-            "post": {
-                "description": "A hit from Open Food Facts becomes a product row of its own; a miss and an\noutage both answer ``miss``.",
-                "operationId": "foods_create_scan",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/ScanCreate"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/UsualScan"
-                                }
-                            }
-                        },
-                        "description": "Successful Response"
-                    },
-                    "401": {
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problem"
-                                }
-                            }
-                        },
-                        "description": "Sign in required"
-                    },
-                    "403": {
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problem"
-                                }
-                            }
-                        },
-                        "description": "You are not in a household yet"
-                    },
-                    "422": {
-                        "content": {
-                            "application/problem+json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Problem"
-                                }
-                            }
-                        },
-                        "description": "The request is not valid"
-                    }
-                },
-                "summary": "What a scanned barcode is: the household's product, or Open Food Facts'",
                 "tags": ["foods"]
             }
         },

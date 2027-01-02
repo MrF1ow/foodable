@@ -136,6 +136,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/foods/barcodes/{barcode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look up a scanned barcode: the household's food, else Open Food Facts'
+         * @description Reads only: a product no household food holds is answered as ``product``
+         *     and made only by a write the person confirms. A barcode that is not 8 to 14
+         *     digits is a 422 with ``field: barcode``; an unknown product and a failed lookup
+         *     are answers, not errors.
+         */
+        get: operations["foods_get_barcode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/foods/barcodes/{barcode}/score": {
         parameters: {
             query?: never;
@@ -409,27 +432,6 @@ export interface paths {
          *     ``recipe.delete_any``, anyone's).
          */
         post: operations["foods_create_saved_archive"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/foods/scans": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * What a scanned barcode is: the household's product, or Open Food Facts'
-         * @description A hit from Open Food Facts becomes a product row of its own; a miss and an
-         *     outage both answer ``miss``.
-         */
-        post: operations["foods_create_scan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3092,6 +3094,33 @@ export interface components {
             barcode: string;
             /** Food Id */
             food_id: string;
+        };
+        /**
+         * BarcodeLookup
+         * @description A scanned barcode, read without writing. ``food``: open ``food_id``.
+         *     ``product``: Open Food Facts has it (``name``, ``brand``) and no household food
+         *     does yet; ``match_id`` is the row of the same product (another pack) a usual
+         *     from it would reuse. ``unknown``: no such product. ``lookup_failed``: in
+         *     ``error``'s words. ``barcode`` is the code as its digits.
+         */
+        BarcodeLookup: {
+            /** Barcode */
+            barcode: string;
+            /** Brand */
+            brand: string | null;
+            /** Error */
+            error: string | null;
+            /** Food Id */
+            food_id: string | null;
+            /** Match Id */
+            match_id: string | null;
+            /** Name */
+            name: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "food" | "product" | "unknown" | "lookup_failed";
         };
         /** BarcodeOpen */
         BarcodeOpen: {
@@ -6663,11 +6692,6 @@ export interface components {
             /** Recipe Ids */
             recipe_ids?: string[] | null;
         };
-        /** ScanCreate */
-        ScanCreate: {
-            /** Barcode */
-            barcode: string;
-        };
         /** ScoreBreakdownEntry */
         ScoreBreakdownEntry: {
             /** Display */
@@ -7557,10 +7581,13 @@ export interface components {
          * UsualFromProduct
          * @description A product made a usual: under ``food_id``, or a food named
          *     ``new_food_name`` (found or made; ``new_food`` says the sheet asked for a new
-         *     one), or the food it is filed under. The store and amount are optional; a key
-         *     left out keeps what the usual has.
+         *     one), or the food it is filed under. The product is ``product_id``, or the
+         *     row a scanned ``barcode`` names (made from Open Food Facts when new). The store
+         *     and amount are optional; a key left out keeps what the usual has.
          */
         UsualFromProduct: {
+            /** Barcode */
+            barcode?: string | null;
             /** Food Id */
             food_id?: string | null;
             /**
@@ -7570,11 +7597,8 @@ export interface components {
             new_food: boolean;
             /** New Food Name */
             new_food_name?: string | null;
-            /**
-             * Product Id
-             * Format: uuid
-             */
-            product_id: string;
+            /** Product Id */
+            product_id?: string | null;
             usual_amount?: components["schemas"]["UsualAmountIn"] | null;
             /** Usual Store Id */
             usual_store_id?: string | null;
@@ -7612,25 +7636,6 @@ export interface components {
             usual_amount?: components["schemas"]["UsualAmountIn"] | null;
             /** Usual Store Id */
             usual_store_id?: string | null;
-        };
-        /**
-         * UsualScan
-         * @description What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when the
-         *     product database could not be read); or ``found``, the product row the
-         *     household has for it now.
-         */
-        UsualScan: {
-            /** Code */
-            code: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "invalid" | "miss" | "found";
-            /** Lookup Failed */
-            lookup_failed: boolean;
-            /** Product Id */
-            product_id: string | null;
         };
         /** @enum {string} */
         VariantAction: "remove" | "amount" | "food" | "add";
@@ -8193,6 +8198,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BarcodeResolved"];
+                };
+            };
+            /** @description Sign in required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You are not in a household yet */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    foods_get_barcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                barcode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeLookup"];
                 };
             };
             /** @description Sign in required */
@@ -9078,57 +9132,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkDone"];
-                };
-            };
-            /** @description Sign in required */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description You are not in a household yet */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request is not valid */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    foods_create_scan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ScanCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UsualScan"];
                 };
             };
             /** @description Sign in required */

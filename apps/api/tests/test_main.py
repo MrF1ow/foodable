@@ -415,6 +415,7 @@ P15_OPERATIONS = [
 P16_OPERATIONS = [
     "/api/v1/foods/barcode-foods",
     "/api/v1/foods/barcode-opens",
+    "/api/v1/foods/barcodes/{barcode}",
     "/api/v1/foods/food-rows",
     "/api/v1/foods/foods/{food_id}/product-page",
     "/api/v1/foods/foods/{food_id}/products",
@@ -424,7 +425,6 @@ P16_OPERATIONS = [
     "/api/v1/foods/pair-merges",
     "/api/v1/foods/possible-duplicates",
     "/api/v1/foods/saved-archives",
-    "/api/v1/foods/scans",
     "/api/v1/foods/score-settings/me",
     "/api/v1/foods/usuals/{food_id}",
     "/api/v1/kitchen/fridge-items/{item_id}/freeze",

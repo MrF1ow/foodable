@@ -2,8 +2,10 @@
  * Kitchen › Usuals › Add a usual. Three ways in, one sheet: a scanned barcode
  * resolves here and asks "What is it?", a search result or a scanned plain
  * food is added as it is, and Type it takes a name and its macros. The api
- * does the work (`/api/v1/foods/scans`, `/api/v1/foods/usuals`); these routes
- * read the form, call it and put the answer back in the sheet.
+ * does the work (`/api/v1/foods/barcodes/{barcode}`, `/api/v1/foods/usuals`);
+ * these routes read the form, call it and put the answer back in the sheet.
+ * Looking a code up writes nothing: a product new to the household is made
+ * when the person confirms the usual (the POST).
  *
  * Success is a 303 to Usuals (the store chip kept) with a toast. A refusal
  * re-renders the page at 400 with the sheet open on the step it came from, the
@@ -124,25 +126,59 @@ type Scan =
           code: string;
           lookupFailed: boolean;
       }
-    | { kind: "found"; code: string; productId: string };
+    | {
+          kind: "found";
+          code: string;
+          productId: string;
+          preview?: {
+              name: string;
+              brand: string | null;
+              matchId?: string | null;
+          };
+      };
 
 /**
- * What a scanned code is (the api): a product the household already has, else
- * Open Food Facts, whose hit becomes a catalog row. A miss and an outage both
- * land on Type it.
+ * What a scanned code is (the api, read only): a product the household already
+ * has, else Open Food Facts' product (`productId` "", made by the POST). A miss
+ * and an outage both land on Type it.
  */
 async function resolveScan(c: Context, raw: string): Promise<Scan> {
-    const scan: ApiSchemas["UsualScan"] = await unwrap(
-        webApi(c).POST("/api/v1/foods/scans", { body: { barcode: raw } }),
-    );
-    if (scan.kind === "invalid") return { kind: "invalid", code: raw };
-    if (scan.kind === "found" && scan.product_id) {
-        return { kind: "found", code: scan.code, productId: scan.product_id };
+    let scan: ApiSchemas["BarcodeLookup"];
+    try {
+        scan = await unwrap(
+            webApi(c).GET("/api/v1/foods/barcodes/{barcode}", {
+                params: { path: { barcode: raw } },
+            }),
+        );
+    } catch (err) {
+        if (
+            err instanceof ApiCallError &&
+            err.status === 422 &&
+            (err.problem as { field?: unknown } | null)?.field === "barcode"
+        ) {
+            return { kind: "invalid", code: raw };
+        }
+        throw err;
+    }
+    if (scan.outcome === "food" && scan.food_id) {
+        return { kind: "found", code: scan.barcode, productId: scan.food_id };
+    }
+    if (scan.outcome === "product") {
+        return {
+            kind: "found",
+            code: scan.barcode,
+            productId: "",
+            preview: {
+                name: scan.name ?? "",
+                brand: scan.brand,
+                matchId: scan.match_id,
+            },
+        };
     }
     return {
         kind: "miss",
-        code: scan.code,
-        lookupFailed: scan.lookup_failed,
+        code: scan.barcode,
+        lookupFailed: scan.outcome === "lookup_failed",
     };
 }
 
@@ -192,19 +228,24 @@ usualAddRoutes.post("/kitchen/usuals/add/product", requireMember, async (c) => {
     const body = (await c.req.parseBody()) as Body;
     const returnTo = safeReturnPath(formText(body, "return_to"), LIST);
     const productId = formText(body, "product_id").trim();
+    const scanCode = formText(body, "scan_code").trim();
     const choice = formText(body, "food_choice").trim();
     const newName = formText(body, "new_food_name");
     const fromSearch = formText(body, "via") === "search";
     const foodId = choice !== "" && choice !== "new" ? choice : null;
     try {
-        if (!isUuid(productId) || (foodId && !isUuid(foodId))) {
+        // No product id: the scanned code's product, made now if new.
+        const byCode = productId === "" && scanCode !== "" && !fromSearch;
+        if ((!byCode && !isUuid(productId)) || (foodId && !isUuid(foodId))) {
             throw new UnknownFoodId();
         }
         await unwrap(
             webApi(c).POST("/api/v1/foods/usuals", {
                 body: {
                     from_product: {
-                        product_id: productId,
+                        ...(byCode
+                            ? { barcode: scanCode }
+                            : { product_id: productId }),
                         food_id: foodId,
                         new_food_name: choice === "new" ? newName : null,
                         new_food: choice === "new",
@@ -224,6 +265,8 @@ usualAddRoutes.post("/kitchen/usuals/add/product", requireMember, async (c) => {
                 400,
             );
         }
+        // The write was undone: a product it would have made is a preview again.
+        const again = productId === "" ? await resolveScan(c, scanCode) : null;
         return reply(
             c,
             returnTo,
@@ -231,8 +274,11 @@ usualAddRoutes.post("/kitchen/usuals/add/product", requireMember, async (c) => {
                 tab: "scan",
                 scan: {
                     kind: "found",
-                    code: formText(body, "scan_code"),
+                    code: scanCode,
                     productId,
+                    ...(again?.kind === "found"
+                        ? { productId: again.productId, preview: again.preview }
+                        : {}),
                     choice: choice === "" ? undefined : choice,
                     newName,
                     purchase: purchaseValues(body),
