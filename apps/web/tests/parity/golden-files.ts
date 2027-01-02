@@ -25,6 +25,14 @@ export const API_ONLY_TOOLS: readonly string[] = [
     "add_missing_to_groceries",
 ];
 
+/**
+ * Guarded tools the TypeScript server did not guard: only an edit that takes
+ * something away (archiving a food, taking off an allergen or an alias) reaches
+ * the guard, and the recording holds none of those. The api's own
+ * `tests/core/test_guard.py` pins their refusals and undo.
+ */
+export const GUARDED_SINCE_RECORDING: readonly string[] = ["upsert_food"];
+
 export function json<T = unknown>(path: string): T {
     return JSON.parse(readFileSync(path, "utf8")) as T;
 }
