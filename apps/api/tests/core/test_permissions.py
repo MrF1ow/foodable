@@ -188,12 +188,13 @@ TS_TOOL_ACTIONS = {
     "snooze_notice": "notification.snooze_everyone",
     "update_grocery_line": "grocery.edit",
     "update_store": "stores.manage",
+    "upsert_food": "food.edit",
 }
 
 
-def test_tool_actions_are_todays_27_guarded_tools() -> None:
+def test_tool_actions_are_todays_28_guarded_tools() -> None:
     assert dict(TOOL_ACTIONS) == TS_TOOL_ACTIONS
-    assert len(TOOL_ACTIONS) == 27
+    assert len(TOOL_ACTIONS) == 28
 
 
 def test_every_tool_action_is_one_the_owner_holds() -> None:

@@ -152,7 +152,13 @@ PORTED: frozenset[str] = frozenset(
     }
 )
 
-EXPECTED_FAIL: dict[str, str] = {}
+EXPECTED_FAIL: dict[str, str] = {
+    # The TS server let an agent delete its person's account with every switch Off;
+    # the api refuses it unless both delete switches are On (nothing can undo it).
+    "delete_account#2": (
+        "delete_account needs both agent delete switches On; the member's is Off"
+    ),
+}
 
 
 @dataclass(frozen=True, slots=True)

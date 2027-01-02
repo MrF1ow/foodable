@@ -1622,21 +1622,36 @@ class SnapshotRecorder:
         return [e for e in entries.values() if e.id in own]
 
 
-async def agent_refusal(
-    tx: Tx, household_id: str, person_id: str, role: str, tool: str
-) -> AgentActionsDisabledError | None:
-    """What the guard would say for this tool: the household's switch first, then the
-    person's role, then their own switch; None when it would let the write run."""
+async def _household_switch_off(tx: Tx, household_id: str) -> bool:
     prefs = await tx.maybe_one(
         "select household_preferences as prefs from public.households where id = %s",
         (household_id,),
         "load agents switch",
     )
     raw = prefs["prefs"] if prefs else None
-    if (
+    return (
         isinstance(raw, dict)
         and cast(dict[str, Any], raw).get(AGENTS_DESTRUCTIVE_ALLOWED_KEY) is False
-    ):
+    )
+
+
+async def _person_switch_off(tx: Tx, household_id: str, person_id: str) -> bool:
+    switch = await tx.maybe_one(
+        "select agents_can_delete as allowed from public.household_members "
+        "where household_id = %s and user_id = %s",
+        (household_id, person_id),
+        "load member agents switch",
+    )
+    # No membership row, or anything but a stored true: off.
+    return not switch or switch["allowed"] is not True
+
+
+async def agent_refusal(
+    tx: Tx, household_id: str, person_id: str, role: str, tool: str
+) -> AgentActionsDisabledError | None:
+    """What the guard would say for this tool: the household's switch first, then the
+    person's role, then their own switch; None when it would let the write run."""
+    if await _household_switch_off(tx, household_id):
         return AgentActionsDisabledError("household_off")
     action = TOOL_ACTIONS.get(tool)
     if action is None:
@@ -1646,14 +1661,20 @@ async def agent_refusal(
     allowed = can(person_id, role, action)
     if isinstance(allowed, Denied):
         return AgentActionsDisabledError("not_permitted", allowed.reason)
-    switch = await tx.maybe_one(
-        "select agents_can_delete as allowed from public.household_members "
-        "where household_id = %s and user_id = %s",
-        (household_id, person_id),
-        "load member agents switch",
-    )
-    # No membership row, or anything but a stored true: off.
-    if not switch or switch["allowed"] is not True:
+    if await _person_switch_off(tx, household_id, person_id):
+        return AgentActionsDisabledError("person_off")
+    return None
+
+
+async def agent_switches_refusal(
+    tx: Tx, household_id: str, person_id: str
+) -> AgentActionsDisabledError | None:
+    """The guard's two switches alone, in its order, for a destructive agent call that
+    no snapshot can undo (``delete_account``): every role may make it in the app, so
+    there is no role to check."""
+    if await _household_switch_off(tx, household_id):
+        return AgentActionsDisabledError("household_off")
+    if await _person_switch_off(tx, household_id, person_id):
         return AgentActionsDisabledError("person_off")
     return None
 
