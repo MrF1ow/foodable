@@ -89,8 +89,9 @@ services:
             postgres:
                 condition: service_healthy
 
-    # The migrations create foodable_app without a password; this sets it, as a
-    # psql variable so it is quoted as a literal, never spliced into the SQL.
+    # The migrations create foodable_app without a password; this sets it. psql
+    # reads it from the environment (\getenv), never from its arguments, and
+    # quotes it as a literal, never spliced into the SQL.
     app-role:
         image: postgres:17
         environment:
@@ -102,9 +103,11 @@ services:
         command:
             - sh
             - -c
-            - >-
-                echo "alter role foodable_app password :'pw'" |
-                psql -X -q -v ON_ERROR_STOP=1 -v pw="$$DATABASE_APP_PASSWORD"
+            - |
+                psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+                \getenv pw DATABASE_APP_PASSWORD
+                alter role foodable_app password :'pw';
+                SQL
         depends_on:
             migrate:
                 condition: service_completed_successfully
