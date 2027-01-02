@@ -133,9 +133,44 @@ async def test_the_bot_cannot_delete_an_account(seeded: RealDb) -> None:
     )
 
 
+def allow_agent_deletes(real: RealDb, user_id: str) -> None:
+    real.execute(
+        "update public.household_members set agents_can_delete = true "
+        "where user_id = %s",
+        (user_id,),
+    )
+
+
+@pytest.mark.parametrize("switch", ["person", "household"])
+async def test_an_agent_cannot_delete_an_account_while_a_delete_switch_is_off(
+    seeded: RealDb, switch: str
+) -> None:
+    seeded.execute(
+        "insert into public.meals (id, user_id, description) values (%s, %s, 'Rice')",
+        ("00000000-0000-4000-8000-00000000a001", MEMBER_ID),
+    )
+    if switch == "household":
+        allow_agent_deletes(seeded, MEMBER_ID)
+        seeded.execute(
+            "update public.households set household_preferences = "
+            "household_preferences || '{\"agents.destructive_allowed\": false}'::jsonb "
+            "where id = %s",
+            (HOUSEHOLD_ID,),
+        )
+    result = await call_tool(MEMBER, "delete_account", {"confirm": True})
+    assert result["isError"] is True
+    off = "Any agent can delete" if switch == "household" else "Your agents can delete"
+    assert text(result).startswith(f"{off} is Off in Settings")
+    assert "Nothing was changed." in text(result)
+    assert seeded.rows("select count(*) from public.users where id = %s", (MEMBER_ID,)) == [(1,)]  # fmt: skip
+    assert seeded.rows("select count(*) from public.household_members where user_id = %s", (MEMBER_ID,)) == [(1,)]  # fmt: skip
+    assert seeded.rows("select count(*) from public.meals where user_id = %s", (MEMBER_ID,)) == [(1,)]  # fmt: skip
+
+
 async def test_a_person_deletes_their_own_account_and_nobody_else_s(
     seeded: RealDb,
 ) -> None:
+    allow_agent_deletes(seeded, MEMBER_ID)
     declined = await call_tool(MEMBER, "delete_account", {"confirm": False})
     assert text(declined) == "Account deletion cancelled. No data was removed."
     done = await call_tool(MEMBER, "delete_account", {"confirm": True})
