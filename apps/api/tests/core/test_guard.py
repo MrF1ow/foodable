@@ -1353,6 +1353,20 @@ async def test_update_fridge_item_s_move_is_recorded_and_undone(
     assert item_place(kitchen, item) == (LOCATION_ID, 2)
 
 
+async def test_update_fridge_item_s_move_rolls_back_when_its_amount_is_refused(
+    kitchen: RealDb,
+) -> None:
+    item = add_item(kitchen, 2)
+    out = await update_fridge_item(
+        kitchen, MEMBER_ID, {"id": item, "location_id": PANTRY_ID, "amount": 0}
+    )
+    assert out["isError"] is True
+    assert "greater than zero" in out["content"][0]["text"]
+    assert item_place(kitchen, item) == (LOCATION_ID, 2)
+    assert action_count(kitchen) == 0
+    assert stock_total(kitchen) == ledger_total(kitchen) == 2
+
+
 async def test_update_fridge_item_s_amount_alone_stays_unguarded_on_the_ledger(
     kitchen: RealDb,
 ) -> None:
