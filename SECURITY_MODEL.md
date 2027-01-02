@@ -71,7 +71,7 @@ _(user)_ All four profiles below matter; none is ruled out.
 ## Existing controls
 
 - PKCE S256 required, exact-match redirect allowlist, single-use auth codes (`core/auth/oauth.py`).
-- IP auth rate limits and bans (`check_auth` and the auth-failure bans), per-user tool rate limits (`check_user`), persisted in Postgres (`core/rate_limit.py`) so limits hold across replicas; the auth bucket also on `/exports/{token}`.
+- IP auth rate limits and bans (`check_auth` and the auth-failure bans), per-user tool rate limits (`check_user`), persisted in Postgres (`core/rate_limit.py`) so limits hold across replicas; the auth bucket also on `/exports/{token}`; a separate per-IP page-view bucket (`check_login_page`) on `POST /auth/login-sessions`, so one address cannot flood the site-login-session cap.
 - OAuth login and site session state in Postgres (`core/auth/login_sessions.py`, `core/auth/site_sessions.py`), shared across replicas.
 - Site cookie: an opaque random token, stored hashed, HttpOnly, SameSite=Lax, Secure; the web relays it and never reads it.
 - Constant 404 body for export token failures.

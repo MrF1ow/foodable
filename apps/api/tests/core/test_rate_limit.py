@@ -141,10 +141,17 @@ async def test_the_bucket_keys_and_lock_keys_are_todays(real_db: RealDb) -> None
     limiter = RateLimiter(Clock())
     await limiter.check_auth(IP)
     await limiter.check_share(IP)
+    await limiter.check_login_page(IP)
     await limiter.check_user("u1")
     await limiter.check_web_search("u1")
     keys = {r[0] for r in real_db.rows("select key from public.rate_limit_buckets")}
-    assert keys == {f"auth:{IP}", f"share:{IP}", "user:u1", "web-search:u1"}
+    assert keys == {
+        f"auth:{IP}",
+        f"share:{IP}",
+        f"login-page:{IP}",
+        "user:u1",
+        "web-search:u1",
+    }
 
 
 async def test_a_database_failure_fails_buckets_open_and_bans_closed(

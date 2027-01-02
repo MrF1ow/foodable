@@ -26,6 +26,7 @@ from foodable_api.core.auth.passwords import hash_password
 from foodable_api.core.auth.site_sessions import session_id_for
 from foodable_api.core.rate_limit import (
     AUTH_LIMIT_PER_WINDOW,
+    LOGIN_PAGE_LIMIT_PER_WINDOW,
     RateLimiter,
 )
 from tests.core.auth.test_oauth import ESCAPING_CHATGPT_CALLBACKS
@@ -1127,12 +1128,12 @@ async def test_signed_out_page_views_never_spend_sign_in_attempts(
         assert (await client.post("/auth/login-sessions", json={})).status_code == 201
 
 
-async def test_signed_out_page_views_are_never_refused_and_stay_capped(
+async def test_signed_out_page_views_are_limited_per_ip_and_stay_capped(
     real_db: RealDb, app: Any
 ) -> None:
-    """125 signed-out page views from one address in a minute each
-    draw a working sign-in page, as on the Bun app, whose ``beginSiteLogin`` had no
-    limiter. The rows stay bounded the way it bounded them: at most
+    """Signed-out page views from one address draw a working sign-in page up to
+    ``LOGIN_PAGE_LIMIT_PER_WINDOW`` a minute, then a 429 the web shows as the
+    rate-limited message. The rows stay bounded: at most
     ``MAX_SITE_LOGIN_SESSIONS`` live site rows, the oldest dropped first, each one
     living ten minutes. A sign-in from the last page still works."""
     from foodable_api.core.auth.login_sessions import MAX_SITE_LOGIN_SESSIONS
@@ -1149,22 +1150,33 @@ async def test_signed_out_page_views_are_never_refused_and_stay_capped(
     app.state.rate_limiter = RateLimiter(lambda: 1_800_000_000_000)
     async with served(app, real_db) as client:
         drawn: list[str] = []
-        for _ in range(125):
+        for n in range(LOGIN_PAGE_LIMIT_PER_WINDOW):
             page = await client.post("/auth/login-sessions", json={})
             assert page.status_code == 201
+            assert page.headers["x-ratelimit-limit"] == str(LOGIN_PAGE_LIMIT_PER_WINDOW)
+            assert page.headers["x-ratelimit-remaining"] == str(
+                LOGIN_PAGE_LIMIT_PER_WINDOW - n - 1
+            )
             drawn.append(page.json()["id"])
         assert all(drawn)
+        for _ in range(5):
+            refused = await client.post("/auth/login-sessions", json={})
+            assert refused.status_code == 429
+            assert refused.headers["content-type"] == "application/problem+json"
+            assert refused.json()["code"] == "rate_limited"
+            assert refused.headers["retry-after"] == "60"
         live_site = real_db.scalar(
             "select count(*) from public.oauth_login_sessions "
             "where payload->>'purpose' = 'site' and expires_at > now()"
         )
         assert live_site == MAX_SITE_LOGIN_SESSIONS
-        # the oldest went first; every page just drawn is still there
+        # the oldest went first, and only one per page actually drawn
         kept = {
             row[0] for row in real_db.rows("select id from public.oauth_login_sessions")
         }
-        assert not {f"site-{n}" for n in range(1, 126)} & kept
-        assert "site-126" in kept
+        limit = LOGIN_PAGE_LIMIT_PER_WINDOW
+        assert not {f"site-{n}" for n in range(1, limit + 1)} & kept
+        assert f"site-{limit + 1}" in kept
         assert set(drawn) <= kept
         lives = real_db.scalar(
             "select round(extract(epoch from expires_at - now())) "
@@ -1182,6 +1194,56 @@ async def test_signed_out_page_views_are_never_refused_and_stay_capped(
         )
         assert res.status_code == 303
         assert res.headers["set-cookie"].startswith("nm_session=")
+
+
+async def test_a_flood_from_one_address_cannot_evict_another_addresss_sign_in(
+    real_db: RealDb, app: Any
+) -> None:
+    """A member's pending sign-in, with the site-session table one page-view
+    budget short of full, survives a flood of login sessions from another address:
+    the flood is refused past its limit, so it never pushes the member's row out."""
+    from foodable_api.core.auth.login_sessions import MAX_SITE_LOGIN_SESSIONS
+
+    await set_password(real_db, MEMBER_ID)
+    app.state.rate_limiter = RateLimiter(lambda: 1_800_000_000_000)
+    member = {"x-foodable-client-ip": "198.51.100.7"}
+    flood = {"x-foodable-client-ip": "203.0.113.9"}
+    async with served(app, real_db) as client:
+        made = await client.post("/auth/login-sessions", json={}, headers=member)
+        assert made.status_code == 201
+        ls = made.json()["id"]
+        # every other live site row is newer than the member's
+        real_db.execute(
+            "insert into public.oauth_login_sessions (id, payload, expires_at) "
+            "select 'site-' || n, jsonb_build_object('purpose', 'site', "
+            "'state', 'site', 'redirectUri', '/', 'clientId', 'x'), "
+            "now() + interval '10 minutes' + make_interval(secs => n) "
+            "from generate_series(1, %s) n",
+            (MAX_SITE_LOGIN_SESSIONS - LOGIN_PAGE_LIMIT_PER_WINDOW - 1,),
+        )
+        statuses = [
+            (
+                await client.post("/auth/login-sessions", json={}, headers=flood)
+            ).status_code
+            for _ in range(LOGIN_PAGE_LIMIT_PER_WINDOW + 20)
+        ]
+        assert statuses == [201] * LOGIN_PAGE_LIMIT_PER_WINDOW + [429] * 20
+        assert (await client.get(f"/auth/login-sessions/{ls}")).status_code == 200
+        res = await client.post(
+            "/approve",
+            data={
+                "session_id": ls,
+                "email": "member@example.invalid",
+                "password": PASSWORD,
+            },
+            headers=member,
+        )
+        assert res.status_code == 303
+        assert res.headers["set-cookie"].startswith("nm_session=")
+        # the member's own address was never limited by the flood
+        assert (
+            await client.post("/auth/login-sessions", json={}, headers=member)
+        ).status_code == 201
 
 
 async def test_the_module_docstring_names_exactly_the_rate_limited_routes(
@@ -1211,6 +1273,8 @@ async def test_the_module_docstring_names_exactly_the_rate_limited_routes(
     async with served(app, real_db) as client:
         for _ in range(AUTH_LIMIT_PER_WINDOW):
             await client.post("/token", data={"grant_type": "x"})
+        for _ in range(LOGIN_PAGE_LIMIT_PER_WINDOW):
+            await client.post("/auth/login-sessions", json={})
         limited: set[tuple[str, str]] = set()
         for method, path, json_body, form_body in probes:
             url = path.replace("{session_id}", "gone")

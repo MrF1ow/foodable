@@ -11,14 +11,14 @@ to ``/approve``.
 
 Limited per IP, one shared sign-in bucket of 30 a minute (TS limits its OAuth paths
 the same way): ``POST /register``, ``GET /authorize``, ``POST /token``,
-``POST /approve``, ``POST /auth/login`` and ``POST /auth/signup``.
-Not limited: ``POST /auth/login-sessions`` (the web asks for one each time it draws
-the sign-in page for a signed-out visitor; TS's ``beginSiteLogin`` had no limiter, so
-a page view is never refused, and the rows are bounded instead by the site-session
-cap and their ten-minute life in ``login_sessions``),
-``GET /auth/login-sessions/{session_id}`` (one indexed read for the login page),
-``POST /auth/logout`` (TS's ``/logout`` is not limited either) and the discovery
-documents.
+``POST /approve``, ``POST /auth/login`` and ``POST /auth/signup``; and in a
+page-view bucket of its own, 60 a minute, ``POST /auth/login-sessions`` (the web asks
+for one each time it draws the sign-in page for a signed-out visitor, so page views
+never spend sign-in attempts; the limit keeps one address from flooding the
+site-session cap in ``login_sessions`` and evicting a member's pending sign-in).
+Not limited: ``GET /auth/login-sessions/{session_id}`` (one indexed read for the
+login page), ``POST /auth/logout`` (TS's ``/logout`` is not limited either) and the
+discovery documents.
 """
 
 import json
@@ -81,9 +81,14 @@ def _limiter(request: Request) -> RateLimiter:
     return found if isinstance(found, RateLimiter) else DEFAULT_LIMITER
 
 
+def _ip_key(request: Request) -> str:
+    return rate_limit_key_for_ip(
+        client_ip(request, _settings(request).client_ip_config())
+    )
+
+
 async def _auth_limit(request: Request) -> RateLimitResult:
-    ip = client_ip(request, _settings(request).client_ip_config())
-    return await _limiter(request).check_auth(rate_limit_key_for_ip(ip))
+    return await _limiter(request).check_auth(_ip_key(request))
 
 
 def _limit_headers(result: RateLimitResult) -> dict[str, str]:
@@ -763,11 +768,16 @@ def _signup_policy(request: Request) -> accounts.SignupPolicy:
     tags=["auth"],
     summary="Start a site sign-in that returns to a safe path",
     status_code=201,
-    responses=problem_responses(Code.invalid_input),
+    response_model=LoginSessionCreated,
+    responses=problem_responses(Code.invalid_input, Code.rate_limited),
 )
 async def create_login_session(
-    request: Request, body: NewLoginSession
-) -> LoginSessionCreated:
+    request: Request, body: NewLoginSession, response: Response
+) -> LoginSessionCreated | JSONResponse:
+    limit = await _limiter(request).check_login_page(_ip_key(request))
+    if not limit.allowed:
+        return problem_response(ApiError(Code.rate_limited), _limit_headers(limit))
+    response.headers.update(_limit_headers(limit))
     session_id = ids.new_id()
     await put_site_login_session(
         session_id,
