@@ -114,6 +114,12 @@ describeDb(
             );
         }
 
+        async function getPage(userId: string | null, path: string) {
+            return app.request(`http://x${path}`, {
+                headers: userId ? { cookie: await cookieOf(userId) } : {},
+            });
+        }
+
         async function rows<T = Record<string, unknown>>(
             query: string,
         ): Promise<T[]> {
@@ -267,6 +273,45 @@ describeDb(
                     expect(names).toContain(name);
                 }
                 await ledgerWhole();
+            });
+
+            test("the fridge item sheet loads as an authenticated fragment or an inline deep link", async () => {
+                const id = await addEggs("6");
+                const path = `/kitchen/fridge/items/${id}/sheet`;
+                const ordinary = await (
+                    await getPage(member, "/kitchen/fridge")
+                ).text();
+                expect(ordinary).toContain(`data-fd-sheet-src="${path}"`);
+                expect(ordinary).not.toMatch(
+                    new RegExp(`<dialog[^>]+id="fd-fridge-item-${id}"`),
+                );
+                const response = await getPage(member, path);
+                expect(response.status).toBe(200);
+                expect(response.headers.get("cache-control")).toBe("no-store");
+                const fragment = await response.text();
+                expect(fragment).toMatch(
+                    new RegExp(`^<dialog[^>]+id="fd-fridge-item-${id}"`),
+                );
+                expect(fragment).not.toContain("data-sheet-open-on-load");
+                const deepLink = await (
+                    await getPage(member, `/kitchen/fridge?item=${id}`)
+                ).text();
+                expect(deepLink).toMatch(
+                    new RegExp(
+                        `<dialog[^>]+id="fd-fridge-item-${id}"[^>]+data-sheet-open-on-load`,
+                    ),
+                );
+                expect(
+                    (
+                        await getPage(
+                            member,
+                            `/kitchen/fridge/items/${crypto.randomUUID()}/sheet`,
+                        )
+                    ).status,
+                ).toBe(404);
+                expect(await (await getPage(null, path)).text()).not.toContain(
+                    `id="fd-fridge-item-${id}"`,
+                );
             });
 
             test("the edit sheet sets the amount and leaves an expiry it did not send", async () => {
@@ -699,6 +744,38 @@ describeDb(
                 );
                 expect(res.status).toBe(400);
                 expect(res.html).toContain("Unknown grocery line.");
+            });
+
+            test("a grocery line fragment preserves filters and refuses a hidden line", async () => {
+                await addLine();
+                const id = await lineId();
+                const other = await seedGroceryStore(
+                    getCtx().sql,
+                    householdId,
+                    "Other store",
+                );
+                await otherSection(other);
+                const path = `/kitchen/groceries/lines/${id}/sheet`;
+                const response = await getPage(
+                    member,
+                    `${path}?store=${store}`,
+                );
+                expect(response.status).toBe(200);
+                expect(response.headers.get("cache-control")).toBe("no-store");
+                const fragment = await response.text();
+                expect(fragment).toMatch(
+                    new RegExp(`^<dialog[^>]+id="fd-grocery-line-${id}"`),
+                );
+                expect(fragment).not.toContain("data-sheet-open-on-load");
+                expect(fragment).toContain(
+                    `name="return_to" value="/kitchen/groceries?store=${store}"`,
+                );
+                expect(
+                    (await getPage(member, `${path}?store=${other}`)).status,
+                ).toBe(404);
+                expect(await (await getPage(null, path)).text()).not.toContain(
+                    `id="fd-grocery-line-${id}"`,
+                );
             });
 
             test("the line sheet changes only what it posts", async () => {

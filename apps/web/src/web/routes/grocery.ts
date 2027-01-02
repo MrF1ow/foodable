@@ -121,6 +121,18 @@ groceryRoutes.get("/kitchen/groceries", requireSiteUser, async (c) => {
     return c.html(page.html, page.status);
 });
 
+groceryRoutes.get(
+    "/kitchen/groceries/lines/:id/sheet",
+    requireMember,
+    async (c) => {
+        const page = await renderGroceryListPage(c, {
+            storeFilter: c.req.queries("store") ?? [],
+            sheetLineId: c.req.param("id"),
+        });
+        return c.html(page.html, page.status, { "Cache-Control": "no-store" });
+    },
+);
+
 groceryRoutes.post("/kitchen/groceries/lines", requireMember, async (c) => {
     const body = await c.req.parseBody();
     // No store posted: the api picks one, as `add_grocery_line` does (a

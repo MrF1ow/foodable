@@ -20,6 +20,7 @@ import {
     isGroceryAddModal,
     lowLeftFromReason,
     renderKitchenGroceriesBody,
+    renderGroceryLineSheet,
     renderKitchenGroceriesV2Page,
     type GroceryLineView,
     type GroceryStoreView,
@@ -710,31 +711,27 @@ describe("renderKitchenGroceriesV2Page", () => {
     });
 
     test("the line sheet's Check off reads Uncheck on a checked line", () => {
-        const body = renderKitchenGroceriesBody(checkedView());
-        const sheetHtml = body.match(
-            /<dialog[^>]*id="fd-grocery-line-c1"[\s\S]*?<\/dialog>/,
-        )![0];
+        const sheetHtml = renderGroceryLineSheet(checkedView(), "c1");
         expect(sheetHtml).toContain(">Uncheck<");
         expect(sheetHtml).toContain('name="checked" value="0"');
     });
 
     test("a line with no store gets a sheet too, with no store ticked", () => {
-        const body = renderKitchenGroceriesBody(
-            baseView({
-                noStoreLines: [
-                    lineView(
-                        line({
-                            id: "orphan",
-                            displayName: "Loose",
-                            storeId: "missing",
-                        }),
-                    ),
-                ],
-                openLineCount: 2,
-            }),
-        );
+        const view = baseView({
+            noStoreLines: [
+                lineView(
+                    line({
+                        id: "orphan",
+                        displayName: "Loose",
+                        storeId: "missing",
+                    }),
+                ),
+            ],
+            openLineCount: 2,
+        });
+        const body = renderKitchenGroceriesBody(view);
         expect(body).toContain('id="fd-grocery-line-orphan"');
-        expect(body).toContain("No store");
+        expect(renderGroceryLineSheet(view, "orphan")).toContain("No store");
     });
 
     test("header subtitle counts items to get", () => {
@@ -1106,14 +1103,18 @@ describe("renderKitchenGroceriesV2Page", () => {
     });
 
     test("the line sheet's pull-downs find the edit form to carry the amount and note", () => {
-        const body = renderKitchenGroceriesBody(twoStores());
-        const sheetHtml = body.match(
-            /<dialog[^>]*id="fd-grocery-line-la"[\s\S]*?<\/dialog>/,
-        )![0];
+        const view = twoStores({ selectedStoreIds: ["st-a"] });
+        const body = renderKitchenGroceriesBody(view);
+        expect(body).not.toMatch(/<dialog[^>]*id="fd-grocery-line-/);
+        expect(body).toContain(
+            'data-fd-sheet-src="/kitchen/groceries/lines/la/sheet?store=st-a"',
+        );
+        const sheetHtml = renderGroceryLineSheet(view, "la");
         expect(sheetHtml).toContain(
             'id="fd-grocery-line-la-edit" method="post" action="/kitchen/groceries/lines/la/edit" data-fd-line-edit',
         );
         expect(sheetHtml).toContain('class="fd-menu__form"');
+        expect(renderGroceryLineSheet(view, "lb")).toBeNull();
     });
 
     test("a blocked add shows the warning with Add anyway, replaying the fields", () => {

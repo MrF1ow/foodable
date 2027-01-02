@@ -14,6 +14,10 @@ document.addEventListener("click", (event) => {
     const dialog = document.getElementById(
         card.getAttribute("data-fd-open-item") || "",
     );
+    if (window.FoodableApp.openDeferredSheet?.(dialog, card)) {
+        event.preventDefault();
+        return;
+    }
     if (!dialog || typeof dialog.showModal !== "function") return;
     event.preventDefault();
     openSheet(dialog.id);
@@ -344,12 +348,11 @@ document.addEventListener("input", (event) => {
 window.FoodableApp.onLoad((root) => {
     if (root.querySelector(".fd-kitchen-fridge-page")) {
         initAddSearch(root);
-        initExpires(root);
     }
     if (root.querySelector(".fd-kitchen-groceries-page")) {
         initAddSearch(root);
-        initExpires(root);
     }
+    initExpires(root);
     if (root.querySelector(".fd-kitchen-usuals-page")) {
         initAddSearch(root);
         initUsualUnits(root);

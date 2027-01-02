@@ -383,6 +383,11 @@ function bindMenu(root) {
             const dialog = document.getElementById(
                 item.getAttribute("commandfor") || "",
             );
+            if (window.FoodableApp?.openDeferredSheet?.(dialog, trigger)) {
+                event.preventDefault();
+                close(root, true);
+                return;
+            }
             close(root, false);
             const set = item.getAttribute("data-fd-menu-set");
             if (dialog && set) fillSheet(dialog, set);

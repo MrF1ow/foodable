@@ -32,6 +32,7 @@ const mq = (q) =>
 let openSheetCount = 0;
 let scrollLockY = 0;
 let bodyWasFixed = false; // true only while THIS module owns the body lock
+let pendingSheet;
 
 // Another module may already hold the lock (body position:fixed); never take
 // over a lock another module owns, and never clear one we did not take. A
@@ -88,6 +89,7 @@ function markClosed(dialog) {
 
 // Turbo must never cache a locked page.
 function releaseScrollLockForSwap() {
+    pendingSheet?.controller.abort();
     document.querySelectorAll("dialog.fd-sheet[open]").forEach((dialog) => {
         if (typeof dialog.close === "function") dialog.close();
     });
@@ -611,3 +613,74 @@ if (
 }
 
 window.FoodableApp.onLoad(initSheets);
+
+function deferredSheetFallback(slot) {
+    const fallback = slot.getAttribute("data-fd-sheet-fallback") || "";
+    const match = /^\/kitchen\/(fridge|groceries)\?(.+)$/.exec(fallback);
+    if (!match) return null;
+    const params = new URLSearchParams(match[2]);
+    if (match[1] === "fridge") {
+        const item = params.get("item");
+        return item ? `/kitchen/fridge?item=${encodeURIComponent(item)}` : null;
+    }
+    const line = params.get("line");
+    if (!line) return null;
+    const stores = params
+        .getAll("store")
+        .map((store) => `store=${encodeURIComponent(store)}&`)
+        .join("");
+    return `/kitchen/groceries?${stores}line=${encodeURIComponent(line)}`;
+}
+
+window.FoodableApp.openDeferredSheet = function (slot, invoker) {
+    const src = slot?.getAttribute("data-fd-sheet-src");
+    if (!src) return false;
+    if (pendingSheet?.slot === slot && !pendingSheet.controller.signal.aborted)
+        return true;
+    pendingSheet?.controller.abort();
+    const controller = new AbortController();
+    pendingSheet = { slot, controller };
+    const { signal } = controller;
+    const current = () =>
+        !signal.aborted &&
+        slot.isConnected &&
+        !dialogStack.some((dialog) => dialog.open && isConnected(dialog));
+    invoker.setAttribute("aria-busy", "true");
+    void (async () => {
+        try {
+            const response = await fetch(src, {
+                credentials: "same-origin",
+                headers: { Accept: "text/html" },
+                signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+            });
+            if (!response.ok) throw new Error("Could not load sheet");
+            const holder = document.createElement("template");
+            holder.innerHTML = await response.text();
+            if (!current()) return;
+            const dialog = holder.content.firstElementChild;
+            if (!dialog?.matches("dialog.fd-sheet") || dialog.id !== slot.id)
+                throw new Error("Unexpected sheet");
+            slot.replaceWith(dialog);
+            initSheet(dialog);
+            window.FoodableApp.reinit(dialog);
+            invoker.focus({ preventScroll: true });
+            dialog.showModal();
+        } catch {
+            const fallback = deferredSheetFallback(slot);
+            if (current() && fallback) {
+                if (window.Turbo) window.Turbo.visit(fallback);
+                else window.location.assign(fallback);
+            }
+        } finally {
+            if (pendingSheet?.controller === controller)
+                pendingSheet = undefined;
+            if (pendingSheet?.slot !== slot)
+                invoker.removeAttribute("aria-busy");
+        }
+    })();
+    return true;
+};
+
+document.addEventListener("turbo:before-visit", () =>
+    pendingSheet?.controller.abort(),
+);

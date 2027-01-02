@@ -130,8 +130,9 @@ function initWeekSwipe(strip) {
     });
 }
 
-function openSheet(id) {
+function openSheet(id, row) {
     const dialog = document.getElementById(id);
+    if (window.FoodableApp.openDeferredSheet?.(dialog, row)) return;
     if (!dialog || typeof dialog.showModal !== "function" || dialog.open) {
         return;
     }
@@ -148,7 +149,7 @@ function initSheetRows() {
         const row = e.target.closest?.("[data-fd-sheet-row]");
         if (!row || e.target.closest("button, form, a, [data-fd-menu]")) return;
         const id = row.getAttribute("data-sheet-id");
-        if (id) openSheet(id);
+        if (id) openSheet(id, row);
     });
     document.addEventListener("keydown", (e) => {
         const row = e.target.closest?.("[data-fd-sheet-row]");
@@ -156,7 +157,7 @@ function initSheetRows() {
         if (e.key !== "Enter" && e.key !== " ") return;
         e.preventDefault();
         const id = row.getAttribute("data-sheet-id");
-        if (id) openSheet(id);
+        if (id) openSheet(id, row);
     });
 }
 
