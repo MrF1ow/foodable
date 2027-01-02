@@ -18,6 +18,7 @@ import httpx
 import psycopg
 import pytest
 
+from foodable_api.core.auth import oauth
 from foodable_api.core.auth.login_sessions import (
     LoginSession,
     put_login_session,
@@ -26,6 +27,7 @@ from foodable_api.core.auth.oauth import (
     REGISTER_REDIRECT_URI_MAX,
     REGISTER_REDIRECT_URIS_MAX,
     sweep_unused_clients,
+    token_hash,
 )
 from foodable_api.core.auth.passwords import hash_password
 from foodable_api.core.auth.site_sessions import session_id_for
@@ -224,7 +226,7 @@ async def test_a_full_code_pkce_and_refresh_round_trip(
         assert token.status_code == 200
         pair = token.json()
         assert pair["token_type"] == "Bearer"
-        assert pair["expires_in"] == 365 * 24 * 60 * 60
+        assert pair["expires_in"] == 60 * 60
 
         # the code is spent
         again = await client.post(
@@ -258,10 +260,32 @@ async def test_a_full_code_pkce_and_refresh_round_trip(
         )
         assert (reused.status_code, reused.json()) == (400, {"error": "invalid_grant"})
 
+    # The refresh ended the access token issued beside the refresh token it spent.
     rows = real_db.rows(
-        "select user_id::text, client_id from public.oauth_tokens order by created_at"
+        "select token, user_id::text, client_id from public.oauth_tokens "
+        "order by created_at"
     )
-    assert rows == [(MEMBER_ID, client_id), (MEMBER_ID, client_id)]
+    assert rows == [(token_hash(new_pair["access_token"]), MEMBER_ID, client_id)]
+    assert await oauth.lookup_oauth_token(pair["access_token"]) is None
+    assert await oauth.lookup_oauth_token(new_pair["access_token"]) is not None
+    # Only hashes are stored; the access token lives an hour, the refresh token 30 days.
+    [(refresh, access, refresh_left, access_left)] = real_db.rows(
+        "select r.token, r.access_token, "
+        "extract(epoch from r.expires_at - now())::int, "
+        "extract(epoch from t.expires_at - now())::int "
+        "from public.refresh_tokens r join public.oauth_tokens t "
+        "on t.token = r.access_token"
+    )
+    assert refresh == token_hash(new_pair["refresh_token"])
+    assert access == token_hash(new_pair["access_token"])
+    assert 29 * 86400 < refresh_left <= 30 * 86400
+    assert 3500 < access_left <= 3600
+    # The refresh keeps when the app first connected.
+    [(same_start,)] = real_db.rows(
+        "select r.created_at < t.created_at from public.refresh_tokens r "
+        "join public.oauth_tokens t on t.token = r.access_token"
+    )
+    assert same_start
 
 
 async def test_a_callback_that_has_code_and_state_gets_them_replaced(
@@ -1517,6 +1541,32 @@ async def test_revoke_all_ends_every_session_of_the_person_only(
                 assert (await client.get("/api/v1/me")).status_code == 401
         # someone else's session is untouched
         assert (await owner.get("/api/v1/me")).status_code == 200
+
+
+async def test_revoke_all_also_ends_the_persons_ai_connections(
+    real_db: RealDb, app: Any
+) -> None:
+    await set_password(real_db, MEMBER_ID)
+    for user_id in (MEMBER_ID, OWNER_ID):
+        real_db.execute(
+            "insert into public.oauth_tokens (token, user_id, expires_at, client_id) "
+            "values (gen_random_uuid()::text, %s, now() + interval '1 hour', 'app')",
+            (user_id,),
+        )
+        real_db.execute(
+            "insert into public.refresh_tokens (token, user_id, expires_at, client_id) "
+            "values (gen_random_uuid()::text, %s, now() + interval '1 hour', 'app')",
+            (user_id,),
+        )
+    async with served(app, real_db) as client:
+        await sign_in(client)
+        res = await client.post("/api/v1/me/sessions/revoke-all")
+        assert res.status_code == 200
+    for left in (
+        real_db.rows("select user_id::text from public.oauth_tokens"),
+        real_db.rows("select user_id::text from public.refresh_tokens"),
+    ):
+        assert left == [(OWNER_ID,)]
 
 
 async def test_revoke_all_also_clears_a_leftover_v1_cookie(
