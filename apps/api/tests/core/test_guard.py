@@ -64,7 +64,6 @@ from tests.core.conftest import (
     RealDb,
     seed_household,
 )
-from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]
 from tests.domains.foods.conftest import (
     EGGS,
     KIRKLAND,
@@ -74,6 +73,7 @@ from tests.domains.foods.conftest import (
     seed_catalog,
 )
 from tests.domains.foods.conftest import text as foods_text
+from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]
 from tests.support import ts_recorded
 
 STORE_ID = "00000000-0000-4000-8000-030000000001"
