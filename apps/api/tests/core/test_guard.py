@@ -2474,3 +2474,29 @@ async def test_upsert_food_archiving_unfiles_the_products_and_undo_refiles_them(
         )
         == KIRKLAND
     )
+
+
+async def test_upsert_food_archive_undo_brings_back_the_food_s_dismissals(
+    real_db: RealDb,
+) -> None:
+    food_catalog(real_db)
+    real_db.execute("update public.household_members set agents_can_delete = true")
+    real_db.execute(
+        "insert into public.notice_dismissals (household_id, code, subject_kind, "
+        "subject_id, related_key) values "
+        "(%s, 'possible_duplicate', 'food', %s, %s), "
+        "(%s, 'possible_duplicate', 'food', %s, %s)",
+        (HOUSEHOLD_ID, MILK, EGGS, HOUSEHOLD_ID, EGGS, MILK),
+    )
+    result = await call_tool(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        "upsert_food",
+        {"food_id": EGGS, "archived": True},
+    )
+    assert result.get("isError") is not True, foods_text(result)
+    assert real_db.scalar("select count(*) from public.notice_dismissals") == 0
+    action = real_db.scalar(
+        "select id::text from public.agent_actions where tool = 'upsert_food'"
+    )
+    assert (await undo_now(str(action), OWNER_ID)).status == "undone"
+    assert real_db.scalar("select count(*) from public.notice_dismissals") == 2

@@ -243,7 +243,7 @@ async def _record_upsert(
 ) -> None:
     """Every row an upsert that takes something away changes, before it runs: the
     food, the foods an archive unlinks (its products, its plain food's usual
-    product), its aliases and a barcode it gains."""
+    product) and the dismissals it clears, its aliases and a barcode it gains."""
     listed = await service.list_foods(store, household_id)
     linked = [
         r.id
@@ -253,6 +253,12 @@ async def _record_upsert(
     await rec.capture_by_ids(
         "foods", list(dict.fromkeys([food.id, *linked])), "updated"
     )
+    if patch.given("archived") and patch.archived is True and food.archived_at is None:
+        # Archiving clears the dismissed notices on the food.
+        on_food = dismissed_on("food", [food.id])
+        await capture_dismissals(
+            rec, household_id, lambda d: on_food(d) or d.related_key == food.id
+        )
 
     def key(value: str) -> dict[str, str]:
         return {"household_id": household_id, "alias": value}
