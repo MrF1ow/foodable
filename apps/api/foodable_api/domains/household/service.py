@@ -29,6 +29,7 @@ from foodable_api.core.auth.bearer import HOUSEHOLD_TOKEN_PREFIX
 from foodable_api.core.auth.oauth import lock_member_tokens
 from foodable_api.core.db import DatabaseError, Tx, error_message, run
 from foodable_api.core.errors import ApiError, Code
+from foodable_api.core.guard import AgentActionsDisabledError, agent_switches_refusal
 from foodable_api.core.js_text import js_length, js_trim, json_stringify
 from foodable_api.core.permissions import Denied, Target, can
 from foodable_api.core.tz import validate_tz
@@ -846,14 +847,28 @@ async def delete_account(
     user_id: str,
     household_id: str | None,
     hooks: Sequence[person_removal.NamedRemoval] | None = None,
+    *,
+    by_agent: bool = False,
 ) -> None:
     """The person's own account: their login and their own data, every domain's
     part, in one transaction as the person with their household set, as TS's tool
     runs ``deleteAllUserData``: a household-scoped hook sees the person's rows as
     it does when the owner removes them. An owner leaving hands the household to an
-    admin, else the oldest member (the database's ``promote_household_owner_on_leave``)."""
+    admin, else the oldest member (the database's ``promote_household_owner_on_leave``).
+
+    ``by_agent`` is the MCP tool: nothing can undo the deletion, so it raises
+    ``AgentActionsDisabledError`` unless the household's switch and the person's own
+    are both On, read in the same transaction before anything is removed."""
     found = person_removal.installed() if hooks is None else hooks
     async with run(UserActor(user_id, household_id)) as tx:
+        if by_agent:
+            refusal = (
+                AgentActionsDisabledError("person_off")
+                if household_id is None
+                else await agent_switches_refusal(tx, household_id, user_id)
+            )
+            if refusal is not None:
+                raise refusal
         await _remove_person(tx, user_id, found)
 
 

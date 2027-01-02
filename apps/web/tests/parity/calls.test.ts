@@ -6,7 +6,13 @@ import { join } from "node:path";
 import { CALLS, type Json } from "../../../../scripts/parity/calls.js";
 import { TOOL_DOMAINS } from "../../../../scripts/parity/domains.js";
 import { TOOL_ACTIONS } from "../../src/view/lib/permissions.js";
-import { API_ONLY_TOOLS, GOLDENS, json, walk } from "./golden-files.js";
+import {
+    API_ONLY_TOOLS,
+    GOLDENS,
+    GUARDED_SINCE_RECORDING,
+    json,
+    walk,
+} from "./golden-files.js";
 import { requirements } from "./role-rules.js";
 import { SEED_KINDS, seedId } from "./spec.js";
 
@@ -312,7 +318,11 @@ describe("who may do what", () => {
     });
 
     test("a person other than the owner who is let through a guarded tool runs it with her own switch On: the seed has it Off", () => {
-        const guarded = new Set(Object.keys(TOOL_ACTIONS));
+        const guarded = new Set(
+            Object.keys(TOOL_ACTIONS).filter(
+                (t) => !GUARDED_SINCE_RECORDING.includes(t),
+            ),
+        );
         // These three reach the guard only for the destructive form (a
         // dismissal or a snooze for everyone, a cleared goal): a member's
         // own copy is a plain write.
@@ -340,7 +350,9 @@ describe("the household's delete switch Off", () => {
     const off = CALLS.filter((c) => c.switches?.household === "off");
 
     test("every guarded tool is called by the owner with the switch Off, and refused", () => {
-        const guarded = Object.keys(TOOL_ACTIONS).sort();
+        const guarded = Object.keys(TOOL_ACTIONS)
+            .filter((t) => !GUARDED_SINCE_RECORDING.includes(t))
+            .sort();
         expect(guarded.length).toBe(27);
         const missing = guarded.filter(
             (tool) =>

@@ -633,6 +633,7 @@ async def test_the_add_missing_preview_carries_the_marks_dismiss_notice_takes(
 ) -> None:
     """The missing-food marks come with the preview, each with the ``dismiss`` fields
     ``dismiss_notice`` takes: dismissed, the mark is gone from the next preview."""
+    kitchen.execute(ADMIN_FOOD_SWITCH)
     await _omelette_tomorrow(kitchen)
     first = await call_tool(OWNER, "add_missing_to_groceries", {"preview": True})
     assert not failed(first), text(first)
@@ -662,6 +663,60 @@ async def test_the_add_missing_preview_carries_the_marks_dismiss_notice_takes(
     # Adding to the list carries no marks.
     added = await call_tool(OWNER, "add_missing_to_groceries", {})
     assert added["structuredContent"]["notices"] == []
+
+
+def _dismissals(real: RealDb) -> int:
+    return int(real.scalar("select count(*) from public.notice_dismissals") or 0)
+
+
+async def test_a_member_s_agent_may_not_dismiss_a_mark_for_the_household(
+    kitchen: RealDb,
+) -> None:
+    """A mark is dismissed for everyone, which the web allows owners and admins
+    alone: a member's agent is refused, the switches on or not, and nothing is
+    stored."""
+    kitchen.execute(ADMIN_FOOD_SWITCH)
+    await _omelette_tomorrow(kitchen)
+    preview = await call_tool(OWNER, "add_missing_to_groceries", {"preview": True})
+    mark = preview["structuredContent"]["notices"][0]["dismiss"]
+    for arguments in (
+        mark,
+        {"code": "food.product_dislike", "subject_kind": "food", "subject_id": EGGS},
+    ):
+        refused = await call_tool(MEMBER, "dismiss_notice", arguments)
+        assert failed(refused), text(refused)
+        assert refused["structuredContent"] == {"dismissed": False}
+    assert _dismissals(kitchen) == 0
+    assert kitchen.scalar("select count(*) from public.agent_actions") == 0
+
+
+async def test_an_owner_s_mark_dismissal_is_recorded_and_can_be_undone(
+    kitchen: RealDb,
+) -> None:
+    kitchen.execute(ADMIN_FOOD_SWITCH)
+    await _omelette_tomorrow(kitchen)
+    preview = await call_tool(OWNER, "add_missing_to_groceries", {"preview": True})
+    mark = preview["structuredContent"]["notices"][0]["dismiss"]
+    dismissed = await call_tool(OWNER, "dismiss_notice", mark)
+    assert not failed(dismissed), text(dismissed)
+    assert "can undo this for 24 hours" in text(dismissed)
+    assert _dismissals(kitchen) == 1
+    undone = await undo_agent_action(
+        HOUSEHOLD_ID, OWNER_ID, _action(kitchen, "dismiss_notice")
+    )
+    assert undone.status == "undone", undone.message
+    assert _dismissals(kitchen) == 0
+
+
+async def test_a_mark_dismissal_is_refused_while_the_person_s_switch_is_off(
+    kitchen: RealDb,
+) -> None:
+    await _omelette_tomorrow(kitchen)
+    preview = await call_tool(OWNER, "add_missing_to_groceries", {"preview": True})
+    mark = preview["structuredContent"]["notices"][0]["dismiss"]
+    refused = await call_tool(OWNER, "dismiss_notice", mark)
+    assert failed(refused), text(refused)
+    assert _dismissals(kitchen) == 0
 
 
 @pytest.mark.parametrize(

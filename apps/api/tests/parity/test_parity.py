@@ -44,6 +44,7 @@ from tests.support.parity_ported import (
 from tests.support.parity_replay import (
     ABSENT,
     INSTANT,
+    SEED_USER,
     VIEWERS,
     Call,
     EraReplays,
@@ -58,6 +59,7 @@ from tests.support.parity_replay import (
     load_lists,
     load_token_use,
     ordered_calls,
+    seed_id,
     server_info_problem,
 )
 from tests.support.pg import TempPostgres, running_in_ci
@@ -343,11 +345,21 @@ async def test_every_token_ends_the_run_as_recorded(
     if got is None:
         pytest.skip(f"the {era} calls were closed before every call ran (a -k run)")
     normalized = make_normalizer(INSTANT).value(got)
+    # A recorded account deletion the api refuses (EXPECTED_FAIL) leaves that
+    # person's token in place; the rest must end as recorded.
+    kept = {
+        seed_id("user", SEED_USER[call.actor])
+        for call in calls
+        if call.tool == "delete_account" and call.id in EXPECTED_FAIL
+    }
+    survivors = {str(r["user_id"]) for r in normalized if str(r["user_id"]) in kept}
+    assert survivors == kept
 
     def by_token(rows: Any) -> list[Any]:
         return sorted(rows, key=lambda r: str(r["token"]))
 
-    assert by_token(normalized) == by_token(load_token_use())
+    rest = [r for r in normalized if str(r["user_id"]) not in kept]
+    assert by_token(rest) == by_token(load_token_use())
 
 
 def test_the_server_info_check_holds_each_era_to_its_recording() -> None:

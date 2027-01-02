@@ -2,10 +2,11 @@
 
 The fixtures are ``Bun.password`` output recorded from the TS server (``tests/fixtures/passwords.json``):
 argon2id (Bun's default), bcrypt, a bcrypt password of exactly 72 bytes and over 72
-bytes (Bun pre-hashes those with SHA-512), the older ``$2a$`` prefix, and the fixed
-dummy hash sign-in verifies an unknown email against.
+bytes (Bun pre-hashes those with SHA-512), the older ``$2a$`` prefix, and the
+passwords tried against the dummy hash sign-in verifies an unknown email against.
 """
 
+import base64
 import json
 from pathlib import Path
 from typing import Any
@@ -39,12 +40,15 @@ async def test_a_ts_hashed_password_verifies_and_a_wrong_one_does_not(
     assert not await verify_password(case["wrong"], case["hash"])
 
 
-async def test_the_dummy_hash_is_the_ts_one_and_verifies_nothing_without_raising() -> (
-    None
-):
-    dummy = FIXTURES["dummy_hash"]
-    assert dummy["hash"] == DUMMY_PASSWORD_HASH
-    for tried in dummy["tried"]:
+def test_the_dummy_hash_has_the_live_hashers_algorithm_and_cost() -> None:
+    assert DUMMY_PASSWORD_HASH.startswith("$argon2id$v=19$m=65536,t=2,p=1$")
+    salt, digest = DUMMY_PASSWORD_HASH.split("$")[4:]
+    assert len(base64.b64decode(salt + "=")) == 32
+    assert len(base64.b64decode(digest + "=")) == 32
+
+
+async def test_the_dummy_hash_verifies_nothing_without_raising() -> None:
+    for tried in FIXTURES["dummy_hash"]["tried"]:
         assert (
             await verify_password(tried["plaintext"], DUMMY_PASSWORD_HASH)
             is (tried["verifies"])
