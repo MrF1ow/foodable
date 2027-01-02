@@ -747,6 +747,9 @@ class LoginSessionView(BaseModel):
     purpose: Literal["site", "oauth"]
     client_name: str | None
     redirect_host: str | None
+    redirect_uri: str | None = Field(
+        description="The whole callback the code goes to, as /authorize judged it"
+    )
     next: str | None
     signup_policy: accounts.SignupPolicy = Field(
         description="FOODABLE_SIGNUP_POLICY: the page shows the invite box under invite"
@@ -798,6 +801,7 @@ async def read_login_session(request: Request, session_id: str) -> LoginSessionV
             purpose="site",
             client_name=None,
             redirect_host=None,
+            redirect_uri=None,
             next=safe_return_path(session.redirect_uri),
             signup_policy=policy,
         )
@@ -807,6 +811,7 @@ async def read_login_session(request: Request, session_id: str) -> LoginSessionV
         purpose="oauth",
         client_name=await oauth.client_name(session.client_id),
         redirect_host=target.host if target else None,
+        redirect_uri=target.href if target else session.redirect_uri,
         next=None,
         signup_policy=policy,
     )

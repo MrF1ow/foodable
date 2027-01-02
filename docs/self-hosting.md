@@ -425,10 +425,12 @@ To update automatically, run those two commands on a schedule (cron or a systemd
 MCP OAuth redirect URIs are allow-listed. These callbacks work without extra configuration:
 
 - Claude (web, Desktop, mobile, Cowork): `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`
-- ChatGPT connectors: `https://chatgpt.com/connector/oauth/<callback_id>` and the legacy `https://chatgpt.com/connector_platform_oauth_redirect`
+- ChatGPT's legacy callback: `https://chatgpt.com/connector_platform_oauth_redirect`
 - Local clients (Claude Code, MCP Inspector, other loopback agents): `http://localhost`, `http://127.0.0.1`, or `http://[::1]` on any port and path
 
 To allow another callback (for example a self-hosted bot), add its exact redirect URI to `ALLOWED_REDIRECT_URIS`.
+
+ChatGPT connectors that use a per-connector callback, `https://chatgpt.com/connector/oauth/<callback_id>`, need that exact URI in `ALLOWED_REDIRECT_URIS`. Any ChatGPT user can create a connector, so Foodable no longer accepts every `/connector/oauth/` path: a stranger could otherwise send a member a real sign-in link that hands the code to their own connector. Copy the callback URL from the connector's settings in ChatGPT, add it, and restart the api; until then that connector's sign-in fails with `invalid_redirect_uri`. The sign-in page shows the whole callback (and the name the client registered with), so a member can check where the code goes before signing in.
 
 ## Railway
 

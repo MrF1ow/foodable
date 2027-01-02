@@ -48,7 +48,6 @@ CLAUDE_EXACT = (
     "https://claude.com/api/mcp/auth_callback",
 )
 CHATGPT_LEGACY_EXACT = "https://chatgpt.com/connector_platform_oauth_redirect"
-CHATGPT_OAUTH_PREFIX = "/connector/oauth/"
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "[::1]"})
 
 # Matched whole (``fullmatch``): Python's "$" also matches before a final newline,
@@ -109,11 +108,14 @@ def _custom_scheme_text(raw: str) -> str | None:
 
 
 def is_allowed_redirect_uri(raw: str, extra: tuple[str, ...] = ()) -> bool:
-    """Claude's and ChatGPT's callbacks, http loopback, or an exact extra entry.
+    """Claude's and ChatGPT's fixed callbacks, http loopback, or an exact extra entry.
 
+    A per-connector ChatGPT callback (``https://chatgpt.com/connector/oauth/<id>``)
+    is allowed only when listed in ``ALLOWED_REDIRECT_URIS``: anyone can make a
+    connector, so a wildcard would send a member's code to a stranger's.
     Judged on the URL as ``new URL`` parses it (``whatwg_url.parse``), the same parse
     ``callback_location`` sends the code to, so ``\\`` and dot segments cannot
-    resolve a ChatGPT callback out of ``/connector/oauth/`` after it is checked.
+    resolve an allowed callback elsewhere after it is checked.
     """
     if len(raw) > REDIRECT_URI_MAX:
         return False
@@ -133,15 +135,6 @@ def is_allowed_redirect_uri(raw: str, extra: tuple[str, ...] = ()) -> bool:
     builtins = (*CLAUDE_EXACT, CHATGPT_LEGACY_EXACT)
     if any(_href(b) == href for b in builtins):
         return True
-    if (
-        url.scheme == "https"
-        and url.host == "chatgpt.com"
-        and url.port is None
-        and url.pathname.startswith(CHATGPT_OAUTH_PREFIX)
-    ):
-        segment = url.pathname[len(CHATGPT_OAUTH_PREFIX) :]
-        if segment and "/" not in segment:
-            return True
     return any(_href(e) == href for e in extra)
 
 
