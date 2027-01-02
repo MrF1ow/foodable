@@ -119,11 +119,16 @@ describe("marketing HTTP is gone", () => {
 });
 
 describe("site session HTTP", () => {
-    test("GET /logout signs out at the api and relays its cookies, then returns to /", async () => {
+    test("a same-origin POST /logout signs out at the api and relays its cookies, then returns to /", async () => {
         const r = await app.request("http://x/logout", {
-            headers: { cookie: `nm_session=abc; ${SITE_COOKIE}=old` },
+            method: "POST",
+            headers: {
+                cookie: `nm_session=abc; ${SITE_COOKIE}=old`,
+                origin: "http://x",
+                "sec-fetch-site": "same-origin",
+            },
         });
-        expect(r.status).toBe(302);
+        expect(r.status).toBe(303);
         expect(r.headers.get("location")).toBe("/");
         const cookies = r.headers.getSetCookie();
         expect(cookies).toContain(
@@ -318,6 +323,29 @@ describe("runtime surfaces that stay", () => {
             const body = await r.text();
             expect(body, path).toContain('action="/approve"');
             expect(body, path).toContain("Foodable");
+        }
+    });
+
+    test("an agent's sign-in names the client and its whole callback, escaped", async () => {
+        fakeApi.on("GET", "/auth/login-sessions/{session_id}", () => ({
+            json: {
+                purpose: "oauth",
+                client_name: "<b>Claude</b>",
+                redirect_host: "chatgpt.com",
+                redirect_uri: "https://chatgpt.com/connector/oauth/x123",
+                next: null,
+                signup_policy: "closed",
+            },
+        }));
+        try {
+            const r = await app.request("http://x/login?ls=abc");
+            expect(r.status).toBe(200);
+            const body = await r.text();
+            expect(body).toContain(
+                "Sign in to connect “&lt;b&gt;Claude&lt;/b&gt;” at https://chatgpt.com/connector/oauth/x123",
+            );
+        } finally {
+            fakeApi.reset();
         }
     });
 

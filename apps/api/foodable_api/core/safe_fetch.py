@@ -29,6 +29,7 @@ import re
 import socket
 import ssl
 import time
+import zlib
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -495,27 +496,33 @@ def new_client(*, verify: ssl.SSLContext | bool = True) -> httpx.AsyncClient:
     )
 
 
+_ACCEPT_ENCODING = "gzip, deflate"
+
+
 def httpx_send(client: httpx.AsyncClient) -> Send:
     """``fetch`` with ``redirect: "manual"`` over one client; the body streams.
 
-    Like ``fetch``, it asks for compressed bodies (httpx's ``gzip, deflate``; Bun
-    also offers ``br`` and ``zstd``, which httpx cannot decode without another
-    package) and hands back the decoded bytes, so the size cap counts what
-    ``fetch``'s body reader counts."""
+    Like ``fetch``, it asks for compressed bodies (``gzip, deflate``; Bun also
+    offers ``br`` and ``zstd``), but hands back the raw bytes: ``_read_body``
+    inflates them under the size cap, so a small compressed body cannot expand
+    past it in memory before the cap is checked."""
 
     async def send(request: Request) -> Response:
         extensions: dict[str, object] = {}
         if request.sni_hostname is not None:
             extensions["sni_hostname"] = request.sni_hostname
         built = client.build_request(
-            "GET", request.url, headers=dict(request.headers), extensions=extensions
+            "GET",
+            request.url,
+            headers={"Accept-Encoding": _ACCEPT_ENCODING, **request.headers},
+            extensions=extensions,
         )
         response = await client.send(built, stream=True, follow_redirects=False)
         return Response(
             status=response.status_code,
             reason=response.reason_phrase,
             headers={k.lower(): v for k, v in response.headers.items()},
-            chunks=response.aiter_bytes(),
+            chunks=response.aiter_raw(),
             close=response.aclose,
         )
 
@@ -587,12 +594,69 @@ async def _read_body(response: Response, max_bytes: int) -> bytes | FetchFailed:
             size = math.nan
         if math.isfinite(size) and size > max_bytes:
             return FetchFailed("too_large", None, length)
+    coding = _content_coding(response.headers.get("content-encoding", ""))
+    if coding is None:
+        return FetchFailed(
+            "http_error", None, response.headers.get("content-encoding", "")
+        )
+    inflater = _Inflater(coding) if coding != "identity" else None
     out = bytearray()
-    async for chunk in response.chunks:
-        out += chunk
-        if len(out) > max_bytes:
-            return FetchFailed("too_large", None, str(len(out)))
+    try:
+        async for chunk in response.chunks:
+            # One byte past the cap is enough to know the page is too large.
+            budget = max_bytes - len(out) + 1
+            out += chunk if inflater is None else inflater.inflate(chunk, budget)
+            if len(out) > max_bytes:
+                return FetchFailed("too_large", None, str(len(out)))
+        if inflater is not None:
+            out += inflater.flush(max_bytes - len(out) + 1)
+    except zlib.error as err:
+        return FetchFailed("network_error", None, f"bad {coding} body: {err}")
+    if len(out) > max_bytes:
+        return FetchFailed("too_large", None, str(len(out)))
     return bytes(out)
+
+
+def _content_coding(header: str) -> str | None:
+    """The one coding a body may carry: ``identity``, ``gzip`` or ``deflate``.
+    Stacked codings (``gzip, gzip``) and any other coding are refused (None)."""
+    codings = [c for c in (js_trim(part).lower() for part in header.split(",")) if c]
+    codings = [c for c in codings if c != "identity"]
+    if not codings:
+        return "identity"
+    if len(codings) > 1 or codings[0] not in ("gzip", "deflate"):
+        return None
+    return codings[0]
+
+
+class _Inflater:
+    """Inflates a gzip or deflate body a chunk at a time, never producing more than
+    the caller's budget in one call. A deflate body may be zlib-wrapped or raw, as
+    httpx and browsers accept both."""
+
+    def __init__(self, coding: str) -> None:
+        self._raw_fallback = coding == "deflate"
+        wbits = zlib.MAX_WBITS | 16 if coding == "gzip" else zlib.MAX_WBITS
+        self._obj = zlib.decompressobj(wbits)
+        self._started = False
+
+    def inflate(self, data: bytes, budget: int) -> bytes:
+        if self._obj.eof:
+            return b""
+        try:
+            out = self._obj.decompress(data, budget)
+        except zlib.error:
+            if not self._raw_fallback or self._started:
+                raise
+            self._obj = zlib.decompressobj(-zlib.MAX_WBITS)
+            out = self._obj.decompress(data, budget)
+        self._started = True
+        # Output short of the budget means every input byte was consumed; a full
+        # budget means the body is over the cap and the caller stops reading.
+        return out
+
+    def flush(self, budget: int) -> bytes:
+        return b"" if self._obj.eof else self._obj.flush(budget)
 
 
 class SafeFetcher:

@@ -183,7 +183,7 @@ Moving data from an older database? That happens **before** step 7, with a datab
 The MCP address is `https://<domain>/mcp`. Each app signs in through the Foodable login page, with the person's own household account.
 
 - **Claude (web, desktop, mobile):** Customize, then Connectors, then **+**, then Add custom connector. Name it Foodable, paste the URL, Connect, sign in.
-- **ChatGPT:** add it as a custom connector with the same URL.
+- **ChatGPT:** add it as a custom connector with the same URL. If ChatGPT shows a callback like `https://chatgpt.com/connector/oauth/<id>`, add that exact URL to `ALLOWED_REDIRECT_URIS` on the api and redeploy first, or sign-in fails with `invalid_redirect_uri`.
 - **Claude Code:** `claude mcp add --transport http foodable https://<domain>/mcp`, then run the /mcp command inside Claude Code to sign in.
 - **Grok CLI and other local agents:** add an HTTP MCP server with the same URL. Loopback OAuth callbacks are already allowed.
 - **A bot or another server:** the owner rotates the household token in Settings, then Household, copies it once, and gives the bot `Authorization: Bearer nt_hh_…`. If the bot uses OAuth instead, its callback URL goes in `ALLOWED_REDIRECT_URIS`.

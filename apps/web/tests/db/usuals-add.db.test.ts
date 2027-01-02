@@ -238,14 +238,23 @@ describeDb(
             });
             return { eggs, kirkland };
         }
-        /** Scans HALF_CODE (a Kirkland "Heavy Cream") and returns its product row. */
-        async function scannedCream(): Promise<string> {
+        /**
+         * Scans HALF_CODE (a Kirkland "Heavy Cream"), which writes nothing, and
+         * returns the fields What is it? posts for it.
+         */
+        async function scannedCream() {
             await cannedProduct(HALF_CODE, "Heavy Cream", "Kirkland");
-            expect(
-                (await t.get(`/kitchen/usuals/add/barcode/${HALF_CODE}`))
-                    .status,
-            ).toBe(200);
-            return (await t.foods()).find((f) => f.brand === "Kirkland")!.id;
+            const res = await t.get(`/kitchen/usuals/add/barcode/${HALF_CODE}`);
+            expect(res.status).toBe(200);
+            const html = await res.text();
+            expect(html).toContain('name="product_id" value=""');
+            expect(html).toContain(`name="scan_code" value="${HALF_CODE}"`);
+            expect(await kirkland()).toBeUndefined();
+            return { product_id: "", scan_code: HALF_CODE };
+        }
+        /** The Kirkland product row, once confirming made it. */
+        async function kirkland(): Promise<string | undefined> {
+            return (await t.foods()).find((f) => f.brand === "Kirkland")?.id;
         }
 
         describe("Scan", () => {
@@ -264,7 +273,7 @@ describeDb(
                 expect(html).toContain("data-sheet-open-on-load");
             });
 
-            test("an Open Food Facts product offers the matching food, files the product, and makes nothing a usual", async () => {
+            test("an Open Food Facts product offers the matching food and writes nothing", async () => {
                 const cream = await t.food("Cream");
                 const flour = await t.food("Flour");
                 await cannedProduct(HALF_CODE, "Heavy Cream", "Kirkland");
@@ -284,9 +293,13 @@ describeDb(
                 expect(scan).not.toContain(
                     `name="food_choice" value="${flour}"`,
                 );
+                expect(scan).toContain('name="product_id" value=""');
                 const rows = await t.foods();
-                expect(rows.some((f) => f.brand === "Kirkland")).toBe(true);
+                expect(rows.map((f) => f.id).sort()).toEqual(
+                    [cream, flour].sort(),
+                );
                 expect(rows.every((f) => f.usual_added_at == null)).toBe(true);
+                expect(await t.barcodeFood(HALF_CODE)).toBeNull();
             });
 
             test("with no matching food it pre-fills a new name without the brand", async () => {
@@ -312,6 +325,18 @@ describeDb(
                 );
                 expect(res.status).toBe(200);
                 const html = await res.text();
+                expect(html).toContain('name="product_id" value=""');
+                expect(html).toMatch(
+                    new RegExp(`name="food_choice" value="${half}" checked`),
+                );
+                expect(await t.barcodeFood(HALF_CODE)).toBeNull();
+                const confirmed = await t.post("/kitchen/usuals/add/product", {
+                    product_id: "",
+                    scan_code: HALF_CODE,
+                    food_choice: half,
+                    return_to: "/kitchen/usuals",
+                });
+                expect(confirmed.status).toBe(303);
                 const product = (await t.foods()).find(
                     (f) => f.brand === "Member's Mark",
                 )!;
@@ -323,18 +348,6 @@ describeDb(
             `;
                 expect(plain.off_source_id).toBeNull();
                 expect(plain.nutrition_source).not.toBe("openfoodfacts");
-                expect(html).toContain(
-                    `name="product_id" value="${product.id}"`,
-                );
-                expect(html).toMatch(
-                    new RegExp(`name="food_choice" value="${half}" checked`),
-                );
-                const confirmed = await t.post("/kitchen/usuals/add/product", {
-                    product_id: product.id,
-                    food_choice: half,
-                    return_to: "/kitchen/usuals",
-                });
-                expect(confirmed.status).toBe(303);
                 expect((await t.row(product.id)).generic_food_id).toBe(half);
                 const plainNow = await t.row(half);
                 expect(plainNow.usual_product_id).toBe(product.id);
@@ -380,7 +393,6 @@ describeDb(
                     await t.get(`/kitchen/usuals/add/barcode/${FILED}`)
                 ).text();
                 expect(html).toContain("added as it is");
-                expect(html).not.toContain('name="food_choice"');
                 const res = await t.post("/kitchen/usuals/add/product", {
                     product_id: typed,
                     return_to: "/kitchen/usuals",
@@ -426,24 +438,44 @@ describeDb(
                     "Half & Half",
                     "Member's Mark",
                 );
-                expect(
-                    (await t.get(`/kitchen/usuals/add/barcode/${HALF_CODE}`))
-                        .status,
-                ).toBe(200);
+                const first = await t.post("/kitchen/usuals/add/product", {
+                    product_id: "",
+                    scan_code: HALF_CODE,
+                    food_choice: "new",
+                    new_food_name: "Half and half",
+                    return_to: "/kitchen/usuals",
+                });
+                expect(first.status).toBe(303);
+                const plain = (await t.foods()).find(
+                    (f) => f.name === "Half and half",
+                )!;
                 const second = await t.get(
                     `/kitchen/usuals/add/barcode/${SECOND_PACK}`,
                 );
                 expect(second.status).toBe(200);
                 const html = await second.text();
                 expect(html).toContain("What is it?");
+                expect(html).toContain('name="product_id" value=""');
+                // The pack already filed is offered under the food it has.
+                expect(html).toContain("Filed under this");
+                expect(html).toMatch(
+                    new RegExp(
+                        `name="food_choice" value="${plain.id}" checked`,
+                    ),
+                );
+                expect(await t.barcodeFood(SECOND_PACK)).toBeNull();
+                const confirmed = await t.post("/kitchen/usuals/add/product", {
+                    product_id: "",
+                    scan_code: SECOND_PACK,
+                    food_choice: plain.id,
+                    return_to: "/kitchen/usuals",
+                });
+                expect(confirmed.status).toBe(303);
                 const rows = (await t.foods()).filter(
                     (f) => f.brand === "Member's Mark",
                 );
                 expect(rows).toHaveLength(1);
                 expect(await t.barcodeFood(SECOND_PACK)).toBe(rows[0]!.id);
-                expect(html).toContain(
-                    `name="product_id" value="${rows[0]!.id}"`,
-                );
             });
 
             test("an unbranded product named like a food you have opens What is it? on that food", async () => {
@@ -453,7 +485,15 @@ describeDb(
                     `/kitchen/usuals/add/barcode/${UNBRANDED}`,
                 );
                 expect(res.status).toBe(200);
-                expect(await res.text()).toContain("What is it?");
+                const html = await res.text();
+                expect(html).toContain("What is it?");
+                expect(await t.barcodeFood(UNBRANDED)).toBeNull();
+                const confirmed = await t.post("/kitchen/usuals/add/product", {
+                    product_id: "",
+                    scan_code: UNBRANDED,
+                    return_to: "/kitchen/usuals",
+                });
+                expect(confirmed.status).toBe(303);
                 expect(await t.barcodeFood(UNBRANDED)).toBe(cream);
                 expect(
                     (await t.foods()).filter((f) => f.name === "Cream"),
@@ -464,13 +504,14 @@ describeDb(
         describe("What is it?", () => {
             test("confirming with a food links the product, makes it the usual and lists the usual", async () => {
                 const cream = await t.food("Cream");
-                const product = await scannedCream();
+                const scanned = await scannedCream();
                 const res = await t.post("/kitchen/usuals/add/product", {
-                    product_id: product,
+                    ...scanned,
                     food_choice: cream,
                     return_to: "/kitchen/usuals",
                 });
                 expect(res.status).toBe(303);
+                const product = (await kirkland())!;
                 expect(res.headers.get("location")).toBe("/kitchen/usuals");
                 expect(toastOf(res)).toBeNull();
                 expect((await t.row(product)).generic_food_id).toBe(cream);
@@ -482,14 +523,15 @@ describeDb(
             });
 
             test("confirming with a new name creates the plain food and keeps the page's query", async () => {
-                const product = await scannedCream();
+                const scanned = await scannedCream();
                 const res = await t.post("/kitchen/usuals/add/product", {
-                    product_id: product,
+                    ...scanned,
                     food_choice: "new",
                     new_food_name: "Half and half",
                     return_to: "/kitchen/usuals?store=st-1",
                 });
                 expect(res.status).toBe(303);
+                const product = (await kirkland())!;
                 expect(res.headers.get("location")).toBe(
                     "/kitchen/usuals?store=st-1",
                 );
@@ -533,9 +575,9 @@ describeDb(
                     "Costco",
                 );
                 const cream = await t.food("Cream");
-                const product = await scannedCream();
+                const scanned = await scannedCream();
                 const res = await t.post("/kitchen/usuals/add/product", {
-                    product_id: product,
+                    ...scanned,
                     food_choice: cream,
                     usual_store_id: costco,
                     usual_amount: "2",
@@ -546,14 +588,15 @@ describeDb(
                 expect(res.headers.get("location")).toBe(
                     `/kitchen/usuals?store=${costco}`,
                 );
-                expect((await t.row(product)).usual_store_id).toBe(costco);
+                expect((await t.row((await kirkland())!)).usual_store_id).toBe(
+                    costco,
+                );
             });
 
             test("confirming without naming a food answers 400 with the step still open and nothing written", async () => {
-                const product = await scannedCream();
+                const scanned = await scannedCream();
                 const res = await t.post("/kitchen/usuals/add/product", {
-                    product_id: product,
-                    scan_code: HALF_CODE,
+                    ...scanned,
                     return_to: "/kitchen/usuals",
                 });
                 expect(res.status).toBe(400);
@@ -562,7 +605,8 @@ describeDb(
                 expect(html).toContain('id="fd-usual-add-food-error"');
                 expect(html).toContain("data-sheet-open-on-load");
                 expect(toastOf(res)).toBeNull();
-                expect((await t.row(product)).generic_food_id).toBeNull();
+                expect(html).toContain('name="product_id" value=""');
+                expect(await kirkland()).toBeUndefined();
             });
 
             test("an error keeps the store and amount that were picked", async () => {
@@ -571,10 +615,9 @@ describeDb(
                     t.k.householdId,
                     "Costco",
                 );
-                const product = await scannedCream();
+                const scanned = await scannedCream();
                 const res = await t.post("/kitchen/usuals/add/product", {
-                    product_id: product,
-                    scan_code: HALF_CODE,
+                    ...scanned,
                     usual_store_id: costco,
                     usual_amount: "12",
                     usual_unit: "each",
@@ -1448,6 +1491,45 @@ describeDb(
                 expect(res.status).toBe(303);
                 expect(res.headers.get("location")).toBe(`/foods/${existing}`);
                 expect(await t.foods()).toHaveLength(1);
+            });
+
+            test("a product the copy knows is shown, not made, until Add to my foods", async () => {
+                await cannedProduct(HALF_CODE, "Greek Yogurt", "Fage");
+                const res = await t.get(`/foods/by-barcode/${HALF_CODE}`);
+                expect(res.status).toBe(200);
+                const html = await res.text();
+                expect(html).toContain("Greek Yogurt");
+                expect(html).toContain("Add to my foods");
+                expect(html).toContain(
+                    `method="post" action="/foods/by-barcode/${HALF_CODE}/add"`,
+                );
+                expect(await t.foods()).toHaveLength(0);
+                expect(await t.barcodeFood(HALF_CODE)).toBeNull();
+                const added = await t.post(
+                    `/foods/by-barcode/${HALF_CODE}/add`,
+                    {},
+                );
+                expect(added.status).toBe(303);
+                const [food] = await t.foods();
+                expect(food?.brand).toBe("Fage");
+                expect(added.headers.get("location")).toBe(
+                    `/foods/${food!.id}`,
+                );
+                expect(await t.barcodeFood(HALF_CODE)).toBe(food!.id);
+                const again = await t.get(`/foods/by-barcode/${HALF_CODE}`);
+                expect(again.status).toBe(303);
+                expect(again.headers.get("location")).toBe(
+                    `/foods/${food!.id}`,
+                );
+            });
+
+            test("Add to my foods for a code the copy does not have makes nothing", async () => {
+                const res = await t.post(`/foods/by-barcode/${BROKEN}/add`, {});
+                expect(res.status).toBe(400);
+                expect(await res.text()).toContain(
+                    "Not in the product database",
+                );
+                expect(await t.foods()).toHaveLength(0);
             });
         });
     },

@@ -170,11 +170,10 @@ export function renderSettingsAccountV2Body(
             href: APP_PATHS.settingsTimezone,
         }),
     );
-    // Log out answers with the sign-in page, so it is a full page load.
+    // Log out posts and answers with the sign-in page, so it is a full page load.
     const logout = itemRow({
         title: "Log out",
-        href: "/logout",
-        linkData: { turbo: "false" },
+        submit: { action: "/logout", formData: { turbo: "false" } },
         className: "fd-item-row--danger",
     });
     // A sheet's own error sits inside it; any other (a photo upload) is a banner.

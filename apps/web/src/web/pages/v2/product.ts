@@ -67,6 +67,16 @@ export type ProductBarcodeUnknownView = {
     error?: string;
 };
 
+/** A code Open Food Facts knows and no household food holds yet. */
+export type ProductBarcodeFoundView = {
+    chrome: AppChromeBase;
+    barcode: string;
+    name: string;
+    brand: string | null;
+    backHref: string;
+    error?: string;
+};
+
 export type ProductBarcodeInvalidView = {
     chrome: AppChromeBase;
     barcode: string;
@@ -85,6 +95,10 @@ export function productGroceryPostPath(foodId: string): string {
 
 export function productBarcodeUnknownPostPath(barcode: string): string {
     return `/foods/by-barcode/${encodeURIComponent(barcode)}`;
+}
+
+export function productBarcodeAddPostPath(barcode: string): string {
+    return `/foods/by-barcode/${encodeURIComponent(barcode)}/add`;
 }
 
 /**
@@ -394,6 +408,25 @@ export function renderProductBarcodeUnknownPage(
         body: view.lookupFailed
             ? "Could not look up this barcode right now"
             : "Not in the product database",
+        backHref: view.backHref,
+        content: `${productError(view.error)}${form}`,
+    });
+}
+
+/** A product the copy knows: nothing is made until the person adds it (a POST). */
+export function renderProductBarcodeFoundPage(
+    view: ProductBarcodeFoundView,
+): string {
+    const action = productBarcodeAddPostPath(view.barcode);
+    const form = `<form class="fd-product-unknown-form" method="post" action="${esc(action)}">${button({ label: "Add to my foods", variant: "primary", type: "submit" })}</form>`;
+    const brand = view.brand?.trim();
+    return barcodePage({
+        chrome: view.chrome,
+        title: "New product",
+        heading: view.name.trim() || formatBarcodeDisplay(view.barcode),
+        body: [brand, formatBarcodeDisplay(view.barcode)]
+            .filter(Boolean)
+            .join(" · "),
         backHref: view.backHref,
         content: `${productError(view.error)}${form}`,
     });

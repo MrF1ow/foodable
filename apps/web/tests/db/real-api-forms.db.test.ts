@@ -748,15 +748,22 @@ describeDb(
         });
 
         describe("the sign-in limiter, from one address", () => {
-            // 767f9128's beginSiteLogin had no limiter, so the
-            // 121st view in a minute still draws a page whose Continue works.
-            test("125 signed-out page views each draw a working sign-in page, and a sign-in after them costs one hit", async () => {
+            // The api lets one address start 60 site sign-ins a minute, in a
+            // bucket of their own, so a flood of signed-out page views cannot
+            // push members' pending sign-ins out of the capped table.
+            test("60 signed-out page views draw a working sign-in page, the rest the rate-limited one, and a sign-in costs one hit", async () => {
                 let last = "";
-                for (let i = 0; i < 125; i++) {
+                for (let i = 0; i < 60; i++) {
                     const page = await get(null, "/settings");
                     expect([i, page.status]).toEqual([i, 200]);
                     expect(page.html).not.toContain("sign in right now");
                     last = sessionIdOf(page.html);
+                }
+                for (let i = 60; i < 65; i++) {
+                    const page = await get(null, "/settings");
+                    expect([i, page.status]).toEqual([i, 400]);
+                    expect(page.html).toContain("sign in right now");
+                    expect(() => sessionIdOf(page.html)).toThrow();
                 }
                 const signUp = await send(
                     "/approve",

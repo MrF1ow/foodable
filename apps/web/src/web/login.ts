@@ -21,8 +21,10 @@ import { loginErrorText, siteLoginNext } from "../view/login.js";
 
 export type LoginPageView = {
     sessionId: string;
-    /** The host an agent is signing in to connect; null for a site sign-in. */
-    connectHost: string | null;
+    /** The whole callback an agent's code goes to; null for a site sign-in. */
+    connectTo: string | null;
+    /** The name the agent registered with, if any (its own claim). */
+    connectClient?: string | null;
     /** Show the invite-code box (the deploy signs up by invite). */
     invite: boolean;
     error?: string | null;
@@ -38,8 +40,15 @@ export async function renderLoginPage(view: LoginPageView): Promise<string> {
     const errorHtml = view.error
         ? `<p class="fd-auth__error" role="alert">${escapeHtml(view.error)}</p>`
         : "";
-    const connectHint = view.connectHost
-        ? `${escapeHtml(LOGIN.signingInToConnect)} ${escapeHtml(view.connectHost)}`
+    const connectHint = view.connectTo
+        ? [
+              LOGIN.signingInToConnect,
+              view.connectClient ? `“${view.connectClient}” at` : null,
+              view.connectTo,
+          ]
+              .filter((part) => part !== null)
+              .map(escapeHtml)
+              .join(" ")
         : escapeHtml(LOGIN.tagline);
     const inviteFields = view.invite
         ? field({
@@ -106,13 +115,13 @@ export async function siteLoginPage(
         "refused" in started
             ? {
                   sessionId: "",
-                  connectHost: null,
+                  connectTo: null,
                   invite: false,
                   error: started.refused,
               }
             : {
                   sessionId: started.id,
-                  connectHost: null,
+                  connectTo: null,
                   invite: started.invite,
                   error,
               },
@@ -144,10 +153,12 @@ export async function loginRoute(c: Context): Promise<Response> {
             );
             const html = await renderLoginPage({
                 sessionId: ls,
-                connectHost:
+                connectTo:
                     view.purpose === "oauth"
-                        ? (view.redirect_host ?? null)
+                        ? (view.redirect_uri ?? null)
                         : null,
+                connectClient:
+                    view.purpose === "oauth" ? view.client_name : null,
                 invite: view.signup_policy === "invite",
                 error,
             });

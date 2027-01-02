@@ -62,4 +62,5 @@
     color: var(--text-secondary);
     font-size: var(--text-body-size);
     line-height: 20px;
+    overflow-wrap: anywhere;
 }

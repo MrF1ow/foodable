@@ -3521,11 +3521,20 @@ async def test_filling_a_food_from_a_usual_scan_updates_a_future_recipe_meal(
 ) -> None:
     await _cola_float(kitchen, barcode_filed=False)
     assert _cola_kcal(kitchen) == [None, None]
-    scan = await call(
-        kitchen, OWNER_ID, "POST", f"{FOODS}/scans", {"barcode": OFF_COLA}
-    )
-    assert scan.status_code == 200, scan.text
-    assert (scan.json()["kind"], scan.json()["product_id"]) == ("found", COLA_FOOD)
+    looked = await call(kitchen, OWNER_ID, "GET", f"{FOODS}/barcodes/{OFF_COLA}")
+    assert looked.json()["outcome"] == "product", looked.text
+    # A lookup writes nothing; confirming the usual files and fills the product.
+    assert _cola_kcal(kitchen) == [None, None]
+    added = await call(
+        kitchen, OWNER_ID, "POST", f"{FOODS}/usuals",
+        {"from_product": {"barcode": OFF_COLA, "new_food": True,
+                          "new_food_name": "Soda"}},
+    )  # fmt: skip
+    assert added.status_code == 201, added.text
+    assert kitchen.rows(
+        "select food_id::text from public.food_barcodes where barcode = %s",
+        (OFF_COLA,),
+    ) == [(COLA_FOOD,)]
     assert _cola_kcal(kitchen) == [None, 42]
 
 

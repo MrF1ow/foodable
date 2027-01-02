@@ -45,7 +45,7 @@ describe("settings account v2", () => {
         // Security: the section header, then the red Log out row.
         expect(html).toContain(">Security<");
         expect(html).toMatch(
-            /<li class="fd-item-row fd-item-row--danger">[\s\S]*?href="\/logout" data-turbo="false"[\s\S]*?>Log out</,
+            /<li class="fd-item-row fd-item-row--danger"><form class="fd-inline-form" method="post" action="\/logout" data-turbo="false"><button type="submit"[\s\S]*?>Log out</,
         );
         for (const gone of [
             "Save name",
@@ -72,9 +72,15 @@ describe("settings account v2", () => {
         const html = renderSettingsAccountV2Page(view);
         const forms = html.match(/<form [^>]*>/g) ?? [];
         expect(forms.length).toBeGreaterThanOrEqual(2);
-        for (const form of forms) expect(form).not.toContain("data-turbo");
+        for (const form of forms) {
+            if (form.includes('action="/logout"')) continue;
+            expect(form).not.toContain("data-turbo");
+        }
         expect(html.match(/data-turbo="false"/g)).toHaveLength(1);
-        expect(html).toMatch(/<a [^>]*href="\/logout"[^>]*data-turbo="false"/);
+        expect(html).toMatch(
+            /<form [^>]*method="post" action="\/logout" data-turbo="false"/,
+        );
+        expect(html).not.toContain('href="/logout"');
     });
 
     test("the Name sheet is a bottom sheet from parts that posts the name and returns to Account", () => {

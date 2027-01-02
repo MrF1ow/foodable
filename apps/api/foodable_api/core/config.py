@@ -2,8 +2,9 @@
 
 Rules carried over from the Bun app: ``DATABASE_URL`` is required, a blank
 ``DATABASE_APP_URL`` means unset, and the signing secret is ``SESSION_SECRET``
-(32+ characters) or else ``OAUTH_CLIENT_SECRET``, both unstripped, exactly as
-the Bun app read them. A bad value stops the boot with a ``ConfigError`` that
+or else ``OAUTH_CLIENT_SECRET``, both unstripped, exactly as the Bun app read
+them. Whichever signs must be 32+ characters, and with ``APP_ENV=production``
+``SESSION_SECRET`` must be set: no fallback to the OAuth client secret. A bad value stops the boot with a ``ConfigError`` that
 names the variable and never prints its value.
 
 The client-IP variables (``core/client_ip.py``):
@@ -113,12 +114,13 @@ class Settings:
         # with a different HMAC key, and every session and token already signed
         # would stop verifying.
         oauth_client_secret = _raw(env, "OAUTH_CLIENT_SECRET")
+        app_env = _app_env(env)
         settings = cls(
             database_url=database_url,
             database_app_url=_text(env, "DATABASE_APP_URL"),
-            session_secret=_session_secret(env, oauth_client_secret),
+            session_secret=_session_secret(env, oauth_client_secret, app_env),
             port=_port(env),
-            app_env=_app_env(env),
+            app_env=app_env,
             public_origin=_text(env, "PUBLIC_ORIGIN"),
             allowed_origins=_list(env, "ALLOWED_ORIGINS"),
             oauth_client_id=_text(env, "OAUTH_CLIENT_ID"),
@@ -146,7 +148,9 @@ class Settings:
         return settings
 
 
-def _session_secret(env: Mapping[str, str], oauth_client_secret: str | None) -> str:
+def _session_secret(
+    env: Mapping[str, str], oauth_client_secret: str | None, app_env: AppEnv
+) -> str:
     session = _raw(env, "SESSION_SECRET")
     if session:
         if len(session) < MIN_SESSION_SECRET_LEN:
@@ -154,9 +158,16 @@ def _session_secret(env: Mapping[str, str], oauth_client_secret: str | None) -> 
                 f"SESSION_SECRET must be at least {MIN_SESSION_SECRET_LEN} characters"
             )
         return session
+    if app_env == "production":
+        raise ConfigError("SESSION_SECRET must be set when APP_ENV=production")
     if oauth_client_secret is None:
         raise ConfigError(
             "SESSION_SECRET is unset and so is its fallback OAUTH_CLIENT_SECRET"
+        )
+    if len(oauth_client_secret) < MIN_SESSION_SECRET_LEN:
+        raise ConfigError(
+            "SESSION_SECRET is unset and its fallback OAUTH_CLIENT_SECRET is shorter "
+            f"than {MIN_SESSION_SECRET_LEN} characters"
         )
     return oauth_client_secret
 
