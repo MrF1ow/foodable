@@ -84,6 +84,12 @@ def extra_redirect_uris(raw: str | None) -> tuple[str, ...]:
 # No real callback comes near this; refusing first keeps a 1 MiB body from holding the
 # event loop in the pure-Python parse.
 REDIRECT_URI_MAX = 4096
+# ``/register`` needs no account, so what one registration may store is capped; a
+# real client lists one or two short callbacks.
+REGISTER_REDIRECT_URIS_MAX = 10
+REGISTER_REDIRECT_URI_MAX = 2048
+# A registration that issued no code or token within this long is dropped.
+UNUSED_CLIENT_TTL = timedelta(days=1)
 
 
 def _custom_scheme_text(raw: str) -> str | None:
@@ -251,6 +257,34 @@ async def register_client(
     except Exception:
         return None
     return str(row["id"])
+
+
+def is_storable_client_metadata(redirect_uris: list[object]) -> bool:
+    """Whether ``/register`` may store this many redirect URIs of this length."""
+    return len(redirect_uris) <= REGISTER_REDIRECT_URIS_MAX and all(
+        not isinstance(uri, str) or len(uri) <= REGISTER_REDIRECT_URI_MAX
+        for uri in redirect_uris
+    )
+
+
+async def sweep_unused_clients() -> int:
+    """Delete registrations older than ``UNUSED_CLIENT_TTL`` that hold no pending
+    sign-in, auth code, access token or refresh token (a job)."""
+    async with run(SystemActor()) as tx:
+        gone = await tx.fetch(
+            "delete from public.registered_clients rc where rc.registered_at < %s "
+            "and not exists (select 1 from public.oauth_login_sessions ls "
+            "where ls.payload->>'clientId' = rc.id::text and ls.expires_at > now()) "
+            "and not exists (select 1 from public.auth_codes a "
+            "where a.client_id = rc.id::text) "
+            "and not exists (select 1 from public.oauth_tokens t "
+            "where t.client_id = rc.id::text) "
+            "and not exists (select 1 from public.refresh_tokens r "
+            "where r.client_id = rc.id::text) "
+            "returning 1",
+            (_now() - UNUSED_CLIENT_TTL,),
+        )
+    return len(gone)
 
 
 async def is_registered_client(client_id: str) -> bool:

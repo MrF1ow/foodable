@@ -23,7 +23,12 @@ from foodable_api.core.auth.login_sessions import (
     LoginSession,
     put_login_session,
 )
-from foodable_api.core.auth.oauth import token_hash
+from foodable_api.core.auth.oauth import (
+    REGISTER_REDIRECT_URI_MAX,
+    REGISTER_REDIRECT_URIS_MAX,
+    sweep_unused_clients,
+    token_hash,
+)
 from foodable_api.core.auth.passwords import hash_password
 from foodable_api.core.auth.site_sessions import session_id_for
 from foodable_api.core.rate_limit import (
@@ -1810,3 +1815,78 @@ async def test_a_grant_sent_as_a_file_part_is_a_bad_grant_as_ts_answered(
             files={name: ("token.txt", b"x")},
         )
     assert (res.status_code, res.json()) == (400, {"error": "invalid_grant"})
+
+
+# --- registration caps and the unused-client sweep
+
+
+async def test_register_refuses_too_many_or_too_long_redirect_uris(
+    real_db: RealDb, app: Any
+) -> None:
+    longest = "http://localhost:9/" + "a" * (REGISTER_REDIRECT_URI_MAX - 19)
+    assert len(longest) == REGISTER_REDIRECT_URI_MAX
+    async with served(app, real_db) as client:
+        too_many = await client.post(
+            "/register",
+            json={
+                "redirect_uris": [
+                    f"http://localhost:{port}/cb"
+                    for port in range(REGISTER_REDIRECT_URIS_MAX + 1)
+                ]
+            },
+        )
+        too_long = await client.post(
+            "/register",
+            json={"redirect_uris": ["http://localhost:9/" + "a" * 5000]},
+        )
+        at_the_caps = await client.post(
+            "/register",
+            json={"redirect_uris": [longest] * REGISTER_REDIRECT_URIS_MAX},
+        )
+    for res in (too_many, too_long):
+        assert (res.status_code, res.json()) == (
+            400,
+            {"error": "invalid_client_metadata"},
+        )
+    assert at_the_caps.status_code == 200, at_the_caps.text
+    assert real_db.scalar("select count(*) from public.registered_clients") == 1
+
+
+async def test_the_sweep_drops_only_old_clients_with_no_sign_in_code_or_token(
+    real_db: RealDb, app: Any
+) -> None:
+    await set_password(real_db, MEMBER_ID)
+    async with served(app, real_db) as client:
+        unused = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        fresh = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        signing_in = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        lapsed = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        with_code, _ = await mint_code(client)
+        with_tokens, _ = await mint_pair(client)
+    unused_id = unused.json()["client_id"]
+    fresh_id = fresh.json()["client_id"]
+    signing_in_id = signing_in.json()["client_id"]
+    lapsed_id = lapsed.json()["client_id"]
+    await put_login_session(
+        "pending", LoginSession("s", CLAUDE, signing_in_id, "mcp", CHALLENGE)
+    )
+    await put_login_session(
+        "expired", LoginSession("s", CLAUDE, lapsed_id, "mcp", CHALLENGE)
+    )
+    real_db.execute(
+        "update public.oauth_login_sessions "
+        "set expires_at = now() - interval '1 minute' where id = 'expired'"
+    )
+    real_db.execute(
+        "update public.registered_clients "
+        "set registered_at = now() - interval '2 days' where id <> %s",
+        (fresh_id,),
+    )
+    assert await sweep_unused_clients() == 2
+    kept = {
+        str(row[0]) for row in real_db.rows("select id from public.registered_clients")
+    }
+    assert kept == {fresh_id, signing_in_id, with_code, with_tokens}
+    assert unused_id not in kept
+    assert lapsed_id not in kept
+    assert await sweep_unused_clients() == 0
