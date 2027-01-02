@@ -408,6 +408,32 @@ async def test_the_household_off_refuses_every_role_and_is_the_cause_named(
     assert lines(kitchen) == ["Milk"]
 
 
+@pytest.mark.parametrize(
+    ("household_on", "person_on", "reason"),
+    [
+        (True, True, None),
+        (True, False, "person_off"),
+        (False, True, "household_off"),
+        (False, False, "household_off"),
+    ],
+)
+async def test_the_switches_alone_refuse_in_the_guard_s_order(
+    kitchen: RealDb, household_on: bool, person_on: bool, reason: str | None
+) -> None:
+    if not household_on:
+        kitchen.execute(
+            "update public.households set household_preferences = "
+            "household_preferences || '{\"agents.destructive_allowed\": false}'::jsonb"
+        )
+    kitchen.execute(
+        "update public.household_members set agents_can_delete = %s where user_id = %s",
+        (person_on, MEMBER_ID),
+    )
+    async with db.run(UserActor(MEMBER_ID, HOUSEHOLD_ID)) as tx:
+        refusal = await guard.agent_switches_refusal(tx, HOUSEHOLD_ID, MEMBER_ID)
+    assert (refusal.reason if refusal else None) == reason
+
+
 async def test_a_member_is_refused_an_admin_only_action_even_with_the_switch_on(
     kitchen: RealDb,
 ) -> None:
