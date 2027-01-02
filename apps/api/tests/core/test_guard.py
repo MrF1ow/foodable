@@ -64,6 +64,7 @@ from tests.core.conftest import (
 from tests.domains.foods.conftest import (
     EGGS,
     KIRKLAND,
+    LARGE_EGGS,
     MILK,
     call_tool,
     seed_catalog,
@@ -2500,3 +2501,33 @@ async def test_upsert_food_archive_undo_brings_back_the_food_s_dismissals(
     )
     assert (await undo_now(str(action), OWNER_ID)).status == "undone"
     assert real_db.scalar("select count(*) from public.notice_dismissals") == 2
+
+
+async def test_upsert_food_undo_hands_a_taken_over_barcode_back(
+    real_db: RealDb,
+) -> None:
+    food_catalog(real_db)
+    real_db.execute("update public.household_members set agents_can_delete = true")
+    real_db.execute(
+        "update public.foods set archived_at = now() where id = %s", (LARGE_EGGS,)
+    )
+    real_db.execute(
+        "insert into public.food_barcodes (household_id, barcode, food_id) "
+        "values (%s, '12345678', %s)",
+        (HOUSEHOLD_ID, LARGE_EGGS),
+    )
+    result = await call_tool(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        "upsert_food",
+        {"food_id": MILK, "allergens": [], "barcode": "12345678"},
+    )
+    assert result.get("isError") is not True, foods_text(result)
+    barcode_food = (
+        "select food_id::text from public.food_barcodes where barcode = '12345678'"
+    )
+    assert real_db.scalar(barcode_food) == MILK
+    action = real_db.scalar(
+        "select id::text from public.agent_actions where tool = 'upsert_food'"
+    )
+    assert (await undo_now(str(action), OWNER_ID)).status == "undone"
+    assert real_db.scalar(barcode_food) == LARGE_EGGS

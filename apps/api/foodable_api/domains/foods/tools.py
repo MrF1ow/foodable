@@ -275,10 +275,13 @@ async def _record_upsert(
         rec.inserted_keys(
             "food_aliases", [key(a) for a in sorted(kept) if a not in existing]
         )
-    if barcode and await store.get_barcode_food_id(household_id, barcode) is None:
-        rec.inserted_keys(
-            "food_barcodes", [{"household_id": household_id, "barcode": barcode}]
-        )
+    if barcode:
+        owner = await store.get_barcode_food_id(household_id, barcode)
+        barcode_key = {"household_id": household_id, "barcode": barcode}
+        if owner is None:
+            rec.inserted_keys("food_barcodes", [barcode_key])
+        elif owner != food.id:
+            await rec.capture_by_keys("food_barcodes", [barcode_key], "updated")
 
 
 def _upsert_summary(name: str, patch: service.FoodPatch) -> str:
