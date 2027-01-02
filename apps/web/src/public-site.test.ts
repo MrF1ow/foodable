@@ -119,11 +119,16 @@ describe("marketing HTTP is gone", () => {
 });
 
 describe("site session HTTP", () => {
-    test("GET /logout signs out at the api and relays its cookies, then returns to /", async () => {
+    test("a same-origin POST /logout signs out at the api and relays its cookies, then returns to /", async () => {
         const r = await app.request("http://x/logout", {
-            headers: { cookie: `nm_session=abc; ${SITE_COOKIE}=old` },
+            method: "POST",
+            headers: {
+                cookie: `nm_session=abc; ${SITE_COOKIE}=old`,
+                origin: "http://x",
+                "sec-fetch-site": "same-origin",
+            },
         });
-        expect(r.status).toBe(302);
+        expect(r.status).toBe(303);
         expect(r.headers.get("location")).toBe("/");
         const cookies = r.headers.getSetCookie();
         expect(cookies).toContain(

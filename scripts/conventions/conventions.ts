@@ -139,6 +139,8 @@ export const HIGH_EXACT = new Set([
     // Every route's unanswered api failure, and the OAuth paths handed to the api.
     "apps/web/src/web/api-failure.ts",
     "apps/web/src/web/api-handoff.ts",
+    // The same-origin check sign-out posts through.
+    "apps/web/src/web/same-origin.ts",
     "apps/web/src/test-support/fake-api.ts",
     MCP_SNAPSHOT,
     "apps/web/src/view/lib/tz.ts",
