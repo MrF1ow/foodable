@@ -133,7 +133,10 @@ async function storeRefreshToken(
 ) {
     await sql`
         insert into public.refresh_tokens (token, user_id, client_id, expires_at)
-        values (${token}, ${userId}, ${clientId}, now() + interval '30 days')
+        values (
+            encode(sha256(convert_to(${token}, 'UTF8')), 'hex'),
+            ${userId}, ${clientId}, now() + interval '30 days'
+        )
     `;
 }
 
@@ -209,7 +212,10 @@ describeDb(realApiAvailable, "settings AI connections", (getCtx) => {
         }
         await sql`
             insert into public.oauth_tokens (token, user_id, expires_at, client_id)
-            values (${token}, ${user}, now() + interval '1 hour', ${clientId})
+            values (
+                encode(sha256(convert_to(${token}, 'UTF8')), 'hex'),
+                ${user}, now() + interval '1 hour', ${clientId}
+            )
         `;
     }
 

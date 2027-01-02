@@ -4,8 +4,10 @@ Ports of ``apps/server/src/oauth-redirect.ts`` (the redirect allowlist and the P
 challenge shape) and the token half of ``src/db/tokens.ts`` over the same tables
 (``registered_clients``, ``auth_codes``, ``oauth_tokens``, ``refresh_tokens``), so an
 agent connected through the Bun server keeps working against the api and the other
-way round. Tokens are opaque uuids stored as they are (hashing them at rest is out of
-scope); access and refresh tokens live a year, codes ten minutes.
+way round. Tokens are opaque uuids handed to the agent once; the tables keep only
+their sha256 hex (``token_hash``), so a copy of a row signs nobody in. An access token
+lives an hour and a refresh token 30 days, rotated on every refresh (which also ends
+the access token issued beside it); codes live ten minutes.
 
 Every mint or revoke of one member's tokens holds ``oauth-tokens:<user id>`` (the
 same key as the Bun server), so a refresh racing a Disconnect never leaves a live
@@ -35,8 +37,9 @@ from foodable_api.core.js_text import js_trim, to_usv
 
 logger = logging.getLogger("foodable.auth")
 
-TOKEN_TTL = timedelta(days=365)
-TOKEN_EXPIRES_IN_SECONDS = 365 * 24 * 60 * 60
+ACCESS_TOKEN_TTL = timedelta(hours=1)
+TOKEN_EXPIRES_IN_SECONDS = int(ACCESS_TOKEN_TTL.total_seconds())
+REFRESH_TOKEN_TTL = timedelta(days=30)
 CODE_TTL = timedelta(minutes=10)
 GRANT_VALUE_MAX = 512
 
@@ -67,6 +70,11 @@ _BEARER_LOOKUP_SQL = (
     "then t.client_id::uuid end) as client_name, t.last_used_at "
     "from public.oauth_tokens t where t.token = %s and t.expires_at > now()"
 )
+
+
+def token_hash(token: str) -> str:
+    """What ``oauth_tokens.token`` and ``refresh_tokens.token`` store for a token."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def extra_redirect_uris(raw: str | None) -> tuple[str, ...]:
@@ -298,20 +306,37 @@ async def store_auth_code(
         )
 
 
-async def _store_pair(tx: Tx, user_id: str, client_id: str | None) -> tuple[str, str]:
+async def _store_pair(
+    tx: Tx,
+    user_id: str,
+    client_id: str | None,
+    connected_at: datetime | None = None,
+    last_used_at: datetime | None = None,
+) -> tuple[str, str]:
+    """A new pair; a refresh passes when the app first connected (the refresh
+    token's ``created_at``) and last used its token, so Settings keeps showing them."""
     access, refresh = ids.new_id(), ids.new_id()
-    expires = _now() + TOKEN_TTL
+    now = _now()
     await tx.execute(
-        "insert into public.oauth_tokens (token, user_id, expires_at, client_id) "
-        "values (%s, %s, %s, %s) on conflict (token) do update set "
+        "insert into public.oauth_tokens "
+        "(token, user_id, expires_at, client_id, last_used_at) "
+        "values (%s, %s, %s, %s, %s) on conflict (token) do update set "
         "user_id = excluded.user_id, expires_at = excluded.expires_at, "
-        "client_id = excluded.client_id",
-        (access, user_id, expires, client_id),
+        "client_id = excluded.client_id, last_used_at = excluded.last_used_at",
+        (token_hash(access), user_id, now + ACCESS_TOKEN_TTL, client_id, last_used_at),
     )
     await tx.execute(
-        "insert into public.refresh_tokens (token, user_id, client_id, expires_at) "
-        "values (%s, %s, %s, %s)",
-        (refresh, user_id, client_id, expires),
+        "insert into public.refresh_tokens "
+        "(token, user_id, client_id, expires_at, access_token, created_at) "
+        "values (%s, %s, %s, %s, %s, %s)",
+        (
+            token_hash(refresh),
+            user_id,
+            client_id,
+            now + REFRESH_TOKEN_TTL,
+            token_hash(access),
+            connected_at or now,
+        ),
     )
     return access, refresh
 
@@ -393,25 +418,54 @@ async def exchange_code(
 async def exchange_refresh(
     refresh_token: str, client_id: str | None
 ) -> TokenPair | None:
-    """Spend a refresh token for a new pair of the same app; ``None`` when refused."""
+    """Spend a refresh token for a new pair of the same app; ``None`` when refused.
+
+    The access token issued with the spent refresh token ends with it."""
+    hashed = token_hash(refresh_token)
 
     async def exchange(tx: Tx) -> TokenPair | None:
         owner = await tx.maybe_one(
             "delete from public.refresh_tokens where token = %s "
-            "and expires_at > now() returning user_id, client_id",
-            (refresh_token,),
+            "and expires_at > now() "
+            "returning user_id, client_id, access_token, created_at",
+            (hashed,),
             "consume refresh token",
         )
         if owner is None:
             return None
         if client_id and owner["client_id"] and client_id != owner["client_id"]:
             return None
+        ended = None
+        if owner["access_token"] is not None:
+            ended = await tx.maybe_one(
+                "delete from public.oauth_tokens where token = %s and user_id = %s "
+                "returning last_used_at",
+                (owner["access_token"], owner["user_id"]),
+                "end the access token issued with the refresh token",
+            )
         access, refresh = await _store_pair(
-            tx, str(owner["user_id"]), owner["client_id"]
+            tx,
+            str(owner["user_id"]),
+            owner["client_id"],
+            connected_at=owner["created_at"],
+            last_used_at=ended["last_used_at"] if ended else None,
         )
         return TokenPair(access, refresh)
 
-    return await _with_locked_owner("refresh_tokens", "token", refresh_token, exchange)
+    return await _with_locked_owner("refresh_tokens", "token", hashed, exchange)
+
+
+async def revoke_member_tokens(user_id: str) -> None:
+    """End every access and refresh token and unspent code ``user_id`` holds."""
+    async with run(SystemActor()) as tx:
+        await lock_member_tokens(tx, user_id)
+        for table in ("oauth_tokens", "refresh_tokens", "auth_codes"):
+            await tx.execute(
+                sql.SQL("delete from {} where user_id = %s").format(
+                    sql.Identifier("public", table)
+                ),
+                (user_id,),
+            )
 
 
 # --- bearer lookups
@@ -428,7 +482,9 @@ class UserToken:
 async def lookup_oauth_token(token: str) -> UserToken | None:
     """The person a live access token names. Raises when the database cannot say."""
     async with run(SystemActor()) as tx:
-        row = await tx.maybe_one(_BEARER_LOOKUP_SQL, (token,), "lookup oauth token")
+        row = await tx.maybe_one(
+            _BEARER_LOOKUP_SQL, (token_hash(token),), "lookup oauth token"
+        )
     if row is None or not row.get("user_id"):
         return None
     return UserToken(
@@ -448,7 +504,7 @@ async def touch_token_use(token: str, at: datetime, min_interval_ms: int) -> boo
         done = await tx.fetch(
             "update public.oauth_tokens set last_used_at = %s where token = %s "
             "and (last_used_at is null or last_used_at <= %s) returning token",
-            (at, token, stale_before),
+            (at, token_hash(token), stale_before),
         )
     return bool(done)
 

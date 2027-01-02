@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from fastapi import APIRouter
 
+from foodable_api.core.auth.oauth import token_hash
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.errors import ApiError
 from foodable_api.core.flags import (
@@ -272,8 +273,8 @@ def _oauth_token(real: RealDb, user_id: str) -> str:
     token = str(uuid.uuid4())
     real.execute(
         "insert into public.oauth_tokens (token, user_id, expires_at) "
-        "values (%s, %s, now() + interval '365 days')",
-        (token, user_id),
+        "values (%s, %s, now() + interval '1 hour')",
+        (token_hash(token), user_id),
     )
     return token
 

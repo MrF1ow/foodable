@@ -198,7 +198,8 @@ async def _dismiss_row(
 
 
 async def _dismiss_mark(caller: CallerActor, args: DismissNoticeArgs) -> ToolResult:
-    """A data-quality mark: dismissed for the household, as it always was."""
+    """A data-quality mark: dismissed for the household, through the guard like a
+    dismiss for everyone (owner or admin, undoable for 24 hours)."""
     ctx = current_context()
     if args.scope is not None:
         return _dismiss_failed(SCOPE_ON_MARK)
@@ -206,21 +207,38 @@ async def _dismiss_mark(caller: CallerActor, args: DismissNoticeArgs) -> ToolRes
         return _dismiss_failed(MARK_FIELDS)
     if service.kind_for_code(args.code) is not None:
         return _dismiss_failed(service.CODE_IN_INBOX)
-    try:
+    code, subject_kind, subject_id = args.code, args.subject_kind, args.subject_id
+
+    async def write(
+        rec: SnapshotRecorder, household_id: str, _notify: object
+    ) -> DestructiveWrite[bool]:
+        recording = service.Recording(rec)
         await service.dismiss_mark(
             ctx.actor,
-            caller.household_id,
+            household_id,
             caller.user_id,
-            code=args.code,
-            subject_kind=args.subject_kind,
-            subject_id=args.subject_id,
+            code=code,
+            subject_kind=subject_kind,
+            subject_id=subject_id,
             related_id=args.related_id,
+            recording=recording,
         )
+        did = recording.wrote_dismissal
+        return DestructiveWrite(did, f"Dismissed a notice for everyone: {code}", did)
+
+    try:
+        done = await run_destructive(ctx.caller, "dismiss_notice", write)
     except service.NoticeDismissError as err:
         return _dismiss_failed(str(err))
     except Exception as err:
         return _dismiss_failed(error_message(err))
-    return _text("Notice dismissed.", {"dismissed": True})
+    if isinstance(done, Refused):
+        return ToolResult(
+            content=done.result.content,
+            structured_content={"dismissed": False},
+            is_error=True,
+        )
+    return _text(with_undo("Notice dismissed.", done.undo), {"dismissed": True})
 
 
 async def dismiss_notice(args: DismissNoticeArgs) -> object:
