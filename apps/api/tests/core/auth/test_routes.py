@@ -1758,26 +1758,41 @@ async def test_register_refuses_too_many_or_too_long_redirect_uris(
     assert real_db.scalar("select count(*) from public.registered_clients") == 1
 
 
-async def test_the_sweep_drops_only_old_clients_that_never_got_a_code_or_token(
+async def test_the_sweep_drops_only_old_clients_with_no_sign_in_code_or_token(
     real_db: RealDb, app: Any
 ) -> None:
     await set_password(real_db, MEMBER_ID)
     async with served(app, real_db) as client:
         unused = await client.post("/register", json={"redirect_uris": [CLAUDE]})
         fresh = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        signing_in = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        lapsed = await client.post("/register", json={"redirect_uris": [CLAUDE]})
         with_code, _ = await mint_code(client)
         with_tokens, _ = await mint_pair(client)
     unused_id = unused.json()["client_id"]
     fresh_id = fresh.json()["client_id"]
+    signing_in_id = signing_in.json()["client_id"]
+    lapsed_id = lapsed.json()["client_id"]
+    await put_login_session(
+        "pending", LoginSession("s", CLAUDE, signing_in_id, "mcp", CHALLENGE)
+    )
+    await put_login_session(
+        "expired", LoginSession("s", CLAUDE, lapsed_id, "mcp", CHALLENGE)
+    )
+    real_db.execute(
+        "update public.oauth_login_sessions "
+        "set expires_at = now() - interval '1 minute' where id = 'expired'"
+    )
     real_db.execute(
         "update public.registered_clients "
         "set registered_at = now() - interval '2 days' where id <> %s",
         (fresh_id,),
     )
-    assert await sweep_unused_clients() == 1
+    assert await sweep_unused_clients() == 2
     kept = {
         str(row[0]) for row in real_db.rows("select id from public.registered_clients")
     }
-    assert kept == {fresh_id, with_code, with_tokens}
+    assert kept == {fresh_id, signing_in_id, with_code, with_tokens}
     assert unused_id not in kept
+    assert lapsed_id not in kept
     assert await sweep_unused_clients() == 0

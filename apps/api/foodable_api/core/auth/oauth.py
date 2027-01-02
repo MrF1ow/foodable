@@ -267,11 +267,13 @@ def is_storable_client_metadata(redirect_uris: list[object]) -> bool:
 
 
 async def sweep_unused_clients() -> int:
-    """Delete registrations older than ``UNUSED_CLIENT_TTL`` that hold no auth code,
-    access token or refresh token (a job)."""
+    """Delete registrations older than ``UNUSED_CLIENT_TTL`` that hold no pending
+    sign-in, auth code, access token or refresh token (a job)."""
     async with run(SystemActor()) as tx:
         gone = await tx.fetch(
             "delete from public.registered_clients rc where rc.registered_at < %s "
+            "and not exists (select 1 from public.oauth_login_sessions ls "
+            "where ls.payload->>'clientId' = rc.id::text and ls.expires_at > now()) "
             "and not exists (select 1 from public.auth_codes a "
             "where a.client_id = rc.id::text) "
             "and not exists (select 1 from public.oauth_tokens t "
