@@ -3,7 +3,8 @@
 Adding people, roles, ownership, removing a person and the bot token stay in the app
 (Settings > Household): there is no tool for them, as there was none in TS. None of
 these tools runs through the agent guard: TS ran none of them through
-``runDestructive``.
+``runDestructive``. ``delete_account`` still needs the guard's two switches On (it
+has no snapshot to undo), so an agent cannot erase an account its person left Off.
 """
 
 from fastmcp import FastMCP
@@ -12,6 +13,8 @@ from mcp_types import TextContent
 
 from foodable_api.core.actor import HouseholdActor
 from foodable_api.core.analytics import DELETED_ACCOUNT_ANALYTICS_ID, with_analytics
+from foodable_api.core.errors import tool_error
+from foodable_api.core.guard import AgentActionsDisabledError, agent_refusal_text
 from foodable_api.core.tool_context import current_context, refused
 from foodable_api.domains.household import service
 from foodable_api.domains.household.schemas import (
@@ -88,7 +91,12 @@ async def delete_account(args: DeleteAccountArgs) -> object:
                     TextContent(text="Account deletion cancelled. No data was removed.")
                 ]
             )
-        await service.delete_account(actor.user_id, actor.household_id)
+        try:
+            await service.delete_account(
+                actor.user_id, actor.household_id, by_agent=True
+            )
+        except AgentActionsDisabledError as err:
+            return tool_error(agent_refusal_text(err))
         return ToolResult(
             content=[
                 TextContent(
