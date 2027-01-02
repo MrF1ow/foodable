@@ -146,7 +146,10 @@ test("appHead emits foodable-theme for every preference", () => {
 });
 
 test("Log out opts out of Turbo and the logo link does not", () => {
-    expect(appBar()).toContain('href="/logout" data-turbo="false"');
+    expect(appBar()).toContain(
+        '<form class="fd-inline-form" method="post" action="/logout" data-turbo="false"><button type="submit"',
+    );
+    expect(appBar()).not.toContain('href="/logout"');
     expect(appBar()).toContain('class="app-bar-logo" href="/"');
     expect(appBar()).not.toContain(
         'class="app-bar-logo" href="/" data-turbo="false"',
