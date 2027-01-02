@@ -426,6 +426,51 @@ _ADDED_COLUMNS = ("log_batch_id", "recipe_version")
 _ADDED_TABLES = ("off_products", "off_sync_state", "off_import_seen")
 
 
+# The api stores these columns as the sha256 hex of the token; TS stored the token.
+_HASHED_TOKEN_COLUMNS = {
+    "oauth_tokens": ("token",),
+    "refresh_tokens": ("token", "access_token"),
+}
+_TOKEN_COLUMN = re.compile(r'"(token|access_token)": "([^"]*)"')
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _as_ts_stored(
+    snapshot: dict[str, list[str]], ids: list[str]
+) -> dict[str, list[str]]:
+    """``snapshot`` as TS would have held it: a stored token hash of one of ``ids``
+    is that id again."""
+    tokens = {_token_hash(u): u for u in ids}
+
+    def raw(m: re.Match[str]) -> str:
+        return f'"{m.group(1)}": "{tokens.get(m.group(2), m.group(2))}"'
+
+    return {
+        t: [_TOKEN_COLUMN.sub(raw, r) for r in rows]
+        if t in _HASHED_TOKEN_COLUMNS
+        else rows
+        for t, rows in snapshot.items()
+    }
+
+
+def _as_api_stores(effect: Effect) -> Effect:
+    """TS's change with each token it wrote stored as the api stores it."""
+
+    def hashed(m: re.Match[str]) -> str:
+        value = m.group(2)
+        return f'"{m.group(1)}": "{_token_hash(value) if _UUID.fullmatch(value) else value}"'
+
+    return {
+        t: {k: [_TOKEN_COLUMN.sub(hashed, r) for r in rows] for k, rows in c.items()}
+        if t in _HASHED_TOKEN_COLUMNS
+        else c
+        for t, c in effect.items()
+    }
+
+
 def _snapshot(url: str) -> dict[str, list[str]]:
     """Every row of every public table, as ``to_jsonb`` text (without the columns
     the api added since the recording)."""
@@ -767,7 +812,7 @@ def answered(
     path = _path(kind, key)
     if db_url == NO_DATABASE:
         db_url = None
-    before = _snapshot(db_url) if db_url is not None else None
+    before = _as_ts_stored(_snapshot(db_url), ids) if db_url is not None else None
     if before is not None:
         ids = db_ids(before, ids)
     started = (datetime.now(UTC), clock.now())
@@ -810,7 +855,9 @@ def answered(
             return moved(_from_labels(text, ids), recorded, replay, held)
 
         if db_url is not None and saved.get("effect"):
-            _apply(db_url, json.loads(back(json.dumps(saved["effect"]))))
+            _apply(
+                db_url, _as_api_stores(json.loads(back(json.dumps(saved["effect"]))))
+            )
         return back(str(saved["stdout"]))
     stdout = live(folder)
     run = Run(
@@ -829,7 +876,7 @@ def answered(
         record["database"] = digests(before, ids)
         record["instants"] = [a.isoformat() for a in _db_instants(before)]
         record["rows"] = row_instants(before, ids)
-        effect = _diff(before, _snapshot(db_url))
+        effect = _diff(before, _as_ts_stored(_snapshot(db_url), ids))
         if effect:
             record["effect"] = json.loads(_to_labels(json.dumps(effect), ids))
     path.parent.mkdir(parents=True, exist_ok=True)

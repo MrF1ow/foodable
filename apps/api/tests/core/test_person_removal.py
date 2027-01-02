@@ -552,7 +552,13 @@ async def _remove(
 
 async def _delete(real: RealDb, leaving: str, since: datetime) -> dict[str, list[str]]:
     """``leaving`` deletes their own account through the tool; the snapshot taken
-    just before."""
+    just before. Their own "Your agents can delete" is On: the tool refuses an
+    agent whose person left it Off."""
+    real.execute(
+        "update public.household_members set agents_can_delete = true "
+        "where user_id = %s",
+        (leaving,),
+    )
     before = _snapshot(real.owner_url, since, None)
     result = await call_tool(
         UserActor(leaving, HOUSEHOLD_ID), "delete_account", {"confirm": True}

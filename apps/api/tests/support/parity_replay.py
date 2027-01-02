@@ -156,7 +156,7 @@ begin
               when 'export_archives' then 'select coalesce(jsonb_agg((to_jsonb(t) - ''archive'') || jsonb_build_object(''archive_hex'', encode(t.archive, ''hex''))), ''[]'') from %I t'
               when 'member_avatars' then 'select coalesce(jsonb_agg((to_jsonb(t) - ''bytes'') || jsonb_build_object(''bytes_sha256'', encode(sha256(t.bytes), ''hex''), ''bytes_length'', octet_length(t.bytes))), ''[]'') from %I t'
               when 'tool_analytics' then 'select coalesce(jsonb_agg(to_jsonb(t) - ''invoked_at'' - ''duration_ms''), ''[]'') from %I t'
-              when 'oauth_tokens' then 'select coalesce(jsonb_agg(to_jsonb(t) || jsonb_build_object(''token'', ''sha256:'' || left(encode(sha256(convert_to(t.token, ''UTF8'')), ''hex''), 16))), ''[]'') from %I t'
+              when 'oauth_tokens' then 'select coalesce(jsonb_agg(to_jsonb(t) || jsonb_build_object(''token'', ''sha256:'' || left(t.token, 16))), ''[]'') from %I t'
               when 'users' then 'select coalesce(jsonb_agg(to_jsonb(t) - ''last_seen_at''), ''[]'') from %I t'
               else 'select coalesce(jsonb_agg(to_jsonb(t)), ''[]'') from %I t'
             end, r.tablename) into rows;

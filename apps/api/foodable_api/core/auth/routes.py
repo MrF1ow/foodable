@@ -888,7 +888,10 @@ class RevokedSessions(BaseModel):
     "/api/v1/me/sessions/revoke-all",
     operation_id="me_revoke_sessions",
     tags=["me"],
-    summary="Sign out everywhere: end every session of the signed-in person",
+    summary=(
+        "Sign out everywhere: end every session and AI connection "
+        "of the signed-in person"
+    ),
     response_model=RevokedSessions,
     responses=problem_responses(Code.unauthenticated),
 )
@@ -897,6 +900,7 @@ async def revoke_all(
     found: Viewer = Depends(viewer),  # noqa: B008
 ) -> JSONResponse:
     revoked = await revoke_all_sessions(found.user_id)
+    await oauth.revoke_member_tokens(found.user_id)
     response = JSONResponse(RevokedSessions(revoked=revoked).model_dump())
     settings = _settings(request)
     response.headers.append(
