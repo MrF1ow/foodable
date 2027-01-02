@@ -23,7 +23,12 @@ from foodable_api.core.auth.login_sessions import (
     LoginSession,
     put_login_session,
 )
-from foodable_api.core.auth.oauth import token_hash
+from foodable_api.core.auth.oauth import (
+    REGISTER_REDIRECT_URI_MAX,
+    REGISTER_REDIRECT_URIS_MAX,
+    sweep_unused_clients,
+    token_hash,
+)
 from foodable_api.core.auth.passwords import hash_password
 from foodable_api.core.auth.site_sessions import session_id_for
 from foodable_api.core.rate_limit import (
@@ -193,6 +198,7 @@ async def test_a_full_code_pkce_and_refresh_round_trip(
             "purpose": "oauth",
             "client_name": None,
             "redirect_host": "claude.ai",
+            "redirect_uri": CLAUDE,
             "next": None,
             "signup_policy": "closed",
         }
@@ -704,6 +710,48 @@ async def test_a_chatgpt_callback_that_resolves_out_of_its_prefix_is_refused_as_
     )
 
 
+CONNECTOR = "https://chatgpt.com/connector/oauth/x123"
+
+
+async def test_an_unlisted_chatgpt_connector_callback_is_refused(
+    real_db: RealDb, app: Any
+) -> None:
+    # Anyone can make a ChatGPT connector; only the owner's listed ones may register.
+    async with served(app, real_db) as client:
+        registered = await client.post("/register", json={"redirect_uris": [CONNECTOR]})
+        started = await authorize(client, redirect_uri=CONNECTOR)
+    assert (registered.status_code, registered.json()) == (
+        400,
+        {"error": "invalid_redirect_uri"},
+    )
+    assert started.status_code == 400
+
+
+async def test_a_listed_chatgpt_connector_callback_is_shown_whole_on_the_sign_in_page(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    app = auth_app(real_db, ALLOWED_REDIRECT_URIS=CONNECTOR)
+    async with served(app, real_db) as client:
+        registered = await client.post(
+            "/register",
+            json={"client_name": "ChatGPT", "redirect_uris": [CONNECTOR]},
+        )
+        assert registered.status_code == 200
+        start = await authorize(
+            client,
+            client_id=registered.json()["client_id"],
+            redirect_uri=CONNECTOR,
+        )
+        ls = parse_qs(urlsplit(start.headers["location"]).query)["ls"][0]
+        page = (await client.get(f"/auth/login-sessions/{ls}")).json()
+    assert (page["client_name"], page["redirect_host"], page["redirect_uri"]) == (
+        "ChatGPT",
+        "chatgpt.com",
+        CONNECTOR,
+    )
+
+
 async def test_the_sign_in_page_names_the_host_the_code_will_go_to(
     real_db: RealDb, app: Any
 ) -> None:
@@ -923,6 +971,7 @@ async def test_a_site_sign_in_returns_to_its_share_path_with_a_session(
             "purpose": "site",
             "client_name": None,
             "redirect_host": None,
+            "redirect_uri": None,
             "next": "/share?url=https%3A%2F%2Fx.test",
             "signup_policy": "closed",
         }
@@ -1830,3 +1879,78 @@ async def test_a_grant_sent_as_a_file_part_is_a_bad_grant_as_ts_answered(
             files={name: ("token.txt", b"x")},
         )
     assert (res.status_code, res.json()) == (400, {"error": "invalid_grant"})
+
+
+# --- registration caps and the unused-client sweep
+
+
+async def test_register_refuses_too_many_or_too_long_redirect_uris(
+    real_db: RealDb, app: Any
+) -> None:
+    longest = "http://localhost:9/" + "a" * (REGISTER_REDIRECT_URI_MAX - 19)
+    assert len(longest) == REGISTER_REDIRECT_URI_MAX
+    async with served(app, real_db) as client:
+        too_many = await client.post(
+            "/register",
+            json={
+                "redirect_uris": [
+                    f"http://localhost:{port}/cb"
+                    for port in range(REGISTER_REDIRECT_URIS_MAX + 1)
+                ]
+            },
+        )
+        too_long = await client.post(
+            "/register",
+            json={"redirect_uris": ["http://localhost:9/" + "a" * 5000]},
+        )
+        at_the_caps = await client.post(
+            "/register",
+            json={"redirect_uris": [longest] * REGISTER_REDIRECT_URIS_MAX},
+        )
+    for res in (too_many, too_long):
+        assert (res.status_code, res.json()) == (
+            400,
+            {"error": "invalid_client_metadata"},
+        )
+    assert at_the_caps.status_code == 200, at_the_caps.text
+    assert real_db.scalar("select count(*) from public.registered_clients") == 1
+
+
+async def test_the_sweep_drops_only_old_clients_with_no_sign_in_code_or_token(
+    real_db: RealDb, app: Any
+) -> None:
+    await set_password(real_db, MEMBER_ID)
+    async with served(app, real_db) as client:
+        unused = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        fresh = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        signing_in = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        lapsed = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        with_code, _ = await mint_code(client)
+        with_tokens, _ = await mint_pair(client)
+    unused_id = unused.json()["client_id"]
+    fresh_id = fresh.json()["client_id"]
+    signing_in_id = signing_in.json()["client_id"]
+    lapsed_id = lapsed.json()["client_id"]
+    await put_login_session(
+        "pending", LoginSession("s", CLAUDE, signing_in_id, "mcp", CHALLENGE)
+    )
+    await put_login_session(
+        "expired", LoginSession("s", CLAUDE, lapsed_id, "mcp", CHALLENGE)
+    )
+    real_db.execute(
+        "update public.oauth_login_sessions "
+        "set expires_at = now() - interval '1 minute' where id = 'expired'"
+    )
+    real_db.execute(
+        "update public.registered_clients "
+        "set registered_at = now() - interval '2 days' where id <> %s",
+        (fresh_id,),
+    )
+    assert await sweep_unused_clients() == 2
+    kept = {
+        str(row[0]) for row in real_db.rows("select id from public.registered_clients")
+    }
+    assert kept == {fresh_id, signing_in_id, with_code, with_tokens}
+    assert unused_id not in kept
+    assert lapsed_id not in kept
+    assert await sweep_unused_clients() == 0

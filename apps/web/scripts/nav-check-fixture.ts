@@ -2114,7 +2114,7 @@ async function loginDocument(
     const error = `<p class="fd-auth__error" role="alert">${LOGIN_ERRORS.invalidCredentials}</p>`;
     const hint =
         state === "connect"
-            ? `${LOGIN.signingInToConnect} claude.ai`
+            ? `${LOGIN.signingInToConnect} https://claude.ai/api/mcp/auth_callback`
             : LOGIN.tagline;
     return raw
         .replaceAll("{{SESSION_ID}}", () => "sess-p8")

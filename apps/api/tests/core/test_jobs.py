@@ -301,6 +301,7 @@ def test_job_names_are_kebab_case_and_unique() -> None:
         "login-session-sweep",
         "site-session-sweep",
         "rate-limit-sweep",
+        "oauth-client-sweep",
     ]
 
 
@@ -313,6 +314,8 @@ def test_the_core_jobs_keep_today_s_intervals() -> None:
     assert by_name["rate-limit-sweep"].every == timedelta(minutes=10)
     assert by_name["rate-limit-sweep"].first_after == timedelta(minutes=10)
     assert by_name["site-session-sweep"].every == timedelta(minutes=10)
+    assert by_name["oauth-client-sweep"].every == timedelta(hours=1)
+    assert by_name["oauth-client-sweep"].first_after == timedelta(minutes=10)
 
 
 def test_the_lock_key_is_the_job_name_under_job() -> None:

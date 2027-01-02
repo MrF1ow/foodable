@@ -320,6 +320,7 @@ export class FakeApi {
                 purpose: "site",
                 client_name: null,
                 redirect_host: null,
+                redirect_uri: null,
                 next: this.loginSessions.get(id) ?? "/",
                 signup_policy: signupPolicy(),
             });

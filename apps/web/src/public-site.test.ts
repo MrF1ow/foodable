@@ -321,6 +321,29 @@ describe("runtime surfaces that stay", () => {
         }
     });
 
+    test("an agent's sign-in names the client and its whole callback, escaped", async () => {
+        fakeApi.on("GET", "/auth/login-sessions/{session_id}", () => ({
+            json: {
+                purpose: "oauth",
+                client_name: "<b>Claude</b>",
+                redirect_host: "chatgpt.com",
+                redirect_uri: "https://chatgpt.com/connector/oauth/x123",
+                next: null,
+                signup_policy: "closed",
+            },
+        }));
+        try {
+            const r = await app.request("http://x/login?ls=abc");
+            expect(r.status).toBe(200);
+            const body = await r.text();
+            expect(body).toContain(
+                "Sign in to connect “&lt;b&gt;Claude&lt;/b&gt;” at https://chatgpt.com/connector/oauth/x123",
+            );
+        } finally {
+            fakeApi.reset();
+        }
+    });
+
     test("GET /authorize is the api's: its answer is relayed as it came", async () => {
         fakeApi.on("GET", "/authorize", (req) => ({
             status: 303,
