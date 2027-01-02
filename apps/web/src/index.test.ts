@@ -269,14 +269,21 @@ describe("the public share page", () => {
 });
 
 describe("sign out", () => {
-    test("one GET /logout ends the api session and clears a leftover nm_site too", async () => {
+    test("one same-origin POST /logout ends the api session and clears a leftover nm_site too", async () => {
         const { fakeApi, testSessionCookie } =
             await import("./test-support/fake-api.js");
         fakeApi.reset();
         const userId = "00000000-0000-4000-8000-000000000015";
         const cookie = `${testSessionCookie(userId)}; nm_site=v1.leftover-from-the-bun-server`;
-        const res = await app.request("/logout", { headers: { cookie } });
-        expect(res.status).toBe(302);
+        const res = await app.request("http://food.test/logout", {
+            method: "POST",
+            headers: {
+                cookie,
+                origin: "http://food.test",
+                "sec-fetch-site": "same-origin",
+            },
+        });
+        expect(res.status).toBe(303);
         expect(res.headers.get("location")).toBe("/");
         // The api saw both cookies, so it could revoke the one and clear the other.
         const call = fakeApi.calls.find(
@@ -291,6 +298,52 @@ describe("sign out", () => {
             ["nm_session", true],
             ["nm_site", true],
         ]);
+        fakeApi.reset();
+    });
+
+    test("GET /logout changes nothing: it sends the browser to Account, where Log out is", async () => {
+        const { fakeApi, testSessionCookie } =
+            await import("./test-support/fake-api.js");
+        fakeApi.reset();
+        const cookie = testSessionCookie(
+            "00000000-0000-4000-8000-000000000015",
+        );
+        const res = await app.request("http://food.test/logout", {
+            headers: { cookie, "sec-fetch-site": "cross-site" },
+        });
+        expect(res.status).toBe(303);
+        expect(res.headers.get("location")).toBe("/settings/account");
+        expect(res.headers.getSetCookie()).toEqual([]);
+        expect(fakeApi.calls.some((c) => c.path === "/auth/logout")).toBe(
+            false,
+        );
+        fakeApi.reset();
+    });
+
+    test("a POST /logout from another site is refused and the session stays", async () => {
+        const { fakeApi, testSessionCookie } =
+            await import("./test-support/fake-api.js");
+        fakeApi.reset();
+        const cookie = testSessionCookie(
+            "00000000-0000-4000-8000-000000000015",
+        );
+        for (const headers of <Record<string, string>[]>[
+            { "sec-fetch-site": "cross-site" },
+            { "sec-fetch-site": "same-site" },
+            { origin: "https://evil.example" },
+            { origin: "null" },
+            { "sec-fetch-site": "same-origin", origin: "https://evil.example" },
+        ]) {
+            const res = await app.request("http://food.test/logout", {
+                method: "POST",
+                headers: { cookie, ...headers },
+            });
+            expect(res.status).toBe(403);
+            expect(res.headers.getSetCookie()).toEqual([]);
+        }
+        expect(fakeApi.calls.some((c) => c.path === "/auth/logout")).toBe(
+            false,
+        );
         fakeApi.reset();
     });
 });

@@ -64,7 +64,7 @@ for i in $(seq 40); do curl -sf "http://127.0.0.1:$APP_PORT/health" >/dev/null &
 curl -s -o /dev/null -w "%{http_code}\n" "http://127.0.0.1:$APP_PORT/"   # 200 = sign-in page
 ```
 
-Sign in through the page: it carries a `session_id`; `POST /approve` with `session_id`, `email`, `password` (sign-up under `FOODABLE_SIGNUP_POLICY=open` on the api, or the first person) answers 303 with `nm_session`, then `POST /create-household` with `household_name`, `display_name`. The web hands the OAuth paths to the api (`apps/web/src/web/api-handoff.ts`) and keeps no session. An agent's OAuth sign-in needs one origin: use the compose stack, or the household token on the bare api's `/mcp`.
+Sign in through the page: it carries a `session_id`; `POST /approve` with `session_id`, `email`, `password` (sign-up under `FOODABLE_SIGNUP_POLICY=open`, or the first person) answers 303 with `nm_session`, then `POST /create-household` with `household_name`, `display_name`. Log out: same-origin `POST /logout`. Web hands OAuth paths to the api (`web/api-handoff.ts`), keeps no session. An agent's OAuth sign-in needs one origin: use the compose stack, or the household token on the bare api's `/mcp`.
 
 For row level security, give `foodable_app` a throwaway password (`psql`) and pass the api its `DATABASE_APP_URL`.
 

@@ -46,14 +46,16 @@ describe("createHouseholdGate", () => {
 });
 
 describe("createHouseholdGate's way out", () => {
-    test("Log out is a Secondary full-load link after the form", () => {
+    test("Log out is a Secondary full-load POST after the form", () => {
         const html = createHouseholdGate();
-        const logout = html.indexOf('href="/logout"');
+        const logout = html.indexOf(
+            '<form class="fd-inline-form" method="post" action="/logout" data-turbo="false">',
+        );
         expect(logout).toBeGreaterThan(html.indexOf("</form>"));
-        const tag = html.slice(html.lastIndexOf("<a", logout), logout + 40);
-        expect(tag).toContain('class="fd-btn"');
+        const tag = html.slice(logout, html.indexOf("</form>", logout));
+        expect(tag).toContain('<button type="submit" class="fd-btn"');
         expect(tag).not.toContain("fd-btn--primary");
-        expect(html).toContain('data-turbo="false"');
+        expect(html).not.toContain('href="/logout"');
     });
 });
 
@@ -62,9 +64,11 @@ describe("noHouseholdGate", () => {
         const html = noHouseholdGate();
         expect(html).toContain("No household yet");
         expect(html).toContain("Ask the owner for an invite code");
-        expect(html).toContain('href="/logout"');
-        expect(html).toContain('data-turbo="false"');
-        expect(html).not.toContain("<form");
+        expect(html).toContain(
+            '<form class="fd-inline-form" method="post" action="/logout" data-turbo="false">',
+        );
+        expect(html).not.toContain('href="/logout"');
+        expect(html.match(/<form /g)).toHaveLength(1);
     });
 });
 

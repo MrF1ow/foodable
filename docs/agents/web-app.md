@@ -41,7 +41,7 @@ Flows that opt out of Turbo (each answers with something Turbo cannot render as 
 - the invite-create form (Settings › Household › Invites; the one-time code on a 200 page);
 - the Share sheet form (`share-sheet.ts`, the one-time link on a 200 page);
 - Export data on Settings home (the 303 goes to a download link, not a page);
-- the logout link, on the Account page, the no-household gate and the create-household gate.
+- the Log out form (a same-origin `POST /logout`; a cross-site post is refused and `GET /logout` only redirects to Account), on the Account page, the no-household gate and the create-household gate.
 
 Everything else in Settings is Turbo: the sidebar item, the account row and chip, every Settings back link, the account forms (name, time zone, photo), the Display control on Settings home, and the Units, Nutrients shown, AI connections (Disconnect, the agent switches, Undo) and Help search forms. No Settings form is left waiting. iOS Safari's toolbar tint is synced in place on the visit (see Theme sync below), so a theme change no longer needs a full load; the tint on a real iPhone is what the user's audit checks.
 
