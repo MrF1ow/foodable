@@ -22,6 +22,7 @@ from foodable_api.core.auth.bearer import (
     bearer_viewer,
     lookup_bearer,
 )
+from foodable_api.core.auth.oauth import token_hash
 from foodable_api.core.flags import CACHE
 from tests.core.conftest import (
     HOUSEHOLD_ID,
@@ -41,12 +42,12 @@ CLIENT = "00000000-0000-4000-8000-1a0000000001"
 
 
 def ts_store_token(real: RealDb, user_id: str, client_id: str | None = None) -> str:
-    """An access token row exactly as apps/server/src/db/tokens.ts storeToken writes."""
+    """An access token row as the token endpoint stores one: only its hash."""
     token = str(uuid.uuid4())
     real.execute(
         "insert into public.oauth_tokens (token, user_id, expires_at, client_id) "
-        "values (%s, %s, now() + interval '365 days', %s)",
-        (token, user_id, client_id),
+        "values (%s, %s, now() + interval '1 hour', %s)",
+        (token_hash(token), user_id, client_id),
     )
     return token
 
@@ -91,6 +92,17 @@ async def test_an_expired_or_unknown_token_is_invalid(real_db: RealDb) -> None:
     )
     assert await lookup_bearer(token) == BearerRefused("invalid")
     assert await lookup_bearer("nobody") == BearerRefused("invalid")
+
+
+async def test_a_stored_token_copied_from_the_table_signs_nobody_in(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    token = ts_store_token(real_db, MEMBER_ID)
+    [(stored,)] = real_db.rows("select token from public.oauth_tokens")
+    assert stored == token_hash(token) != token
+    assert await lookup_bearer(stored) == BearerRefused("invalid")
+    assert isinstance(await lookup_bearer(token), BearerUser)
 
 
 async def test_a_database_that_cannot_answer_is_unavailable_not_invalid(
@@ -222,7 +234,8 @@ async def test_a_person_has_goals_once_they_set_standing_ones(real_db: RealDb) -
 
 def _last_used(real: RealDb, token: str) -> Any:
     return real.scalar(
-        "select last_used_at from public.oauth_tokens where token = %s", (token,)
+        "select last_used_at from public.oauth_tokens where token = %s",
+        (token_hash(token),),
     )
 
 
@@ -241,7 +254,7 @@ async def test_a_persons_token_records_its_use_at_most_every_ten_minutes(
         real_db.execute(
             "update public.oauth_tokens set last_used_at = now() - %s::interval "
             "where token = %s",
-            (ago, token),
+            (ago, token_hash(token)),
         )
     before = {t: _last_used(real_db, t) for t in (fresh, recent, stale)}
     async with served(auth_app(real_db), real_db) as client:
