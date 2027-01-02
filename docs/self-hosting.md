@@ -255,27 +255,27 @@ Each service reads only its own; `.env.example` describes every name, and `deplo
 
 **The api** (`apps/api/foodable_api/core/config.py` reads them once at boot and stops with the variable's name, never its value, when one is wrong):
 
-| Variable                   | Required                      | Purpose                                                                                                                                                   |
-| -------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`             | yes                           | Postgres connection string (the owner role; migrations always use it)                                                                                     |
-| `DATABASE_APP_URL`         | recommended                   | The database as `foodable_app`, so row level security applies (see [Database](#database))                                                                 |
-| `OAUTH_CLIENT_ID`          | no                            | A pre-registered MCP OAuth client's id (`bun run generate-oauth-creds`). Unset, only clients that register themselves (`POST /register`) connect          |
-| `OAUTH_CLIENT_SECRET`      | this or `SESSION_SECRET`      | That client's secret. With neither this nor `SESSION_SECRET` set the api does not start                                                                   |
-| `SESSION_SECRET`           | this or `OAUTH_CLIENT_SECRET` | Signs export download links (min 32 chars; `generate-oauth-creds`); unset, `OAUTH_CLIENT_SECRET` is used. A new value voids the links already handed out. |
-| `OFF_USER_AGENT`           | for the copy                  | Open Food Facts User-Agent, `Foodable (you@example.com)`. The production api sends it on every download                                                   |
-| `OFF_REGION`               | no                            | Which export the copy keeps: `us` (default), `europe` or `all`. Unset or blank means `us`. Anything else stops the api from starting                      |
-| `PUBLIC_ORIGIN`            | production                    | Canonical public origin, `https://foodable.example.com`                                                                                                   |
-| `APP_ENV`                  | set by the image              | `production` in a deploy (the images set it), else `local` (default) or `test`. Production turns the dev-only routes and test seams off.                  |
-| `CLIENT_IP_SOURCE`         | production                    | Where the visitor's address comes from: `socket`, `x-real-ip` (behind Caddy) or `x-forwarded-for` (see [Client address](#client-address-rate-limits))     |
-| `TRUSTED_PROXY_HOPS`       | no                            | With `x-forwarded-for`: which hop from the right is the visitor (default 1)                                                                               |
-| `TRUSTED_PROXY_CIDRS`      | no                            | Peers (the web, Caddy) whose `X-Foodable-Client-IP` names the visitor: CIDR ranges, comma separated, or `none`. Unset: the private ranges.                |
-| `CLOUDFLARE_ORIGIN_SECRET` | when Cloudflare fronts it     | The secret Cloudflare's transform rule sends (32+ characters)                                                                                             |
-| `ALLOWED_ORIGINS`          | no                            | Extra CORS origins, comma separated. Localhost is already allowed.                                                                                        |
-| `ALLOWED_REDIRECT_URIS`    | no                            | Extra OAuth redirect URIs (comma separated), exact match after URL normalization                                                                          |
-| `FOODABLE_SIGNUP_POLICY`   | no                            | `closed` (default), `invite` or `open` (see [First-user flow](#first-user-flow))                                                                          |
-| `FOODABLE_FLAGS`           | no                            | Flag overrides over the owner's switches (see [Feature flags](#feature-flags))                                                                            |
-| `FOODABLE_JOBS`            | no                            | `on` (default) or `off`: whether this process runs the background jobs                                                                                    |
-| `PORT`                     | no                            | Listen port, default `8080`                                                                                                                               |
+| Variable                   | Required                      | Purpose                                                                                                                                               |
+| -------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`             | yes                           | Postgres connection string (the owner role; migrations always use it)                                                                                 |
+| `DATABASE_APP_URL`         | recommended                   | The database as `foodable_app`, so row level security applies (see [Database](#database))                                                             |
+| `OAUTH_CLIENT_ID`          | no                            | A pre-registered MCP OAuth client's id (`bun run generate-oauth-creds`). Unset, only clients that register themselves (`POST /register`) connect      |
+| `OAUTH_CLIENT_SECRET`      | this or `SESSION_SECRET`      | That client's secret. With neither this nor `SESSION_SECRET` set the api does not start                                                               |
+| `SESSION_SECRET`           | this or `OAUTH_CLIENT_SECRET` | Signs export links (min 32 chars). Required in production; elsewhere, unset, a 32+ char `OAUTH_CLIENT_SECRET` is used. A new value voids old links.   |
+| `OFF_USER_AGENT`           | for the copy                  | Open Food Facts User-Agent, `Foodable (you@example.com)`. The production api sends it on every download                                               |
+| `OFF_REGION`               | no                            | Which export the copy keeps: `us` (default), `europe` or `all`. Unset or blank means `us`. Anything else stops the api from starting                  |
+| `PUBLIC_ORIGIN`            | production                    | Canonical public origin, `https://foodable.example.com`                                                                                               |
+| `APP_ENV`                  | set by the image              | `production` in a deploy (the images set it), else `local` (default) or `test`. Production turns the dev-only routes and test seams off.              |
+| `CLIENT_IP_SOURCE`         | production                    | Where the visitor's address comes from: `socket`, `x-real-ip` (behind Caddy) or `x-forwarded-for` (see [Client address](#client-address-rate-limits)) |
+| `TRUSTED_PROXY_HOPS`       | no                            | With `x-forwarded-for`: which hop from the right is the visitor (default 1)                                                                           |
+| `TRUSTED_PROXY_CIDRS`      | no                            | Peers (the web, Caddy) whose `X-Foodable-Client-IP` names the visitor: CIDR ranges, comma separated, or `none`. Unset: the private ranges.            |
+| `CLOUDFLARE_ORIGIN_SECRET` | when Cloudflare fronts it     | The secret Cloudflare's transform rule sends (32+ characters)                                                                                         |
+| `ALLOWED_ORIGINS`          | no                            | Extra CORS origins, comma separated. Localhost is already allowed.                                                                                    |
+| `ALLOWED_REDIRECT_URIS`    | no                            | Extra OAuth redirect URIs (comma separated), exact match after URL normalization                                                                      |
+| `FOODABLE_SIGNUP_POLICY`   | no                            | `closed` (default), `invite` or `open` (see [First-user flow](#first-user-flow))                                                                      |
+| `FOODABLE_FLAGS`           | no                            | Flag overrides over the owner's switches (see [Feature flags](#feature-flags))                                                                        |
+| `FOODABLE_JOBS`            | no                            | `on` (default) or `off`: whether this process runs the background jobs                                                                                |
+| `PORT`                     | no                            | Listen port, default `8080`                                                                                                                           |
 
 **The web** reads `API_URL` (where it reaches the api; default `http://localhost:8000`, compose `http://api:8080`), `PUBLIC_ORIGIN`, `APP_ENV`, `CLIENT_IP_SOURCE` (required in production, as on the api), `TRUSTED_PROXY_HOPS`, `CLOUDFLARE_ORIGIN_SECRET`, `ALLOWED_ORIGINS` and `PORT`. It gets no database URL and no session or OAuth secret.
 
@@ -425,10 +425,12 @@ To update automatically, run those two commands on a schedule (cron or a systemd
 MCP OAuth redirect URIs are allow-listed. These callbacks work without extra configuration:
 
 - Claude (web, Desktop, mobile, Cowork): `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`
-- ChatGPT connectors: `https://chatgpt.com/connector/oauth/<callback_id>` and the legacy `https://chatgpt.com/connector_platform_oauth_redirect`
+- ChatGPT's legacy callback: `https://chatgpt.com/connector_platform_oauth_redirect`
 - Local clients (Claude Code, MCP Inspector, other loopback agents): `http://localhost`, `http://127.0.0.1`, or `http://[::1]` on any port and path
 
 To allow another callback (for example a self-hosted bot), add its exact redirect URI to `ALLOWED_REDIRECT_URIS`.
+
+ChatGPT connectors that use a per-connector callback, `https://chatgpt.com/connector/oauth/<callback_id>`, need that exact URI in `ALLOWED_REDIRECT_URIS`. Any ChatGPT user can create a connector, so Foodable no longer accepts every `/connector/oauth/` path: a stranger could otherwise send a member a real sign-in link that hands the code to their own connector. Copy the callback URL from the connector's settings in ChatGPT, add it, and restart the api; until then that connector's sign-in fails with `invalid_redirect_uri`. The sign-in page shows the whole callback (and the name the client registered with), so a member can check where the code goes before signing in.
 
 ## Railway
 

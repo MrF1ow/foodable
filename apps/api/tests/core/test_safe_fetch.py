@@ -6,6 +6,7 @@ import gzip
 import random
 import ssl
 import subprocess
+import tracemalloc
 import zlib
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -270,6 +271,81 @@ async def test_a_body_over_the_cap_is_too_large() -> None:
     )
     assert isinstance(outcome, FetchFailed)
     assert outcome.reason == "too_large"
+
+
+_ZEROS = bytes(64 * 1024 * 1024)
+_BOMBS: dict[str, Callable[[], bytes]] = {
+    "gzip": lambda: gzip.compress(_ZEROS, 9),
+    "deflate": lambda: zlib.compress(_ZEROS, 9),
+    "gzip, gzip": lambda: gzip.compress(gzip.compress(_ZEROS, 9), 9),
+}
+
+
+async def _fetch_bomb(coding: str, body: bytes) -> tuple[FetchFailed, int]:
+    net = FakeNet(
+        {"food.example": ["93.184.216.34"]},
+        {
+            ("food.example", "/bomb"): response(
+                200, body, {**HTML, "content-encoding": coding}
+            )
+        },
+    )
+    tracemalloc.start()
+    try:
+        outcome = await net.fetcher().fetch_page(
+            "https://food.example/bomb", accept=["text/html"], check_robots=False
+        )
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert isinstance(outcome, FetchFailed)
+    return outcome, peak
+
+
+@pytest.mark.parametrize("coding", ["gzip", "deflate"])
+async def test_a_compressed_bomb_is_too_large_without_being_inflated(
+    coding: str,
+) -> None:
+    body = _BOMBS[coding]()
+    assert len(body) < 128 * 1024
+    outcome, peak = await _fetch_bomb(coding, body)
+    assert outcome.reason == "too_large"
+    # The 3 MB cap plus one inflate call's output, never the 64 MB page.
+    assert peak < 16 * 1024 * 1024
+
+
+async def test_a_double_gzip_bomb_is_refused_without_being_inflated() -> None:
+    body = _BOMBS["gzip, gzip"]()
+    assert len(body) < 128 * 1024
+    outcome, peak = await _fetch_bomb("gzip, gzip", body)
+    assert outcome.reason == "http_error"
+    assert peak < 16 * 1024 * 1024
+
+
+@pytest.mark.parametrize("coding", ["br", "zstd", "gzip, deflate", "compress"])
+async def test_a_body_in_an_unsupported_or_stacked_coding_is_refused(
+    coding: str,
+) -> None:
+    outcome, _ = await _fetch_bomb(coding, b"<html></html>")
+    assert outcome.reason == "http_error"
+
+
+async def test_a_raw_deflate_body_is_read() -> None:
+    squeezer = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+    body = squeezer.compress(_RECIPE_PAGE) + squeezer.flush()
+    net = FakeNet(
+        {"food.example": ["93.184.216.34"]},
+        {
+            ("food.example", "/soup"): response(
+                200, body, {**HTML, "content-encoding": "deflate"}
+            )
+        },
+    )
+    page = await net.fetcher().fetch_page(
+        "https://food.example/soup", accept=["text/html"], check_robots=False
+    )
+    assert isinstance(page, FetchOk)
+    assert page.body == _RECIPE_PAGE.decode()
 
 
 async def test_a_wrong_content_type_is_refused() -> None:

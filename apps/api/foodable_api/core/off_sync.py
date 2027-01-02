@@ -20,7 +20,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal, LiteralString, cast
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import SplitResult, urljoin, urlsplit
 
 import httpx
 
@@ -38,6 +38,7 @@ type OffSyncStage = Literal["index", "download", "parse", "write", "delete"]
 
 DUMP_URL = "https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz"
 DELTA_BASE = "https://static.openfoodfacts.org/data/delta/"
+OFF_HOSTS = frozenset({"static.openfoodfacts.org"})
 UPSERT_BATCH = 1000
 DELETE_BATCH = 5000
 MAX_LINE_BYTES = 4 * 1024 * 1024
@@ -760,17 +761,18 @@ def _gunzip_lines(
 
     def inflate(data: bytes) -> Iterator[bytes]:
         # A gzip file may hold several members back to back: each one ends with
-        # its own trailer, and the next starts in ``unused_data``.
+        # its own trailer, and the next starts in ``unused_data``. Each call
+        # inflates at most ``READ_CHUNK`` bytes, so a gzip bomb stays bounded.
         nonlocal decomp
         while data:
             if decomp.eof:
                 decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
             try:
-                out = decomp.decompress(data)
+                out = decomp.decompress(data, READ_CHUNK)
             except zlib.error as err:
                 raise SyncError("download", f"zlib.error: {err}") from err
             yield out
-            data = decomp.unused_data if decomp.eof else b""
+            data = decomp.unused_data if decomp.eof else decomp.unconsumed_tail
 
     for chunk in response.iter_raw(READ_CHUNK):
         if stop.is_set():
@@ -801,6 +803,19 @@ def _content_length(response: httpx.Response, stage: OffSyncStage) -> int:
     return int(raw)
 
 
+def _is_off_url(parts: SplitResult) -> bool:
+    try:
+        port = parts.port
+    except ValueError:
+        return False
+    return (
+        parts.hostname in OFF_HOSTS
+        and port in {None, 443}
+        and parts.username is None
+        and parts.password is None
+    )
+
+
 def _open(client: httpx.Client, url: str, stage: OffSyncStage) -> httpx.Response:
     if not _user_agent:
         raise SyncError(stage, "OFF_USER_AGENT is unset")
@@ -813,6 +828,8 @@ def _open(client: httpx.Client, url: str, stage: OffSyncStage) -> httpx.Response
                 stage,
                 f"redirect is not https: {parts.scheme}://{parts.netloc}{parts.path}",
             )
+        if not _is_off_url(parts):
+            raise SyncError(stage, f"redirect leaves Open Food Facts: {parts.hostname}")
         request = client.build_request(
             "GET", current, headers={"User-Agent": _user_agent}
         )
