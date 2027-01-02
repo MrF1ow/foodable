@@ -716,17 +716,21 @@ async def test_an_app_whose_access_token_ran_out_is_listed_while_it_can_refresh(
     seeded: RealDb,
 ) -> None:
     seeded.execute(
-        "insert into public.oauth_tokens (token, user_id, expires_at, client_id) "
-        "values ('tok-old', %s, now() - interval '1 minute', 'idle-app')",
+        "insert into public.oauth_tokens "
+        "(token, user_id, expires_at, client_id, last_used_at) values "
+        "('tok-old', %s, now() - interval '1 minute', 'idle-app', "
+        "now() - interval '2 hours')",
         (MEMBER_ID,),
     )
     seeded.execute(
-        "insert into public.refresh_tokens (token, user_id, expires_at, client_id) "
-        "values ('ref-live', %s, now() + interval '29 days', 'idle-app')",
+        "insert into public.refresh_tokens "
+        "(token, user_id, expires_at, client_id, access_token) "
+        "values ('ref-live', %s, now() + interval '29 days', 'idle-app', 'tok-old')",
         (MEMBER_ID,),
     )
     listed = await service.connections(MEMBER_ID)
     assert [c["client_id"] for c in listed] == ["idle-app"]
+    assert listed[0]["last_used_at"] is not None
     assert await service.revoke_connection(MEMBER_ID, "idle-app") > 0
     assert await service.connections(MEMBER_ID) == []
     assert seeded.rows("select token from public.refresh_tokens") == []

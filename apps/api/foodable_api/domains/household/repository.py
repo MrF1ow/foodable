@@ -417,8 +417,10 @@ async def connections(tx: Tx, user_id: str, now_iso: str) -> list[dict[str, Any]
         "max(t.last_used_at) as last_used_at from ("
         "select client_id, created_at, last_used_at from public.oauth_tokens "
         "where user_id = %s and expires_at > %s "
-        "union all select client_id, created_at, null from public.refresh_tokens "
-        "where user_id = %s and expires_at > %s) t group by t.client_id) g "
+        "union all select r.client_id, r.created_at, a.last_used_at "
+        "from public.refresh_tokens r left join public.oauth_tokens a "
+        "on a.token = r.access_token and a.user_id = r.user_id "
+        "where r.user_id = %s and r.expires_at > %s) t group by t.client_id) g "
         "order by g.first_connected_at, g.client_id",
         (user_id, now_iso, user_id, now_iso),
     )
