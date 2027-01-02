@@ -30,7 +30,7 @@ from foodable_api.core.js_text import js_trim
 from foodable_api.core.notify import Notify, NotifyQueue, notifier_for
 from foodable_api.core.tool_context import ToolContext, current_context
 from foodable_api.domains.foods import service
-from foodable_api.domains.foods.repository import FoodsStore
+from foodable_api.domains.foods.repository import FoodLock, FoodsStore
 from foodable_api.domains.foods.schemas import (
     CONVERT_QUANTITY_SPEC,
     GET_FOOD_SPEC,
@@ -244,14 +244,6 @@ async def _record_upsert(
     """Every row an upsert that takes something away changes, before it runs: the
     food, the foods an archive unlinks (its products, its plain food's usual
     product), its aliases and a barcode it gains."""
-    if patch.given("archived") and patch.archived is True and food.archived_at is None:
-        # The archive's own locks first, so no product is filed under it unrecorded.
-        await service.lock_foods_until_stable(
-            store,
-            household_id,
-            lambda: service.archive_locks(store, household_id, [food.id]),
-        )
-        food = await service.find_food_by_id(store, household_id, food.id)
     listed = await service.list_foods(store, household_id)
     linked = [
         r.id
@@ -394,6 +386,18 @@ async def _upsert(
             service.new_food(household_id, kind, resolved.name, brand=resolved.brand),
         )
     if existing is not None:
+        # ``update_food``'s own locks, taken before the food is read to decide, so
+        # no edit commits between that read (and the snapshot) and the write.
+        archiving = patch.given("archived") and patch.archived is True
+        food_id = existing.id
+
+        async def plan() -> dict[str, FoodLock]:
+            if archiving:
+                return await service.archive_locks(store, household_id, [food_id])
+            return {food_id: "no key update"}
+
+        await service.lock_foods_until_stable(store, household_id, plan)
+        existing = await service.find_food_by_id(store, household_id, food_id)
         aliases = (
             await store.list_aliases(household_id, existing.id)
             if patch.given("aliases") and patch.aliases is not None
