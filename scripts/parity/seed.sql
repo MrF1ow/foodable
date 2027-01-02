@@ -61,15 +61,15 @@ insert into public.member_avatars (household_id, user_id, content_type, bytes, u
      decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'),
      timestamptz '2026-11-01 13:00:00+00');
 
--- Tokens: user tokens are parity-token-<who>; the household bot token is
--- nt_hh_parity-household-token (only its sha256 is stored).
+-- Tokens: user tokens are parity-token-<who> and the household bot token is
+-- nt_hh_parity-household-token; only their sha256 is stored.
 insert into public.registered_clients (id, client_name, redirect_uris, registered_at) values
     (pg_temp.u('client',1), 'Parity Agent', '{https://agent.parity.test/callback}', pg_temp.at(-30, 9));
 insert into public.oauth_tokens (token, expires_at, created_at, user_id, client_id) values
-    ('parity-token-owner',  pg_temp.at(300, 9), pg_temp.at(-30, 9), pg_temp.u('user',1), pg_temp.u('client',1)::text),
-    ('parity-token-admin',  pg_temp.at(300, 9), pg_temp.at(-30, 9), pg_temp.u('user',2), pg_temp.u('client',1)::text),
-    ('parity-token-member', pg_temp.at(300, 9), pg_temp.at(-30, 9), pg_temp.u('user',3), pg_temp.u('client',1)::text),
-    ('parity-token-nohome', pg_temp.at(300, 9), pg_temp.at(-30, 9), pg_temp.u('user',4), pg_temp.u('client',1)::text);
+    (encode(sha256(convert_to('parity-token-owner', 'UTF8')), 'hex'), pg_temp.at(300, 9), pg_temp.at(-30, 9), pg_temp.u('user',1), pg_temp.u('client',1)::text),
+    (encode(sha256(convert_to('parity-token-admin', 'UTF8')), 'hex'), pg_temp.at(300, 9), pg_temp.at(-30, 9), pg_temp.u('user',2), pg_temp.u('client',1)::text),
+    (encode(sha256(convert_to('parity-token-member', 'UTF8')), 'hex'), pg_temp.at(300, 9), pg_temp.at(-30, 9), pg_temp.u('user',3), pg_temp.u('client',1)::text),
+    (encode(sha256(convert_to('parity-token-nohome', 'UTF8')), 'hex'), pg_temp.at(300, 9), pg_temp.at(-30, 9), pg_temp.u('user',4), pg_temp.u('client',1)::text);
 insert into public.household_mcp_tokens (household_id, token_hash, issued_at, issued_by) values
     (pg_temp.u('household',1), decode('bebafac3bed1e747f8bd61faf0158dff9b4794f9a88643809f75c0fb48a667e4', 'hex'), pg_temp.at(-30, 9), pg_temp.u('user',1));
 
