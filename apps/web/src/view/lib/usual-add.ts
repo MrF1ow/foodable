@@ -44,7 +44,7 @@ export type UsualFoodSuggestions = {
  * search or, with none, by the product's own name without its brand.
  */
 export function suggestUsualFoods(
-    product: Food,
+    product: Pick<Food, "id" | "name" | "brand" | "kind" | "genericFoodId">,
     foods: readonly Food[],
     aliases: ReadonlyMap<string, string[]>,
     query = "",

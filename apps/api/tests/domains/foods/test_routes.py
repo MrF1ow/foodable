@@ -239,39 +239,51 @@ async def test_a_usual_gets_products_picked_typed_and_taken_off(
 async def test_a_scanned_product_becomes_a_usual_under_its_plain_food(
     seeded: RealDb,
 ) -> None:
+    looked = await call(seeded, MEMBER_ID, "GET", f"/api/v1/foods/barcodes/{COLA}")
+    assert looked.status_code == 200, looked.text
+    assert looked.json()["outcome"] == "product"
+    assert looked.json()["name"]
+    # Looking a code up writes nothing: the product is made when the usual is.
+    assert seeded.rows(
+        "select count(*) from public.food_barcodes where barcode = %s", (COLA,)
+    ) == [(0,)]
     bad = await call(
-        seeded, MEMBER_ID, "POST", "/api/v1/foods/scans", {"barcode": "12"}
-    )
-    assert bad.status_code == 200, bad.text
-    assert bad.json()["kind"] == "invalid"
-    scan = await call(
-        seeded, MEMBER_ID, "POST", "/api/v1/foods/scans", {"barcode": COLA}
-    )
-    assert scan.status_code == 200, scan.text
-    assert scan.json()["kind"] == "found"
-    product = scan.json()["product_id"]
+        seeded, MEMBER_ID, "POST", "/api/v1/foods/usuals",
+        {"from_product": {"barcode": "12", "new_food": True,
+                          "new_food_name": "Cola"}},
+    )  # fmt: skip
+    assert bad.status_code == 422
+    assert bad.json()["field"] == "food"
     unnamed = await call(
         seeded, MEMBER_ID, "POST", "/api/v1/foods/usuals",
-        {"from_product": {"product_id": product, "new_food": True}},
+        {"from_product": {"barcode": COLA, "new_food": True}},
     )  # fmt: skip
     assert unnamed.status_code == 422
     assert (unnamed.json()["detail"], unnamed.json()["field"]) == (
         "Name the new food.",
         "food",
     )
+    assert seeded.rows(
+        "select count(*) from public.food_barcodes where barcode = %s", (COLA,)
+    ) == [(0,)]
     added = await call(
         seeded, MEMBER_ID, "POST", "/api/v1/foods/usuals",
-        {"from_product": {"product_id": product, "new_food": True,
+        {"from_product": {"barcode": COLA, "new_food": True,
                           "new_food_name": "  Cola  "}},
     )  # fmt: skip
     assert added.status_code == 201, added.text
     cola = added.json()["food_id"]
+    [(product,)] = seeded.rows(
+        "select food_id::text from public.food_barcodes where barcode = %s", (COLA,)
+    )
     assert seeded.rows(
         "select f.name, f.usual_product_id::text, f.created_by::text,"
         " p.generic_food_id::text from public.foods f, public.foods p"
         " where f.id = %s and p.id = %s",
         (cola, product),
     ) == [("Cola", product, MEMBER_ID, cola)]
+    known = await call(seeded, MEMBER_ID, "GET", f"/api/v1/foods/barcodes/{COLA}")
+    assert (known.json()["outcome"], known.json()["food_id"]) == ("food", product)
 
 
 async def test_a_usual_typed_by_hand_converts_a_serving_to_per_100(
@@ -768,6 +780,37 @@ async def test_opening_a_barcode_makes_its_food_once(seeded: RealDb) -> None:
     )
     assert bad.status_code == 422
     assert bad.json()["field"] == "barcode"
+
+
+async def test_looking_up_a_barcode_writes_nothing(seeded: RealDb) -> None:
+    path = "/api/v1/foods/barcodes"
+    before = seeded.rows("select count(*) from public.foods")
+    hit = await call(seeded, MEMBER_ID, "GET", f"{path}/{COLA[:4]}-{COLA[4:]}")
+    assert hit.status_code == 200, hit.text
+    assert hit.json()["outcome"] == "product"
+    assert hit.json()["barcode"] == COLA
+    assert hit.json()["food_id"] is None
+    unknown = await call(seeded, MEMBER_ID, "GET", f"{path}/0000000000000")
+    assert unknown.json() == {
+        "outcome": "unknown",
+        "barcode": "0000000000000",
+        "food_id": None,
+        "name": None,
+        "brand": None,
+        "match_id": None,
+        "error": None,
+    }
+    bad = await call(seeded, MEMBER_ID, "GET", f"{path}/12")
+    assert bad.status_code == 422
+    assert bad.json()["field"] == "barcode"
+    assert seeded.rows("select count(*) from public.foods") == before
+    assert seeded.rows("select count(*) from public.food_barcodes") == [(0,)]
+    opened = await call(
+        seeded, MEMBER_ID, "POST", "/api/v1/foods/barcode-opens", {"barcode": COLA}
+    )
+    known = await call(seeded, MEMBER_ID, "GET", f"{path}/{COLA}")
+    assert known.json()["outcome"] == "food"
+    assert known.json()["food_id"] == opened.json()["food_id"]
 
 
 async def test_a_barcode_lookup_that_fails_says_so(seeded: RealDb) -> None:

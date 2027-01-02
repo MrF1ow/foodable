@@ -83,7 +83,7 @@ function renderDoc(doc: LoginDoc): string {
     // Styled by /app.css with the app's own <head> (appHead).
     // No data-theme on <html>: login always follows the OS theme. The line
     // under the name is {{CONNECT_HINT}}: the tagline, or "Sign in to
-    // connect <host>" when an agent is signing in. The `/approve` form keeps
+    // connect <client> at <callback>" when an agent is signing in. The `/approve` form keeps
     // its route, method, fields and hidden field; a boxed field is named by
     // its placeholder and by a label no one sees. `auth-form` styles nothing:
     // client/v2/shell.js and check:nav find the login HTML by it, so an

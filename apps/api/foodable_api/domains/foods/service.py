@@ -5097,39 +5097,31 @@ async def find_plain_food_by_name(
 # ---- a scanned barcode
 
 
-@dataclass(frozen=True, slots=True)
-class Scan:
-    """What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when the
-    product database could not be read); or ``found``, the product row the
-    household now has for it."""
-
-    kind: Literal["invalid", "miss", "found"]
-    code: str
-    product_id: str | None = None
-    lookup_failed: bool = False
-
-
-async def resolve_scan(store: FoodsStore, household_id: str, raw: str) -> Scan:
-    """A product the household already has (checked first), else Open Food Facts,
-    whose hit becomes a product row of its own (never folded into a food that only
-    goes by its name)."""
+async def usual_product_for_barcode(
+    store: FoodsStore, household_id: str, raw: str
+) -> str:
+    """The product row a scanned code makes a usual of: the household's food filed
+    under it (checked first), else the row its Open Food Facts hit becomes (never
+    folded into a food that only goes by its name). Made only when the person
+    confirms the usual, never when the code is looked up."""
     code = food_source.normalize_barcode(raw)
     if not code:
-        return Scan("invalid", raw)
+        raise UsualInputError("Enter 8\u201314 digits.", "food")
+    await advisory_xact_lock(store.tx, barcode_lock_key(household_id, code))
     known_id = await store.get_barcode_food_id(household_id, code)
     known = await get_food(store, household_id, known_id) if known_id else None
     if known is not None and not known.archived_at:
-        return Scan("found", code, product_id=known.id)
+        return known.id
     try:
         hit = await food_source.lookup_barcode(code)
-    except Exception:
-        return Scan("miss", code, lookup_failed=True)
+    except Exception as err:
+        raise UsualInputError(food_source.lookup_failure_text(err), "food") from err
     if hit is None:
-        return Scan("miss", code)
+        raise UsualInputError("Unknown barcode.", "food")
     food, _created = await find_or_create_food_by_barcode_from_hit(
         store, household_id, code, hit, name_match=False
     )
-    return Scan("found", code, product_id=food.id)
+    return food.id
 
 
 # ---- a product made a usual
@@ -5457,15 +5449,6 @@ async def add_usual_by_hand(
     return food
 
 
-def scan_out(scan: Scan) -> Mapping[str, Any]:
-    return {
-        "kind": scan.kind,
-        "code": scan.code,
-        "product_id": scan.product_id,
-        "lookup_failed": scan.lookup_failed,
-    }
-
-
 # ---------------------------------------------------------------------------
 # The web's product page, barcode pages, Possible duplicates and Saved bulk
 # delete: ``loadProductScoreSection``, the ``/foods/by-barcode/:code``
@@ -5569,6 +5552,69 @@ async def open_barcode(actor: Actor, household_id: str, raw: str) -> BarcodeOpen
     # A food Open Food Facts filled (its nutrition) moves the recipes that read it.
     await recipe_follow.after_food_write(actor, household_id, filled)
     return BarcodeOpened("food", normalized, food_id=food.id)
+
+
+@dataclass(frozen=True, slots=True)
+class BarcodeLookedUp:
+    """What a scanned barcode is, read without writing: the household's ``food``
+    filed under it, Open Food Facts' ``product`` (its ``name`` and ``brand``; no
+    food yet), ``unknown``, or ``lookup_failed`` with the failure's words."""
+
+    outcome: Literal["food", "product", "unknown", "lookup_failed"]
+    barcode: str
+    food_id: str | None = None
+    name: str | None = None
+    brand: str | None = None
+    match_id: str | None = None
+    error: str | None = None
+
+
+async def look_up_barcode(actor: Actor, household_id: str, raw: str) -> BarcodeLookedUp:
+    """The household's food for the barcode, else the local copy's product. Reads
+    only: a page a link can open (``GET``) calls it, and the food is made only by
+    the write the person confirms (``open_barcode``, a usual from the barcode)."""
+    normalized = _barcode_or_refuse(raw)
+    async with run(actor) as tx:
+        store = FoodsStore(tx)
+        known_id = await store.get_barcode_food_id(household_id, normalized)
+        known = await get_food(store, household_id, known_id) if known_id else None
+    if known is not None and not known.archived_at:
+        return BarcodeLookedUp("food", normalized, food_id=known.id)
+    try:
+        hit = await food_source.lookup_barcode(normalized)
+    except Exception as err:
+        return BarcodeLookedUp(
+            "lookup_failed",
+            normalized,
+            error=food_source.lookup_failure_text(err),
+        )
+    if hit is None:
+        return BarcodeLookedUp("unknown", normalized)
+    name = str(hit.get("name") or "")
+    brand = hit.get("brand")
+    # The row a scanned usual would reuse (another pack of the same product),
+    # found as ``find_or_create_food_by_barcode_from_hit`` finds it, unwritten.
+    async with run(actor) as tx:
+        store = FoodsStore(tx)
+        by_off = await store.get_by_off_source_id(household_id, normalized)
+        match = (
+            food_from_row(by_off)
+            if by_off is not None
+            else await find_food_by_name_and_brand(
+                store, household_id, "food", name, brand
+            )
+            if normalize_brand(brand) is not None
+            else await _existing_by_name_or_alias(
+                store, household_id, "food", normalize_food_name(name)
+            )
+        )
+    return BarcodeLookedUp(
+        "product",
+        normalized,
+        name=name,
+        brand=brand if isinstance(brand, str) and brand.strip() else None,
+        match_id=None if match is None or match.archived_at else match.id,
+    )
 
 
 async def add_barcode_food(
@@ -5810,15 +5856,13 @@ async def archive_saved_foods(
 
 __all__ = [
     "ByHand",
-    "Scan",
     "UsualInputError",
     "add_usual_by_hand",
     "add_usual_from_product",
     "collapse_spaces",
     "find_plain_food_by_name",
     "is_plain_food_row",
-    "resolve_scan",
-    "scan_out",
+    "usual_product_for_barcode",
 ]
 
 
