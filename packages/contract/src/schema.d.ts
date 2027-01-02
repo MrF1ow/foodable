@@ -4912,6 +4912,11 @@ export interface components {
             purpose: "site" | "oauth";
             /** Redirect Host */
             redirect_host: string | null;
+            /**
+             * Redirect Uri
+             * @description The whole callback the code goes to, as /authorize judged it
+             */
+            redirect_uri: string | null;
             /** @description FOODABLE_SIGNUP_POLICY: the page shows the invite box under invite */
             signup_policy: components["schemas"]["SignupPolicy"];
         };
@@ -17572,6 +17577,15 @@ export interface operations {
             };
             /** @description The request is not valid */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests, retry shortly */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

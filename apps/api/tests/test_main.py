@@ -166,6 +166,7 @@ async def test_the_deploy_schedules_every_sweep_with_its_ts_interval() -> None:
         "login-session-sweep": (10 * 60, 10 * 60),
         "site-session-sweep": (10 * 60, 10 * 60),
         "rate-limit-sweep": (10 * 60, 10 * 60),
+        "oauth-client-sweep": (60 * 60, 10 * 60),
         "export-sweep": (10 * 60, 10 * 60),
         "restock-runner": (15 * 60, 15 * 60),
         "recipe-draft-sweep": (24 * 60 * 60, 60),

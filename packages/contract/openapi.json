@@ -6234,6 +6234,18 @@
                         ],
                         "title": "Redirect Host"
                     },
+                    "redirect_uri": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "description": "The whole callback the code goes to, as /authorize judged it",
+                        "title": "Redirect Uri"
+                    },
                     "signup_policy": {
                         "$ref": "#/components/schemas/SignupPolicy",
                         "description": "FOODABLE_SIGNUP_POLICY: the page shows the invite box under invite"
@@ -6243,6 +6255,7 @@
                     "purpose",
                     "client_name",
                     "redirect_host",
+                    "redirect_uri",
                     "next",
                     "signup_policy"
                 ],
@@ -27354,6 +27367,16 @@
                             }
                         },
                         "description": "The request is not valid"
+                    },
+                    "429": {
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Problem"
+                                }
+                            }
+                        },
+                        "description": "Too many requests, retry shortly"
                     }
                 },
                 "summary": "Start a site sign-in that returns to a safe path",

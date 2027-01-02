@@ -36,9 +36,9 @@ commit while another replica starts the job. It is one transaction of one item, 
 lasts until its commit (each statement within the run's ``statement_timeout``), and
 the watcher cancels it once it sees the connection die. Every core job is a single
 idempotent statement over rows past a cut-off (``agent-action-purge`` nulls expired
-snapshots, the session and rate-limit sweeps delete expired rows), so a second run
-beside it changes nothing more. A domain job must be idempotent per item in the same
-way.
+snapshots, the session, rate-limit and OAuth client sweeps delete old rows), so a
+second run beside it changes nothing more. A domain job must be idempotent per item
+in the same way.
 
 The TypeScript server's timers take no such lock (``setInterval`` per process, with an
 in-process overlap flag only). While both servers run against one database a job may
@@ -70,6 +70,7 @@ from typing import Any, Literal
 import psycopg
 
 from foodable_api.core.auth.login_sessions import sweep_login_sessions
+from foodable_api.core.auth.oauth import sweep_unused_clients
 from foodable_api.core.auth.site_sessions import sweep_sessions
 from foodable_api.core.db import Tx, fenced
 from foodable_api.core.guard import purge_expired_snapshots
@@ -169,10 +170,15 @@ async def _sweep_rate_limits() -> None:
     await sweep_stale()
 
 
+async def _sweep_oauth_clients() -> None:
+    await sweep_unused_clients()
+
+
 # The api's own jobs, at today's intervals: the agent-action purge runs a minute after
 # boot and every 15 minutes (``startAgentActionPurge``); the login-session and
 # rate-limit sweeps every 10 minutes, first after 10 (``setInterval`` with no first
-# run). The site-session sweep is new with the api's sessions. The domains add
+# run). The site-session sweep is new with the api's sessions; the OAuth client
+# sweep, hourly, drops unused dynamic registrations. The domains add
 # theirs through ``Domain.jobs`` (registry.py).
 CORE_JOBS: tuple[Job, ...] = (
     Job(
@@ -198,6 +204,12 @@ CORE_JOBS: tuple[Job, ...] = (
         every=timedelta(minutes=10),
         first_after=timedelta(minutes=10),
         run=_sweep_rate_limits,
+    ),
+    Job(
+        "oauth-client-sweep",
+        every=timedelta(hours=1),
+        first_after=timedelta(minutes=10),
+        run=_sweep_oauth_clients,
     ),
 )
 
