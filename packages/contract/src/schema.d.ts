@@ -1275,7 +1275,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign out everywhere: end every session of the signed-in person */
+        /** Sign out everywhere: end every session and AI connection of the signed-in person */
         post: operations["me_revoke_sessions"];
         delete?: never;
         options?: never;
