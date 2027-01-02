@@ -239,6 +239,9 @@ async def register_client(request: Request) -> JSONResponse:
         else None
     )
 
+    if listed is not None and not oauth.is_storable_client_metadata(listed):
+        return _json({"error": "invalid_client_metadata"}, 400, limit)
+
     def allowed(uri: Any) -> bool:
         return isinstance(uri, str) and oauth.is_allowed_redirect_uri(uri, extra)
 
