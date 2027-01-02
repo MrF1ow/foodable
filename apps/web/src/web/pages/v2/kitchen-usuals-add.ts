@@ -690,7 +690,13 @@ export function addUsualButton() {
 /** What the person asked of the What is it? step. */
 export type UsualAddFound = {
     code: string;
+    /** The catalog row, or "" for a product the copy knows and no row holds. */
     productId: string;
+    /**
+     * That product's name and brand, when `productId` is "", and the row of
+     * the same product (another pack) confirming would reuse.
+     */
+    preview?: { name: string; brand: string | null; matchId?: string | null };
     /** A food id or "new", when the person already chose (an error re-render). */
     choice?: string;
     newName?: string;
@@ -699,6 +705,30 @@ export type UsualAddFound = {
     /** The store and amount they picked, by form input name. */
     purchase?: Record<string, string>;
 };
+
+function previewRow(
+    preview: UsualAddFound["preview"],
+): Pick<
+    Food,
+    | "id"
+    | "name"
+    | "brand"
+    | "kind"
+    | "genericFoodId"
+    | "usualAmount"
+    | "usualStoreId"
+> | null {
+    if (!preview) return null;
+    return {
+        id: "",
+        name: preview.name,
+        brand: preview.brand,
+        kind: "food",
+        genericFoodId: null,
+        usualAmount: null,
+        usualStoreId: null,
+    };
+}
 
 /**
  * The What is it? step for a scanned product: the food it is already filed
@@ -712,9 +742,18 @@ export function usualAddFoundView(
     aliases: ReadonlyMap<string, string[]>,
 ): Extract<UsualAddScanView, { kind: "found" }> | null {
     const byId = new Map(foods.map((f) => [f.id, f]));
-    const product = byId.get(found.productId);
-    if (!product || product.archivedAt) return null;
-    const self = isPlainFoodRow(product);
+    const row = found.productId ? byId.get(found.productId) : undefined;
+    if (row?.archivedAt) return null;
+    // A code not yet filed is filed (its product made when new) when the usual
+    // is confirmed (the POST); another pack's row stands in for it meanwhile.
+    const matchId = found.preview?.matchId;
+    const match = matchId ? byId.get(matchId) : undefined;
+    const known = row ?? (match && !match.archivedAt ? match : undefined);
+    const product = known
+        ? { ...known, id: row ? known.id : "" }
+        : previewRow(found.preview);
+    if (!product) return null;
+    const self = known ? isPlainFoodRow(known) : false;
     const query = found.query?.trim() ?? "";
     const { filed, matches } = suggestUsualFoods(
         product,

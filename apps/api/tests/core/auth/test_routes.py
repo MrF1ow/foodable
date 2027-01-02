@@ -23,11 +23,17 @@ from foodable_api.core.auth.login_sessions import (
     LoginSession,
     put_login_session,
 )
-from foodable_api.core.auth.oauth import token_hash
+from foodable_api.core.auth.oauth import (
+    REGISTER_REDIRECT_URI_MAX,
+    REGISTER_REDIRECT_URIS_MAX,
+    sweep_unused_clients,
+    token_hash,
+)
 from foodable_api.core.auth.passwords import hash_password
 from foodable_api.core.auth.site_sessions import session_id_for
 from foodable_api.core.rate_limit import (
     AUTH_LIMIT_PER_WINDOW,
+    LOGIN_PAGE_LIMIT_PER_WINDOW,
     RateLimiter,
 )
 from tests.core.auth.test_oauth import ESCAPING_CHATGPT_CALLBACKS
@@ -192,6 +198,7 @@ async def test_a_full_code_pkce_and_refresh_round_trip(
             "purpose": "oauth",
             "client_name": None,
             "redirect_host": "claude.ai",
+            "redirect_uri": CLAUDE,
             "next": None,
             "signup_policy": "closed",
         }
@@ -703,6 +710,48 @@ async def test_a_chatgpt_callback_that_resolves_out_of_its_prefix_is_refused_as_
     )
 
 
+CONNECTOR = "https://chatgpt.com/connector/oauth/x123"
+
+
+async def test_an_unlisted_chatgpt_connector_callback_is_refused(
+    real_db: RealDb, app: Any
+) -> None:
+    # Anyone can make a ChatGPT connector; only the owner's listed ones may register.
+    async with served(app, real_db) as client:
+        registered = await client.post("/register", json={"redirect_uris": [CONNECTOR]})
+        started = await authorize(client, redirect_uri=CONNECTOR)
+    assert (registered.status_code, registered.json()) == (
+        400,
+        {"error": "invalid_redirect_uri"},
+    )
+    assert started.status_code == 400
+
+
+async def test_a_listed_chatgpt_connector_callback_is_shown_whole_on_the_sign_in_page(
+    real_db: RealDb,
+) -> None:
+    seed_household(real_db)
+    app = auth_app(real_db, ALLOWED_REDIRECT_URIS=CONNECTOR)
+    async with served(app, real_db) as client:
+        registered = await client.post(
+            "/register",
+            json={"client_name": "ChatGPT", "redirect_uris": [CONNECTOR]},
+        )
+        assert registered.status_code == 200
+        start = await authorize(
+            client,
+            client_id=registered.json()["client_id"],
+            redirect_uri=CONNECTOR,
+        )
+        ls = parse_qs(urlsplit(start.headers["location"]).query)["ls"][0]
+        page = (await client.get(f"/auth/login-sessions/{ls}")).json()
+    assert (page["client_name"], page["redirect_host"], page["redirect_uri"]) == (
+        "ChatGPT",
+        "chatgpt.com",
+        CONNECTOR,
+    )
+
+
 async def test_the_sign_in_page_names_the_host_the_code_will_go_to(
     real_db: RealDb, app: Any
 ) -> None:
@@ -922,6 +971,7 @@ async def test_a_site_sign_in_returns_to_its_share_path_with_a_session(
             "purpose": "site",
             "client_name": None,
             "redirect_host": None,
+            "redirect_uri": None,
             "next": "/share?url=https%3A%2F%2Fx.test",
             "signup_policy": "closed",
         }
@@ -1151,12 +1201,12 @@ async def test_signed_out_page_views_never_spend_sign_in_attempts(
         assert (await client.post("/auth/login-sessions", json={})).status_code == 201
 
 
-async def test_signed_out_page_views_are_never_refused_and_stay_capped(
+async def test_signed_out_page_views_are_limited_per_ip_and_stay_capped(
     real_db: RealDb, app: Any
 ) -> None:
-    """125 signed-out page views from one address in a minute each
-    draw a working sign-in page, as on the Bun app, whose ``beginSiteLogin`` had no
-    limiter. The rows stay bounded the way it bounded them: at most
+    """Signed-out page views from one address draw a working sign-in page up to
+    ``LOGIN_PAGE_LIMIT_PER_WINDOW`` a minute, then a 429 the web shows as the
+    rate-limited message. The rows stay bounded: at most
     ``MAX_SITE_LOGIN_SESSIONS`` live site rows, the oldest dropped first, each one
     living ten minutes. A sign-in from the last page still works."""
     from foodable_api.core.auth.login_sessions import MAX_SITE_LOGIN_SESSIONS
@@ -1173,22 +1223,33 @@ async def test_signed_out_page_views_are_never_refused_and_stay_capped(
     app.state.rate_limiter = RateLimiter(lambda: 1_800_000_000_000)
     async with served(app, real_db) as client:
         drawn: list[str] = []
-        for _ in range(125):
+        for n in range(LOGIN_PAGE_LIMIT_PER_WINDOW):
             page = await client.post("/auth/login-sessions", json={})
             assert page.status_code == 201
+            assert page.headers["x-ratelimit-limit"] == str(LOGIN_PAGE_LIMIT_PER_WINDOW)
+            assert page.headers["x-ratelimit-remaining"] == str(
+                LOGIN_PAGE_LIMIT_PER_WINDOW - n - 1
+            )
             drawn.append(page.json()["id"])
         assert all(drawn)
+        for _ in range(5):
+            refused = await client.post("/auth/login-sessions", json={})
+            assert refused.status_code == 429
+            assert refused.headers["content-type"] == "application/problem+json"
+            assert refused.json()["code"] == "rate_limited"
+            assert refused.headers["retry-after"] == "60"
         live_site = real_db.scalar(
             "select count(*) from public.oauth_login_sessions "
             "where payload->>'purpose' = 'site' and expires_at > now()"
         )
         assert live_site == MAX_SITE_LOGIN_SESSIONS
-        # the oldest went first; every page just drawn is still there
+        # the oldest went first, and only one per page actually drawn
         kept = {
             row[0] for row in real_db.rows("select id from public.oauth_login_sessions")
         }
-        assert not {f"site-{n}" for n in range(1, 126)} & kept
-        assert "site-126" in kept
+        limit = LOGIN_PAGE_LIMIT_PER_WINDOW
+        assert not {f"site-{n}" for n in range(1, limit + 1)} & kept
+        assert f"site-{limit + 1}" in kept
         assert set(drawn) <= kept
         lives = real_db.scalar(
             "select round(extract(epoch from expires_at - now())) "
@@ -1206,6 +1267,56 @@ async def test_signed_out_page_views_are_never_refused_and_stay_capped(
         )
         assert res.status_code == 303
         assert res.headers["set-cookie"].startswith("nm_session=")
+
+
+async def test_a_flood_from_one_address_cannot_evict_another_addresss_sign_in(
+    real_db: RealDb, app: Any
+) -> None:
+    """A member's pending sign-in, with the site-session table one page-view
+    budget short of full, survives a flood of login sessions from another address:
+    the flood is refused past its limit, so it never pushes the member's row out."""
+    from foodable_api.core.auth.login_sessions import MAX_SITE_LOGIN_SESSIONS
+
+    await set_password(real_db, MEMBER_ID)
+    app.state.rate_limiter = RateLimiter(lambda: 1_800_000_000_000)
+    member = {"x-foodable-client-ip": "198.51.100.7"}
+    flood = {"x-foodable-client-ip": "203.0.113.9"}
+    async with served(app, real_db) as client:
+        made = await client.post("/auth/login-sessions", json={}, headers=member)
+        assert made.status_code == 201
+        ls = made.json()["id"]
+        # every other live site row is newer than the member's
+        real_db.execute(
+            "insert into public.oauth_login_sessions (id, payload, expires_at) "
+            "select 'site-' || n, jsonb_build_object('purpose', 'site', "
+            "'state', 'site', 'redirectUri', '/', 'clientId', 'x'), "
+            "now() + interval '10 minutes' + make_interval(secs => n) "
+            "from generate_series(1, %s) n",
+            (MAX_SITE_LOGIN_SESSIONS - LOGIN_PAGE_LIMIT_PER_WINDOW - 1,),
+        )
+        statuses = [
+            (
+                await client.post("/auth/login-sessions", json={}, headers=flood)
+            ).status_code
+            for _ in range(LOGIN_PAGE_LIMIT_PER_WINDOW + 20)
+        ]
+        assert statuses == [201] * LOGIN_PAGE_LIMIT_PER_WINDOW + [429] * 20
+        assert (await client.get(f"/auth/login-sessions/{ls}")).status_code == 200
+        res = await client.post(
+            "/approve",
+            data={
+                "session_id": ls,
+                "email": "member@example.invalid",
+                "password": PASSWORD,
+            },
+            headers=member,
+        )
+        assert res.status_code == 303
+        assert res.headers["set-cookie"].startswith("nm_session=")
+        # the member's own address was never limited by the flood
+        assert (
+            await client.post("/auth/login-sessions", json={}, headers=member)
+        ).status_code == 201
 
 
 async def test_the_module_docstring_names_exactly_the_rate_limited_routes(
@@ -1235,6 +1346,8 @@ async def test_the_module_docstring_names_exactly_the_rate_limited_routes(
     async with served(app, real_db) as client:
         for _ in range(AUTH_LIMIT_PER_WINDOW):
             await client.post("/token", data={"grant_type": "x"})
+        for _ in range(LOGIN_PAGE_LIMIT_PER_WINDOW):
+            await client.post("/auth/login-sessions", json={})
         limited: set[tuple[str, str]] = set()
         for method, path, json_body, form_body in probes:
             url = path.replace("{session_id}", "gone")
@@ -1766,3 +1879,78 @@ async def test_a_grant_sent_as_a_file_part_is_a_bad_grant_as_ts_answered(
             files={name: ("token.txt", b"x")},
         )
     assert (res.status_code, res.json()) == (400, {"error": "invalid_grant"})
+
+
+# --- registration caps and the unused-client sweep
+
+
+async def test_register_refuses_too_many_or_too_long_redirect_uris(
+    real_db: RealDb, app: Any
+) -> None:
+    longest = "http://localhost:9/" + "a" * (REGISTER_REDIRECT_URI_MAX - 19)
+    assert len(longest) == REGISTER_REDIRECT_URI_MAX
+    async with served(app, real_db) as client:
+        too_many = await client.post(
+            "/register",
+            json={
+                "redirect_uris": [
+                    f"http://localhost:{port}/cb"
+                    for port in range(REGISTER_REDIRECT_URIS_MAX + 1)
+                ]
+            },
+        )
+        too_long = await client.post(
+            "/register",
+            json={"redirect_uris": ["http://localhost:9/" + "a" * 5000]},
+        )
+        at_the_caps = await client.post(
+            "/register",
+            json={"redirect_uris": [longest] * REGISTER_REDIRECT_URIS_MAX},
+        )
+    for res in (too_many, too_long):
+        assert (res.status_code, res.json()) == (
+            400,
+            {"error": "invalid_client_metadata"},
+        )
+    assert at_the_caps.status_code == 200, at_the_caps.text
+    assert real_db.scalar("select count(*) from public.registered_clients") == 1
+
+
+async def test_the_sweep_drops_only_old_clients_with_no_sign_in_code_or_token(
+    real_db: RealDb, app: Any
+) -> None:
+    await set_password(real_db, MEMBER_ID)
+    async with served(app, real_db) as client:
+        unused = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        fresh = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        signing_in = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        lapsed = await client.post("/register", json={"redirect_uris": [CLAUDE]})
+        with_code, _ = await mint_code(client)
+        with_tokens, _ = await mint_pair(client)
+    unused_id = unused.json()["client_id"]
+    fresh_id = fresh.json()["client_id"]
+    signing_in_id = signing_in.json()["client_id"]
+    lapsed_id = lapsed.json()["client_id"]
+    await put_login_session(
+        "pending", LoginSession("s", CLAUDE, signing_in_id, "mcp", CHALLENGE)
+    )
+    await put_login_session(
+        "expired", LoginSession("s", CLAUDE, lapsed_id, "mcp", CHALLENGE)
+    )
+    real_db.execute(
+        "update public.oauth_login_sessions "
+        "set expires_at = now() - interval '1 minute' where id = 'expired'"
+    )
+    real_db.execute(
+        "update public.registered_clients "
+        "set registered_at = now() - interval '2 days' where id <> %s",
+        (fresh_id,),
+    )
+    assert await sweep_unused_clients() == 2
+    kept = {
+        str(row[0]) for row in real_db.rows("select id from public.registered_clients")
+    }
+    assert kept == {fresh_id, signing_in_id, with_code, with_tokens}
+    assert unused_id not in kept
+    assert lapsed_id not in kept
+    assert await sweep_unused_clients() == 0

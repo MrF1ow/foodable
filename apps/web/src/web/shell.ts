@@ -122,10 +122,10 @@ const LOG_OUT_ICON =
     '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>';
 
 /** The top bar of the bare pages (create-household, forbidden, not found): the
- *  logo and Log out, with no nav and no search. Log out opts out of Turbo so
- *  the login form that follows is a real page load. */
+ *  logo and Log out, with no nav and no search. Log out is a POST form that
+ *  opts out of Turbo so the login form that follows is a real page load. */
 export function appBar(): string {
-    return `<header class="app-bar"><a class="app-bar-logo" href="/"><img src="/brand/mark.svg" width="27" height="26" alt="" />Foodable</a><a class="btn-icon app-bar-action" href="/logout" data-turbo="false" aria-label="Log out" title="Log out">${LOG_OUT_ICON}</a></header>`;
+    return `<header class="app-bar"><a class="app-bar-logo" href="/"><img src="/brand/mark.svg" width="27" height="26" alt="" />Foodable</a><form class="fd-inline-form" method="post" action="/logout" data-turbo="false"><button type="submit" class="btn-icon app-bar-action" aria-label="Log out" title="Log out">${LOG_OUT_ICON}</button></form></header>`;
 }
 
 /** Sets `html.fx` (animations on) and `html.fx-enter` (the entrance fade of

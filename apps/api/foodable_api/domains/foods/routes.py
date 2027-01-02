@@ -32,6 +32,7 @@ from foodable_api.domains.foods.repository import FoodsStore
 from foodable_api.domains.foods.schemas import (
     BarcodeFoodAdd,
     BarcodeFoodAdded,
+    BarcodeLookup,
     BarcodeOpen,
     BarcodeOpened,
     BarcodeResolve,
@@ -55,7 +56,6 @@ from foodable_api.domains.foods.schemas import (
     ProductScoreOut,
     RestockScheduleSet,
     SavedBulkArchive,
-    ScanCreate,
     ScoreChoiceIn,
     ScoreChoiceOut,
     ScoreSettingsOut,
@@ -65,7 +65,6 @@ from foodable_api.domains.foods.schemas import (
     UsualAmountIn,
     UsualList,
     UsualProductSet,
-    UsualScan,
 )
 from foodable_api.domains.household import service as household
 from foodable_api.domains.kitchen import service as kitchen
@@ -758,29 +757,6 @@ def _purchase_of(
 
 
 @router.post(
-    "/scans",
-    operation_id="foods_create_scan",
-    summary="What a scanned barcode is: the household's product, or Open Food Facts'",
-    responses=problem_responses(*_ERRORS, Code.invalid_input),
-)
-async def create_scan(
-    body: ScanCreate,
-    found: Viewer = Depends(member_viewer),  # noqa: B008
-) -> UsualScan:
-    """A hit from Open Food Facts becomes a product row of its own; a miss and an
-    outage both answer ``miss``."""
-    async with run(found.actor) as tx:
-        scan = await service.resolve_scan(
-            FoodsStore(tx), _household(found), body.barcode
-        )
-    # A product Open Food Facts filled (its nutrition) moves the recipes that read it.
-    await recipe_follow.after_food_write(
-        found.actor, _household(found), [scan.product_id]
-    )
-    return UsualScan.model_validate(service.scan_out(scan))
-
-
-@router.post(
     "/usuals",
     operation_id="foods_create_usual",
     summary="Add a usual: a scanned or found product under its plain food, or typed",
@@ -794,6 +770,7 @@ async def create_usual(
     """A refusal is a 422 whose ``field`` names the sheet's input it is about."""
     household_id = _household(found)
     left: str | None = None
+    scanned: str | None = None
     for attempt in (1, 2):
         queue = NotifyQueue(notifier_for(found.actor, household_id, found.user_id))
         try:
@@ -801,16 +778,23 @@ async def create_usual(
                 store = FoodsStore(tx)
                 if body.from_product is not None:
                     entry = body.from_product
+                    if entry.product_id is not None:
+                        product_id = str(entry.product_id)
+                    elif entry.barcode is not None:
+                        product_id = await service.usual_product_for_barcode(
+                            store, household_id, entry.barcode
+                        )
+                        scanned = product_id
+                    else:
+                        raise service.FoodsInputError("Unknown food.")
                     # The plain food the product is filed under now: making it
                     # another food's usual clears that food's usual link.
-                    held = await service.get_food(
-                        store, household_id, str(entry.product_id)
-                    )
+                    held = await service.get_food(store, household_id, product_id)
                     left = None if held is None else held.generic_food_id
                     food = await service.add_usual_from_product(
                         store,
                         household_id,
-                        product_id=str(entry.product_id),
+                        product_id=product_id,
                         food_id=None if entry.food_id is None else str(entry.food_id),
                         new_food_name=entry.new_food_name,
                         new_food=entry.new_food,
@@ -869,7 +853,9 @@ async def create_usual(
                 raise
             continue
         await queue.flush()
-        await recipe_follow.after_food_write(found.actor, household_id, [food.id, left])
+        await recipe_follow.after_food_write(
+            found.actor, household_id, [food.id, left, scanned]
+        )
         return UsualAdded(food_id=food.id)
     raise AssertionError("unreachable")
 
@@ -981,6 +967,32 @@ async def get_product_page(
         plain=shown_plain,
         barcodes=barcodes,
         score=None if score is None else ProductPageScore.model_validate(score),
+    )
+
+
+@router.get(
+    "/barcodes/{barcode}",
+    operation_id="foods_get_barcode",
+    summary="Look up a scanned barcode: the household's food, else Open Food Facts'",
+    responses=problem_responses(*_ERRORS, Code.invalid_input),
+)
+async def get_barcode(
+    barcode: str,
+    found: Viewer = Depends(member_viewer),  # noqa: B008
+) -> BarcodeLookup:
+    """Reads only: a product no household food holds is answered as ``product``
+    and made only by a write the person confirms. A barcode that is not 8 to 14
+    digits is a 422 with ``field: barcode``; an unknown product and a failed lookup
+    are answers, not errors."""
+    looked = await service.look_up_barcode(found.actor, _household(found), barcode)
+    return BarcodeLookup(
+        outcome=looked.outcome,
+        barcode=looked.barcode,
+        food_id=looked.food_id,
+        name=looked.name,
+        brand=looked.brand,
+        match_id=looked.match_id,
+        error=looked.error,
     )
 
 

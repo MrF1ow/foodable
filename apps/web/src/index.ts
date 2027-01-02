@@ -48,6 +48,8 @@ import { trendsRoutes } from "./web/routes/trends.js";
 import { logRoutes } from "./web/routes/log.js";
 import { flashToastMiddleware } from "./web/components/toast.js";
 import { legacyRedirects } from "./web/legacy-redirects.js";
+import { APP_PATHS } from "./web/route-map.js";
+import { isSameOriginPost } from "./web/same-origin.js";
 
 const app = new Hono();
 
@@ -253,12 +255,17 @@ app.route("/", devGalleryRoutes);
 app.route("/", logRoutes);
 app.route("/", trendsRoutes);
 
-// Sign out: the api revokes the session and clears its cookie (and a leftover
-// nm_site); relayApiCookies carries both onto this redirect.
-app.get("/logout", async (c) => {
+// Sign out is a POST from this origin's own Log out form: the api revokes the
+// session and clears its cookie (and a leftover nm_site); relayApiCookies
+// carries both onto this redirect. A cross-site post is refused, so another
+// site cannot sign a member out. GET /logout changes nothing: it is the
+// Account page, where the Log out button is.
+app.post("/logout", async (c) => {
+    if (!isSameOriginPost(c)) return c.text("Forbidden", 403);
     await unwrapEmpty(webApi(c).POST("/auth/logout"));
-    return c.redirect("/");
+    return c.redirect("/", 303);
 });
+app.get("/logout", (c) => c.redirect(APP_PATHS.settingsAccount, 303));
 
 // Static assets. Login and the household app share /app.css (assembled from
 // the widget partials by src/web/assets.ts) and /app.js (the client bundle from

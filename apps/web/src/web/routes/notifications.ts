@@ -184,6 +184,15 @@ function isUnseenLoad(c: Context): boolean {
     );
 }
 
+/** A load the person opened themselves: from a page of this app, or typed,
+ * bookmarked or reloaded, as the browser's Sec-Fetch-Site says. Another site
+ * can send a signed-in browser here (the session cookie is SameSite=Lax), so
+ * a cross-site, same-site or unlabelled load must not clear the dot. */
+function isOwnNavigation(c: Context): boolean {
+    const site = (c.req.header("sec-fetch-site") ?? "").toLowerCase();
+    return site === "same-origin" || site === "none";
+}
+
 export function createNotificationsRoutes(
     overrides: Partial<NotificationsRouteDeps> = {},
 ): Hono {
@@ -221,8 +230,8 @@ export function createNotificationsRoutes(
             bucket,
         });
         let marked = new Set<string>();
-        // A HEAD or a speculative fetch has not shown the page to anyone, so
-        // it must not clear the dot.
+        // A HEAD, a speculative fetch or a load another site started has not
+        // been opened by its person, so it must not clear the dot.
         if (outcome.error === undefined && !outcome.unseen) {
             // Marking read stamps every new row, one back from its snooze too,
             // so the dot clears until the next snooze ends.
@@ -339,7 +348,7 @@ export function createNotificationsRoutes(
                 siteMember(c),
                 parseInboxBucket(c.req.query("bucket")),
                 {
-                    unseen: isUnseenLoad(c),
+                    unseen: isUnseenLoad(c) || !isOwnNavigation(c),
                 },
             ),
     );

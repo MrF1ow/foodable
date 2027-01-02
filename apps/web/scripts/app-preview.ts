@@ -1434,7 +1434,10 @@ async function loginPreview(
 ): Promise<string> {
     return await renderLoginPage({
         sessionId: "preview-session",
-        connectHost: state === "connect" ? "claude.ai" : null,
+        connectTo:
+            state === "connect"
+                ? "https://claude.ai/api/mcp/auth_callback"
+                : null,
         invite: state === "invite",
         error: state === "error" ? LOGIN_ERRORS.invalidCredentials : null,
     });
