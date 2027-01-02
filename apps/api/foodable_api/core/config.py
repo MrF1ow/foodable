@@ -1,7 +1,9 @@
 """The api's environment, read once at boot.
 
 Rules carried over from the Bun app: ``DATABASE_URL`` is required, a blank
-``DATABASE_APP_URL`` means unset, and the signing secret is ``SESSION_SECRET``
+``DATABASE_APP_URL`` means unset (and with ``APP_ENV=production`` stops the boot:
+there every request would run as the table owner, with row level security off),
+and the signing secret is ``SESSION_SECRET``
 or else ``OAUTH_CLIENT_SECRET``, both unstripped, exactly as the Bun app read
 them. Whichever signs must be 32+ characters, and with ``APP_ENV=production``
 ``SESSION_SECRET`` must be set: no fallback to the OAuth client secret. A bad value stops the boot with a ``ConfigError`` that
@@ -136,6 +138,11 @@ class Settings:
             foodable_flags=_text(env, "FOODABLE_FLAGS"),
             jobs_enabled=_jobs_enabled(env),
         )
+        if settings.app_env == "production" and settings.database_app_url is None:
+            raise ConfigError(
+                "DATABASE_APP_URL must be set when APP_ENV=production: the database "
+                "as the foodable_app role, so row level security applies"
+            )
         if settings.app_env == "production" and settings.client_ip_source is None:
             raise ConfigError(
                 "CLIENT_IP_SOURCE must be set when APP_ENV=production: x-real-ip "

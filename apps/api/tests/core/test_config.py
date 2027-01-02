@@ -6,6 +6,7 @@ from foodable_api.core.client_ip import ClientIpConfig
 from foodable_api.core.config import ConfigError, Settings
 
 DB = "postgres://owner@db/foodable"
+APP_DB = "postgres://foodable_app@db/foodable"
 SECRET = "s" * 32
 
 
@@ -55,7 +56,12 @@ def test_a_short_oauth_client_secret_is_no_fallback() -> None:
 
 
 def test_production_requires_session_secret_and_never_falls_back() -> None:
-    base = {"DATABASE_URL": DB, "APP_ENV": "production", "CLIENT_IP_SOURCE": "socket"}
+    base = {
+        "DATABASE_URL": DB,
+        "APP_ENV": "production",
+        "CLIENT_IP_SOURCE": "socket",
+        "DATABASE_APP_URL": APP_DB,
+    }
     for fallback in ("short-secret", "o" * 32):
         with pytest.raises(ConfigError, match="SESSION_SECRET must be set") as caught:
             Settings.from_env({**base, "OAUTH_CLIENT_SECRET": fallback})
@@ -117,7 +123,9 @@ def test_port_takes_ascii_digits_only() -> None:
 
 def test_app_env_is_one_of_three_values() -> None:
     for value in ("production", "local", "test"):
-        settings = Settings.from_env(env(APP_ENV=value, CLIENT_IP_SOURCE="socket"))
+        settings = Settings.from_env(
+            env(APP_ENV=value, CLIENT_IP_SOURCE="socket", DATABASE_APP_URL=APP_DB)
+        )
         assert settings.app_env == value
     with pytest.raises(ConfigError, match="APP_ENV"):
         Settings.from_env(env(APP_ENV="staging"))
@@ -126,17 +134,34 @@ def test_app_env_is_one_of_three_values() -> None:
 def test_production_refuses_to_boot_without_an_explicit_client_ip_source() -> None:
     # Unset, every visitor behind Caddy would share Caddy's address, and one person's
     # failed sign-ins would lock the whole household out. Production must say.
+    prod = {"APP_ENV": "production", "DATABASE_APP_URL": APP_DB}
     with pytest.raises(ConfigError, match="CLIENT_IP_SOURCE") as refused:
-        Settings.from_env(env(APP_ENV="production"))
+        Settings.from_env(env(**prod))
     assert "APP_ENV=production" in str(refused.value)
     with pytest.raises(ConfigError, match="CLIENT_IP_SOURCE"):
-        Settings.from_env(env(APP_ENV="production", CLIENT_IP_SOURCE="  "))
+        Settings.from_env(env(**prod, CLIENT_IP_SOURCE="  "))
     for source in ("x-real-ip", "socket", "x-forwarded-for"):
-        s = Settings.from_env(env(APP_ENV="production", CLIENT_IP_SOURCE=source))
+        s = Settings.from_env(env(**prod, CLIENT_IP_SOURCE=source))
         assert s.client_ip_source == source
     # Off production the socket default stands, as before.
     assert Settings.from_env(env()).client_ip_source is None
     assert Settings.from_env(env(APP_ENV="test")).client_ip_source is None
+
+
+def test_production_refuses_to_boot_without_the_app_role_url() -> None:
+    # Unset, every request runs as the table owner and row level security is off.
+    prod = {"APP_ENV": "production", "CLIENT_IP_SOURCE": "x-real-ip"}
+    with pytest.raises(ConfigError, match="DATABASE_APP_URL") as refused:
+        Settings.from_env(env(**prod))
+    assert "APP_ENV=production" in str(refused.value)
+    assert DB not in str(refused.value)
+    with pytest.raises(ConfigError, match="DATABASE_APP_URL"):
+        Settings.from_env(env(**prod, DATABASE_APP_URL="  "))
+    s = Settings.from_env(env(**prod, DATABASE_APP_URL=APP_DB))
+    assert s.database_app_url == APP_DB
+    # Off production it stays optional.
+    assert Settings.from_env(env()).database_app_url is None
+    assert Settings.from_env(env(APP_ENV="test")).database_app_url is None
 
 
 def test_off_region_defaults_to_us_and_refuses_anything_else() -> None:

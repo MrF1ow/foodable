@@ -13,7 +13,7 @@
 # migrate before the new api starts (see "Updating" in docs/self-hosting.md).
 #
 # Variables come from the shell or from deploy/.env (beside this file; the repo's
-# own .env is never read). Set DATABASE_PASSWORD, OAUTH_CLIENT_ID,
+# own .env is never read). Set DATABASE_PASSWORD, DATABASE_APP_PASSWORD, OAUTH_CLIENT_ID,
 # OAUTH_CLIENT_SECRET, SESSION_SECRET (32+ characters) and OFF_USER_AGENT.
 # OFF_REGION is optional (us, europe or all; unset means us).
 # FOODABLE_PORT is where the one origin listens on this machine (default 8080).
@@ -25,12 +25,20 @@
 # migrations run from the api image with the Python runner (with its advisory
 # lock), here as the migrate step and in production as the api's pre-deploy.
 #
+# The api's requests run as the foodable_app role (DATABASE_APP_URL), which row
+# level security binds to one household; the superuser URL stays for migrate and
+# the api's system work. The app-role step gives that role its password after
+# each migrate, before the api starts: the api refuses to boot in production
+# without DATABASE_APP_URL.
+#
 # CLIENT_IP_SOURCE and APP_ENV are set here, never inferred: behind Caddy
 # the api and the web read the visitor from the X-Real-IP header Caddy sets, so
 # rate limits, bans and the access log see the visitor, not Caddy.
 
 # Letters and digits only in DATABASE_PASSWORD: it goes into a connection URL.
 x-database-url: &database_url postgres://postgres:${DATABASE_PASSWORD:?set DATABASE_PASSWORD}@postgres:5432/foodable
+# Letters and digits only here too, and not the same as DATABASE_PASSWORD.
+x-database-app-url: &database_app_url postgres://foodable_app:${DATABASE_APP_PASSWORD:?set DATABASE_APP_PASSWORD}@postgres:5432/foodable
 
 # What the api and the web both read: the public origin and who may name the
 # visitor.
@@ -81,6 +89,29 @@ services:
             postgres:
                 condition: service_healthy
 
+    # The migrations create foodable_app without a password; this sets it. psql
+    # reads it from the environment (\getenv), never from its arguments, and
+    # quotes it as a literal, never spliced into the SQL.
+    app-role:
+        image: postgres:17
+        environment:
+            PGHOST: postgres
+            PGUSER: postgres
+            PGDATABASE: foodable
+            PGPASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD}
+            DATABASE_APP_PASSWORD: ${DATABASE_APP_PASSWORD:?set DATABASE_APP_PASSWORD}
+        command:
+            - sh
+            - -c
+            - |
+                psql -X -q -v ON_ERROR_STOP=1 <<'SQL'
+                \getenv pw DATABASE_APP_PASSWORD
+                alter role foodable_app password :'pw';
+                SQL
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+
     api:
         image: ghcr.io/mrf1ow/foodable-api:${FOODABLE_VERSION:-latest}
         build:
@@ -89,6 +120,7 @@ services:
         environment:
             <<: *secrets
             DATABASE_URL: *database_url
+            DATABASE_APP_URL: *database_app_url
             # Extra OAuth callbacks an agent may use, exact, comma separated (the
             # api's own and the known agents' are always allowed).
             ALLOWED_REDIRECT_URIS: ${ALLOWED_REDIRECT_URIS:-}
@@ -99,7 +131,7 @@ services:
             APP_ENV: production
             PORT: "8080"
         depends_on:
-            migrate:
+            app-role:
                 condition: service_completed_successfully
 
     web:

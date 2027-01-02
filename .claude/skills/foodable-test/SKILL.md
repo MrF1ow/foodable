@@ -72,7 +72,7 @@ Both bind `0.0.0.0`/`::` (LAN): keep runs short. The first sign-up is the owner 
 
 No local OFF rows unless a parity run sets `FOODABLE_PARITY_OFF_DIR`. Its state is only in the `off-sync:` log; clear `ready` only with no run going.
 
-**The compose stack** (`deploy/compose.yml`: Postgres, migrate, api, web, Caddy on one origin) is the Caddy-fronted end-to-end and latency check. Throwaway project, free port, env file in scratch (never `deploy/.env`): `docker compose -p <unique> --env-file <scratch>/env -f deploy/compose.yml up --build -d --wait`, the env holding `DATABASE_PASSWORD` (letters and digits), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `OFF_USER_AGENT`, `FOODABLE_PORT` and `FOODABLE_VERSION=test-<unique>` (builds take that tag; `latest` would replace a pulled release). After: `… down -v`, then `docker image rm` those three tags. Never prune.
+**The compose stack** (`deploy/compose.yml`: Postgres, migrate, api, web, Caddy on one origin) is the Caddy-fronted e2e and latency check. Throwaway project, free port, env file in scratch (never `deploy/.env`): `docker compose -p <unique> --env-file <scratch>/env -f deploy/compose.yml up --build -d --wait`, the env holding `DATABASE_PASSWORD`, `DATABASE_APP_PASSWORD` (letters, digits), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET`, `OFF_USER_AGENT`, `FOODABLE_PORT` and `FOODABLE_VERSION=test-<unique>` (builds take that tag; `latest` replaces a pulled release). After: `… down -v`, then `docker image rm` those three tags. Never prune.
 
 Not `bun run dev`/`start`: `dev` runs `gen:all` (rewrites tracked files: only in a fresh worktree or after login/token changes) and `--watch`; its inner `bun` loads `.env`.
 
