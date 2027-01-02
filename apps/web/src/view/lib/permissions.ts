@@ -219,4 +219,5 @@ export const TOOL_ACTIONS = {
     snooze_notice: "notification.snooze_everyone",
     update_grocery_line: "grocery.edit",
     update_store: "stores.manage",
+    upsert_food: "food.edit",
 } as const satisfies Record<string, Action>;

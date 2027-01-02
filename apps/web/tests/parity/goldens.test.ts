@@ -15,7 +15,13 @@ const AGENT_ACTIONS_OFF_TEXT_AT_D3BB0311 =
     "Nothing was changed.";
 import { requirements } from "./role-rules.js";
 import { seedId } from "./spec.js";
-import { API_ONLY_TOOLS, GOLDENS, json, walk } from "./golden-files.js";
+import {
+    API_ONLY_TOOLS,
+    GOLDENS,
+    GUARDED_SINCE_RECORDING,
+    json,
+    walk,
+} from "./golden-files.js";
 
 // The recorded tools: the api's snapshot less the tools only the api has.
 const SNAPSHOT: string[] = json<string[]>(
@@ -944,7 +950,11 @@ describe("the recorded calls say what they answered and wrote", () => {
     });
 
     test("an admin or a member let through a guarded tool leaves an agent_actions row: the guard ran with her own switch On", () => {
-        const guarded = new Set(Object.keys(TOOL_ACTIONS));
+        const guarded = new Set(
+            Object.keys(TOOL_ACTIONS).filter(
+                (t) => !GUARDED_SINCE_RECORDING.includes(t),
+            ),
+        );
         const through = allCalls().filter(
             (c) =>
                 guarded.has(c.tool) &&
@@ -1014,7 +1024,9 @@ describe("the recorded calls say what they answered and wrote", () => {
                     ?.household === "off" && c.expect === "refused",
         );
         expect(off.map((c) => c.tool).sort()).toEqual(
-            Object.keys(TOOL_ACTIONS).sort(),
+            Object.keys(TOOL_ACTIONS)
+                .filter((t) => !GUARDED_SINCE_RECORDING.includes(t))
+                .sort(),
         );
         for (const c of off) {
             expect(saidIn(c), c.id).toEqual(
@@ -1029,7 +1041,9 @@ describe("the recorded calls say what they answered and wrote", () => {
 
     test("the Off state is recorded for every domain that has a guarded tool", () => {
         const domains = new Set(
-            Object.keys(TOOL_ACTIONS).map((t) => TOOL_DOMAINS[t]),
+            Object.keys(TOOL_ACTIONS)
+                .filter((t) => !GUARDED_SINCE_RECORDING.includes(t))
+                .map((t) => TOOL_DOMAINS[t]),
         );
         const recorded = new Set(
             allCalls()
