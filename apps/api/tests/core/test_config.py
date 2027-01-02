@@ -56,7 +56,12 @@ def test_a_short_oauth_client_secret_is_no_fallback() -> None:
 
 
 def test_production_requires_session_secret_and_never_falls_back() -> None:
-    base = {"DATABASE_URL": DB, "APP_ENV": "production", "CLIENT_IP_SOURCE": "socket"}
+    base = {
+        "DATABASE_URL": DB,
+        "APP_ENV": "production",
+        "CLIENT_IP_SOURCE": "socket",
+        "DATABASE_APP_URL": APP_DB,
+    }
     for fallback in ("short-secret", "o" * 32):
         with pytest.raises(ConfigError, match="SESSION_SECRET must be set") as caught:
             Settings.from_env({**base, "OAUTH_CLIENT_SECRET": fallback})
