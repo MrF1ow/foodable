@@ -275,6 +275,12 @@ async def test_a_full_code_pkce_and_refresh_round_trip(
     assert access == token_hash(new_pair["access_token"])
     assert 29 * 86400 < refresh_left <= 30 * 86400
     assert 3500 < access_left <= 3600
+    # The refresh keeps when the app first connected.
+    [(same_start,)] = real_db.rows(
+        "select r.created_at < t.created_at from public.refresh_tokens r "
+        "join public.oauth_tokens t on t.token = r.access_token"
+    )
+    assert same_start
 
 
 async def test_a_callback_that_has_code_and_state_gets_them_replaced(

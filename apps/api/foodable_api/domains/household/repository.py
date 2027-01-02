@@ -402,8 +402,10 @@ async def delete_avatar(tx: Tx, household_id: str, user_id: str) -> bool:
 
 
 async def connections(tx: Tx, user_id: str, now_iso: str) -> list[dict[str, Any]]:
-    """``connectionsQuery``: live access tokens by client, oldest first. A client id
-    that is a uuid names its registered client; the deploy-wide id names none."""
+    """``connectionsQuery``: apps with a live access or refresh token, oldest first
+    (an idle app's access token runs out within the hour while its refresh token
+    still connects it). A client id that is a uuid names its registered client; the
+    deploy-wide id names none."""
     return await tx.rows(
         "select g.client_id, "
         "(select rc.client_name from public.registered_clients rc "
@@ -412,10 +414,13 @@ async def connections(tx: Tx, user_id: str, now_iso: str) -> list[dict[str, Any]
         " then g.client_id::uuid end) as client_name, "
         "g.first_connected_at, g.last_used_at "
         "from (select t.client_id, min(t.created_at) as first_connected_at, "
-        "max(t.last_used_at) as last_used_at from public.oauth_tokens t "
-        "where t.user_id = %s and t.expires_at > %s group by t.client_id) g "
+        "max(t.last_used_at) as last_used_at from ("
+        "select client_id, created_at, last_used_at from public.oauth_tokens "
+        "where user_id = %s and expires_at > %s "
+        "union all select client_id, created_at, null from public.refresh_tokens "
+        "where user_id = %s and expires_at > %s) t group by t.client_id) g "
         "order by g.first_connected_at, g.client_id",
-        (user_id, now_iso),
+        (user_id, now_iso, user_id, now_iso),
     )
 
 

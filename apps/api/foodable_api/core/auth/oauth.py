@@ -306,26 +306,36 @@ async def store_auth_code(
         )
 
 
-async def _store_pair(tx: Tx, user_id: str, client_id: str | None) -> tuple[str, str]:
+async def _store_pair(
+    tx: Tx,
+    user_id: str,
+    client_id: str | None,
+    connected_at: datetime | None = None,
+    last_used_at: datetime | None = None,
+) -> tuple[str, str]:
+    """A new pair; a refresh passes when the app first connected (the refresh
+    token's ``created_at``) and last used its token, so Settings keeps showing them."""
     access, refresh = ids.new_id(), ids.new_id()
     now = _now()
     await tx.execute(
-        "insert into public.oauth_tokens (token, user_id, expires_at, client_id) "
-        "values (%s, %s, %s, %s) on conflict (token) do update set "
+        "insert into public.oauth_tokens "
+        "(token, user_id, expires_at, client_id, last_used_at) "
+        "values (%s, %s, %s, %s, %s) on conflict (token) do update set "
         "user_id = excluded.user_id, expires_at = excluded.expires_at, "
-        "client_id = excluded.client_id",
-        (token_hash(access), user_id, now + ACCESS_TOKEN_TTL, client_id),
+        "client_id = excluded.client_id, last_used_at = excluded.last_used_at",
+        (token_hash(access), user_id, now + ACCESS_TOKEN_TTL, client_id, last_used_at),
     )
     await tx.execute(
         "insert into public.refresh_tokens "
-        "(token, user_id, client_id, expires_at, access_token) "
-        "values (%s, %s, %s, %s, %s)",
+        "(token, user_id, client_id, expires_at, access_token, created_at) "
+        "values (%s, %s, %s, %s, %s, %s)",
         (
             token_hash(refresh),
             user_id,
             client_id,
             now + REFRESH_TOKEN_TTL,
             token_hash(access),
+            connected_at or now,
         ),
     )
     return access, refresh
@@ -416,7 +426,8 @@ async def exchange_refresh(
     async def exchange(tx: Tx) -> TokenPair | None:
         owner = await tx.maybe_one(
             "delete from public.refresh_tokens where token = %s "
-            "and expires_at > now() returning user_id, client_id, access_token",
+            "and expires_at > now() "
+            "returning user_id, client_id, access_token, created_at",
             (hashed,),
             "consume refresh token",
         )
@@ -424,13 +435,20 @@ async def exchange_refresh(
             return None
         if client_id and owner["client_id"] and client_id != owner["client_id"]:
             return None
+        ended = None
         if owner["access_token"] is not None:
-            await tx.execute(
-                "delete from public.oauth_tokens where token = %s and user_id = %s",
+            ended = await tx.maybe_one(
+                "delete from public.oauth_tokens where token = %s and user_id = %s "
+                "returning last_used_at",
                 (owner["access_token"], owner["user_id"]),
+                "end the access token issued with the refresh token",
             )
         access, refresh = await _store_pair(
-            tx, str(owner["user_id"]), owner["client_id"]
+            tx,
+            str(owner["user_id"]),
+            owner["client_id"],
+            connected_at=owner["created_at"],
+            last_used_at=ended["last_used_at"] if ended else None,
         )
         return TokenPair(access, refresh)
 
