@@ -1,11 +1,13 @@
 """The kitchen tools: thin adapters over the kitchen services (``mcp/tools/fridge.ts``,
 ``fridge-admin.ts``, ``grocery.ts``, ``grocery-admin.ts``, ``stores.ts``)."""
 
+from contextlib import nullcontext
 from typing import Any, cast
 
 from fastmcp import FastMCP
 from fastmcp.tools.base import ToolResult
 
+from foodable_api.core.db import run
 from foodable_api.core.guard import destructive_outcome
 from foodable_api.core.js_number import js_json
 from foodable_api.core.mcp import text_result
@@ -176,29 +178,56 @@ async def add_fridge_item(args: AddFridgeItemArgs) -> object:
     return await ctx.analytics("add_fridge_item", handle)
 
 
+class _MoveRefusedError(Exception):
+    def __init__(self, result: object) -> None:
+        super().__init__("move refused")
+        self.result = result
+
+
 async def update_fridge_item(args: UpdateFridgeItemArgs) -> object:
+    """A move is the guarded ``move_fridge_items`` write. With an amount too, both
+    run in one transaction, so a refused move or a refused amount changes nothing.
+    An amount edit is not guarded: it writes an ``adjust`` movement to the stock
+    ledger, keeps the item (the amount stays above zero; removing one is
+    ``discard_fridge_item``), and adding or eating changes stock unguarded too."""
     ctx = current_context()
 
-    async def handle() -> str:
+    async def handle() -> object:
         household_id = await ctx.caller_household_id()
-        missing = f"No fridge item found with id {args.id}."
-        if args.amount is not None:
-            updated = await service.update_quantity(
-                ctx.actor, household_id, args.id, args.amount, args.unit
-            )
-            if updated is None:
-                raise ValueError(missing)
-        if args.location_id is not None:
-            moved = await service.move_item(
-                ctx.actor, household_id, args.id, args.location_id
-            )
-            if moved is None:
-                raise ValueError(missing)
         if args.amount is None and args.location_id is None:
             raise ValueError("Pass amount and/or location_id.")
-        return f"Updated fridge item {args.id}."
+        said = [f"Updated fridge item {args.id}."]
 
-    return await ctx.analytics("update_fridge_item", handle)
+        async def set_amount(amount: float) -> None:
+            updated = await service.update_quantity(
+                ctx.actor, household_id, args.id, amount, args.unit
+            )
+            if updated is None:
+                raise ValueError(f"No fridge item found with id {args.id}.")
+
+        amount, location_id = args.amount, args.location_id
+        if location_id is None:
+            if amount is not None:
+                await set_amount(amount)
+            return " ".join(said)
+        joins = amount is not None
+        try:
+            async with run(ctx.actor) if joins else nullcontext():
+                moved = await service.move_items_as_agent(
+                    ctx.caller, [args.id], location_id, joins_open_run=joins
+                )
+                if not isinstance(moved, tuple):
+                    raise _MoveRefusedError(moved)
+                said.append(cast(tuple[str, Any], moved)[0])
+                if amount is not None:
+                    await set_amount(amount)
+        except _MoveRefusedError as refused:
+            return refused.result
+        return " ".join(said)
+
+    return await ctx.analytics(
+        "update_fridge_item", handle, outcome=destructive_outcome
+    )
 
 
 async def delete_fridge_item(args: DeleteFridgeItemArgs) -> object:

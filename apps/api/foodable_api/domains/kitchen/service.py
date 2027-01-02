@@ -2160,7 +2160,11 @@ def _missing_error(missing: Sequence[str]) -> KitchenInputError:
 
 
 async def move_items_as_agent(
-    caller: ToolCaller, ids: Sequence[str], location_id: str
+    caller: ToolCaller,
+    ids: Sequence[str],
+    location_id: str,
+    *,
+    joins_open_run: bool = False,
 ) -> object:
     async def write(
         rec: SnapshotRecorder, household_id: str, _notify: Notify
@@ -2216,7 +2220,9 @@ async def move_items_as_agent(
             changed=bool(moved),
         )
 
-    done = await run_destructive(caller, "move_fridge_items", write)
+    done = await run_destructive(
+        caller, "move_fridge_items", write, joins_open_run=joins_open_run
+    )
     if isinstance(done, Refused):
         return done.result
     value = done.value
