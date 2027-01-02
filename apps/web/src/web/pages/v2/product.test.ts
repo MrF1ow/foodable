@@ -11,6 +11,7 @@ import {
     productStockForFood,
     renderProductBody,
     renderProductBarcodeInvalidPage,
+    renderProductBarcodeFoundPage,
     renderProductBarcodeUnknownPage,
     renderProductV2Page,
 } from "./product.js";
@@ -786,4 +787,23 @@ test("a fridge place reads as the household wrote it, plain places in lower case
     expect(stockPlaceTitle("pantry")).toBe("In the pantry");
     expect(stockPlaceTitle("The cellar")).toBe("In the cellar");
     expect(stockPlaceTitle("Costco Shelf")).toBe("In the Costco Shelf");
+});
+
+describe("renderProductBarcodeFoundPage", () => {
+    test("names the product and offers Add to my foods as a POST", () => {
+        const html = renderProductBarcodeFoundPage({
+            chrome,
+            barcode: "0123456789012",
+            name: "Greek <Yogurt>",
+            brand: "Fage",
+            backHref: "/kitchen/fridge",
+        });
+        expect(html).toContain("Greek &lt;Yogurt&gt;");
+        expect(html).toContain("Fage · 0 123456 789012");
+        expect(html).toContain(
+            'method="post" action="/foods/by-barcode/0123456789012/add"',
+        );
+        expect(html).toContain("Add to my foods");
+        expect(html).not.toContain('name="name"');
+    });
 });

@@ -78,7 +78,7 @@ psql "$DATABASE_URL" -c "alter role foodable_app password '<a long random passwo
 # DATABASE_APP_URL = DATABASE_URL with foodable_app:<that password> as the user and password
 ```
 
-When `DATABASE_APP_URL` is unset, both pools use `DATABASE_URL` and the policies are not enforced: that is the state before you set it, and unsetting it is the rollback. The api logs at boot which one it uses (it never prints the URL). A transaction that names no actor fails instead of running as nobody.
+With `APP_ENV=production` (the images set it) the api refuses to boot without `DATABASE_APP_URL`. Locally, when it is unset, both pools use `DATABASE_URL` and the policies are not enforced. The api logs at boot which one it uses (it never prints the URL). A transaction that names no actor fails instead of running as nobody.
 
 ### How migrations work
 
@@ -255,27 +255,27 @@ Each service reads only its own; `.env.example` describes every name, and `deplo
 
 **The api** (`apps/api/foodable_api/core/config.py` reads them once at boot and stops with the variable's name, never its value, when one is wrong):
 
-| Variable                   | Required                      | Purpose                                                                                                                                                   |
-| -------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`             | yes                           | Postgres connection string (the owner role; migrations always use it)                                                                                     |
-| `DATABASE_APP_URL`         | recommended                   | The database as `foodable_app`, so row level security applies (see [Database](#database))                                                                 |
-| `OAUTH_CLIENT_ID`          | no                            | A pre-registered MCP OAuth client's id (`bun run generate-oauth-creds`). Unset, only clients that register themselves (`POST /register`) connect          |
-| `OAUTH_CLIENT_SECRET`      | this or `SESSION_SECRET`      | That client's secret. With neither this nor `SESSION_SECRET` set the api does not start                                                                   |
-| `SESSION_SECRET`           | this or `OAUTH_CLIENT_SECRET` | Signs export download links (min 32 chars; `generate-oauth-creds`); unset, `OAUTH_CLIENT_SECRET` is used. A new value voids the links already handed out. |
-| `OFF_USER_AGENT`           | for the copy                  | Open Food Facts User-Agent, `Foodable (you@example.com)`. The production api sends it on every download                                                   |
-| `OFF_REGION`               | no                            | Which export the copy keeps: `us` (default), `europe` or `all`. Unset or blank means `us`. Anything else stops the api from starting                      |
-| `PUBLIC_ORIGIN`            | production                    | Canonical public origin, `https://foodable.example.com`                                                                                                   |
-| `APP_ENV`                  | set by the image              | `production` in a deploy (the images set it), else `local` (default) or `test`. Production turns the dev-only routes and test seams off.                  |
-| `CLIENT_IP_SOURCE`         | production                    | Where the visitor's address comes from: `socket`, `x-real-ip` (behind Caddy) or `x-forwarded-for` (see [Client address](#client-address-rate-limits))     |
-| `TRUSTED_PROXY_HOPS`       | no                            | With `x-forwarded-for`: which hop from the right is the visitor (default 1)                                                                               |
-| `TRUSTED_PROXY_CIDRS`      | no                            | Peers (the web, Caddy) whose `X-Foodable-Client-IP` names the visitor: CIDR ranges, comma separated, or `none`. Unset: the private ranges.                |
-| `CLOUDFLARE_ORIGIN_SECRET` | when Cloudflare fronts it     | The secret Cloudflare's transform rule sends (32+ characters)                                                                                             |
-| `ALLOWED_ORIGINS`          | no                            | Extra CORS origins, comma separated. Localhost is already allowed.                                                                                        |
-| `ALLOWED_REDIRECT_URIS`    | no                            | Extra OAuth redirect URIs (comma separated), exact match after URL normalization                                                                          |
-| `FOODABLE_SIGNUP_POLICY`   | no                            | `closed` (default), `invite` or `open` (see [First-user flow](#first-user-flow))                                                                          |
-| `FOODABLE_FLAGS`           | no                            | Flag overrides over the owner's switches (see [Feature flags](#feature-flags))                                                                            |
-| `FOODABLE_JOBS`            | no                            | `on` (default) or `off`: whether this process runs the background jobs                                                                                    |
-| `PORT`                     | no                            | Listen port, default `8080`                                                                                                                               |
+| Variable                   | Required                      | Purpose                                                                                                                                               |
+| -------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`             | yes                           | Postgres connection string (the owner role; migrations always use it)                                                                                 |
+| `DATABASE_APP_URL`         | in production                 | The database as `foodable_app`, so row level security applies (see [Database](#database))                                                             |
+| `OAUTH_CLIENT_ID`          | no                            | A pre-registered MCP OAuth client's id (`bun run generate-oauth-creds`). Unset, only clients that register themselves (`POST /register`) connect      |
+| `OAUTH_CLIENT_SECRET`      | this or `SESSION_SECRET`      | That client's secret. With neither this nor `SESSION_SECRET` set the api does not start                                                               |
+| `SESSION_SECRET`           | this or `OAUTH_CLIENT_SECRET` | Signs export links (min 32 chars). Required in production; elsewhere, unset, a 32+ char `OAUTH_CLIENT_SECRET` is used. A new value voids old links.   |
+| `OFF_USER_AGENT`           | for the copy                  | Open Food Facts User-Agent, `Foodable (you@example.com)`. The production api sends it on every download                                               |
+| `OFF_REGION`               | no                            | Which export the copy keeps: `us` (default), `europe` or `all`. Unset or blank means `us`. Anything else stops the api from starting                  |
+| `PUBLIC_ORIGIN`            | production                    | Canonical public origin, `https://foodable.example.com`                                                                                               |
+| `APP_ENV`                  | set by the image              | `production` in a deploy (the images set it), else `local` (default) or `test`. Production turns the dev-only routes and test seams off.              |
+| `CLIENT_IP_SOURCE`         | production                    | Where the visitor's address comes from: `socket`, `x-real-ip` (behind Caddy) or `x-forwarded-for` (see [Client address](#client-address-rate-limits)) |
+| `TRUSTED_PROXY_HOPS`       | no                            | With `x-forwarded-for`: which hop from the right is the visitor (default 1)                                                                           |
+| `TRUSTED_PROXY_CIDRS`      | no                            | Peers (the web, Caddy) whose `X-Foodable-Client-IP` names the visitor: CIDR ranges, comma separated, or `none`. Unset: the private ranges.            |
+| `CLOUDFLARE_ORIGIN_SECRET` | when Cloudflare fronts it     | The secret Cloudflare's transform rule sends (32+ characters)                                                                                         |
+| `ALLOWED_ORIGINS`          | no                            | Extra CORS origins, comma separated. Localhost is already allowed.                                                                                    |
+| `ALLOWED_REDIRECT_URIS`    | no                            | Extra OAuth redirect URIs (comma separated), exact match after URL normalization                                                                      |
+| `FOODABLE_SIGNUP_POLICY`   | no                            | `closed` (default), `invite` or `open` (see [First-user flow](#first-user-flow))                                                                      |
+| `FOODABLE_FLAGS`           | no                            | Flag overrides over the owner's switches (see [Feature flags](#feature-flags))                                                                        |
+| `FOODABLE_JOBS`            | no                            | `on` (default) or `off`: whether this process runs the background jobs                                                                                |
+| `PORT`                     | no                            | Listen port, default `8080`                                                                                                                           |
 
 **The web** reads `API_URL` (where it reaches the api; default `http://localhost:8000`, compose `http://api:8080`), `PUBLIC_ORIGIN`, `APP_ENV`, `CLIENT_IP_SOURCE` (required in production, as on the api), `TRUSTED_PROXY_HOPS`, `CLOUDFLARE_ORIGIN_SECRET`, `ALLOWED_ORIGINS` and `PORT`. It gets no database URL and no session or OAuth secret.
 
@@ -345,7 +345,7 @@ The grocery, store and kitchen admin tools for AI agents (`list_stores`, `create
 
 ## Agent changes and undo
 
-Destructive MCP tools (the delete, clear, remove, discard and merge tools, `set_nutrition_goals` when it clears a goal target, name or note, and the admin tools above that change or remove data; not `list_stores`, `create_store` or `delete_account`) change data without asking the agent's user first. Foodable records each one and lets the household undo it:
+Destructive MCP tools (the delete, clear, remove, discard and merge tools, `set_nutrition_goals` when it clears a goal target, name or note, and the admin tools above that change or remove data; not `list_stores` or `create_store`) change data without asking the agent's user first. Foodable records each one and lets the household undo it:
 
 - **Settings › AI connections** has a "Your agents can delete" switch for each person: it covers the agents that person connected, and it is off until they turn it on. An agent never deletes more than its person can in the app, so a member's agent cannot change stores however their switch is set. Under it the household owner has "Any agent can delete" (shown to the owner only): when it is Off, no member's agents delete, whatever their own switch says, and a member sees their own switch drawn Off and disabled (nothing to press), with "Turned off for the household by" and the owner's name under it as its reason. When either switch refuses, agents can still read and add, but a destructive tool returns a message naming that switch, and nothing changes. The household switch is stored in the household preferences, so it works the same with or without feature flags. Each person's switch is a column on their household membership. When the per-person switch was added, every member started with the household switch's value at that moment, so no agent gained a right it did not have; a member added after that starts Off. The household token acts as the owner, so it follows the owner's own switch and role. An agent deletes only the entries of the person it acts for, like in the app: a delete or clear that names another member (`target_member`) is refused with nothing changed, even when both people's switches are On. An agent also adds and changes only its own person's entries and settings (timezone, weight unit, widgets, alcohol tracking): `target_member`, another member's `user_id` on the household token, another member's `member_id` in `log_meal` or `log_recipe_portion`, and another member's portion in `eat_fridge_item` are refused the same way, so the household token writes only the owner's entries there, while reading another member's entries is unchanged. Recipes are the exception: a recipe log (`log_recipe_for_people`, and `cook_recipe` for the members in `portions_by_member`) may write a meal into any household member's log, whatever the role, and each person can delete what they didn't eat; and the owner's agent (their own login or the household token) may set any member's portions and own version of a recipe (`set_recipe_portion`, `set_recipe_variant`, `clear_recipe_variant`); a member's or admin's agent sets only their own.
 - **Recent changes**, on the same page, lists what agents changed (a sentence saying what, then the connection and when). Each row has a ⋯: Undo, which the owner, or the member the agent acted as, can use within 24 hours, or a line saying why there is none (undone, no longer undoable, or who can undo it). A connected app's ⋯ has Changes, which narrows the list to that app's changes (`?app=`) with a Show all to bring every change back. An undo restores only what the action changed; if a person has edited the same data since, it can stop with a conflict and change nothing.
@@ -389,7 +389,7 @@ With `PUBLIC_ORIGIN=https://foodable.example.com` the advertised OAuth `/authori
 
 ## Docker Compose
 
-`deploy/compose.yml` runs the whole deploy on one machine: Postgres 17, a one-shot `migrate` step (`python -m foodable_api.migrate`, from the api image), the api, the web and Caddy, on one origin at `FOODABLE_PORT` (default 8080).
+`deploy/compose.yml` runs the whole deploy on one machine: Postgres 17, a one-shot `migrate` step (`python -m foodable_api.migrate`, from the api image), a one-shot `app-role` step that gives `foodable_app` the password `DATABASE_APP_PASSWORD` (so the api's requests run under row level security), the api, the web and Caddy, on one origin at `FOODABLE_PORT` (default 8080).
 
 ```bash
 docker compose -f deploy/compose.yml up -d            # the released images from GHCR
@@ -407,7 +407,7 @@ Each release publishes `ghcr.io/mrf1ow/foodable-api`, `-web` and `-caddy` for am
 
 A rebuilt older release moves only its exact tag.
 
-Compose reads its variables from the shell or from `deploy/.env` beside the file, never the repo's `.env`. Set `DATABASE_PASSWORD` (letters and digits only: it goes into a URL), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET` and `OFF_USER_AGENT`; the file refuses to start without them. `OFF_REGION` defaults to `us`. `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`, `ALLOWED_REDIRECT_URIS`, `FOODABLE_SIGNUP_POLICY`, `FOODABLE_FLAGS`, `CLOUDFLARE_ORIGIN_SECRET` and Caddy's `TRUSTED_PROXIES` are optional. The api and the web start only after `migrate` succeeds, and each service gets only the variables it reads.
+Compose reads its variables from the shell or from `deploy/.env` beside the file, never the repo's `.env`. Set `DATABASE_PASSWORD` and `DATABASE_APP_PASSWORD` (two different values, letters and digits only: they go into URLs), `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `SESSION_SECRET` and `OFF_USER_AGENT`; the file refuses to start without them. `OFF_REGION` defaults to `us`. `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`, `ALLOWED_REDIRECT_URIS`, `FOODABLE_SIGNUP_POLICY`, `FOODABLE_FLAGS`, `CLOUDFLARE_ORIGIN_SECRET` and Caddy's `TRUSTED_PROXIES` are optional. The web starts only after `migrate` succeeds and the api only after `app-role` does, and each service gets only the variables it reads.
 
 ### Updating
 
@@ -416,7 +416,7 @@ docker compose -f deploy/compose.yml pull
 docker compose -f deploy/compose.yml up -d
 ```
 
-`up -d` reruns `migrate` with the new api image, and the new api and web start only once it succeeds; if it fails, the old containers keep running. Take a database backup first (`docker compose -f deploy/compose.yml exec postgres pg_dump -U postgres foodable > backup.sql`): migrations only move forward.
+A deploy from before the `app-role` step needs `DATABASE_APP_PASSWORD` added to `deploy/.env` first; Compose refuses to start without it. `up -d` reruns `migrate` with the new api image, and the new api and web start only once it succeeds; if it fails, the old containers keep running. Take a database backup first (`docker compose -f deploy/compose.yml exec postgres pg_dump -U postgres foodable > backup.sql`): migrations only move forward.
 
 To update automatically, run those two commands on a schedule (cron or a systemd timer), with `FOODABLE_VERSION` on a release line. Do not use a container updater such as Watchtower to replace the api: it restarts the container without running `migrate`, so the new code meets the old schema. Use one in notify-only mode (or Diun, or a watch on the GitHub releases) if you just want to know when a release is out.
 
@@ -425,10 +425,12 @@ To update automatically, run those two commands on a schedule (cron or a systemd
 MCP OAuth redirect URIs are allow-listed. These callbacks work without extra configuration:
 
 - Claude (web, Desktop, mobile, Cowork): `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback`
-- ChatGPT connectors: `https://chatgpt.com/connector/oauth/<callback_id>` and the legacy `https://chatgpt.com/connector_platform_oauth_redirect`
+- ChatGPT's legacy callback: `https://chatgpt.com/connector_platform_oauth_redirect`
 - Local clients (Claude Code, MCP Inspector, other loopback agents): `http://localhost`, `http://127.0.0.1`, or `http://[::1]` on any port and path
 
 To allow another callback (for example a self-hosted bot), add its exact redirect URI to `ALLOWED_REDIRECT_URIS`.
+
+ChatGPT connectors that use a per-connector callback, `https://chatgpt.com/connector/oauth/<callback_id>`, need that exact URI in `ALLOWED_REDIRECT_URIS`. Any ChatGPT user can create a connector, so Foodable no longer accepts every `/connector/oauth/` path: a stranger could otherwise send a member a real sign-in link that hands the code to their own connector. Copy the callback URL from the connector's settings in ChatGPT, add it, and restart the api; until then that connector's sign-in fails with `invalid_redirect_uri`. The sign-in page shows the whole callback (and the name the client registered with), so a member can check where the code goes before signing in.
 
 ## Railway
 
@@ -489,7 +491,7 @@ One deploy, one Postgres database. Sign-up policy is deploy config: set optional
 3. The first user is not in a household yet. `/` shows **Create household** (household name and your name) instead of the app. Submit it. That RPC creates the household and the caller as **owner**. Under `closed` and `invite` a second create fails.
 4. Under `closed`, later people exist only when the owner adds them (under `invite` they can also join with a code). Members and the household bot token are managed only in **Settings › Household** (`/settings/household`) — add people there (email or username plus password). Members sign in with those credentials; a username member types just the username (it is stored as `<username>@household.invalid`). They cannot add people unless the owner makes them an **admin**, and only the owner rotates the household token. Every member can edit their own allergens, dislikes and rules under **Rules**.
 5. The owner can make a member an admin (or back), hand ownership to another member (the old owner becomes an admin), or remove a person, from that person's page in Settings › Household: its Role row (the owner's is a drop-down) offers Member, Admin and Owner (a "Make … the owner?" confirm), and a red Remove row at the bottom asks to confirm. An admin manages the household beside the owner: name, location, time zone, stores, store rules, the weekly restock (Settings › Household › Restock day), everyone's rules, and adding people. An imported recipe is a draft until a person saves it, and a draft nobody saves is deleted 7 days after it was imported. The Household group's other rows open Stores, Fridge places (add and remove places, with the "Plurals are the same food" switch; removing a place says how many items go with it) and Recipe link readers (the TikTok and Facebook switches are the owner's, and clearing blocked links is for an admin too). Roles, removal, transfer and the bot token stay with the owner, who keeps ownership when they promote someone. Removing someone erases their login, tokens and personal nutrition history (the same path as `delete_account`); shared fridge, grocery, recipe and food data stays. If the owner deletes their account without handing over, an admin becomes owner, or else the member with the oldest account (trigger `household_members_promote_on_owner_leave`). An owner who is the last member leaves an empty household behind.
-6. With the default `closed` policy, public registration stays closed after the founder exists. There is no invite link, no Google identity provider, and no auto-join if someone finds the URL. `POST /register` is MCP client registration, not a user sign-up path. Dynamic registration returns its own client id per registration, which is how a connected app is told apart in a member's connections; the deploy-wide `OAUTH_CLIENT_ID` is still accepted.
+6. With the default `closed` policy, public registration stays closed after the founder exists. There is no invite link, no Google identity provider, and no auto-join if someone finds the URL. `POST /register` is MCP client registration, not a user sign-up path. Dynamic registration returns its own client id per registration, which is how a connected app is told apart in a member's connections; the deploy-wide `OAUTH_CLIENT_ID` is still accepted. A registration may list at most 10 redirect URIs of at most 2048 characters each (else `invalid_client_metadata`), and the hourly `oauth-client-sweep` job deletes registrations older than a day that hold no pending sign-in, auth code or token.
 
 ## Adding a usual
 

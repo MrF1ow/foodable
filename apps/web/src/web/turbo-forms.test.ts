@@ -33,7 +33,9 @@ test("the rotate confirm's own form opts out of Turbo", () => {
 
 test("logout and login approve opt out of Turbo", () => {
     const shell = readFileSync(join(import.meta.dir, "shell.ts"), "utf8");
-    expect(shell).toContain('href="/logout" data-turbo="false"');
+    expect(shell).toContain(
+        'method="post" action="/logout" data-turbo="false"',
+    );
     const login = readFileSync(
         join(import.meta.dir, "../../public/login.html"),
         "utf8",

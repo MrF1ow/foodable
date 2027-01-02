@@ -503,7 +503,7 @@ try {
                 path,
                 facts: await authFacts(width),
                 links: await ev<string[]>(
-                    `[...document.querySelectorAll(".fd-auth a.fd-btn")].map((a) => a.getAttribute("href") + (a.dataset.turbo ? ":turbo=" + a.dataset.turbo : ""))`,
+                    `[...document.querySelectorAll(".fd-auth a.fd-btn, .fd-auth form.fd-inline-form > button.fd-btn")].map((b) => { const f = b.closest("form"); const a = f && b.tagName === "BUTTON" ? f : b; return (a.getAttribute("href") ?? a.getAttribute("action")) + (a.dataset.turbo ? ":turbo=" + a.dataset.turbo : ""); })`,
                 ),
                 texts: await ev<string[]>(
                     `[...document.querySelectorAll(".fd-brand-hero__tagline, .fd-auth__caption")].map((e) => e.textContent)`,
@@ -8852,7 +8852,9 @@ try {
     await control("session=app");
     await goto("/settings/account");
     await setMarker();
-    await clickSel('main a[href="/logout"][data-turbo="false"]');
+    await clickSel(
+        'main form[method="post"][action="/logout"][data-turbo="false"] button',
+    );
     await sleep(300);
     const logout = await ev<{ marker: string | null; out: string | null }>(`({
         marker: window.__marker ?? null,

@@ -481,28 +481,15 @@ class ProductAdded(BaseModel):
     made_usual: bool
 
 
-class ScanCreate(BaseModel):
-    barcode: str
-
-
-class UsualScan(BaseModel):
-    """What a scanned code is: ``invalid``; a ``miss`` (``lookup_failed`` when the
-    product database could not be read); or ``found``, the product row the
-    household has for it now."""
-
-    kind: Literal["invalid", "miss", "found"]
-    code: str
-    product_id: str | None
-    lookup_failed: bool
-
-
 class UsualFromProduct(BaseModel):
     """A product made a usual: under ``food_id``, or a food named
     ``new_food_name`` (found or made; ``new_food`` says the sheet asked for a new
-    one), or the food it is filed under. The store and amount are optional; a key
-    left out keeps what the usual has."""
+    one), or the food it is filed under. The product is ``product_id``, or the
+    row a scanned ``barcode`` names (made from Open Food Facts when new). The store
+    and amount are optional; a key left out keeps what the usual has."""
 
-    product_id: UUID
+    product_id: UUID | None = None
+    barcode: str | None = None
     food_id: UUID | None = None
     new_food_name: str | None = None
     new_food: bool = False
@@ -633,6 +620,22 @@ class BarcodeOpened(BaseModel):
     outcome: Literal["food", "unknown", "lookup_failed"]
     barcode: str
     food_id: str | None
+    error: str | None
+
+
+class BarcodeLookup(BaseModel):
+    """A scanned barcode, read without writing. ``food``: open ``food_id``.
+    ``product``: Open Food Facts has it (``name``, ``brand``) and no household food
+    does yet; ``match_id`` is the row of the same product (another pack) a usual
+    from it would reuse. ``unknown``: no such product. ``lookup_failed``: in
+    ``error``'s words. ``barcode`` is the code as its digits."""
+
+    outcome: Literal["food", "product", "unknown", "lookup_failed"]
+    barcode: str
+    food_id: str | None
+    name: str | None
+    brand: str | None
+    match_id: str | None
     error: str | None
 
 

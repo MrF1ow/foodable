@@ -44,8 +44,9 @@ test("the gates are the Brand hero and one column: no bar, no Log out in a corne
     expect(notAllowedHtml()).not.toContain("/logout");
     expect(notFoundHtml()).not.toContain("/logout");
     for (const html of [createHouseholdFormHtml(), forbiddenDashboardHtml()]) {
-        expect(html).toContain('href="/logout"');
-        expect(html).toContain('data-turbo="false"');
+        expect(html).toContain(
+            'method="post" action="/logout" data-turbo="false"',
+        );
     }
 });
 
@@ -98,7 +99,7 @@ test("gates load the shell's two assets, not the deleted marketing one, and esca
 
 test("a refusal is No household for someone with none and Not allowed for a member", () => {
     expect(refusalHtml(null)).toContain("No household yet");
-    expect(refusalHtml(undefined)).toContain('href="/logout"');
+    expect(refusalHtml(undefined)).toContain('action="/logout"');
     const member = { userId: "u1", role: "member" } as never;
     const refused = refusalHtml(member, "Not yours.");
     expect(refused).toContain("Not allowed");

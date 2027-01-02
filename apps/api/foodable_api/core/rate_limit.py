@@ -31,6 +31,8 @@ LIMIT_PER_WINDOW = 60
 WEB_SEARCH_LIMIT_PER_WINDOW = 120
 # Per IP, the unauthenticated OAuth and sign-in endpoints.
 AUTH_LIMIT_PER_WINDOW = 30
+# Per IP, the login sessions signed-out page views start (their own bucket).
+LOGIN_PAGE_LIMIT_PER_WINDOW = 60
 # Per IP, the public share page.
 SHARE_LIMIT_PER_WINDOW = 60
 
@@ -246,6 +248,11 @@ class RateLimiter:
 
     async def check_auth(self, ip_key: str) -> RateLimitResult:
         return await self.check_bucket(f"auth:{ip_key}", AUTH_LIMIT_PER_WINDOW)
+
+    async def check_login_page(self, ip_key: str) -> RateLimitResult:
+        return await self.check_bucket(
+            f"login-page:{ip_key}", LOGIN_PAGE_LIMIT_PER_WINDOW
+        )
 
     async def check_user(self, subject: str) -> RateLimitResult:
         return await self.check_bucket(f"user:{subject}", LIMIT_PER_WINDOW)

@@ -129,6 +129,7 @@ describeDb(realApiAvailable, "the notifications inbox", (getCtx) => {
         return view.page.notifications_unread as boolean;
     }
 
+    /** A load the way a browser makes it from a page of the app. */
     async function get(
         path: string,
         who: Who = "member",
@@ -137,7 +138,11 @@ describeDb(realApiAvailable, "the notifications inbox", (getCtx) => {
     ) {
         return app.request(`http://x${path}`, {
             method,
-            headers: { cookie: await web.cookieOf(people[who]), ...headers },
+            headers: {
+                cookie: await web.cookieOf(people[who]),
+                "sec-fetch-site": "same-origin",
+                ...headers,
+            },
         });
     }
 
@@ -275,6 +280,44 @@ describeDb(realApiAvailable, "the notifications inbox", (getCtx) => {
                     (await stored("member", "food_expiring")).readAt,
                 ).toBeNull();
                 // The real visit afterwards still clears it.
+                await get("/notifications");
+                expect(
+                    (await stored("member", "food_expiring")).readAt,
+                ).not.toBeNull();
+            });
+        }
+
+        test("a typed or bookmarked visit (Sec-Fetch-Site: none) marks the rows read", async () => {
+            const res = await get("/notifications", "member", {
+                "sec-fetch-site": "none",
+            });
+            expect(res.status).toBe(200);
+            expect(
+                (await stored("member", "food_expiring")).readAt,
+            ).not.toBeNull();
+            expect(await unread("member")).toBe(false);
+        });
+
+        for (const site of ["cross-site", "same-site", ""]) {
+            test(`a load another site started (Sec-Fetch-Site: ${site || "absent"}) renders the inbox but marks nothing read`, async () => {
+                const headers: Record<string, string> = site
+                    ? { "sec-fetch-site": site }
+                    : {};
+                const res = await app.request("http://x/notifications", {
+                    headers: {
+                        cookie: await web.cookieOf(people.member),
+                        ...headers,
+                    },
+                });
+                expect(res.status).toBe(200);
+                const html = await res.text();
+                expect(html).toContain("Greek yogurt");
+                expect(html).toContain("fd-bell--unread");
+                expect(
+                    (await stored("member", "food_expiring")).readAt,
+                ).toBeNull();
+                expect(await unread("member")).toBe(true);
+                // The member's own visit afterwards still clears it.
                 await get("/notifications");
                 expect(
                     (await stored("member", "food_expiring")).readAt,

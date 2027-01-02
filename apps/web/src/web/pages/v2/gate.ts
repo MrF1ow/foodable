@@ -11,13 +11,12 @@ import { esc, join, raw, type Html } from "../../components/v2/html.js";
 
 const NAME = "Foodable";
 
-/** Log out is a full load: the session cookie goes and the page starts over. */
+/** Log out posts a form as a full load: the session cookie goes and the page
+ *  starts over. */
 function logOut(): Html {
-    return button({
-        label: "Log out",
-        href: "/logout",
-        attrs: { "data-turbo": "false" },
-    });
+    return raw(
+        `<form class="fd-inline-form" method="post" action="/logout" data-turbo="false">${button({ label: "Log out", type: "submit" })}</form>`,
+    );
 }
 
 function column(content: Html | string): Html {

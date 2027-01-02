@@ -15,6 +15,7 @@ import {
     loadProductBarcodeUnknownData,
     loadProductPageData,
     productPagePath,
+    renderProductBarcodeFoundPage,
     renderProductBarcodeInvalidPage,
     renderProductBarcodeUnknownPage,
     renderProductV2Page,
@@ -114,9 +115,75 @@ async function invalidBarcodePage(c: Context, raw: string, backHref: string) {
     return c.html(renderProductBarcodeInvalidPage({ ...page, backHref }), 400);
 }
 
-// A scanned code: its food (made from the product copy when new), else the
-// Unknown barcode page.
+/** The Unknown barcode page, with why when the lookup itself failed. */
+async function unknownBarcodePage(
+    c: Context,
+    answer: { barcode: string; outcome: string; error?: string | null },
+    backHref: string,
+    status: 200 | 400 = 200,
+) {
+    const view = await loadProductBarcodeUnknownData(
+        c,
+        answer.barcode,
+        backHref,
+    );
+    if (!view) return c.text("Not Found", 404);
+    return c.html(
+        renderProductBarcodeUnknownPage(
+            answer.outcome === "lookup_failed"
+                ? {
+                      ...view,
+                      lookupFailed: true,
+                      error: answer.error ?? "Could not look up this barcode.",
+                  }
+                : view,
+        ),
+        status,
+    );
+}
+
+// A scanned code: its food, else the product copy's product to add (a POST
+// below; this page writes nothing), else the Unknown barcode page.
 foodsRoutes.get("/foods/by-barcode/:code", requireMember, async (c) => {
+    const raw = c.req.param("code");
+    const backHref = productBackHref(c);
+    let looked: ApiSchemas["BarcodeLookup"];
+    try {
+        looked = await unwrap(
+            webApi(c).GET("/api/v1/foods/barcodes/{barcode}", {
+                params: { path: { barcode: raw } },
+            }),
+        );
+    } catch (err) {
+        if (isBadBarcode(err)) return invalidBarcodePage(c, raw, backHref);
+        throw err;
+    }
+    if (looked.outcome === "food" && looked.food_id) {
+        // toast: none (scanner hand-off lands on the product page)
+        return c.redirect(productPagePath(looked.food_id), 303);
+    }
+    if (looked.outcome === "product") {
+        const view = await loadProductBarcodeUnknownData(
+            c,
+            looked.barcode,
+            backHref,
+        );
+        if (!view) return c.text("Not Found", 404);
+        return c.html(
+            renderProductBarcodeFoundPage({
+                chrome: view.chrome,
+                barcode: looked.barcode,
+                name: looked.name ?? "",
+                brand: looked.brand,
+                backHref,
+            }),
+        );
+    }
+    return unknownBarcodePage(c, looked, backHref);
+});
+
+// Add to my foods: the code's food, made from the product copy when new.
+foodsRoutes.post("/foods/by-barcode/:code/add", requireMember, async (c) => {
     const raw = c.req.param("code");
     const backHref = productBackHref(c);
     let opened: ApiSchemas["BarcodeOpened"];
@@ -131,26 +198,10 @@ foodsRoutes.get("/foods/by-barcode/:code", requireMember, async (c) => {
         throw err;
     }
     if (opened.outcome === "food" && opened.food_id) {
-        // toast: none (scanner hand-off lands on the product page)
+        // toast: none (the product page is the confirmation)
         return c.redirect(productPagePath(opened.food_id), 303);
     }
-    const view = await loadProductBarcodeUnknownData(
-        c,
-        opened.barcode,
-        backHref,
-    );
-    if (!view) return c.text("Not Found", 404);
-    return c.html(
-        renderProductBarcodeUnknownPage(
-            opened.outcome === "lookup_failed"
-                ? {
-                      ...view,
-                      lookupFailed: true,
-                      error: opened.error ?? "Could not look up this barcode.",
-                  }
-                : view,
-        ),
-    );
+    return unknownBarcodePage(c, opened, backHref, 400);
 });
 
 // An unknown code filed under a food named by hand (the api); the food the code
