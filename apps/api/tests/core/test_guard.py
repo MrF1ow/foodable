@@ -12,9 +12,10 @@ import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from fastmcp import FastMCP
 
 from foodable_api.core import clock, db, guard
 from foodable_api.core.actor import HouseholdActor, UserActor
@@ -51,8 +52,10 @@ from foodable_api.core.guard import (
     with_agent_action,
 )
 from foodable_api.core.ids import PARITY_ID_NAMESPACE, set_parity_call
+from foodable_api.core.mcp import RecordedTool, SentAsRecorded
 from foodable_api.core.notify import NotificationEvent, Notify
 from foodable_api.core.permissions import TOOL_ACTIONS
+from foodable_api.domains.kitchen import tools as kitchen_tools
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
@@ -61,6 +64,7 @@ from tests.core.conftest import (
     RealDb,
     seed_household,
 )
+from tests.domains.household.conftest import _as  # pyright: ignore[reportPrivateUsage]
 from tests.support import ts_recorded
 
 STORE_ID = "00000000-0000-4000-8000-030000000001"
@@ -1266,6 +1270,99 @@ async def test_a_movement_another_transaction_wrote_is_not_the_action_s(
     _, entry = await with_agent_action(MEMBER, "move_fridge_items", "x", write)
     ledger = stored_action(kitchen, entry.id)["snapshot"]["ledger"]
     assert [e["delta"] for e in ledger] == [-1]
+
+
+PANTRY_ID = "00000000-0000-4000-8000-030000000005"
+
+
+async def update_fridge_item(
+    real: RealDb, person: str, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    """``update_fridge_item`` as ``person``'s agent calls it, with a Pantry to move to."""
+    real.execute(
+        "insert into public.fridge_locations (id, household_id, name) "
+        "values (%s, %s, 'Pantry') on conflict do nothing",
+        (PANTRY_ID, HOUSEHOLD_ID),
+    )
+    mcp = FastMCP("kitchen")
+    kitchen_tools.register(mcp)
+    found = await mcp.get_tool("update_fridge_item")
+    assert isinstance(found, RecordedTool)
+    with _as(UserActor(person, HOUSEHOLD_ID)):
+        answered = await found.run(arguments)
+    return (
+        cast("SentAsRecorded", answered)
+        .to_mcp_result()
+        .model_dump(mode="json", by_alias=True, exclude_none=True)
+    )
+
+
+def item_place(real: RealDb, item_id: str) -> tuple[Any, ...]:
+    return real.rows(
+        "select location_id::text, amount::float8 from public.fridge_items "
+        "where id = %s",
+        (item_id,),
+    )[0]
+
+
+@pytest.mark.parametrize("off", ["person", "household"])
+async def test_update_fridge_item_s_move_is_refused_while_a_switch_is_off(
+    kitchen: RealDb, off: str
+) -> None:
+    item = add_item(kitchen, 2)
+    if off == "person":
+        kitchen.execute(
+            "update public.household_members set agents_can_delete = false "
+            "where user_id = %s",
+            (MEMBER_ID,),
+        )
+    else:
+        kitchen.execute(
+            "update public.households set household_preferences = "
+            "household_preferences || '{\"agents.destructive_allowed\": false}'::jsonb"
+        )
+    out = await update_fridge_item(
+        kitchen, MEMBER_ID, {"id": item, "location_id": PANTRY_ID, "amount": 0.5}
+    )
+    assert out["isError"] is True
+    assert out["content"][0]["text"] == (
+        AGENT_PERSON_OFF_TEXT if off == "person" else AGENT_ACTIONS_OFF_TEXT
+    )
+    # Neither the move nor the amount went through.
+    assert item_place(kitchen, item) == (LOCATION_ID, 2)
+    assert action_count(kitchen) == 0
+    assert stock_total(kitchen) == ledger_total(kitchen) == 2
+
+
+async def test_update_fridge_item_s_move_is_recorded_and_undone(
+    kitchen: RealDb,
+) -> None:
+    item = add_item(kitchen, 2)
+    out = await update_fridge_item(
+        kitchen, MEMBER_ID, {"id": item, "location_id": PANTRY_ID}
+    )
+    assert out.get("isError") is not True
+    assert out["content"][0]["text"] == (
+        f"Updated fridge item {item}. Moved 1 fridge item to Pantry: Milk. {AGENT_UNDO_HINT}"
+    )
+    assert item_place(kitchen, item) == (PANTRY_ID, 2)
+    (action_id,) = kitchen.rows(
+        "select id::text from public.agent_actions where tool = 'move_fridge_items'"
+    )[0]
+    assert (await undo_now(action_id)).status == "undone"
+    assert item_place(kitchen, item) == (LOCATION_ID, 2)
+
+
+async def test_update_fridge_item_s_amount_alone_stays_unguarded_on_the_ledger(
+    kitchen: RealDb,
+) -> None:
+    item = add_item(kitchen, 2)
+    kitchen.execute("update public.household_members set agents_can_delete = false")
+    out = await update_fridge_item(kitchen, MEMBER_ID, {"id": item, "amount": 0.5})
+    assert out["content"][0]["text"] == f"Updated fridge item {item}."
+    assert item_place(kitchen, item) == (LOCATION_ID, 0.5)
+    assert action_count(kitchen) == 0
+    assert stock_total(kitchen) == ledger_total(kitchen) == 0.5
 
 
 async def test_a_food_merged_away_since_refuses_the_undo(kitchen: RealDb) -> None:

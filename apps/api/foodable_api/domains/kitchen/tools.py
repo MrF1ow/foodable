@@ -177,28 +177,35 @@ async def add_fridge_item(args: AddFridgeItemArgs) -> object:
 
 
 async def update_fridge_item(args: UpdateFridgeItemArgs) -> object:
+    """A move is the guarded ``move_fridge_items`` write, made first so a refusal
+    changes nothing. An amount edit is not guarded: it writes an ``adjust`` movement
+    to the stock ledger, keeps the item (the amount stays above zero; removing one
+    is ``discard_fridge_item``), and adding or eating changes stock unguarded too."""
     ctx = current_context()
 
-    async def handle() -> str:
+    async def handle() -> object:
         household_id = await ctx.caller_household_id()
-        missing = f"No fridge item found with id {args.id}."
+        if args.amount is None and args.location_id is None:
+            raise ValueError("Pass amount and/or location_id.")
+        said = [f"Updated fridge item {args.id}."]
+        if args.location_id is not None:
+            moved = await service.move_items_as_agent(
+                ctx.caller, [args.id], args.location_id
+            )
+            if not isinstance(moved, tuple):
+                return moved
+            said.append(cast(tuple[str, Any], moved)[0])
         if args.amount is not None:
             updated = await service.update_quantity(
                 ctx.actor, household_id, args.id, args.amount, args.unit
             )
             if updated is None:
-                raise ValueError(missing)
-        if args.location_id is not None:
-            moved = await service.move_item(
-                ctx.actor, household_id, args.id, args.location_id
-            )
-            if moved is None:
-                raise ValueError(missing)
-        if args.amount is None and args.location_id is None:
-            raise ValueError("Pass amount and/or location_id.")
-        return f"Updated fridge item {args.id}."
+                raise ValueError(f"No fridge item found with id {args.id}.")
+        return " ".join(said)
 
-    return await ctx.analytics("update_fridge_item", handle)
+    return await ctx.analytics(
+        "update_fridge_item", handle, outcome=destructive_outcome
+    )
 
 
 async def delete_fridge_item(args: DeleteFridgeItemArgs) -> object:
