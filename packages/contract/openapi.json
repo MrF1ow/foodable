@@ -20758,7 +20758,7 @@
                         "description": "Sign in required"
                     }
                 },
-                "summary": "Sign out everywhere: end every session of the signed-in person",
+                "summary": "Sign out everywhere: end every session and AI connection of the signed-in person",
                 "tags": ["me"]
             }
         },

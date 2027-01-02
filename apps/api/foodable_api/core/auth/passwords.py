@@ -22,17 +22,18 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 
 logger = logging.getLogger("foodable.auth")
 
-# Sign-in verifies an unknown email against this fixed bcrypt hash, so how long a
-# refusal takes does not say whether the email has an account. The TypeScript
-# value, byte for byte (apps/server/src/domain/auth.ts).
-DUMMY_PASSWORD_HASH = "$2b$10$5pc/WMgCYJtPxZ3BH1Ccz.jWAQFEavBIGuDkytwIuSpPn9WqjSJSK"  # noqa: S105 - verifies nothing
-
 BCRYPT_MAX_BYTES = 72
 _BCRYPT_PREFIXES = ("$2a$", "$2b$", "$2y$")
 
 _ARGON2 = PasswordHasher(
     time_cost=2, memory_cost=65536, parallelism=1, hash_len=32, salt_len=32
 )
+
+# Sign-in verifies an unknown email against this fixed hash, so how long a refusal
+# takes does not say whether the email has an account. It has the same algorithm
+# and cost as ``_ARGON2``'s hashes (the hash of a random, discarded password), so
+# it costs as much to verify as a real account's.
+DUMMY_PASSWORD_HASH = "$argon2id$v=19$m=65536,t=2,p=1$FN80sAOX7zwtNzq3sxM7TFBng4T5JM/Cx3pSioLjJDM$LfsE2Cl9KRmNHZ67tdMVhDh/LgbsZ033VTcZUO0xxxc"  # noqa: S105 - verifies nothing
 
 
 def is_bcrypt_hash(stored: str) -> bool:
