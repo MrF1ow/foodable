@@ -682,8 +682,10 @@ async def dismiss_mark(
     subject_kind: str,
     subject_id: str,
     related_id: str | None,
+    recording: Recording | None = None,
 ) -> Dismissal:
-    """Dismisses an open data-quality mark for the whole household."""
+    """Dismisses an open data-quality mark for the whole household. An agent's
+    dismissal runs inside the guard and records the row it inserted for undo."""
     assert_dismissible_code(code)
     at = await household_clock(actor, household_id)
     key = lookup_dismissal_key(
@@ -693,8 +695,15 @@ async def dismiss_mark(
     marks = await _open_marks(actor, household_id, code, at)
     if not any(key_string(dismissal_key(m)) == wanted for m in marks):
         raise NoticeDismissError(NOT_OPEN)
+    dismissal_id = fresh_id() if recording is not None else None
     async with run(actor) as tx:
-        return await dismissals_store.insert(tx, household_id, key, user_id)
+        inserted = await dismissals_store.insert(
+            tx, household_id, key, user_id, dismissal_id=dismissal_id
+        )
+    if recording is not None and inserted.id == dismissal_id:
+        recording.rec.inserted("notice_dismissals", [inserted.id])
+        recording.wrote_dismissal = True
+    return inserted
 
 
 # ---------------------------------------------------------------------------
