@@ -44,35 +44,33 @@ def scored_hits(
 
 
 async def notifications_unread(found: Viewer, household_id: str, now: datetime) -> bool:
-    """``loadNotificationsUnread``: something new is in the person's inbox (read in
-    UTC, as the bell always read it)."""
-    inbox = await notices.load_inbox(
-        found.actor, household_id, found.user_id, now=now, timezone="UTC"
-    )
-    now_iso = profile.js_iso(now)
-    return any(notices.is_new(r, now_iso) for r in (*inbox.today, *inbox.earlier))
+    return await notices.has_unread(found.actor, household_id, found.user_id, now)
 
 
-async def shell(found: Viewer, household_id: str) -> dict[str, object]:
-    """The shell's reads: the household's notices (which bring its stored
-    notifications up to date first, so the bell's dot reads after them), its name,
-    members and pictures. What does not wait on the sync is read beside it.
+async def shell(
+    found: Viewer, household_id: str, *, sync_notifications: bool = True
+) -> dict[str, object]:
+    """The household's notices, unread bell, name, members and pictures.
+    When the caller needs fresh condition notifications, sync before reading the bell.
 
     The members and what the sync lists (the fridge, the grocery lines, the
     dismissals, the weigh-ins) are read once for this person and shown from there
     (``request_reads``); the notifications and the bell's choices never are."""
     with request_reads.request_reads(found.actor, household_id):
-        return await _shell(found, household_id)
+        return await _shell(found, household_id, sync_notifications=sync_notifications)
 
 
-async def _shell(found: Viewer, household_id: str) -> dict[str, object]:
+async def _shell(
+    found: Viewer, household_id: str, *, sync_notifications: bool
+) -> dict[str, object]:
     at = await notices.household_clock(found.actor, household_id)
 
-    async def after_sync() -> tuple[notices.PageNotices, bool]:
+    async def load_notices() -> tuple[notices.PageNotices, bool]:
         # The sync and the notices each list the catalog for several notice
         # kinds; neither changes a food, so it is read and resolved once.
         with foods.read_only_listing():
-            await notices.try_sync_household(found.actor, household_id, at)
+            if sync_notifications:
+                await notices.try_sync_household(found.actor, household_id, at)
             return await asyncio.gather(
                 notices.page_notices(found.actor, household_id, at), bell()
             )
@@ -100,7 +98,7 @@ async def _shell(found: Viewer, household_id: str) -> dict[str, object]:
 
     # The members first: the sync reads them too, and asks for them from here.
     members = await household.list_members(found.actor, household_id)
-    (shown, unread), avatars = await asyncio.gather(after_sync(), pictures())
+    (shown, unread), avatars = await asyncio.gather(load_notices(), pictures())
     return {
         "household_name": found.household_name or "",
         "member_count": len(members),

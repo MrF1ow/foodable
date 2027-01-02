@@ -40,6 +40,7 @@ FALLBACKS = {
     "barcode-camera": True,
     "restock-runner": True,
     "mcp-share-links": False,
+    "defer-shell-notification-sync": False,
 }
 
 

@@ -15,10 +15,12 @@ household, settings), never from its repository.
 import logging
 import math
 import re
+from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from functools import cmp_to_key
+from time import monotonic
 from typing import Any, Literal, cast
 
 from foodable_api.core import clock, js_date, request_reads
@@ -526,7 +528,6 @@ async def _allergen_conditions_of(
     lines: Sequence[kitchen.Line],
     listed: Sequence[foods.Food],
 ) -> list[Condition]:
-    db = recipes.Db(actor)
     allergic = {
         m.user_id.lower(): m for m in members if m.user_id is not None and m.allergens
     }
@@ -538,21 +539,19 @@ async def _allergen_conditions_of(
             recipes.shift_day(today, ALLERGEN_NOTICE_DAYS - 1),
             recipes.household_days(zone),
         )
-    # Only a person's own meal can hurt them: the one who eats it, on the version
-    # they logged it on.
-    meals = [m for m in upcoming if m.owner_id.lower() in allergic]
-    recipe_ids = list(dict.fromkeys(m.recipe_id for m in meals))
-    bases = {
-        recipe_id: list(await db.list_ingredients(household_id, recipe_id))
-        for recipe_id in recipe_ids
-    }
-    overrides = (
-        list(await db.list_overrides_for_recipes(household_id, recipe_ids))
-        if any(m.recipe_version != "base" for m in meals)
-        else []
-    )
-    foods_by_id = dict(foods.effective_foods_from_listed(listed))
-    async with run(actor) as tx:
+        # Only a person's own meal can hurt them: the one who eats it, on the version
+        # they logged it on.
+        meals = [m for m in upcoming if m.owner_id.lower() in allergic]
+        recipe_ids = list(dict.fromkeys(m.recipe_id for m in meals))
+        db = recipes.Db(actor, tx)
+        bases = await db.ingredients_by_recipe(household_id, recipe_ids)
+        overrides = await db.list_overrides_for_recipes(
+            household_id,
+            list(
+                dict.fromkeys(m.recipe_id for m in meals if m.recipe_version != "base")
+            ),
+        )
+        foods_by_id = dict(foods.effective_foods_from_listed(listed))
         catalog = await foods.effective_foods_by_ids(
             foods.store_of(tx),
             household_id,
@@ -578,7 +577,7 @@ async def _allergen_conditions_of(
             )
 
     def ingredients_of(meal: recipes.UpcomingRecipeMeal) -> list[_IngredientInput]:
-        base = bases[meal.recipe_id]
+        base = bases.get(meal.recipe_id, [])
         if meal.recipe_version == "base":
             return [
                 _IngredientInput(r.recipe_id, r.display_name, r.food_id) for r in base
@@ -1025,6 +1024,30 @@ async def try_sync_household(
         return None
 
 
+_deferred_syncs: set[str] = set()
+_last_deferred_refresh: OrderedDict[str, float] = OrderedDict()
+_SHELL_REFRESH_SECONDS = 5.0
+_SHELL_REFRESH_HOUSEHOLDS = 128
+
+
+async def refresh_after_shell(actor: Actor, household_id: str) -> None:
+    """Limit deferred refreshes per household in this worker, without caching rows."""
+    last = _last_deferred_refresh.get(household_id)
+    if household_id in _deferred_syncs or (
+        last is not None and monotonic() - last < _SHELL_REFRESH_SECONDS
+    ):
+        return
+    _deferred_syncs.add(household_id)
+    try:
+        if await try_sync_household(actor, household_id) is not None:
+            _last_deferred_refresh[household_id] = monotonic()
+            _last_deferred_refresh.move_to_end(household_id)
+            if len(_last_deferred_refresh) > _SHELL_REFRESH_HOUSEHOLDS:
+                _last_deferred_refresh.popitem(last=False)
+    finally:
+        _deferred_syncs.remove(household_id)
+
+
 # ---------------------------------------------------------------------------
 # The inbox
 
@@ -1120,6 +1143,25 @@ async def inbox_rows(
         prefs = await settings.prefs_of(tx, household_id, user_id)
         found = await dismissals_store.list_for_household(tx, household_id)
     return rows, list(prefs), list(found)
+
+
+async def has_unread(
+    actor: Actor, household_id: str, user_id: str, now: datetime
+) -> bool:
+    """Whether load_inbox would count anything unread, asked in SQL.
+
+    Keep repo.has_unread in step with inbox_for and is_new.
+    """
+    async with run(actor) as tx:
+        prefs = await settings.prefs_of(tx, household_id, user_id)
+        return await repo.has_unread(
+            tx,
+            household_id,
+            user_id,
+            profile.js_iso(now),
+            [kind for kind in NOTIFICATION_KINDS if kind_enabled(prefs, kind)],
+            [kind for kind, spec in NOTIFICATION_KINDS.items() if not spec.can_disable],
+        )
 
 
 async def load_inbox(
@@ -2430,7 +2472,12 @@ async def page_notices(
     for c in _running_low(listed, items, lines, today):
         add(c.code, c.subject_kind, c.subject_id, c.params, list(c.related))
     for n in await recipes.open_plan_notices(
-        actor, household_id, today, tz, include_dismissed=True
+        actor,
+        household_id,
+        today,
+        tz,
+        include_dismissed=True,
+        ingredients=all_ingredients,
     ):
         add(n.code, n.subject_kind, n.subject_id, n.params, _related_of(n))
     for c in _weigh_ins_due(latest, today, tz):

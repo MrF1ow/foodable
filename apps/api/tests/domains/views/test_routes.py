@@ -2,6 +2,7 @@
 
 import json
 import os
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from foodable_api.core.auth import viewer as viewer_module
 from foodable_api.core.auth.site_sessions import create_session
 from foodable_api.core.clock import PARITY_NOW_ENV
 from foodable_api.domains.foods import service as foods
+from foodable_api.domains.notices import service as notices
 from tests.core.conftest import (
     ADMIN_ID,
     HOUSEHOLD_ID,
@@ -179,6 +181,77 @@ async def test_the_inbox_asked_with_its_shell_reads_the_rows_the_shell_s_sync_le
     page = with_shell.json()["page"]
     assert [r["kind"] for r in page["rows"]] == ["weigh_in_due"]
     assert page["shell"] == shell.json()["page"]
+
+
+async def test_deferred_shell_reads_the_bell_before_refresh_but_the_inbox_is_fresh(
+    seeded: RealDb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(notices, "_last_deferred_refresh", OrderedDict[str, float]())
+    now = 0.0
+    monkeypatch.setattr(notices, "monotonic", lambda: now)
+    seeded.execute(
+        "insert into public.feature_flag_values (household_id, name, value) "
+        "values (%s, 'defer-shell-notification-sync', 'true')",
+        (HOUSEHOLD_ID,),
+    )
+    seeded.execute(
+        "insert into public.weight_log (user_id, weight_g, logged_at) "
+        "values (%s, 70000, now() - interval '10 days')",
+        (MEMBER_ID,),
+    )
+    [first, next_shell] = await get_all(
+        seeded,
+        MEMBER_ID,
+        "/api/v1/views/app-pages/shell",
+        "/api/v1/views/app-pages/shell",
+    )
+    assert first.status_code == next_shell.status_code == 200
+    assert first.json()["page"]["notifications_unread"] is False
+    assert next_shell.json()["page"]["notifications_unread"] is True
+    assert first.json()["page"]["notices"] == next_shell.json()["page"]["notices"]
+
+    seeded.execute("delete from public.notifications")
+    [within_cooldown] = await get_all(
+        seeded, MEMBER_ID, "/api/v1/views/app-pages/shell"
+    )
+    assert within_cooldown.status_code == 200
+    assert seeded.scalar("select count(*) from public.notifications") == 0
+    [inbox] = await get_all(seeded, MEMBER_ID, "/api/v1/views/notifications?shell=true")
+    assert inbox.status_code == 200
+    page = inbox.json()["page"]
+    assert page["shell"]["notifications_unread"] is True
+    assert [row["kind"] for row in page["rows"]] == ["weigh_in_due"]
+
+    seeded.execute("delete from public.notifications")
+    now = 5.0
+    await get_all(seeded, MEMBER_ID, "/api/v1/views/app-pages/shell")
+    assert seeded.scalar("select count(*) from public.notifications") == 1
+
+
+async def test_a_failed_deferred_refresh_is_logged_and_retried(
+    seeded: RealDb, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(notices, "_last_deferred_refresh", OrderedDict[str, float]())
+    seeded.execute(
+        "insert into public.feature_flag_values (household_id, name, value) "
+        "values (%s, 'defer-shell-notification-sync', 'true')",
+        (HOUSEHOLD_ID,),
+    )
+    seeded.execute("alter table public.member_allergens rename to allergens_away")
+    try:
+        [answer] = await get_all(seeded, MEMBER_ID, "/api/v1/views/app-pages/shell")
+        assert answer.status_code == 200
+        assert "sync failed" in caplog.text
+    finally:
+        seeded.execute("alter table public.allergens_away rename to member_allergens")
+
+    seeded.execute(
+        "insert into public.weight_log (user_id, weight_g, logged_at) "
+        "values (%s, 70000, now() - interval '10 days')",
+        (MEMBER_ID,),
+    )
+    await get_all(seeded, MEMBER_ID, "/api/v1/views/app-pages/shell")
+    assert seeded.scalar("select count(*) from public.notifications") == 1
 
 
 # ---- The log search view
