@@ -1415,6 +1415,43 @@ def _allergen_codes(codes: Sequence[str]) -> list[str]:
     return [c for c in codes if c in NAMED_ALLERGENS or c == ALLERGEN_OTHER]
 
 
+def kept_aliases(current: Food, patch: FoodPatch) -> set[str]:
+    """The aliases ``update_food`` leaves on the food when the patch replaces them:
+    each normalized, less the empty ones and the food's (new) name."""
+    name = (
+        normalize_food_name(patch.name)
+        if patch.given("name") and isinstance(patch.name, str)
+        else current.normalized_name
+    )
+    raw: list[str] = (
+        patch.aliases if patch.given("aliases") and patch.aliases is not None else []
+    )
+    return {a for a in (normalize_food_name(r) for r in raw) if a and a != name}
+
+
+def patch_takes_away(current: Food, aliases: Sequence[str], patch: FoodPatch) -> bool:
+    """Whether this edit of an existing food archives it, or takes off an allergen
+    or an alias (``aliases``, the ones it has now) a person set: what an agent may
+    do only through the guard."""
+    if (
+        patch.given("archived")
+        and patch.archived is True
+        and current.archived_at is None
+    ):
+        return True
+    if (
+        patch.given("allergens")
+        and patch.allergens is not None
+        and set(current.allergens) - set(_allergen_codes(patch.allergens))
+    ):
+        return True
+    return (
+        patch.given("aliases")
+        and patch.aliases is not None
+        and bool(set(aliases) - kept_aliases(current, patch))
+    )
+
+
 async def assert_barcode_free(
     store: FoodsStore, household_id: str, barcode: str, target_id: str | None
 ) -> None:

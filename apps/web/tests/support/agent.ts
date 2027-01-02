@@ -1,5 +1,5 @@
 // An agent's side of the web's database tests: a signed-in agent connection
-// (an OAuth access token row, as the api's token endpoint stores it), one MCP
+// (an OAuth access token row, hashed as the api's token endpoint stores it), one MCP
 // tool call against the real api's `/mcp`, and an agent action recorded the
 // way the api's guard records one, for the AI-connections pages to list.
 import type { SQL } from "bun";
@@ -13,7 +13,10 @@ export async function agentBearer(
     const token = `test-${crypto.randomUUID()}`;
     await sql`
         insert into public.oauth_tokens (token, user_id, expires_at, client_id)
-        values (${token}, ${userId}, now() + interval '1 hour', ${clientId})
+        values (
+            encode(sha256(convert_to(${token}, 'UTF8')), 'hex'),
+            ${userId}, now() + interval '1 hour', ${clientId}
+        )
     `;
     return token;
 }
