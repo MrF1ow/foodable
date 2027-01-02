@@ -301,6 +301,31 @@ describe("sign out", () => {
         fakeApi.reset();
     });
 
+    test("the Log out form's own POST signs out under no-referrer, where Origin is null", async () => {
+        const { fakeApi, testSessionCookie } =
+            await import("./test-support/fake-api.js");
+        fakeApi.reset();
+        const cookie = testSessionCookie(
+            "00000000-0000-4000-8000-000000000015",
+        );
+        const res = await app.request("http://food.test/logout", {
+            method: "POST",
+            headers: {
+                cookie,
+                origin: "null",
+                "sec-fetch-site": "same-origin",
+            },
+        });
+        expect(res.status).toBe(303);
+        expect(res.headers.get("location")).toBe("/");
+        expect(
+            fakeApi.calls.some(
+                (c) => c.method === "POST" && c.path === "/auth/logout",
+            ),
+        ).toBe(true);
+        fakeApi.reset();
+    });
+
     test("GET /logout changes nothing: it sends the browser to Account, where Log out is", async () => {
         const { fakeApi, testSessionCookie } =
             await import("./test-support/fake-api.js");
@@ -332,6 +357,8 @@ describe("sign out", () => {
             { "sec-fetch-site": "same-site" },
             { origin: "https://evil.example" },
             { origin: "null" },
+            { "sec-fetch-site": "none", origin: "null" },
+            { "sec-fetch-site": "cross-site", origin: "null" },
             { "sec-fetch-site": "same-origin", origin: "https://evil.example" },
         ]) {
             const res = await app.request("http://food.test/logout", {
