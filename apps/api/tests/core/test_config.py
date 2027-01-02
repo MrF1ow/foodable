@@ -43,12 +43,28 @@ def test_session_secret_must_be_32_characters_or_boot_fails() -> None:
         Settings.from_env(env(SESSION_SECRET="short"))
 
 
-def test_session_secret_falls_back_to_the_oauth_client_secret() -> None:
+def test_session_secret_falls_back_to_a_long_enough_oauth_client_secret() -> None:
+    fallback = "o" * 32
+    s = Settings.from_env({"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": fallback})
+    assert s.session_secret == fallback
+
+
+def test_a_short_oauth_client_secret_is_no_fallback() -> None:
+    with pytest.raises(ConfigError, match="shorter than 32") as caught:
+        Settings.from_env({"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": "short-secret"})
+    assert "short-secret" not in str(caught.value)
+
+
+def test_production_requires_session_secret_and_never_falls_back() -> None:
+    base = {"DATABASE_URL": DB, "APP_ENV": "production", "CLIENT_IP_SOURCE": "socket"}
+    for fallback in ("short-secret", "o" * 32):
+        with pytest.raises(ConfigError, match="SESSION_SECRET must be set") as caught:
+            Settings.from_env({**base, "OAUTH_CLIENT_SECRET": fallback})
+        assert fallback not in str(caught.value)
     s = Settings.from_env(
-        {"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": "short-is-fine-here"}
+        {**base, "SESSION_SECRET": SECRET, "OAUTH_CLIENT_SECRET": "x"}
     )
-    # Exactly as the Bun app had it: the fallback is not length-checked.
-    assert s.session_secret == "short-is-fine-here"
+    assert s.session_secret == SECRET
 
 
 def test_the_two_secrets_are_read_raw_so_the_hmac_key_matches_the_typescript_server() -> (
@@ -56,16 +72,15 @@ def test_the_two_secrets_are_read_raw_so_the_hmac_key_matches_the_typescript_ser
 ):
     # The Bun app used process.env.* as it was: a trailing newline or space from a
     # pasted platform variable is part of the key, so what it signed still verifies.
-    fallback = Settings.from_env(
-        {"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": "s3cret\n"}
-    )
-    assert fallback.session_secret == "s3cret\n"
-    assert fallback.oauth_client_secret == "s3cret\n"
+    raw = "s" * 31 + "\n"
+    fallback = Settings.from_env({"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": raw})
+    assert fallback.session_secret == raw
+    assert fallback.oauth_client_secret == raw
     padded = "k" * 31 + " "
     assert Settings.from_env(env(SESSION_SECRET=padded)).session_secret == padded
     # A blank-looking fallback is still a value there (only "" is unset).
-    blank = Settings.from_env({"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": "  "})
-    assert blank.session_secret == "  "
+    blank = Settings.from_env({"DATABASE_URL": DB, "OAUTH_CLIENT_SECRET": " " * 32})
+    assert blank.session_secret == " " * 32
 
 
 def test_the_length_check_counts_the_raw_session_secret() -> None:
@@ -75,8 +90,9 @@ def test_the_length_check_counts_the_raw_session_secret() -> None:
     with pytest.raises(ConfigError, match="at least 32"):
         Settings.from_env(env(SESSION_SECRET="k" * 31))
     # An empty value is unset, so the fallback applies.
-    s = Settings.from_env(env(SESSION_SECRET="", OAUTH_CLIENT_SECRET="fallback-secret"))
-    assert s.session_secret == "fallback-secret"
+    fallback = "f" * 32
+    s = Settings.from_env(env(SESSION_SECRET="", OAUTH_CLIENT_SECRET=fallback))
+    assert s.session_secret == fallback
 
 
 def test_session_secret_is_required_when_there_is_no_fallback() -> None:
