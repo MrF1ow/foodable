@@ -64,7 +64,7 @@ update public.households set household_preferences = household_preferences - 'ag
 update public.household_members set agents_can_delete = true where user_id = <her id>;
 ```
 
-Recorded under the household's switch Off (the section "the household's delete switch Off" in `calls.ts`): every one of the 27 guarded tools, called by the owner on a row that is there, answers `AGENT_ACTIONS_OFF_TEXT` as a tool error and writes nothing, not even an `agent_actions` row; `list_notices` shows no notification as dismissable for everyone; and `/settings/ai-connections` is recorded for every signed-in viewer (`settings/ai-connections/household-off.<viewer>.html`). An admin or member who is let through a guarded tool does it with her own switch On (`person: "on"`), since the seed has it Off.
+Recorded under the household's switch Off (the section "the household's delete switch Off" in `calls.ts`): every one of the 27 guarded tools the TS server had, called by the owner on a row that is there, answers `AGENT_ACTIONS_OFF_TEXT` as a tool error and writes nothing, not even an `agent_actions` row; `list_notices` shows no notification as dismissable for everyone; and `/settings/ai-connections` is recorded for every signed-in viewer (`settings/ai-connections/household-off.<viewer>.html`). An admin or member who is let through a guarded tool does it with her own switch On (`person: "on"`), since the seed has it Off. `upsert_food` was guarded later, only for an edit that takes something away (archiving a food, taking off an allergen or an alias): the recording holds none, so `GUARDED_SINCE_RECORDING` (`apps/web/tests/parity/golden-files.ts`) leaves it out of these checks and `apps/api/tests/core/test_guard.py` pins its refusals and undo.
 
 ## Who may do what
 

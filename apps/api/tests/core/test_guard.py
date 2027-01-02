@@ -61,6 +61,14 @@ from tests.core.conftest import (
     RealDb,
     seed_household,
 )
+from tests.domains.foods.conftest import (
+    EGGS,
+    KIRKLAND,
+    MILK,
+    call_tool,
+    seed_catalog,
+)
+from tests.domains.foods.conftest import text as foods_text
 from tests.support import ts_recorded
 
 STORE_ID = "00000000-0000-4000-8000-030000000001"
@@ -455,7 +463,7 @@ async def test_a_person_who_is_not_a_member_has_no_switch_and_is_refused(
 
 
 async def test_every_guarded_tool_has_a_permission_rule() -> None:
-    assert len(TOOL_ACTIONS) == 27
+    assert len(TOOL_ACTIONS) == 28
 
 
 # ---------------------------------------------------------------------------
@@ -2269,3 +2277,200 @@ async def test_a_row_whose_parent_was_deleted_since_is_a_conflict_in_plain_words
     )
     assert stored_action(kitchen, entry.id)["undone_at"] is None
     assert lines(kitchen) == []
+
+
+# ---------------------------------------------------------------------------
+# upsert_food: an edit that takes something away is the guard's
+
+
+def food_catalog(real: RealDb) -> RealDb:
+    """The foods tests' catalog (Eggs with its usual product Kirkland, Milk) with
+    Milk's allergens and aliases set, and every person's own switch Off."""
+    seed_household(real)
+    seed_catalog(real)
+    real.execute(
+        "update public.foods set allergens = '{milk,soy}' where id = %s", (MILK,)
+    )
+    real.execute(
+        "insert into public.food_aliases (household_id, alias, food_id) values "
+        "(%s, 'whole milk', %s), (%s, 'moo', %s)",
+        (HOUSEHOLD_ID, MILK, HOUSEHOLD_ID, MILK),
+    )
+    real.execute("update public.household_members set agents_can_delete = false")
+    return real
+
+
+def foods_now(real: RealDb) -> list[Any]:
+    return real.rows(
+        "select to_jsonb(t) - 'updated_at' from public.foods t order by id"
+    )
+
+
+def aliases_now(real: RealDb) -> list[Any]:
+    return real.rows(
+        "select alias, food_id::text from public.food_aliases order by alias"
+    )
+
+
+TAKING_AWAY = pytest.mark.parametrize(
+    "arguments",
+    [
+        {"food_id": EGGS, "archived": True},
+        {"food_id": KIRKLAND, "archived": True},
+        {"food_id": MILK, "allergens": []},
+        {"food_id": MILK, "allergens": ["milk"]},
+        {"food_id": MILK, "aliases": ["semi skimmed"]},
+        {"food_id": MILK, "aliases": []},
+    ],
+    ids=[
+        "archive",
+        "archive-usual-product",
+        "clear-allergens",
+        "drop-an-allergen",
+        "replace-aliases",
+        "clear-aliases",
+    ],
+)
+
+
+@TAKING_AWAY
+async def test_upsert_food_taking_away_is_refused_with_the_household_switch_off(
+    real_db: RealDb, arguments: dict[str, Any]
+) -> None:
+    food_catalog(real_db)
+    real_db.execute("update public.household_members set agents_can_delete = true")
+    real_db.execute(
+        "update public.households set household_preferences = "
+        "household_preferences || '{\"agents.destructive_allowed\": false}'::jsonb"
+    )
+    foods, aliases = foods_now(real_db), aliases_now(real_db)
+    result = await call_tool(
+        UserActor(OWNER_ID, HOUSEHOLD_ID), "upsert_food", arguments
+    )
+    assert result.get("isError") is True
+    assert foods_text(result) == guard.AGENT_ACTIONS_OFF_TEXT
+    assert foods_now(real_db) == foods
+    assert aliases_now(real_db) == aliases
+    assert action_count(real_db) == 0
+
+
+@TAKING_AWAY
+async def test_upsert_food_taking_away_is_refused_with_the_person_s_switch_off(
+    real_db: RealDb, arguments: dict[str, Any]
+) -> None:
+    food_catalog(real_db)
+    foods, aliases = foods_now(real_db), aliases_now(real_db)
+    result = await call_tool(
+        UserActor(MEMBER_ID, HOUSEHOLD_ID), "upsert_food", arguments
+    )
+    assert "Your agents can delete is Off" in foods_text(result)
+    assert foods_now(real_db) == foods
+    assert aliases_now(real_db) == aliases
+    assert action_count(real_db) == 0
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"food_id": MILK, "calories": 60},
+        {"food_id": MILK, "allergens": ["soy", "milk", "egg"]},
+        {"food_id": MILK, "aliases": ["moo", "whole milk", "semi skimmed"]},
+        {"food_id": MILK, "archived": False},
+        {"name": "Oat drink", "new_food": True, "aliases": ["oat milk"]},
+    ],
+    ids=["nutrition", "add-an-allergen", "add-an-alias", "unarchived", "create"],
+)
+async def test_upsert_food_that_takes_nothing_away_is_not_the_guard_s(
+    real_db: RealDb, arguments: dict[str, Any]
+) -> None:
+    food_catalog(real_db)
+    real_db.execute(
+        "update public.households set household_preferences = "
+        "household_preferences || '{\"agents.destructive_allowed\": false}'::jsonb"
+    )
+    result = await call_tool(
+        UserActor(MEMBER_ID, HOUSEHOLD_ID), "upsert_food", arguments
+    )
+    assert result.get("isError") is not True, foods_text(result)
+    assert foods_text(result).startswith("Saved ")
+    assert "undo" not in foods_text(result).lower()
+    assert action_count(real_db) == 0
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"food_id": EGGS, "archived": True},
+        {"food_id": KIRKLAND, "archived": True},
+        {"food_id": MILK, "allergens": ["milk"], "aliases": ["semi skimmed", "moo"]},
+        {"food_id": MILK, "name": "Moo", "aliases": ["moo", "whole milk"]},
+        {"food_id": MILK, "archived": True, "allergens": [], "aliases": []},
+    ],
+    ids=[
+        "archive",
+        "archive-usual-product",
+        "allergens-and-aliases",
+        "alias-becomes-the-name",
+        "everything",
+    ],
+)
+async def test_upsert_food_taking_away_is_recorded_and_undo_puts_it_back(
+    real_db: RealDb, arguments: dict[str, Any]
+) -> None:
+    food_catalog(real_db)
+    real_db.execute(
+        "update public.household_members set agents_can_delete = true "
+        "where user_id = %s",
+        (MEMBER_ID,),
+    )
+    foods, aliases = foods_now(real_db), aliases_now(real_db)
+    result = await call_tool(
+        UserActor(MEMBER_ID, HOUSEHOLD_ID), "upsert_food", arguments
+    )
+    assert result.get("isError") is not True, foods_text(result)
+    assert "undo" in foods_text(result).lower()
+    assert (foods_now(real_db), aliases_now(real_db)) != (foods, aliases)
+    action = real_db.scalar(
+        "select id::text from public.agent_actions where tool = 'upsert_food'"
+    )
+    undone = await undo_now(str(action), MEMBER_ID)
+    assert undone.status == "undone", undone
+    assert foods_now(real_db) == foods
+    assert aliases_now(real_db) == aliases
+
+
+async def test_upsert_food_archiving_unfiles_the_products_and_undo_refiles_them(
+    real_db: RealDb,
+) -> None:
+    food_catalog(real_db)
+    real_db.execute("update public.household_members set agents_can_delete = true")
+    result = await call_tool(
+        UserActor(OWNER_ID, HOUSEHOLD_ID),
+        "upsert_food",
+        {"food_id": EGGS, "archived": True},
+    )
+    assert result.get("isError") is not True, foods_text(result)
+    assert (
+        real_db.scalar(
+            "select generic_food_id::text from public.foods where id = %s",
+            (KIRKLAND,),
+        )
+        is None
+    )
+    action = real_db.scalar(
+        "select id::text from public.agent_actions where tool = 'upsert_food'"
+    )
+    assert (await undo_now(str(action), OWNER_ID)).status == "undone"
+    assert (
+        real_db.scalar(
+            "select generic_food_id::text from public.foods where id = %s",
+            (KIRKLAND,),
+        )
+        == EGGS
+    )
+    assert (
+        real_db.scalar(
+            "select usual_product_id::text from public.foods where id = %s", (EGGS,)
+        )
+        == KIRKLAND
+    )

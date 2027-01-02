@@ -228,12 +228,82 @@ def _usual_purchase(
     return purchase
 
 
+class _GuardNeededError(Exception):
+    """The upsert archives a food or takes off an allergen or alias: it runs again
+    through the guard."""
+
+
+async def _record_upsert(
+    rec: SnapshotRecorder,
+    store: FoodsStore,
+    household_id: str,
+    food: service.Food,
+    patch: service.FoodPatch,
+    barcode: str | None,
+) -> None:
+    """Every row an upsert that takes something away changes, before it runs: the
+    food, the foods an archive unlinks (its products, its plain food's usual
+    product), its aliases and a barcode it gains."""
+    if patch.given("archived") and patch.archived is True and food.archived_at is None:
+        # The archive's own locks first, so no product is filed under it unrecorded.
+        await service.lock_foods_until_stable(
+            store,
+            household_id,
+            lambda: service.archive_locks(store, household_id, [food.id]),
+        )
+        food = await service.find_food_by_id(store, household_id, food.id)
+    listed = await service.list_foods(store, household_id)
+    linked = [
+        r.id
+        for r in listed
+        if r.generic_food_id == food.id or r.id == food.generic_food_id
+    ]
+    await rec.capture_by_ids(
+        "foods", list(dict.fromkeys([food.id, *linked])), "updated"
+    )
+
+    def key(value: str) -> dict[str, str]:
+        return {"household_id": household_id, "alias": value}
+
+    if patch.given("aliases") and patch.aliases is not None:
+        existing = await store.list_aliases(household_id, food.id)
+        kept = service.kept_aliases(food, patch)
+        await rec.capture_by_keys(
+            "food_aliases", [key(a) for a in existing if a in kept], "updated"
+        )
+        await rec.capture_by_keys(
+            "food_aliases", [key(a) for a in existing if a not in kept], "deleted"
+        )
+        rec.inserted_keys(
+            "food_aliases", [key(a) for a in sorted(kept) if a not in existing]
+        )
+    if barcode and await store.get_barcode_food_id(household_id, barcode) is None:
+        rec.inserted_keys(
+            "food_barcodes", [{"household_id": household_id, "barcode": barcode}]
+        )
+
+
+def _upsert_summary(name: str, patch: service.FoodPatch) -> str:
+    if patch.given("archived") and patch.archived is True:
+        return f"Deleted {name}"
+    changed = [
+        label
+        for key, label in (("allergens", "allergens"), ("aliases", "aliases"))
+        if patch.given(key) and getattr(patch, key) is not None
+    ]
+    return f"Changed the {' and '.join(changed)} of {name}"
+
+
 async def _upsert(
     store: FoodsStore,
     household_id: str,
     args: UpsertFoodArgs,
     notify: Notify,
+    rec: SnapshotRecorder | None = None,
 ) -> dict[str, Any]:
+    """Creates or edits the food. An edit that takes something away
+    (``patch_takes_away``) raises ``_GuardNeededError`` unless it runs in the
+    guard (``rec``), where it records the rows first."""
     if args.food_id and args.generic_food_id:
         raise service.FoodsInputError(
             "generic_food_id only applies when creating; use link_product to link an "
@@ -257,8 +327,11 @@ async def _upsert(
         await service.parse_usual_purchase(store, household_id, purchase)
         patch.usual_store_id = purchase.usual_store_id
         patch.usual_amount = purchase.usual_amount
+    existing: service.Food | None = None
     if args.food_id:
-        food = await service.find_food_by_id(store, household_id, args.food_id)
+        food = existing = await service.find_food_by_id(
+            store, household_id, args.food_id
+        )
         await service.assert_food_patch_valid(store, household_id, food.id, patch)
         if barcode:
             await service.assert_barcode_free(store, household_id, barcode, food.id)
@@ -304,6 +377,7 @@ async def _upsert(
         target_id = resolved.food.id if resolved.food else None
         # The name found the food; it is not a rename (pass food_id to rename).
         if resolved.food is not None:
+            existing = resolved.food
             patch.name = service.ABSENT
         await service.assert_food_patch_valid(store, household_id, target_id, patch)
         if barcode:
@@ -319,6 +393,16 @@ async def _upsert(
             store,
             service.new_food(household_id, kind, resolved.name, brand=resolved.brand),
         )
+    if existing is not None:
+        aliases = (
+            await store.list_aliases(household_id, existing.id)
+            if patch.given("aliases") and patch.aliases is not None
+            else []
+        )
+        if service.patch_takes_away(existing, aliases, patch):
+            if rec is None:
+                raise _GuardNeededError
+            await _record_upsert(rec, store, household_id, existing, patch, barcode)
     saved = await service.update_food(store, household_id, food.id, patch)
     if barcode:
         await store.set_barcode(household_id, barcode, saved.id)
@@ -334,15 +418,32 @@ def _on_similar(args: UpsertFoodArgs) -> str:
 async def upsert_food(args: UpsertFoodArgs) -> object:
     ctx = current_context()
 
+    async def write(
+        rec: SnapshotRecorder, household_id: str, notify: Notify
+    ) -> DestructiveWrite[dict[str, Any]]:
+        payload = await _upsert(FoodsStore(rec.tx), household_id, args, notify, rec)
+        return DestructiveWrite(
+            value=payload, summary=_upsert_summary(payload["name"], _upsert_patch(args))
+        )
+
     async def handle() -> ToolResult:
         person = await ctx.caller_actor()
         household_id = person.household_id
         queue = NotifyQueue(notifier_for(ctx.actor, household_id, person.user_id))
+        undo: str | None = None
         try:
-            async with run(ctx.actor) as tx:
-                payload = await _upsert(
-                    FoodsStore(tx), household_id, args, queue.notify
-                )
+            try:
+                async with run(ctx.actor) as tx:
+                    payload = await _upsert(
+                        FoodsStore(tx), household_id, args, queue.notify
+                    )
+            except _GuardNeededError:
+                # Archiving or taking off an allergen or alias is the guard's.
+                queue.discard()
+                done = await run_destructive(ctx.caller, "upsert_food", write)
+                if isinstance(done, Refused):
+                    return done.result
+                payload, undo = done.value, done.undo
         except service.SimilarFoodsError as err:
             queue.discard()
             structured = {
@@ -363,9 +464,11 @@ async def upsert_food(args: UpsertFoodArgs) -> object:
             f"Saved {payload['name']}{service.id_tag(payload['id'], 'food_id')}"
             f"{service.food_reference_tags(payload)}"
         )
+        if undo is not None:
+            text = with_undo(text, undo)
         return _text(text, {"status": "ok", "similar_foods": [], **payload})
 
-    return await ctx.analytics("upsert_food", handle)
+    return await ctx.analytics("upsert_food", handle, outcome=destructive_outcome)
 
 
 async def _record_food_merge(
