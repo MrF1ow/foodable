@@ -25672,7 +25672,6 @@
         },
         "/api/v1/views/app-pages/shell": {
             "get": {
-                "description": "Reading it brings the household's stored notifications up to date, as every\npage load did.",
                 "operationId": "views_get_shell",
                 "responses": {
                     "200": {

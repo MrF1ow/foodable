@@ -2317,11 +2317,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The shell around every page: household, pictures, bell and open notices
-         * @description Reading it brings the household's stored notifications up to date, as every
-         *     page load did.
-         */
+        /** The shell around every page: household, pictures, bell and open notices */
         get: operations["views_get_shell"];
         put?: never;
         post?: never;
